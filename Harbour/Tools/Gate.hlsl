@@ -44,15 +44,29 @@ if(id==1.) {
     Metal=.74;
     Relief=normalize(float3(slope*.56,1.));
     Bounce=col*float3(.148,.134,.112);
-} else if(id==6. || id==8.) {
-    float glow=id==6. ? 5.45 : .34+seed*.44;
-    if(Pos.x>500.) glow*=3.5;
-    float panes=1.-.58*smoothstep(.93,1.,max(abs(sin((Pos.y+Pos.z)*.18)),abs(sin((Pos.y-Pos.z)*.18))));
-    if(id==6.) panes=1.;
-    glow*=1.+grit*.69;
+} else if(id==6.) {
     col=float3(.95,.33,.046);
-    Bounce=col*glow*panes;
+    Bounce=col*5.45*(1.+grit*.69);
     Rough=.27;
+} else if(id==8.) {
+    // One light behind each lancet, continuous across the seven strips
+    // beneath the real mullions and arch stones.
+    bool gallery=Pos.z>226.;
+    float2 q=(Pos.yz-float2(956.,gallery?312.:166.))/(gallery?float2(38.,61.):float2(16.,28.));
+    float2 d=q-float2(gallery?-.24:.28,-.26);
+    float fire=.075+1.68*exp(-dot(d,d)*2.6);
+    float reveal=(1.-.79*smoothstep(.47,.98,abs(q.x)))*(1.-.89*smoothstep(.09,.94,q.y));
+    float shade=.22+.78*smoothstep(-.96,-.63,q.y);
+    float lead=max(abs(sin((Pos.y+Pos.z)*.18)),abs(sin((Pos.y-Pos.z)*.18)));
+    float transmission=1.-.69*smoothstep(.923,1.,lead);
+    float intensity=fire*reveal*shade*transmission*(.91+grit*.26);
+    float3 tint=lerp(float3(.97,.217,.027),float3(1.,.56,.164),saturate(intensity));
+    col=float3(.011,.018,.036);
+    Bounce=tint*intensity+float3(.009,.024,.048)*saturate(q.y);
+    // Fanlight and rear inspection grilles in the passage.
+    if(Pos.x>500.) Bounce=float3(.98,.385,.079)*(.48+.66*seed)*transmission;
+    Rough=.21;
+    Relief=normalize(float3(slope*.13,1.));
 } else if(id==7.) {
     // A single long shaft of sunlight over the open sea, worked in gilt thread.
     float x=p.x-63., y=p.y;

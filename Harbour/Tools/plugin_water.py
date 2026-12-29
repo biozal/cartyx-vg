@@ -86,5 +86,7 @@ from gate import install_gate
 install_gate(actors)
 from fleet import install_fleet
 install_fleet(actors)
+from glazing import install_windows
+install_windows(actors)
 assert levels.save_current_level()
 u.log('BASIN ready '+level)

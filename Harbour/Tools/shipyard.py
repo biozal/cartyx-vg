@@ -2,7 +2,7 @@
 from math import pi, cos, sin, sqrt, dist
 from timber_mesh import Joinery, X, Y, Z, unit, cross, sub, offset
 
-OAK, WALE, BRASS, TAR, GLASS, CLOTH, COLOURS, HEMP, TEAK, LAMP, PAINT, BUNDLE, PORTLIGHT = range(13)
+OAK, WALE, BRASS, TAR, GLASS, CLOTH, COLOURS, HEMP, TEAK, LAMP, PAINT, BUNDLE, PORTLIGHT, PORT_RIM = range(14)
 PORT=(-1,0,0)
 
 def between(a,b,t):
@@ -59,6 +59,52 @@ class Vessel(Joinery):
             self.line((x-7,y+s*8,z+29),(x-7,y+s*8,z+55),1.55)
         self.spar((x,y,z+55),(x,y,z+64),13,TAR,3)
 
+    def porthole(self,p,normal,light):
+        # Profile from tarred outer rebate through turned bronze to a dark inner
+        # reveal. The pane is physically behind the lip even at the bow.
+        tangent=unit(cross(normal,Z))
+        sides=18
+        def ring(radius,depth):
+            return [offset(offset(offset(p,normal,depth),tangent,radius*cos(i*2*pi/sides)),
+                           Z,radius*sin(i*2*pi/sides)) for i in range(sides)]
+        def uv(i,r):
+            return (128+128*r*cos(i*2*pi/sides),128+128*r*sin(i*2*pi/sides))
+        profile=[(13.,-4.),(13.,.7),(11.8,1.8),(10.6,1.8),(9.9,3.),(8.7,3.),(8.6,-.3)]
+        rings=[ring(*pair) for pair in profile]
+        for k,(outer,inner) in enumerate(zip(rings,rings[1:])):
+            for i in range(sides):
+                j=(i+1)%sides
+                out=normal
+                if k in (0,5):
+                    sign=1 if k==0 else -1
+                    out=unit(sub(outer[i],offset(p,normal,profile[k][1])))
+                    out=tuple(sign*v for v in out)
+                # A narrow strip of UV space per profile band preserves the
+                # local azimuth for the crown, studs and warm lower lip.
+                self.sheet([outer[i],outer[j],inner[j],inner[i]],out,PORT_RIM,light,256,256,
+                           [(a*256/sides,b*32) for a,b in ((i,k),(i+1,k),(i+1,k+1),(i,k+1))])
+        self.face(rings[-1],[uv(i,1) for i in range(sides)],(256,256),PORTLIGHT,light,normal)
+
+    def gallery(self,normal,along,base):
+        # Five individual panes share one cabin interior in Ship.hlsl.
+        def pos(y,z,d=0):
+            return offset(offset(offset(base,normal,d),along,y),Z,z)
+        for i in range(-2,3):
+            y=i*27
+            self.sheet([pos(y+11.5*a,20*b) for a,b in [(-1,-1),(1,-1),(1,1),(-1,1)]],
+                       normal,GLASS,i+2,256,256)
+            self.line(pos(y,-20,1.7),pos(y,20,1.7),.76)
+            for s in [-1,1]:
+                self.line(pos(y+s*11,9,1.8),pos(y,19,1.8),.7,kind=WALE)
+        for j in range(6):
+            y=27*(j-2.5)
+            self.spar(pos(y,-23,1),pos(y,23,1),3.6,WALE)
+            self.spar(pos(y,-20,4),pos(y,20,4),.86,BRASS,n=4)
+            for z in [-20,20]:
+                self.spar(pos(y,z-1.3,2),pos(y,z+1.3,2),4,BRASS)
+        for z,r,kind in [(-21,2.4,WALE),(-5,1.1,TAR),(9,1.45,WALE),(21,2.35,WALE)]:
+            self.spar(pos(-71,z,1.6),pos(71,z,1.6),r,kind)
+
     def hull(self):
         # The transom rakes back and the bow flares out as each strake rises.
         def station(i,z,s,trim=0):
@@ -100,15 +146,12 @@ class Vessel(Joinery):
                     for level in (39,82,108):
                         self.spar(station(i,level,s,7),station(i,level,s,13),2.6,BRASS)
                 if 4<=i<=19 and i%2==0:
-                    # Inset ports with brass rims and an upper drip rail.
-                    p=station(i,63,s,3)
+                    p=station(i,63,s,3.1)
                     normal=unit(cross(sub(station(i-1,63,s),station(i+1,63,s)),Z))
                     if s==1:
                         normal=tuple(-k for k in normal)
-                    self.spar(offset(p,normal,-4),offset(p,normal,3),13,BRASS,n=10)
-                    self.spar(offset(p,normal,3),offset(p,normal,4),10,TAR,n=10)
-                    self.spar(offset(p,normal,4),offset(p,normal,4.7),7.6,PORTLIGHT if i not in (6,14) else TAR,n=10)
-                    self.spar(offset(p,Z,14),offset(p,Z,17),5,BRASS)
+                    lights=(.45,0.,.86,.62,.07,.0,.72,.2)
+                    self.porthole(p,normal,lights[(i//2-2+self.style*3)%len(lights)])
         for i in range(24):
             for j in range(9):
                 def pl(k,u):
@@ -160,17 +203,9 @@ class Vessel(Joinery):
         self.box((0,-188,floor+opening+3),(width+14,12,6),WALE)
         self.spar((-width*.34,-187,centre),(-width*.34,-181,centre),3.6,BRASS)
         self.spar((0,-187,centre+opening*.18),(0,-184,centre+opening*.18),9,BRASS,n=10)
-        self.spar((0,-184,centre+opening*.18),(0,-183,centre+opening*.18),6,GLASS,n=10)
+        self.porthole((0,-182,centre+opening*.16),Y,.28)
         for normal,along,base in [(PORT,Y,(-74,-271,window)),(X,Y,(74,-271,window)),((0,-1,0),X,(0,-351,window))]:
-            for i in range(-2,3):
-                p=offset(base,along,27*i)
-                ps=[offset(offset(p,along,a*11),Z,b*19) for a,b in [(-1,-1),(1,-1),(1,1),(-1,1)]]
-                self.sheet(ps,normal,GLASS)
-                for s in [-1,1]:
-                    end=offset(p,along,s*12)
-                    self.spar(offset(end,Z,-24),offset(end,Z,24),2.4,WALE)
-                self.line(offset(p,Z,-20),offset(p,Z,20),1.26)
-            self.spar(offset(base,along,-72),offset(base,along,72),1.55,TAR)
+            self.gallery(normal,along,base)
         roof=eave+14
         rail=roof+102/self.size
         for s in [-1,1]:
@@ -277,6 +312,7 @@ class Vessel(Joinery):
 def ship(style,size):
     m=Vessel(734+style)
     m.size=size
+    m.style=style
     m.hull()
     m.cabin()
     roof_stay=148+216/size

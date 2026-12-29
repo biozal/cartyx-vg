@@ -10,8 +10,8 @@ from dock import E,M,props,root
 import harbour_fish,shipyard
 
 # Hull pivots are on the mean waterline. Angles in radians.
-berths=[('Customs',1435,-840,-.714,2.26),('Cutter',1180,1090,-2.98,1.96),
-        ('Trader',1220,-2025,-1.570796,2.14)]
+berths=[('Customs',1420,-873,-.704,2.46),('Cutter',1190,1205,-2.98,2.13),
+        ('Trader',1180,-2050,-1.570796,2.32)]
 
 def ship_material():
     path=root+'/M_MooredVessel'
