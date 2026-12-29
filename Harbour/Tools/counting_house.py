@@ -1,6 +1,6 @@
 """Counting house facing the pier. All measurements are in cm."""
 from math import sin,cos,pi
-from boston_mesh import Wharf,BRICK,STONE,IRON,IVORY,GOLD,GREEN,OAK,FRONT,SLATE,lights
+from boston_mesh import Wharf,BRICK,STONE,IRON,IVORY,GOLD,GREEN,OAK,FRONT,SLATE,DOOR,D_CIVIC,C_BLACK,door_code,lights
 from timber_mesh import Z
 
 X0,Y0=194,824
@@ -46,17 +46,13 @@ def portico(m):
     y=Y0
     m.box((185,y,108),(23,152,194),STONE)
     m.box((171,y,102),(6,120,185),IRON)
-    m.box((166,y,102),(6,111,181),GREEN)
+    m.panel(165.5,y,16,116,176,DOOR,door_code(D_CIVIC,C_BLACK))
     for side in (-1,1):
-        for dz,h in [(53,58),(124,68),(175,22)]:
-            m.box((162,y+side*25,dz),(5,43,h),IRON)
-            m.box((158,y+side*25,dz),(5,37,h-6),GREEN)
         m.box((164,y+side*69,109),(17,16,205),IVORY)
         for a in (22,193):
             m.box((161,y+side*69,a),(25,24,16),IVORY)
         m.spar((X0,y+side*102,186),(156,y+side*102,186),4,IRON)
         m.lamp(156,y+side*102,136)
-    m.box((149,y+39,94),(12,8,11),GOLD)
     m.box((131,y,5),(97,188,10),STONE)
     m.box((145,y,14),(70,173,8),STONE)
     # Fanlight, arch stones and a small Echor sunburst on the keystone.
