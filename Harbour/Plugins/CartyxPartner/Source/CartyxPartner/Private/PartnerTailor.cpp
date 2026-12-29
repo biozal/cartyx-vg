@@ -128,14 +128,14 @@ static void HeadLayers(FImage& Out,int Size,int Frame,const FArt& Art,FChoice C,
 }
 
 static void Outfit(FImage& Out,int Size,int Frame,const FArt& Art,FChoice Choice,int Angle,
-    const FPalette& Colors,bool Mirror,bool World,bool Run,int Garb,int Tile)
+    const FPalette& Colors,bool Mirror,bool World,bool Run,int Garb,int Tile,bool Portrait=false)
 {
     int L=Tile%4*384,T=Tile/4*384;
     const bool Contact=(Tile%2)==0;
     float Height=Run?(Contact?249:263):Tile<4?264:Contact?259:266;
     float Sole=Run&&Contact?446:456;
     FVector2D Collar(272+(Run&&Angle==2?20:0),Sole-Height);
-    Layer(Out,Size,Frame,Art.Kit,{L,T,L+384,T+384},{double(L+192),double(T+60)},Collar,
+    Layer(Out,Size,Frame,Portrait?Art.ClassKit:Art.Kit,{L,T,L+384,T+384},{double(L+192),double(T+60)},Collar,
         Height/260.f,Colors,false,Mirror,World);
     // Fill the opening over the rear collar and stop at the curved front
     // seam. The jaw casts a cool shadow onto the same skin as the face.
@@ -146,6 +146,11 @@ static void Outfit(FImage& Out,int Size,int Frame,const FArt& Art,FChoice Choice
     if (Garb==1) Depth+=3;
     if (Garb==2&&Angle<2) Depth+=2;
     int Radius=Choice.Male?17:13;
+    if (Portrait)
+    {
+        static constexpr int Neck[][4]={{10,11,12,13},{13,15,17,17}};
+        Radius=Neck[int(Choice.Male)][Tile%4];
+    }
     auto Dest=Out.AsBGRA8();
     for (int Y=-34;Y<=Depth;Y+=Unit)
     {
@@ -166,7 +171,7 @@ static void Outfit(FImage& Out,int Size,int Frame,const FArt& Art,FChoice Choice
             Dest[(V+Frame/4*Size)*Out.SizeX+(Mirror?Size-1-U:U)+Frame%4*Size]=C;
         }
     }
-    HeadLayers(Out,Size,Frame,Art,Choice,Angle,Collar+FVector2D(Angle==2?(Run?9:3):0,0),Colors,Mirror,World);
+    HeadLayers(Out,Size,Frame,Art,Choice,Angle,Collar+FVector2D(Angle==2?(Run?9:3):0,Portrait?6:0),Colors,Mirror,World);
 }
 }
 
@@ -251,6 +256,18 @@ bool FArt::Tailor(const FSheet& Sheet,int Facing,bool World)
     }
     if (!World)
     {
+        // The second cell of the idle row holds the class portrait. Keep the
+        // three directional travel sets intact for rotation, walk and run.
+        const FString Job=Sheet.P.CharacterClass;
+        const FString Cut=Job==TEXT("paladin")||Job==TEXT("cleric")?TEXT("fighter"):Job;
+        if (CachedClass!=Cut)
+        {
+            CachedClass.Reset();
+            if (!Get(TEXT("Boston/class-")+Cut,ClassKit,4,2,384)) return false;
+            CachedClass=Cut;
+        }
+        const int Build=Look.Build<97?0:Look.Build<103?1:Look.Build<107?2:3;
+        Outfit(Atlas,Size,1,*this,Choice,1,Colors,false,false,false,0,4*int(Male)+Build,true);
         // One draw call per thumbnail, with the actual selected skin, hair,
         // beard and face. Four columns match Layer's strip addressing.
         constexpr int Side=96;

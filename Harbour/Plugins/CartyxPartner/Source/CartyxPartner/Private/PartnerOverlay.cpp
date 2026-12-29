@@ -132,9 +132,17 @@ void SPartnerPanel::Overlay(FPage& D)
     if (Street.Dialog())
     {
         const auto& Talk=Street.Lines[Street.Line];
-        const bool Portrait=Talk.Actor>=1&&Talk.Actor<=3;
+        const bool Traveler=Talk.Actor==0&&P.Look.Boston;
+        const bool Portrait=Traveler||(Talk.Actor>=1&&Talk.Actor<=3);
         Hud(148,137,1064,218);
-        if (Portrait)
+        if (Traveler)
+        {
+            // Same portrait and custom head as the contract, cropped to the
+            // same 112-unit bust as the companions in their half-size cells.
+            Art.Sprite.Brush.SetUVRegion(FBox2f({704.f/2176.f,84.f/1632.f},{928.f/2176.f,308.f/1632.f}));
+            D.Box(162,149,192,192,Ink::White,&Art.Sprite.Brush);
+        }
+        else if (Portrait)
         {
             const int Tile=Street.DialogueTile(Talk.Actor);
             auto& Brush=Art.Companion[Talk.Actor-1].Brush;
@@ -232,6 +240,36 @@ void SPartnerPanel::TestStep()
         FKeyEvent Event(K,FModifierKeysState(),0u,false,0u,0u);
         if (Down) App.ProcessKeyDownEvent(Event); else App.ProcessKeyUpEvent(Event);
     };
+    if (FParse::Param(FCommandLine::Get(),TEXT("PartnerTest"))&&FParse::Param(FCommandLine::Get(),TEXT("LookResume")))
+    {
+        // Exercise the existing-character path using PartnerTest.json only.
+        if (TestFrame==5)
+        {
+            Sheet.SetClass(5);
+            auto& L=Sheet.P.Look;
+            L.Face=TEXT("stern"); L.Hair=TEXT("bun"); L.Cloth=TEXT("4e8a4c");
+            L.Height=90; L.Build=94;
+            Sheet.P.ChapterStep=2;Sheet.P.North=-295;Sheet.P.East=7224;
+            Verify(Sheet.Save(),TEXT("create monk checkpoint"));
+            Existing=true;SavedClass=Sheet.P.CharacterClass;SavedSpecies=Sheet.P.Species;SavedLook=L;
+            Refresh();
+        }
+        if (TestFrame==15) Shot(TEXT("MonkIdentity"));
+        if (TestFrame==20) Click(1244,592);
+        if (TestFrame==25) Click(736,365);
+        if (TestFrame==32) Shot(TEXT("MonkFaces"));
+        if (TestFrame==35) Click(930,786);
+        if (TestFrame==48)
+        {
+            FSheet Loaded=Sheet;
+            Verify(Street.Started&&Loaded.Load()&&Loaded.P.ChapterStep==2&&Loaded.P.Look.Face==Loaded.Faces()[9]&&
+                Loaded.P.Look.Hair==TEXT("bun")&&Loaded.P.CharacterClass==TEXT("monk")&&
+                FMath::Abs(Loaded.P.East-7224)<2,TEXT("new appearance resumes same checkpoint"));
+            Shot(TEXT("MonkMarket"));
+        }
+        if (TestFrame==62) {UE_LOG(LogTemp,Display,TEXT("CHAPTER resume look checks finished"));ExitPreview();}
+        return;
+    }
     if (Street.DockPreview)
     {
         auto Tap=[&](FKey K){Key(K,true);Key(K,false);};
@@ -325,10 +363,11 @@ void SPartnerPanel::TestStep()
     if (TestFrame==11)
     {
         PadTap(EKeys::Gamepad_RightShoulder);
-        Verify(Tab==1,TEXT("controller next creator page"));
+        Verify(Tab==1&&Section==1&&Feature==0,TEXT("controller opens face gallery"));
     }
     if (TestFrame==13)
     {
+        PadTap(EKeys::Gamepad_FaceButton_Right);
         PadTap(EKeys::Gamepad_FaceButton_Right);
         Verify(Tab==0,TEXT("controller back"));
         Change(0);
@@ -340,7 +379,7 @@ void SPartnerPanel::TestStep()
         App.ProcessKeyCharEvent(FCharacterEvent('r',FModifierKeysState(),0u,false));
         Verify(Sheet.P.Name.Contains(TEXT("r"))&&Sheet.P.Name!=TEXT("Rowan"),TEXT("typing"));
         NameBox->SetText(FText::FromString(TEXT("Rowan")));
-        Click(1221,346);
+        Click(1221,330);
         Verify(Section==1,TEXT("species panel"));
     }
     if (TestFrame==22)
@@ -354,14 +393,18 @@ void SPartnerPanel::TestStep()
         Verify(Sheet.P.Species==TEXT("human"),TEXT("species return"));
     }
     if (TestFrame==25) Click(1223,304);
-    if (TestFrame==27) {Click(1220,500); Verify(Section==2,TEXT("class panel"));}
+    if (TestFrame==27) {Click(1220,452); Verify(Section==2,TEXT("class panel"));}
     if (TestFrame==29) Click(1219,311);
-    if (TestFrame==31) {Click(519,666); Click(303,666);Verify(Preview==1&&Facing==2,TEXT("walk preview"));}
-    if (TestFrame==33) {Click(409,666);Verify(Preview==2,TEXT("run preview"));}
-    if (TestFrame==35) {Click(192,667);Click(128,665);}
-    if (TestFrame==43) {Click(1191,784);Verify(Tab==1,TEXT("next button"));}
-    if (TestFrame==44) Click(960,332);
-    if (TestFrame==44) Click(971,210);
+    if (TestFrame==31) {Click(549,666); Click(360,666);Verify(Preview==1&&Facing==2,TEXT("walk preview"));}
+    if (TestFrame==33) {Click(449,666);Verify(Preview==2,TEXT("run preview"));}
+    if (TestFrame==35) {Click(90,665);Click(192,667);}
+    if (TestFrame==36) {Click(788,593);Verify(ClassPortrait&&Sheet.P.Look.Face==Sheet.Faces()[10],TEXT("opening face selection"));}
+    if (TestFrame==39) {Click(1240,592);Verify(Tab==1&&Section==1,TEXT("all faces shortcut"));}
+    if (TestFrame==40) Shot(TEXT("PartnerGallery"));
+    if (TestFrame==41) Change(0);
+    if (TestFrame==42) {Click(1191,784);Verify(Tab==1&&Section==1,TEXT("next button"));}
+    if (TestFrame==43) Click(745,210);
+    if (TestFrame==44) {Click(960,332);Click(971,210);}
     if (TestFrame==45) {Click(878,355);Click(1112,579);}
     if (TestFrame==46)
     {
@@ -583,6 +626,7 @@ void SPartnerPanel::TestStep()
         UE_LOG(LogTemp,Display,TEXT("CHAPTER tested %d combinations"),N);
     }
     if (TestFrame==38) Shot(TEXT("PartnerIdentity"));
+    if (TestFrame==54) Click(745,210);
     if (TestFrame==55) {Click(1170,548);Verify(!Sheet.P.Look.Boston&&Ready,TEXT("classic outfit"));}
     if (TestFrame==57) {Click(762,548);Verify(Sheet.P.Look.Boston&&Ready,TEXT("Boston outfit"));}
     if (TestFrame>=53&&TestFrame<=133&&(TestFrame-53)%20==0) Change((TestFrame-53)/20+1);
@@ -673,6 +717,8 @@ void SPartnerPanel::TestStep()
         Verify(Street.LineActor()==1&&Street.People[1]->LastFrame==28+Street.DialogueTile(1),TEXT("Adam's speaking pose"));
         Shot(TEXT("BostonGuide"));
     }
+    if (TestFrame==332) Street.Act();
+    if (TestFrame==337) Shot(TEXT("BostonTraveler"));
     if (TestFrame==340)
     {
         Street.Cancel();Complete(1);Street.Jump({-30,572});

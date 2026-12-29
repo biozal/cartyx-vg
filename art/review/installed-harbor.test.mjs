@@ -33,6 +33,24 @@ test('Boston creator ships two face banks, hair coverage, both horn views and th
   for(const name of ['horns','reverse-horns'])size(name,1536,1280)
   for(const sex of ['male','female'])for(const layer of ['hair','lining','rear'])size(layer+'-'+sex,1536,1024)
 })
+test('Every class has four separately drawn builds for both bodies, aligned to the collar and sole',()=>{
+  const files=new Set()
+  for(const {id} of JSON.parse(load('../../Catalog.json')).jobs){
+    const name='class-'+(['cleric','paladin'].includes(id)?'fighter':id)
+    files.add(name)
+    const image=sprite(name)
+    assert.deepEqual([image.width,image.height],[1536,768])
+    const cuts=[]
+    for(let i=0;i<8;i++){
+      const cut=tile(image,i,384)
+      const visible=(y,n)=>cut.subarray(y*384*4,(y+n)*384*4).some((c,j)=>j%4===3&&c!==0)
+      assert.ok(visible(60,3)&&visible(317,3),name+' cut '+i)
+      assert.ok(cuts.every(other=>!cut.equals(other)))
+      cuts.push(cut)
+    }
+  }
+  assert.equal(files.size,10)
+})
 test('The three dialogue portraits sample the corresponding full figure on every speech and reaction frame',()=>{
   for(const id of ['guide','joey','sandra']){
     const body=sprite(id),head=sprite('portrait-'+id)

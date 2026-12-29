@@ -30,7 +30,11 @@ void SPartnerPanel::Construct(const FArguments& Args)
         !Art.Companion[1].Load(TEXT("Quay/Boston/portrait-joey.png")) ||
         !Art.Companion[2].Load(TEXT("Quay/Boston/portrait-sandra.png"))) return;
     Existing=!Street.DockPreview&&!Test&&IFileManager::Get().FileExists(*SavePath());
-    if (Existing && !Sheet.Load()) Warning=TEXT("Could not read your save. It will only be replaced if you confirm.");
+    if (Existing)
+    {
+        if (Sheet.Load()) {SavedSpecies=Sheet.P.Species;SavedClass=Sheet.P.CharacterClass;SavedLook=Sheet.P.Look;}
+        else Warning=TEXT("Could not read your save. It will only be replaced if you confirm.");
+    }
     if (Test||Street.DockPreview) Sheet.P.Name=TEXT("Rowan");
     Ready=Art.Compose(Sheet,Facing);
     FFileHelper::LoadFileToString(License,*Resource(TEXT("SRD.txt")));
@@ -62,10 +66,29 @@ void SPartnerPanel::Refresh()
 void SPartnerPanel::Change(int To)
 {
     PadFocus={-1,-1};
-    Tab=FMath::Clamp(To,0,5); SwapIndex=-1; Section=0; CloseUp=false;
+    Tab=FMath::Clamp(To,0,5); SwapIndex=-1; Section=Tab==1?1:0; CloseUp=false;
+    if (Tab==1) {Feature=FeaturePage=0;Preview=0;ClassPortrait=true;}
     Credits=Confirm=false;
     NameBox->SetVisibility(Tab==0?EVisibility::Visible:EVisibility::Collapsed);
     if (!Street.Started) FSlateApplication::Get().SetKeyboardFocus(SharedThis(this));
+}
+void SPartnerPanel::Resume(bool ApplyLook)
+{
+    FSheet Saved=Sheet;
+    if (!Saved.Load()) {Warning=TEXT("Unable to load the save.");return;}
+    if (ApplyLook)
+    {
+        if (Saved.P.Species!=Sheet.P.Species||Saved.P.CharacterClass!=Sheet.P.CharacterClass)
+        {
+            Warning=TEXT("Choose your saved class and species to apply this appearance.");
+            return;
+        }
+        Saved.P.Look=Sheet.P.Look;
+        if (!Saved.Valid()) {Warning=TEXT("This appearance does not fit the saved character.");return;}
+    }
+    Sheet.P=Saved.P;
+    Refresh();
+    if (Ready&&StartStreet(false)&&ApplyLook&&Street.Save()) SavedAt=Street.Clock;
 }
 bool SPartnerPanel::StartStreet(bool Save)
 {
@@ -183,7 +206,7 @@ void SPartnerPanel::Command(FKey K,bool Shift)
     }
     else if (K==EKeys::Enter) Next();
     else if (K==EKeys::Tab) Change((Tab+(Shift?5:1))%6);
-    else if (K==EKeys::Left||K==EKeys::Right) {Facing=(Facing+(K==EKeys::Left?7:1))%8;Refresh();}
+    else if (K==EKeys::Left||K==EKeys::Right) {ClassPortrait=false;Facing=(Facing+(K==EKeys::Left?7:1))%8;Refresh();}
 }
 FReply SPartnerPanel::OnKeyUp(const FGeometry&,const FKeyEvent& E){Keys.Remove(E.GetKey());return FReply::Handled();}
 void SPartnerPanel::OnFocusLost(const FFocusEvent& E){ClearInput();SCompoundWidget::OnFocusLost(E);}
@@ -246,6 +269,8 @@ void SPartnerPanel::Draw(FPage& D)
     const float Span=P.Look.Boston?.25f:.125f;
     float U=P.Look.Boston?(Preview?(int(Phase*4)&3)*Span:0.f):Pose%8*Span;
     float V=(Pose/8)/3.f;
+    const bool Portrait=P.Look.Boston&&ClassPortrait&&!Preview;
+    if (Portrait) U=Span;
     if (Tab==1 && CloseUp)
     {
         if (!P.Look.Boston) V+=(1-Sheet.Kind().Shape[1])*.154f;
@@ -256,15 +281,24 @@ void SPartnerPanel::Draw(FPage& D)
     {
         float H=5.22f*Sheet.Kind().Scale*P.Look.Height;
         if (P.Look.Boston&&!Preview) H*=1.f+FMath::RoundToInt(1.+FMath::Sin(Time*2.13))/178.f;
-        float W=5.22f*Sheet.Kind().Scale*P.Look.Build;
+        float W=Portrait?H:5.22f*Sheet.Kind().Scale*P.Look.Build;
         Art.Sprite.Brush.SetUVRegion(FBox2f({U,V},{U+Span,V+1.f/3.f}));
         D.Box(320-W*.5f,618-H*114.f/136,W,H,Ink::White,&Art.Sprite.Brush);
     }
-    D.Button(104,647,48,42,TEXT("<"),[this]{Facing=(Facing+7)%8;Refresh();});
-    const TCHAR* Modes[]={TEXT("Idle"),TEXT("Walk"),TEXT("Run")};
+    if (P.Look.Boston&&!(Tab==1&&CloseUp))
+    {
+        const FString Caption=Portrait?Title(P.CharacterClass)+TEXT(" portrait"):FString(FSheet::OutfitName(Sheet.Outfit()))+TEXT("   ·   Travel gear");
+        D.Frame(181,126,278,35,Fade(Dark,.86f),Bronze);
+        D.Label(181,144,Caption,12,Paper,1,278);
+    }
+    D.Button(66,647,48,42,TEXT("<"),[this]{ClassPortrait=false;Facing=(Facing+7)%8;Refresh();});
+    if (P.Look.Boston)
+        D.Button(123,647,110,42,TEXT("Portrait"),[this]{ClassPortrait=true;Preview=0;},Portrait,false,13);
+    const TCHAR* Modes[]={TEXT("Gear"),TEXT("Walk"),TEXT("Run")};
     for (int I=0;I<3;++I)
-        D.Button(165+I*106,647,99,42,Modes[I],[this,I]{Preview=I;},Preview==I,false,13);
-    D.Button(488,647,48,42,TEXT(">"),[this]{Facing=(Facing+1)%8;Refresh();});
+        D.Button((P.Look.Boston?242:164)+I*(P.Look.Boston?94:108),647,P.Look.Boston?86:100,42,!P.Look.Boston&&!I?TEXT("Idle"):Modes[I],
+            [this,I]{ClassPortrait=false;Preview=I;},!Portrait&&Preview==I,false,13);
+    D.Button(526,647,48,42,TEXT(">"),[this]{ClassPortrait=false;Facing=(Facing+1)%8;Refresh();});
     D.Label(0,728,P.Name.IsEmpty()?TEXT("The new hire"):P.Name,24,Paper,2,640,562);
     D.Label(0,763,TEXT("Level 1   ·   ")+Title(P.Species)+TEXT(" ")+Title(P.CharacterClass)+TEXT("   ·   ")+P.Background,14,Gold,1,640);
     const FString Stats[]={TEXT("HP   ")+Num(Sheet.HP()),TEXT("AC   ")+Num(Sheet.AC()),TEXT("Speed   ")+Num(Sheet.Speed())+TEXT(" ft"),TEXT("Initiative   ")+Signed(Sheet.Initiative())};
@@ -309,12 +343,20 @@ void SPartnerPanel::Draw(FPage& D)
     D.Box(683,741,633,1,LineColor);
     if (!Warning.IsEmpty()) D.Label(684,721,Warning,12,Gold,1,0,630);
     D.Button(684,763,122,51,Tab?TEXT("Back"):TEXT("Credits"),[this]{if(Tab) Change(Tab-1);else{Credits=true;NameBox->SetVisibility(EVisibility::Collapsed);}});
-    if (Existing&&Tab==0) D.Button(820,763,155,51,TEXT("Continue save"),[this]{if(Sheet.Load())StartStreet(false);else Warning=TEXT("Unable to load the save.");},false,false,12);
+    if (Existing&&Tab==0) D.Button(820,763,155,51,TEXT("Continue save"),[this]{Resume(false);},false,false,12);
+    const bool CanApply=Existing&&P.Species==SavedSpecies&&P.CharacterClass==SavedClass&&
+        !FPartnerLook::StaticStruct()->CompareScriptStruct(&P.Look,&SavedLook,0);
+    if (CanApply&&Tab==1)
+        D.Button(820,763,257,51,TEXT("Save look & continue"),[this]{Resume(true);},false,false,13);
     if (Tab==0 && !Section)
-        D.Button(684,617,632,57,TEXT("Review contract with these choices"),[this]{
+    {
+        if (CanApply)
+            D.Button(1006,664,310,43,TEXT("Save look & continue"),[this]{Resume(true);},false,false,14);
+        D.Button(684,664,CanApply?310:632,43,CanApply?TEXT("Review new contract"):TEXT("Review contract with these choices"),[this]{
             if (Sheet.P.Name.TrimStartAndEnd().IsEmpty()||Sheet.P.Name.Len()>24) {Next();return;}
             Warning.Empty(); Change(5);
         });
+    }
     const TCHAR* NextLabel[]={TEXT("Customize   >"),TEXT("Origin   >"),TEXT("Scores   >"),TEXT("Skills   >"),TEXT("Review   >"),TEXT("Sign and enter")};
     D.Button(1093,763,223,51,Tab==0&&Section?TEXT("Use selection"):NextLabel[Tab],[this]{Next();},false,true,14);
 }

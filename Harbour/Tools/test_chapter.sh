@@ -23,14 +23,21 @@ failed = [s for s in text.splitlines() if not missing_ime_window(s) and any(x in
           ('CHAPTER CHECK FAILED', 'Fatal error:', 'Error:', 'Ensure condition failed', 'Failed to compile Material'))]
 if failed:
     sys.exit('\n'.join(failed[:18]))
-for message in ('CHAPTER tested 432 combinations', 'CHAPTER rendered 60 character sets', 'CHAPTER traffic checks',
+if '-LookResume' in text:
+    messages = ['CHAPTER resume look checks finished','Boston entered at checkpoint 2']
+    names = ['MonkIdentity','MonkFaces','MonkMarket']
+else:
+    messages = ['CHAPTER tested 432 combinations', 'CHAPTER rendered 60 character sets', 'CHAPTER traffic checks',
                 'CHAPTER controller movement and creator checks finished', 'Quay/Boston shift',
-                'Boston entered at checkpoint 0', 'CHAPTER checks finished'):
+                'CHAPTER Market Row closest pass','Boston entered at checkpoint 0', 'CHAPTER checks finished']
+    if text.count('CHAPTER pass dt ') != 6:
+        sys.exit('Missing pedestrian passing checks')
+    names = ['PartnerIdentity', 'PartnerGallery', 'PartnerArmor', 'PartnerFaces', 'PartnerClose', 'PartnerWhiskers', 'PartnerLeather', *[f'PartnerPage{i}' for i in range(1,6)]]
+    names += ['Boston'+n for n in ('Start','Family','Freight','Map','Guide','Traveler','Joey','Sandra','Loft','Market','Square','Press',
+                                   'Chapel','Coach','Landing','Workshop','Tavern','Printroom')]
+for message in messages:
     if message not in text:
         sys.exit('Missing check — ' + message)
-names = ['PartnerIdentity', 'PartnerArmor', 'PartnerFaces', 'PartnerClose', 'PartnerWhiskers', 'PartnerLeather', *[f'PartnerPage{i}' for i in range(1,6)]]
-names += ['Boston'+n for n in ('Start','Family','Freight','Map','Guide','Joey','Sandra','Loft','Market','Square','Press',
-                                'Chapel','Coach','Landing','Workshop','Tavern','Printroom')]
 for name in names:
     if f'Tracing Screenshot "{name}"' not in text:
         sys.exit('Missing capture — ' + name)

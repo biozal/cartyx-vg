@@ -39,7 +39,8 @@ struct FArt
     static constexpr int FaceCount=15,HairStart=FaceCount,BeardStart=HairStart+25,IconRows=(BeardStart+49+3)/4;
     FPicture Dock,Companion[3],Sprite;
     FAtlas Body,Head;
-    FImage Heads,Kit,HairLayer,RearHair,Lining,RearFill,Horns,RearHorns,Bare,Whiskers,ExtraWhiskers;
+    FImage Heads,Kit,ClassKit,HairLayer,RearHair,Lining,RearFill,Horns,RearHorns,Bare,Whiskers,ExtraWhiskers;
+    FString CachedClass;
     bool Accessories=false;
     int CachedHair=-1,CachedWhiskers=-1,CachedExtra=-1;
     FPicture Portraits;

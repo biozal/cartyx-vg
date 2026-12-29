@@ -22,7 +22,7 @@ Name the partner who answers a freight notice for a job from Boston to Nashville
 | F5 | Save the journey |
 | Esc | Close a conversation or map, leave an interior, or save and quit from the street |
 
-The **Exit** button also saves and quits during play. One local character and checkpoint live in `Saved/SaveGames/Partner.json`. Story changes and entering or leaving buildings save automatically. **Continue save** restores that file. Signing a new contract asks before replacing it. Edits on the creation screen only apply to a new contract.
+The **Exit** button also saves and quits during play. One local character and checkpoint live in `Saved/SaveGames/Partner.json`. Story changes and entering or leaving buildings save automatically. **Continue save** restores the saved version. After changing appearance, **Save look & continue** keeps the saved name, stats, inventory and checkpoint and applies just the look. It appears on Identity and Look when the selected species and class match the save. Signing a new contract asks before replacing the journey.
 
 ### Gamepad
 
@@ -48,7 +48,9 @@ This is a single-player opening prototype. The current chapter ends in Boston. T
 
 ### Boston character art
 
-**Look → Face & hair** has 15 faces per body and species in Boston. The first six are the new profiles. The other nine retain their original save IDs. Choose hair separately from 24 cuts plus Bald. Male characters have 40 facial hair options and a Clean shaven button. Dwarves have eight additional options on page five. Dragonborn retain their natural head shapes without hair or beards. **Colors** adjusts the palette. **Body** switches between Boston and Classic and sets proportions.
+**Identity** shows the six new face profiles for your chosen species and body. Choose **All 15 faces**, **Look** or **Customize** to open the full gallery. The other nine faces retain their original save IDs. Choose hair separately from 24 cuts plus Bald. Male characters have 40 facial hair options and a Clean shaven button. Dwarves have eight additional options on page five. Dragonborn retain their natural head shapes without hair or beards. **Colors** adjusts the palette. **Body** switches between Boston and Classic and sets proportions.
+
+**Portrait** shows the selected face on the approved class drawing. It is also used when the player speaks. The Build setting selects a slim, average, muscular or heavy cut. Cleric and Paladin share the Fighter's armor drawing. Choose **Gear**, **Walk**, **Run** or a rotation arrow to see the animated outfit worn in Boston. The class artwork currently has one standing angle.
 
 The playable cast loads from `Plugins/CartyxPartner/Resources/Quay/Boston`. In conversation, Adam, Joey and Sandra use the same gestures on their world sprites and dialogue portraits. The traveler keeps their customized appearance. The sailor equipment preview is temporary and leaves walking, lifting and conversations uninterrupted. It has no effect on combat or inventory.
 
@@ -63,6 +65,7 @@ Open the [Boston cast book](../art/review/harbor.html) to compare both shifts, i
 - Travel speed defaults to 248 cm/s outside combat. Hold Shift for 644 cm/s. Each cycle advances by actual distance travelled. The normal-size stride covers 320 cm running or 152 cm walking. The character sheet’s SRD speed is unchanged.
 - `PartnerTailor.cpp` assembles a Boston character using 544-pixel preview cells and 272-pixel world cells. Front and side poses share a three-quarter portrait, with separate rear artwork and mirrored left poses. The player, guide, Sandra and Joey have standing views and four frames per walk or run direction. `PartnerWalk.cpp` supplies the eight-pose Classic gait.
 - `PartnerRoutines.cpp` assigns a repeating sequence to each of 30 Boston residents. Ten walk routes on shore, four patrol the ship, the porter moves a crate between the pier and deck, and the others work at their stations. Nearby conversations appear over the speaker. Look for the loading ramp left of Customs and the shoppers on Market Row.
+- `PartnerNavigation.cpp` checks the next 276 cm of a pedestrian's route. When another walker, the party or a street obstacle blocks it, a bounded A* search plans a detour with clearance for both people. Oncoming pedestrians favor their own right when both directions are open. The crew and cargo porter yield on their marked deck and ramp routes.
 - The collision tests in `PartnerStreet.cpp` use foot positions, 38 cm clearance around wharf freight and a separate footprint for each bystander. Once the guide and children join, they follow the leader’s trail. Position recovery searches for a free spot if a previously saved position is now blocked.
 - `Tools/berth.py` sets the merchant vessel’s heading, loading ramp, mooring lines, four deck positions and channel width. Crew positions use the same pitch, roll and heave as the hull. Head left from Customs to inspect the ship. The earlier BostonWharf study is separate.
 
@@ -70,7 +73,7 @@ Open the [Boston cast book](../art/review/harbor.html) to compare both shifts, i
 
 - `Tools/generate.sh chapter` builds the chapter from the approved BostonWharf level on first use and replaces generated chapter actors on later runs. `Tools/ward.py` defines shops, street furniture and landmarks. `Tools/workrooms.py` builds the three interiors. Keep walkable bounds and host positions in `PartnerStreet.cpp` aligned with those meshes.
 - `Tools/build_partner.sh` builds the optional CartyxPartner module. The map, art and catalog are checked in. `Tools/partner_catalog.py` only needs the sibling Glimdrath and cartyx-sim checkouts when regenerating the catalog.
-- `Tools/test_chapter.sh` verifies walking, Shift, cargo and pedestrian collision, all resident routines, cargo transfers, conversations, 60 combinations of faces and outfits, deck gestures and level 1 defaults, exercises both routes, captures the creator and landmarks in `Saved/Agent` and exits. Test writes use `Saved/SaveGames/PartnerTest.json`. The script also checks the resolution of all 26 screenshots. Use `Tools/test_chapter.sh -RenderOffscreen` to run the same checks without a visible window at the drawable resolution. See `Saved/Agent/ChapterTest.log` for the full run.
+- `Tools/test_chapter.sh -RenderOffscreen` verifies input, pedestrian passing, cargo, resident routines, conversations, 60 combinations of faces and outfits, deck gestures and level 1 defaults. It exercises both story routes and checks 30 screenshots at the drawable resolution. Add `-LookResume` to run a separate three-capture test that changes a monk's face and reloads the Market Row checkpoint. Both tests use `Saved/SaveGames/PartnerTest.json`. See `Saved/Agent/ChapterTest.log` for the full run.
 - `./"Benchmark Name We Carry.command"` measures a 55-second walk and run with the fullscreen drawable, 100% scale, dynamic resolution off and hardware Lumen. The validator checks display settings, the level and arrival at the coach yard.
 
 ### Credits

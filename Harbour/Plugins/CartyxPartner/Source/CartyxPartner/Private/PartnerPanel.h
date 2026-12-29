@@ -127,6 +127,11 @@ private:
     int Feature=0,FeaturePage=0;
     FString BostonFace,BostonBeard,ClassicFace,ClassicBeard;
     void SetArtStyle(bool Boston);
+    bool ClassPortrait=true;
+    FString SavedSpecies,SavedClass;
+    FPartnerLook SavedLook;
+    void Resume(bool ApplyLook);
+    void FaceTile(FPage& D,int Face,float X,float Y,float Width);
     int Tab=0,Section=0,Preview=0,Facing=1,SwapIndex=-1,TestFrame=0;
     bool Credits=false,Confirm=false,Existing=false,Test=false,CloseUp=false,Rough=false;
     double SavedAt=-100.;

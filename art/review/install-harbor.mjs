@@ -3,6 +3,7 @@
 import {readFileSync,writeFileSync,copyFileSync,existsSync,mkdirSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {PNG} from 'pngjs'
+import {packClassPortraits} from './class-portraits.mjs'
 import './conversation.js'
 import './sailor-gear.js'
 
@@ -24,7 +25,8 @@ function save(name,pic){
 }
 const cast=JSON.parse(readFileSync(new URL('cast.json',quay)))
 assert.equal(new Set(cast.map(p=>p.shift+'-'+p.slot)).size,60)
-const species=JSON.parse(readFileSync(new URL('../Catalog.json',quay))).species
+const {species,jobs}=JSON.parse(readFileSync(new URL('../Catalog.json',quay)))
+packClassPortraits(out,jobs)
 const styles=JSON.parse(readFileSync(source('styles.json')))
 assert.deepEqual(styles.male,styles.female)
 writeFileSync(new URL('styles.json',out),JSON.stringify({beards:styles.beards,parts:styles.male},null,2)+'\n')
