@@ -1,7 +1,7 @@
 // A read-only sprite previewer for the review site. Nothing here writes to Unreal.
 import { PNG } from 'pngjs';
 import { readFileSync } from 'node:fs';
-import {measure, visible, neckWidth, builds} from './tailoring.mjs';
+import {measure, visible, neckWidth, builds, compatible} from './tailoring.mjs';
 import {pigment} from './regions.mjs';
 import {neighbors,portrait} from './portraits.mjs';
 export const root = new URL('../../Harbour/Plugins/CartyxPartner/Resources/', import.meta.url);
@@ -238,6 +238,7 @@ function classic(job,head,body){
   return out;
 }
 export function render(job,head,body,variant,build='average',color='natural'){
+  if(!compatible(head,body))throw new RangeError('Incompatible head and body');
   const img=variant==='npc'?neighbor(head,body,build):variant==='classic'?classic(job,head,body):boston(job,head,body,variant,build,color);
   return PNG.sync.write(img,{deflateLevel:3});
 }

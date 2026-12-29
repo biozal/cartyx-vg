@@ -33,7 +33,8 @@ void FWalker::Update(FVector2D Where,int Direction,bool Moving,bool Running,doub
     {
         int Step=int(Phase*4)&3;
         bool Flip=Facing>=5;
-        if (HasGaits())
+        if (ReviewPose()) Frame=Pose;
+        else if (HasGaits())
         {
             int View=FMath::Min(Facing,8-Facing);
             Frame=Moving?(Running?16:4)+(View==0?0:View>=3?8:4)+Step:FMath::Min(3,View);
@@ -84,6 +85,17 @@ void FWalker::Update(FVector2D Where,int Direction,bool Moving,bool Running,doub
     }
     LastFrame=Frame;
     Pos=Where;
+}
+
+void FStreet::ToggleDensity()
+{
+    if (!DockPreview||!Started) return;
+    FineDetail=!FineDetail;
+    for (int I=0;I<2;++I)
+    {
+        auto& W=*People[I];
+        W.Material->SetTextureParameterValue(TEXT("Strip"),W.Strips[FineDetail?1:0].Get());
+    }
 }
 
 bool FStreet::ChangeOutfit()
@@ -146,7 +158,15 @@ bool FStreet::Start(UWorld* World,FSheet& Source)
         W.Delay=People.Num()*1.723;
         W.HeightAtFeet=Deck;
         W.Speed=Speed;
-        if (Costume>=0)
+        if (W.ReviewPose())
+        {
+            FPicture Detail;
+            if (!FNeighbors::DockLooks(Costume==FWalker::ReviewWoman?TEXT("female"):TEXT("male"),Art.Sprite,Detail)) return false;
+            W.Strips[0].Reset(Art.Sprite.Texture.Get());
+            W.Strips[1].Reset(Detail.Texture.Get());
+            W.Pose=FitBuild;
+        }
+        else if (Costume>=0)
         {
             if (Costume==22)
             {
@@ -180,7 +200,6 @@ bool FStreet::Start(UWorld* World,FSheet& Source)
     };
     Player={Source.P.North,Source.P.East};
     if (!FMath::IsFinite(Player.X)||!FMath::IsFinite(Player.Y)) Player={-35,-138};
-    if (!Add(Source,Player,Source.Kind().Scale,0,true,Source.P.Look.Boston?22:-1)) return false;
     FSheet N=Source;
     N.New();
     N.SetSex(TEXT("male"));
@@ -188,7 +207,17 @@ bool FStreet::Start(UWorld* World,FSheet& Source)
     auto& L=N.P.Look;
     L.Boston=false; L.Frame=TEXT("large"); L.Face=N.Faces()[3]; L.Hair=TEXT("windswept");
     L.HairColor=TEXT("342d2a"); L.Cloth=N.Data.Cloth[11]; L.Skin=N.Kind().Skin[4]; L.Beard=TEXT("full");
-    if (!Add(N,{30,1327},1.05f,7,true) ||
+    if (DockPreview)
+    {
+        // Use the party slots so resident scripts retain their normal indices.
+        // All four stand at the same depth under the ordinary wharf lighting.
+        Player={35,-125};
+        if (!Add(N,{35,-181},.95f,1,false,FWalker::ReviewWoman) ||
+            !Add(N,{35,-69},1.f,7,false,FWalker::ReviewMan) ||
+            !Add(N,{35,-325},.95f,1,false,4) || !Add(N,{35,56},1.f,7,false,10)) return false;
+    }
+    else if (!Add(Source,Player,Source.Kind().Scale,0,true,Source.P.Look.Boston?22:-1) ||
+        !Add(N,{30,1327},1.05f,7,true) ||
         !Add(N,{43,584},.65f,1,false,20) || !Add(N,{63,725},.77f,7,false,21)) return false;
     // Host indices 5, 7 and 9 follow their doors into the interior sets.
     struct FTown {double X,Y; int Outfit,Dye; float Scale; double Speed=0;};
@@ -370,7 +399,7 @@ void FStreet::Step(FVector2D Axis,bool Sprint,double Dt)
     if (!Started || !Camera.IsValid()) return;
     Dt=FMath::Min(.066,Dt);
     Clock+=Dt;
-    if (Dialog()||Map) Axis=FVector2D::ZeroVector;
+    if (DockPreview||Dialog()||Map) Axis=FVector2D::ZeroVector;
     FVector2D Move=Axis.GetSafeNormal()*Dt*(Sprint?FGait::Run:FGait::Walk);
     FVector2D Prev=Player;
     const int Count=FMath::Max(1,FMath::CeilToInt(Move.Size()/7));
@@ -391,6 +420,12 @@ void FStreet::Step(FVector2D Axis,bool Sprint,double Dt)
     for (int I=0;I<4;++I)
     {
         auto& W=*People[I];
+        if (DockPreview)
+        {
+            if (W.ReviewPose()) W.Pose=FitBuild;
+            W.Update(W.Pos,W.Facing,false,false,Clock+I*.69);
+            continue;
+        }
         FVector2D At=W.Pos;
         if (I==0) At=Player;
         else if (I<=Party) At=FMath::Lerp(Trail[I*14],Trail[I*14-1],Fraction);
@@ -407,6 +442,12 @@ void FStreet::Step(FVector2D Axis,bool Sprint,double Dt)
     }
     MoveResidents(Dt);
     Focus+=(Player-Focus)*(1.-FMath::Exp(-9.*Dt));
+    if (DockPreview&&InspectFit)
+    {
+        Camera->GetCameraComponent()->SetFieldOfView(13.5f);
+        Camera->SetActorLocationAndRotation({-2940+Focus.X*.75,Focus.Y,1230.},FRotator(-20.75,0.,0.));
+        return;
+    }
     if (int I=Room())
     {
         Camera->GetCameraComponent()->SetFieldOfView(45.f);
@@ -480,6 +521,7 @@ FStop FStreet::Nearby() const
 }
 bool FStreet::Save()
 {
+    if (DockPreview) return true;
     Sheet->P.North=Player.X;
     Sheet->P.East=Player.Y;
     SaveFailed=!Sheet->Save();

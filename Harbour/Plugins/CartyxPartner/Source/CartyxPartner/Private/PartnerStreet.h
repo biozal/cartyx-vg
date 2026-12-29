@@ -26,6 +26,8 @@ struct FWalker
     FVector2D Pos=FVector2D::ZeroVector;
     double Phase=0;
     int Costume=-1;
+    static constexpr int ReviewWoman=23,ReviewMan=24;
+    bool ReviewPose() const {return Costume==ReviewWoman||Costume==ReviewMan;}
     float Width=272;
     TArray<FCue> Script;
     double Elapsed=0,Blocked=0,Delay=0,Speed=0,HeightAtFeet=0;
@@ -56,6 +58,9 @@ struct FStreet
     TArray<FLine> Lines;
     int32 Line=0, Pending=-1;
     bool Choosing=false,Map=false,SaveFailed=false,Started=false;
+    bool DockPreview=false,FineDetail=false,InspectFit=false;
+    int FitBuild=1;
+    void ToggleDensity();
     double Clock=0;
     FVector2D Player,Focus;
     FSheet* Sheet=nullptr;

@@ -1,5 +1,9 @@
 // Body art is authored per garment, independently of the head or equipment slots.
 export const builds = ['slim','average','muscular','heavy'];
+export const headsByBody={female:[0,1],male:[2,3]};
+export function compatible(head,body){
+  return Object.hasOwn(headsByBody,body)&&headsByBody[body].includes(head);
+}
 const garment = id => ['cleric','paladin'].includes(id) ? 'fighter' : id;
 const measurements = new Map();
 
@@ -37,9 +41,9 @@ export function measure(id,body,build,image){
   return part;
 }
 
-// Broader heads need extra room under the jaw. Ease into the collar of the
-// selected body so switching to a male face on a slim woman still fits.
+// Taper from the jaw to the collar of the matching build.
 export function neckWidth(head,body,build){
+  if(!compatible(head,body))throw new RangeError('Incompatible head and body');
   const i=builds.indexOf(build);
   const upper=(head>=2?[12.5,14,15.5,15]:[9.5,10,11,11.5])[i];
   const base=(body==='male'?[12,13.5,15.5,15]:[9.5,10,11,11.5])[i];

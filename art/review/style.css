@@ -84,8 +84,10 @@ h3{font:400 24px var(--serif)}
 .label{display:flex;color:#dbe2e5;font-size:13px;font-weight:550;margin:19px 0 10px}
 .label span{color:var(--muted);font-weight:400;font-size:12px}
 #heads,.actions{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
-#heads button{width:100%;position:relative;aspect-ratio:1/1.05;overflow:hidden;padding:0;background:radial-gradient(#364954,#1c2b36);border:1px solid #46535b}
-#heads img{position:absolute;width:182%;top:-4%;left:-41%}
+#heads{grid-template-columns:repeat(2,1fr)}
+#heads button{width:100%;height:68px;position:relative;overflow:hidden;padding:0;background:radial-gradient(#364954,#1c2b36);border:1px solid #46535b}
+#heads img{position:absolute;height:330%;width:auto;top:50%;left:50%;transform:translate(-50%,-26%)}
+#heads [data-face="2"] img,#heads [data-face="3"] img{transform:translate(-50%,-22%)}
 #heads button[aria-pressed=true]{background:#433b32;border:2px solid var(--gold)}
 #heads button:hover{border-color:var(--gold)}
 #bodies button{flex:1;padding:0 6px;font-size:12px}
@@ -125,7 +127,7 @@ textarea::placeholder{color:#8296a5}
  .stage{height:clamp(285px,79vw,460px)}.plateTitle{font-size:9px;letter-spacing:.1em;gap:5px}.plate{padding:20px 0}
  .caption{font-size:13px}.rule svg{width:17px;height:17px}#controls{padding:20px;border:0}
  .toolbar{gap:9px}.segments button{padding:0 9px;font-size:12px}#zoomButton{min-width:0;padding:0 10px;font-size:12px}
- #context{margin-top:10px;font-size:12px}#heads button{height:76px;aspect-ratio:auto}#heads img{width:135px;left:50%;transform:translateX(-50%)}
+ #context{margin-top:10px;font-size:12px}#heads button{height:76px}
  h2{font-size:32px}.workspace{padding:14px 12px}.swatches{order:initial;margin:0 auto;gap:8px}
  .swatches button{width:17px;height:17px}.notice{text-align:center}
 }

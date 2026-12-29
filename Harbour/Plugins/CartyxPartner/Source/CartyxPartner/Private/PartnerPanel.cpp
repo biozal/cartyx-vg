@@ -13,10 +13,11 @@ void SPartnerPanel::Construct(const FArguments& Args)
 {
     World=GEngine->GameViewport->GetWorld();
     Test=FParse::Param(FCommandLine::Get(),TEXT("PartnerTest"));
+    Street.DockPreview=FParse::Param(FCommandLine::Get(),TEXT("DockFit"));
     if (!Sheet.Init() || !Art.Dock.Load(TEXT("LongWharf.png")) || !Art.Guide.Load(TEXT("Guide.png"))) return;
-    Existing=IFileManager::Get().FileExists(*SavePath())&&!Test;
+    Existing=!Street.DockPreview&&!Test&&IFileManager::Get().FileExists(*SavePath());
     if (Existing && !Sheet.Load()) Warning=TEXT("Could not read your save. It will only be replaced if you confirm.");
-    if (Test) Sheet.P.Name=TEXT("Rowan");
+    if (Test||Street.DockPreview) Sheet.P.Name=TEXT("Rowan");
     Ready=Art.Compose(Sheet,Facing);
     FFileHelper::LoadFileToString(License,*Resource(TEXT("SRD.txt")));
     ChildSlot[SNew(SConstraintCanvas)
@@ -60,7 +61,7 @@ bool SPartnerPanel::StartStreet(bool Save)
         Warning=TEXT("Check your name, ability scores and training.");
         return false;
     }
-    if (Save)
+    if (Save&&!Street.DockPreview)
     {
         P.ChapterStep=0; P.ClueDice.Reset(); P.ByBoat=false; P.UsedOwnName=false; P.North=-35; P.East=-138;
         if (!Sheet.Save()){Warning=TEXT("Unable to write a character save.");return false;}
@@ -111,6 +112,14 @@ FReply SPartnerPanel::OnKeyDown(const FGeometry&,const FKeyEvent& E)
     const FKey K=E.GetKey();
     Keys.Add(K);
     if (E.IsRepeat()) return FReply::Handled();
+    if (Street.DockPreview)
+    {
+        if (K==EKeys::Escape) ExitPreview();
+        if (K==EKeys::P) Street.ToggleDensity();
+        if (K==EKeys::B) Street.FitBuild=(Street.FitBuild+1)%4;
+        if (K==EKeys::Z) Street.InspectFit=!Street.InspectFit;
+        return FReply::Handled();
+    }
     if (K==EKeys::Escape)
     {
         if (Street.Map||Street.Dialog()) Street.Cancel();

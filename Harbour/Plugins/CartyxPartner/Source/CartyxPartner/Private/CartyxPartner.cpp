@@ -35,6 +35,12 @@ class FCartyxPartner : public IModuleInterface
         }
         View->AddViewportWidgetContent(Root.ToSharedRef(),100);
         View->bDisableWorldRendering=true;
+        if (FParse::Param(FCommandLine::Get(),TEXT("DockFit"))&&!Panel->StartStreet(false))
+        {
+            UE_LOG(LogTemp,Error,TEXT("Dock preview failed. Use Preview Dock.command to export the review poses first."));
+            FPlatformMisc::RequestExit(false);
+            return false;
+        }
         auto* PC=World->GetFirstPlayerController();
         PC->bShowMouseCursor=true;
         PC->SetInputMode(FInputModeUIOnly().SetWidgetToFocus(Panel).SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock));

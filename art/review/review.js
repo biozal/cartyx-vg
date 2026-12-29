@@ -18,7 +18,7 @@ const statusLabel={pending:'Undecided',approved:'Approved',revise:'Revise'};
 const outfit=id=>['cleric','fighter','paladin'].includes(id)?'Steel armor':['monk','barbarian','sorcerer','wizard'].includes(id)?'Travel coat':'Leather';
 let state,current,mode='npc',head=2,body='male',build='average',slot='upper',dyes={},close=false,scene='paper',all,queue=Promise.resolve();
 const dirty=new Map(),timers=new Map();
-const url=(id,variant,h=head,b=body,size=build)=>'/art/'+id+'/'+variant+'/'+h+'/'+b+'.png?v=4&build='+size+
+const url=(id,variant,h=head,b=body,size=build)=>'/art/'+id+'/'+variant+'/'+h+'/'+b+'.png?v=5&build='+size+
   (['proposal','before','unfitted'].includes(variant)?'&'+new URLSearchParams(dyes):'');
 const blank=()=>({status:'pending',notes:'',head,body,build,dyes:{...dyes}});
 const dyeLabel=c=>c==='natural'?'Original':palette[c]||'#'+c;
@@ -44,7 +44,7 @@ function showDyes(){
   $('resetDyes').disabled=state.slots.every(s=>dyes[s]==='natural');
 }
 function selectBody(b){
-  if(b!==body)head=head%2+(b==='male'?2:0);
+  head=state.headsByBody[b][head%2];
   body=b;dress();
 }
 function error(msg){$('error').hidden=!msg;$('error').textContent=msg}
@@ -82,7 +82,7 @@ function buildList(){
   for(let i=0;i<4;i++){
     const b=document.createElement('button');b.title=names[i];b.setAttribute('aria-label',names[i]);b.dataset.face=i;
     b.innerHTML='<img alt="" src="'+url('monk','proposal',i,i<2?'female':'male')+'">';
-    b.onclick=()=>{head=i;drawArt()};$('heads').append(b);
+    b.onclick=()=>{if(state.headsByBody[body].includes(i)){head=i;drawArt()}};$('heads').append(b);
   }
 }
 function updateStatus(){
@@ -127,6 +127,9 @@ function drawArt(){
   $('stage').className='stage '+scene+(close?' close':'');
   $('zoomButton').setAttribute('aria-pressed',close);$('zoomButton').querySelector('span').textContent=close?'Full body':'Close-up';
   $('headName').textContent=names[head];showDyes();
+  for(const button of $('heads').children){
+    button.hidden=button.disabled=!state.headsByBody[body].includes(+button.dataset.face);
+  }
   for(const [key,value] of Object.entries({mode:variant,body,build,face:head,scene})){
     for(const button of document.querySelectorAll('[data-'+key+']'))button.setAttribute('aria-pressed',button.dataset[key]===String(value));
   }
@@ -145,7 +148,7 @@ function choose(id){
   if(current&&current!==id)flush(current);
   const saved=state.decisions[id];
   if(current!==id&&saved){
-    body=saved.body;head=saved.head;build=saved.build||'average';
+    body=saved.body;head=state.headsByBody[body][saved.head%2];build=saved.build||'average';
     for(const key of state.slots)dyes[key]=saved.dyes?.[key]||(key==='upper'&&saved.dye)||'natural';
   }
   current=id;
@@ -207,7 +210,7 @@ async function start(){
     $('galleryTitle').textContent=title(current)+' · All builds';
     collection.className='buildGallery';
     for(const b of ['female','male'])for(const size of state.builds){
-      const h=(b==='female'?0:2)+head%2;
+      const h=state.headsByBody[b][head%2];
       const card=document.createElement('button');
       card.innerHTML='<img alt="" src="'+url(current,'proposal',h,b,size)+'"><strong>'+title(size)+'</strong><small>'+title(b)+'</small>';
       card.onclick=()=>{body=b;build=size;head=h;close=false;dress();$('gallery').close()};

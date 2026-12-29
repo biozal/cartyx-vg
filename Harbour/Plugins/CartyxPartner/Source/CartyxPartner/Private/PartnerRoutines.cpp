@@ -68,6 +68,12 @@ void FStreet::DirectResidents()
     // Wharf clerk checks the notice and then reports to the sailor.
     Set(27,{Go(28,195),Ask(26,TEXT("How many cases came in?"),TEXT("Six dry. Two took water.")),
         Go(28,-324),Do(2.6,6),Go(28,411),Do(2)});
+    // Keep both delivery routes clear of the four people posing for the study.
+    if (DockPreview)
+    {
+        Set(22,{Go(-36,-565),Look(1.2,2),Go(-36,-824),Look(2.1,6)});
+        Set(27,{Go(28,273),Look(1.2,6),Go(28,511),Do(2)});
+    }
     Set(28,{Go(-36,4880),Ask(6,TEXT("What came in this morning?"),TEXT("Cod. Still bright at the gills.")),
         Go(-32,5413),Look(2.25,2),Go(-32,5960),Go(34,6450),Go(215,6550),
         Ask(7,TEXT("Where shall I leave the fish?"),TEXT("At the kitchen door, please.")),

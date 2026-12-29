@@ -91,7 +91,7 @@ void SPartnerPanel::Creator(FPage& D)
         if (Section==0)
         {
             auto Sexes=TArray<FString>{TEXT("female"),TEXT("male")};
-            Cycle(D,684,294,295,TEXT("STYLE"),Sexes,Sexes.Find(L.Sex),[this,Sexes](int I){Sheet.SetSex(Sexes[I]);Refresh();});
+            Cycle(D,684,294,295,TEXT("BODY"),Sexes,Sexes.Find(L.Sex),[this,Sexes](int I){Sheet.SetSex(Sexes[I]);Refresh();});
             if (L.Boston)
             {
                 TArray<FString> Clothes;
@@ -115,17 +115,17 @@ void SPartnerPanel::Creator(FPage& D)
         else if (Section==1&&L.Boston)
         {
             int Kind=Data.Species.IndexOfByPredicate([&](const auto& K){return K.Id==P.Species;});
-            int First=Kind?2*((Kind-1)%2):0;
-            int Count=Kind?2:4;
-            int Active=Kind?int(L.Sex==TEXT("male")):L.Style+2*(L.Sex==TEXT("male"));
-            D.Label(684,273,Title(P.Species).ToUpper()+TEXT("   /   FACE & HAIR"),11,Grey,1);
+            const int Male=L.Sex==TEXT("male");
+            const int First=Kind?2*((Kind-1)%2)+Male:2*Male;
+            const int Count=Kind?1:2;
+            const int Active=Kind?0:L.Style;
+            D.Label(684,273,Title(P.Species).ToUpper()+TEXT("   /   ")+L.Sex.ToUpper()+TEXT("   /   FACE & HAIR"),11,Grey,1);
             for (int I=0;I<Count;++I)
             {
                 float X=684+I*162;
                 D.Button(X,294,146,138,TEXT(""),[this,I,Kind]
                 {
-                    Sheet.SetSex((Kind?I:I/2)?TEXT("male"):TEXT("female"));
-                    if (!Kind) Sheet.P.Look.Style=I%2;
+                    if (!Kind) Sheet.P.Look.Style=I;
                     Refresh();
                 },Active==I);
                 auto& B=Art.Portraits.Brush;

@@ -168,14 +168,15 @@ bool FNeighbors::Load()
 // Register each drawing at the supporting foot. The source isn't tightly
 // grid-aligned, particularly the hats and the canted loads on the wharf.
 struct FPoseRegion {int Center,Top,Foot,Left=0,Right=MAX_int32,Start=0;};
-static void PaintPose(FImage& Strip,int Frame,const FImage& Sheet,FPoseRegion R,int HueShift,int Height=89)
+static void PaintPose(FImage& Strip,int Frame,const FImage& Sheet,FPoseRegion R,int HueShift,int Height=89,int Density=1)
 {
-    const float Step=float(R.Foot-R.Top)/Height;
-    for (int Y=114-Height;Y<114;++Y)
-    for (int X=26;X<110;++X)
+    const float Step=float(R.Foot-R.Top)/(Height*Density);
+    const int Cell=136*Density;
+    for (int Y=(114-Height)*Density;Y<114*Density;++Y)
+    for (int X=26*Density;X<110*Density;++X)
     {
-        const int U=FMath::RoundToInt(R.Center+(X-68)*Step);
-        const int V=FMath::RoundToInt(R.Foot+(Y-114)*Step);
+        const int U=FMath::RoundToInt(R.Center+(X-68*Density)*Step);
+        const int V=FMath::RoundToInt(R.Foot+(Y-114*Density)*Step);
         FLinearColor Ink(0,0,0,0);
         int Count=0;
         // Box filter in linear space. Preserve the ink contour at the cutout.
@@ -188,7 +189,7 @@ static void PaintPose(FImage& Strip,int Frame,const FImage& Sheet,FPoseRegion R,
         }
         if (Count<7) continue;
         Ink/=float(Count);
-        if (HueShift && Y>46)
+        if (HueShift && Y>46*Density)
         {
             auto Dye=Ink.LinearRGBToHSV();
             // Preserve skin, brass, unbleached linen and leather.
@@ -198,13 +199,46 @@ static void PaintPose(FImage& Strip,int Frame,const FImage& Sheet,FPoseRegion R,
                 Ink=Dye.HSVToLinearRGB();
             }
         }
-        auto& Pixel=Strip.AsBGRA8()[(Y+136*(Frame/4))*Strip.SizeX+136*(Frame%4)+X];
+        auto& Pixel=Strip.AsBGRA8()[(Y+Cell*(Frame/4))*Strip.SizeX+Cell*(Frame%4)+X];
         Pixel=Ink.ToFColorSRGB();
-        float Radius=Y<49?11.f:16.f;
-        int NX=FMath::Clamp(FMath::RoundToInt((X-68)*5/Radius),-6,6);
-        int NY=FMath::Clamp(FMath::RoundToInt((Y<49?38-Y:62-Y)*.34f),-2,6);
+        const float ULocal=float(X)/Density,VLocal=float(Y)/Density;
+        float Radius=VLocal<49?11.f:16.f;
+        int NX=FMath::Clamp(FMath::RoundToInt((ULocal-68)*5/Radius),-6,6);
+        int NY=FMath::Clamp(FMath::RoundToInt((VLocal<49?38-VLocal:62-VLocal)*.34f),-2,6);
         Pixel.A=136+NX*16+NY;
     }
+}
+
+// These are single facing review poses. Each column is a build, not a stride.
+// Sample both densities directly from the same source at the same foot anchor.
+bool FNeighbors::DockLooks(const TCHAR* Body,FPicture& Matched,FPicture& Detailed)
+{
+    FImage Standard(544,136,ERawImageFormat::BGRA8,EGammaSpace::sRGB);
+    FImage Fine(1088,272,ERawImageFormat::BGRA8,EGammaSpace::sRGB);
+    FMemory::Memzero(Standard.RawData.GetData(),Standard.RawData.Num());
+    FMemory::Memzero(Fine.RawData.GetData(),Fine.RawData.Num());
+    for (int I=0;I<4;++I)
+    {
+        const FString Path=FPaths::ProjectSavedDir()/TEXT("DockFit")/FString::Printf(TEXT("%s-%d.png"),Body,I);
+        FImage Src;
+        if (!FImageUtils::LoadImage(*Path,Src)||Src.SizeX!=584||Src.SizeY!=816) return false;
+        Src.ChangeFormat(ERawImageFormat::BGRA8,EGammaSpace::sRGB);
+        int Top=0;
+        constexpr int Sole=784;
+        for (;Top<Sole;++Top)
+        {
+            int Count=0;
+            for (int X=0;X<Src.SizeX;++X) Count+=Src.AsBGRA8()[Top*Src.SizeX+X].A>=160;
+            if (Count>=8) break;
+        }
+        if (Top>=Sole) return false;
+        const FPoseRegion Area{Src.SizeX/2,Top,Sole};
+        PaintPose(Standard,I,Src,Area,0);
+        PaintPose(Fine,I,Src,Area,0,89,2);
+    }
+    Matched.Upload(Standard);
+    Detailed.Upload(Fine);
+    return true;
 }
 
 // Keep each row in register. Do not stretch a crouch into a standing pose.

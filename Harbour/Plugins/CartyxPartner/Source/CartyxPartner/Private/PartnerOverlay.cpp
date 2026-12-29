@@ -17,6 +17,21 @@ void SPartnerPanel::Overlay(FPage& D)
         D.Box(X,Y,3,H,Gold);
         D.Box(X+3,Y,W-3,1,Fade(Bronze,.68));
     };
+    if (Street.DockPreview)
+    {
+        static const TCHAR* Builds[]={TEXT("Slim"),TEXT("Average"),TEXT("Muscular"),TEXT("Heavy")};
+        Hud(24,24,514,76);
+        D.Label(44,47,TEXT("Long Wharf    /    Character study"),15,Gold,1);
+        D.Label(44,77,TEXT("Resident     ·     Female druid     ·     Male ranger     ·     Resident"),13,Paper);
+        D.Button(631,25,220,40,Street.FineDetail?TEXT("P     Double detail"):TEXT("P     NPC pixel size"),
+            [this]{Street.ToggleDensity();},false,false,12);
+        D.Button(860,25,169,40,FString(TEXT("B     "))+Builds[Street.FitBuild],
+            [this]{Street.FitBuild=(Street.FitBuild+1)%4;},false,false,12);
+        D.Button(1038,25,161,40,Street.InspectFit?TEXT("Z     Game view"):TEXT("Z     Look closer"),
+            [this]{Street.InspectFit=!Street.InspectFit;},false,false,12);
+        D.Button(1208,25,125,40,TEXT("Esc    Exit"),[this]{ExitPreview();},false,false,12);
+        return;
+    }
     if (Street.Map)
     {
         D.Box(-1600,-900,4560,2650,Fade(Black,.63f));
@@ -189,6 +204,33 @@ void SPartnerPanel::TestStep()
         FKeyEvent Event(K,FModifierKeysState(),0u,false,0u,0u);
         if (Down) App.ProcessKeyDownEvent(Event); else App.ProcessKeyUpEvent(Event);
     };
+    if (Street.DockPreview)
+    {
+        auto Tap=[&](FKey K){Key(K,true);Key(K,false);};
+        if (TestFrame==80) Shot(TEXT("DockFit"));
+        if (TestFrame==93) Tap(EKeys::P);
+        if (TestFrame==110)
+        {
+            Verify(Street.FineDetail,TEXT("dock detail"));
+            Shot(TEXT("DockFitFine"));
+        }
+        if (TestFrame==120) Tap(EKeys::Z);
+        if (TestFrame==136) Shot(TEXT("DockFitCloseFine"));
+        if (TestFrame==146) Tap(EKeys::P);
+        if (TestFrame==162)
+        {
+            Verify(Street.InspectFit&&!Street.FineDetail,TEXT("dock closeup"));
+            Shot(TEXT("DockFitClose"));
+        }
+        if (TestFrame==173||TestFrame==181||TestFrame==189) Tap(EKeys::B);
+        if (TestFrame==202)
+        {
+            Verify(Street.FitBuild==0&&Street.People[0]->LastFrame==0&&Street.People[1]->LastFrame==0,TEXT("dock builds"));
+            Shot(TEXT("DockFitSlim"));
+        }
+        if (TestFrame==216) Tap(EKeys::Escape);
+        return;
+    }
     if (TestFrame==18) Click(884,228);
     if (TestFrame==20)
     {
@@ -216,8 +258,9 @@ void SPartnerPanel::TestStep()
     if (TestFrame==33) {Click(409,666);Verify(Preview==2,TEXT("run preview"));}
     if (TestFrame==35) {Click(192,667);Click(128,665);}
     if (TestFrame==43) {Click(1191,784);Verify(Tab==1,TEXT("next button"));}
+    if (TestFrame==44) Click(960,332);
     if (TestFrame==44) Click(971,210);
-    if (TestFrame==45) {Click(1240,355);Click(1112,530);}
+    if (TestFrame==45) {Click(915,355);Click(1112,530);}
     if (TestFrame==46)
     {
         Verify(Sheet.P.Look.Garb==1&&Sheet.P.Look.Style==1&&Sheet.P.Look.Sex==TEXT("male"),TEXT("outfit and face selection"));

@@ -52,7 +52,9 @@ if [[ " $* " == *" -CartyxLaptop "* ]]; then
 fi
 [[ "$size" =~ ^[1-9][0-9]*x[1-9][0-9]*$ ]] || { echo "Cannot determine display resolution." >&2; exit 1; }
 echo "Launching $map fullscreen at $size"
-if [[ "$map" == /Game/Study/BostonChapter ]]; then
+if [[ " $* " == *" -DockFit "* ]]; then
+  echo "Long Wharf character study. P toggles detail, B changes build, Z changes view."
+elif [[ "$map" == /Game/Study/BostonChapter ]]; then
   echo "Cartyx - Name We Carry. Use WASD to walk, hold Shift to run, E to interact and M for the map."
 elif [[ "$map" != /Game/Study/HarbourPlugin ]]; then echo "Press R to switch between calm and rough water."; fi
 echo "Press Esc to quit the preview and return to the desktop."

@@ -2,18 +2,23 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {PNG} from 'pngjs';
 import {jobs,render} from './render.mjs';
-import {builds,neckWidth} from './tailoring.mjs';
+import {builds,neckWidth,headsByBody} from './tailoring.mjs';
 import {neighbors,portrait} from './portraits.mjs';
 import {paletteFor,validPalette,slots} from './regions.mjs';
 
-test('male necks widen with the build and fit a smaller collar',()=>{
+test('male necks widen with the build',()=>{
   for(const build of builds){
     const male=neckWidth(2,'male',build),female=neckWidth(0,'female',build);
-    const mixed=neckWidth(3,'female',build);
     assert(male.base>female.base);
-    assert(mixed.base<mixed.upper && mixed.base>female.base);
   }
   assert(neckWidth(2,'male','muscular').base>neckWidth(2,'male','average').base);
+});
+
+test('incompatible portraits cannot be rendered',()=>{
+  for(const [head,body] of [[0,'male'],[1,'male'],[2,'female'],[3,'female']]){
+    for(const version of ['proposal','classic','before','unfitted','current','npc'])
+      assert.throws(()=>render(jobs[0],head,body,version),/Incompatible/);
+  }
 });
 
 test('palettes validate each channel and accept a single legacy dye',()=>{
@@ -34,7 +39,7 @@ function bounds({data,width}){
 }
 test('head heights match adult Boston residents at the same standing height',()=>{
   const ratios=neighbors.map(n=>(n.chin-n.top)/(n.foot-n.top));
-  for(const body of ['female','male'])for(const build of builds)for(const head of [0,1,2,3]){
+  for(const body of ['female','male'])for(const build of builds)for(const head of headsByBody[body]){
     const [top,end]=bounds(preview(jobs[0],head,body,build));
     const [crown,sole]=bounds(preview(jobs[0],head,body,build,{},'npc'));
     const chin=(body==='female'?284:256)+portrait(head,body,build).drop*2;
@@ -49,7 +54,7 @@ for(const job of jobs)test(job.id+' head attachment, body cuts and independent d
   for(const body of ['female','male']){
     const collar=body==='male'?256:284, fits=[];
     for(const size of builds){
-      for(const head of [0,1,2,3]){
+      for(const head of headsByBody[body]){
         const {data,width,height}=preview(job,head,body,size);
         const label=[job.id,body,size,head].join(' ');
         for(let y=collar-54;y<collar+23;y++){
@@ -59,7 +64,7 @@ for(const job of jobs)test(job.id+' head attachment, body cuts and independent d
         for(let y=0;y<height;y++){
           assert.equal(data[4*width*y+3]+data[4*width*(y+1)-1],0,label+' clipped side');
         }
-        if(head!==2)continue;
+        if(head!==headsByBody[body][0])continue;
         const torso=data.subarray((collar+44)*width*4);
         assert(!fits.some(t=>t.equals(torso)),label+' duplicate clothing');
         fits.push(torso);

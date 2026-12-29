@@ -8,13 +8,23 @@ The body artwork from commit `1cfef6a` is approved. This pass reviews the faces,
 
 - **NPC scale** places a Boston resident alongside the player at equal standing height. This compares proportions independently of the game camera.
 - **[Faces](http://127.0.0.1:4381/?view=faces#ranger)** shows the previous head on the left and the revised portrait on the right, with identical clothes and dyes.
-- **Neck fit** compares both joins on the same drawing. The new neck follows the underside of the jaw and tapers into the selected collar. Body selection picks a matching head by default. Select another head to test mixed combinations.
+- **Neck fit** compares both joins on the same drawing. The new neck follows the underside of the jaw and tapers into the selected collar. Each body offers two matching heads. Changing bodies keeps the first or second choice within the new set.
 - **Boston** compares the in-game outfit with the fitted version. **Classic** compares the original pixel sprites with Boston.
 - **Outfit dye** has separate Upper, Pants, Cloak and Belt controls. Pick a part and a swatch or custom color. The circular arrow restores one part and **Reset all** clears all four. Each control names the corresponding garment, including substitutes like a waist sash, pelt or robe skirt. Monk has no cloak, so that control is disabled. The renderer assigns each pixel to at most one color using seam positions and source colors. Small details near the seams can fall into an adjacent region.
 
 Use **Approve** or **Revise** for each class’s fit. Local notes and decisions include the head, body, build and four dyes. They live in `decisions.json`, excluded from Git. **Undo decision** returns a fit to undecided and keeps notes. **Export review** downloads Markdown.
 
 These are standing three-quarter previews with an approximation of the game palette. They do not include walking, combat, equipment overlays or Unreal lighting. The review app has no route to apply changes to the game.
+
+## Long Wharf in Unreal
+
+Open [Preview Dock.command](../../Harbour/Preview%20Dock.command) on the MacBook. It exports the female druid and male ranger to `Harbour/Saved/DockFit` and starts the Boston chapter in a separate, save-free comparison mode. A print seller and a cooper stand beside them. The four figures share a depth plane, the wharf lights and the resident sprite renderer. The new outfits are standing poses only. Normal play keeps the animated outfits.
+
+- **P** switches the two center figures between 89 and 178 pixels from crown to sole. Residents stay at 89. Both versions are sampled directly from the review artwork.
+- **B** cycles through Average, Muscular, Heavy and Slim.
+- **Z** toggles the regular game camera and a closer view. **Esc** exits.
+
+To test the controls, run `./"Preview Dock.command" -PartnerTest -RenderOffscreen -unattended` from `Harbour`. Check `Saved/Agent/DockFit*.png` for the game view, close views and slim pair.
 
 ## Portrait reference
 
