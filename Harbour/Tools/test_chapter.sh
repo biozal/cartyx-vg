@@ -1,0 +1,35 @@
+#!/bin/bash
+# The test flag isolates character and checkpoint writes from the player's slot.
+set -eu
+cd "$(dirname "$0")/.."
+mkdir -p Saved/Agent
+log=$PWD/Saved/Agent/ChapterTest.log
+size=$(Tools/display.sh drawable)
+./"Play Name We Carry.command" -PartnerTest -unattended "-abslog=$log" "$@"
+python3 - "$log" "$size" <<'PY'
+from pathlib import Path
+import struct
+import sys
+
+log = Path(sys.argv[1])
+text = log.read_text(errors='replace')
+failed = [s for s in text.splitlines() if any(x in s for x in
+          ('CHAPTER CHECK FAILED', 'Fatal error:', 'Error:', 'Ensure condition failed', 'Failed to compile Material'))]
+if failed:
+    sys.exit('\n'.join(failed[:18]))
+for message in ('CHAPTER tested 432 combinations', 'Boston entered at checkpoint 0', 'CHAPTER checks finished'):
+    if message not in text:
+        sys.exit('Missing check — ' + message)
+names = ['PartnerIdentity', *[f'PartnerPage{i}' for i in range(1,6)]]
+names += ['Boston'+n for n in ('Start','Map','Guide','Loft','Market','Square','Press',
+                                'Chapel','Coach','Landing','Workshop','Tavern','Printroom')]
+for name in names:
+    if f'Tracing Screenshot "{name}"' not in text:
+        sys.exit('Missing capture — ' + name)
+    with (log.parent / (name+'.png')).open('rb') as file:
+        data = file.read(24)
+    size = '%dx%d' % struct.unpack('>II', data[16:24])
+    if size != sys.argv[2] or data[:8] != b'\x89PNG\r\n\x1a\n':
+        sys.exit('Invalid capture for ' + name + ' at ' + size)
+print(f'Passed input, sheet, story and save checks. {len(names)} screenshots at {size}.')
+PY

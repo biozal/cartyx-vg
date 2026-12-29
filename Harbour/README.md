@@ -24,11 +24,13 @@ The route runs from the landing and chandlery through the wharf, Market Row and 
 
 This is a single-player opening prototype. The current chapter ends in Boston. The road south, train, combat, full class feature and spell choices, audio and releases for other platforms remain future work. The streets compress the real geography into a side-scrolling route. The rooms are separate sets in the same level. Travel by boat and waiting for the watch happen between scenes. [Story notes with spoilers](../docs/south-of-the-ohio.md)
 
+[Full-resolution Boston screenshots and walking benchmark](Results/Chapter/README.md)
+
 ### Building and testing
 
 - `Tools/generate.sh chapter` builds the chapter from the approved BostonWharf level on first use and replaces generated chapter actors on later runs. `Tools/ward.py` defines shops, street furniture and landmarks. `Tools/workrooms.py` builds the three interiors. Keep walkable bounds and host positions in `PartnerStreet.cpp` aligned with those meshes.
 - `Tools/build_partner.sh` builds the optional CartyxPartner module. The map, art and catalog are checked in. `Tools/partner_catalog.py` only needs the sibling Glimdrath and cartyx-sim checkouts when regenerating the catalog.
-- `./"Play Name We Carry.command" -PartnerTest -RenderOffscreen -unattended` checks the level 1 defaults, exercises both routes, captures the creator and landmarks in `Saved/Agent` and exits. Test writes use `Saved/SaveGames/PartnerTest.json`. Look for `CHAPTER checks finished` and check for any `CHAPTER CHECK FAILED` entries in the Unreal log.
+- `Tools/test_chapter.sh` verifies input events, checks the level 1 defaults, exercises both routes, captures the creator and landmarks in `Saved/Agent` and exits. Test writes use `Saved/SaveGames/PartnerTest.json`. The script also checks the resolution of all 19 screenshots. See `Saved/Agent/ChapterTest.log` for the full run.
 - `./"Benchmark Name We Carry.command"` measures a 55-second walk with the fullscreen drawable, 100% scale, dynamic resolution off and hardware Lumen. The validator checks display settings, the level and arrival at the coach yard.
 
 ### Credits

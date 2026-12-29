@@ -1,0 +1,230 @@
+{
+  "standard": {
+    "name": "20261228-225837-3456x2168-BostonWalk",
+    "seconds": 55.0,
+    "frames": 3213,
+    "frame_ms": {
+      "avg": 17.115,
+      "p50": 17.186,
+      "p95": 18.773,
+      "p99": 19.387,
+      "max": 23.182
+    },
+    "game_ms": {
+      "avg": 0.847,
+      "p50": 0.842,
+      "p95": 0.915,
+      "p99": 0.947,
+      "max": 12.288
+    },
+    "render_ms": {
+      "avg": 17.115,
+      "p50": 17.185,
+      "p95": 18.774,
+      "p99": 19.397,
+      "max": 23.207
+    },
+    "gpu_ms": {
+      "avg": 16.734,
+      "p50": 16.796,
+      "p95": 18.357,
+      "p99": 19.01,
+      "max": 23.867
+    },
+    "context": {
+      "name": "20261228-225837-3456x2168-BostonWalk",
+      "back_buffer": [
+        3456,
+        2168
+      ],
+      "rhi": "Metal",
+      "feature_level": "SM6",
+      "scalability": {
+        "resolution": 0,
+        "view_distance": 3,
+        "anti_aliasing": 3,
+        "shadow": 3,
+        "gi": 3,
+        "reflection": 3,
+        "post_process": 3,
+        "texture": 3,
+        "effects": 3,
+        "foliage": 3,
+        "shading": 3
+      },
+      "cvars": {
+        "r.VSync": "0",
+        "t.MaxFPS": "0",
+        "r.AntiAliasingMethod": "1",
+        "r.ScreenPercentage": "100"
+      },
+      "camera": {
+        "location": [
+          -3101.8,
+          16045.8,
+          1413.0
+        ],
+        "rotation": [
+          -17.99,
+          0.0,
+          -0.0
+        ]
+      },
+      "map": "BostonChapter",
+      "game_mode": "GameModeBase",
+      "build": "5.9.0-61469031+++UE5+Release-5.9 Development"
+    }
+  },
+  "distantSetCulling": {
+    "name": "20261228-230516-3456x2168-BostonWalk",
+    "seconds": 55.02,
+    "frames": 3148,
+    "frame_ms": {
+      "avg": 17.472,
+      "p50": 17.527,
+      "p95": 19.351,
+      "p99": 20.082,
+      "max": 23.953
+    },
+    "game_ms": {
+      "avg": 0.841,
+      "p50": 0.84,
+      "p95": 0.917,
+      "p99": 0.953,
+      "max": 1.064
+    },
+    "render_ms": {
+      "avg": 17.473,
+      "p50": 17.52,
+      "p95": 19.337,
+      "p99": 20.072,
+      "max": 23.951
+    },
+    "gpu_ms": {
+      "avg": 17.117,
+      "p50": 17.17,
+      "p95": 18.997,
+      "p99": 19.665,
+      "max": 24.563
+    },
+    "context": {
+      "name": "20261228-230516-3456x2168-BostonWalk",
+      "back_buffer": [
+        3456,
+        2168
+      ],
+      "rhi": "Metal",
+      "feature_level": "SM6",
+      "scalability": {
+        "resolution": 0,
+        "view_distance": 3,
+        "anti_aliasing": 3,
+        "shadow": 3,
+        "gi": 3,
+        "reflection": 3,
+        "post_process": 3,
+        "texture": 3,
+        "effects": 3,
+        "foliage": 3,
+        "shading": 3
+      },
+      "cvars": {
+        "r.VSync": "0",
+        "t.MaxFPS": "0",
+        "r.AntiAliasingMethod": "1",
+        "r.ScreenPercentage": "100"
+      },
+      "camera": {
+        "location": [
+          -3103.7,
+          16045.5,
+          1413.0
+        ],
+        "rotation": [
+          -17.99,
+          0.0,
+          -0.0
+        ]
+      },
+      "map": "BostonChapter",
+      "game_mode": "GameModeBase",
+      "build": "5.9.0-61469031+++UE5+Release-5.9 Development"
+    }
+  },
+  "final": {
+    "name": "20261228-230721-3456x2168-BostonWalk",
+    "seconds": 55.0,
+    "frames": 3181,
+    "frame_ms": {
+      "avg": 17.287,
+      "p50": 17.506,
+      "p95": 18.903,
+      "p99": 19.512,
+      "max": 24.076
+    },
+    "game_ms": {
+      "avg": 0.845,
+      "p50": 0.845,
+      "p95": 0.92,
+      "p99": 0.957,
+      "max": 1.039
+    },
+    "render_ms": {
+      "avg": 17.287,
+      "p50": 17.496,
+      "p95": 18.892,
+      "p99": 19.494,
+      "max": 24.071
+    },
+    "gpu_ms": {
+      "avg": 16.901,
+      "p50": 17.128,
+      "p95": 18.511,
+      "p99": 19.103,
+      "max": 24.478
+    },
+    "context": {
+      "name": "20261228-230721-3456x2168-BostonWalk",
+      "back_buffer": [
+        3456,
+        2168
+      ],
+      "rhi": "Metal",
+      "feature_level": "SM6",
+      "scalability": {
+        "resolution": 0,
+        "view_distance": 3,
+        "anti_aliasing": 3,
+        "shadow": 3,
+        "gi": 3,
+        "reflection": 3,
+        "post_process": 3,
+        "texture": 3,
+        "effects": 3,
+        "foliage": 3,
+        "shading": 3
+      },
+      "cvars": {
+        "r.VSync": "0",
+        "t.MaxFPS": "0",
+        "r.AntiAliasingMethod": "1",
+        "r.ScreenPercentage": "100"
+      },
+      "camera": {
+        "location": [
+          -3100.3,
+          16044.7,
+          1413.0
+        ],
+        "rotation": [
+          -17.99,
+          0.0,
+          -0.0
+        ]
+      },
+      "map": "BostonChapter",
+      "game_mode": "GameModeBase",
+      "build": "5.9.0-61469031+++UE5+Release-5.9 Development"
+    }
+  }
+}
