@@ -120,7 +120,7 @@ void SPartnerPanel::Creator(FPage& D)
         D.Label(707,221,TEXT("Boston to Nashville, Tennessee"),18,Gold,2,0,585);
         D.Wrap(708,264,583,TEXT("One partner needed to help load, guard and deliver trade goods. Meet the man in the black cloak at Long Wharf before the lamps are lit."),15);
         D.Label(684,416,P.Name.IsEmpty()?TEXT("Unsigned"):P.Name,20,Paper,2,0,615);
-        D.Label(684,461,P.Alignment+TEXT("   ·   ")+P.Size+TEXT("   ·   ")+P.Lineage,13,Grey);
+        D.Label(684,461,P.Alignment+TEXT("   ·   ")+P.Size+(P.Lineage.IsEmpty()?FString():TEXT("   ·   ")+P.Lineage),13,Grey);
         for (int I=0;I<6;++I)
         {
             float X=684+I*106;

@@ -33,6 +33,32 @@ def place(name,geom,mat,loc=(0,0,0),scale=(1,1,1),lit=True):
         props(c,lighting_channels=u.LightingChannels(False,True,False),cast_shadow_as_two_sided=True)
     return c
 
+def foliage():
+    name='M_ChapterLeaves'
+    m=E.load_asset(root+'/'+name) if E.does_asset_exist(root+'/'+name) else u.AssetToolsHelpers.get_asset_tools().create_asset(name,root,u.Material,u.MaterialFactoryNew())
+    M.delete_all_material_expressions(m)
+    props(m,two_sided=True,blend_mode=u.BlendMode.BLEND_MASKED)
+    def node(kind,x,y,**values):
+        return props(M.create_material_expression(m,getattr(u,'MaterialExpression'+kind),x,y),**values)
+    args={key:node('TextureCoordinate',-940,i*152,coordinate_index=i)
+          for i,key in enumerate(('Tile','Dimensions','Finish'))}
+    vec=u.CustomMaterialOutputType.CMOT_FLOAT3
+    one=u.CustomMaterialOutputType.CMOT_FLOAT1
+    leaf=node('Custom',-542,0,code=(tools/'Leaves.hlsl').read_text(),output_type=vec,
+              inputs=[props(u.CustomInput(),input_name=k) for k in args],
+              additional_outputs=[props(u.CustomOutput(),output_name='Cut',output_type=one),
+                                  props(u.CustomOutput(),output_name='Glint',output_type=vec)])
+    for k,v in args.items(): assert M.connect_material_expressions(v,'',leaf,k)
+    for pin,slot in [('', 'BASE_COLOR'),('Cut','OPACITY_MASK'),('Glint','EMISSIVE_COLOR')]:
+        assert M.connect_material_property(leaf,pin,getattr(u.MaterialProperty,'MP_'+slot))
+    sway=node('Custom',-499,521,output_type=vec,inputs=[props(u.CustomInput(),input_name=k) for k in ['W','T']],
+              code='float g=sin(.021*W.y+T*1.09)+.3*sin(.023*W.x+T*2.76); return float3(0.,3.2*g,1.8*g)*saturate(W.z/510.);')
+    for arg,op,y in [('W','WorldPosition',521),('T','Time',692)]:
+        assert M.connect_material_expressions(node(op,-960,y),'',sway,arg)
+    assert M.connect_material_property(sway,'',u.MaterialProperty.MP_WORLD_POSITION_OFFSET)
+    assert E.save_loaded_asset(m,False)
+    return m
+
 def traveler():
     # One upright quad, 8 idle and 8 walking frames. Runtime chooses a strip per facing.
     name='M_ChapterTraveler'
@@ -64,6 +90,9 @@ mat=boston.material('M_ChapterStreet','Boston',lit=True,street=True)
 for name,fn in [('Wharf',ward.harbour),('Streets',ward.street),('Market',ward.market),('Square',ward.square),
                 ('Common',ward.common),('Hillside',ward.hillside)]:
     place(name,fn(),mat)
+place('Leaves',ward.leaves,foliage())
+place('Chimneys',ward.smoke,boston.material('M_ChapterVapour','Smoke',glass=True),lit=False)
+props(scene['Boston_Moon'].light_component,forward_shading_priority=1)
 for side in (-1,1):
     for part in ('Deck','Piles'):
         base=scene['Timber_'+part].static_mesh_component

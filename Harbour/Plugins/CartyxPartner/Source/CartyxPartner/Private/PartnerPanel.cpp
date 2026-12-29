@@ -4,6 +4,8 @@
 #include "Engine/GameViewportClient.h"
 #include "Misc/FileHelper.h"
 #include "UnrealClient.h"
+#include "Materials/MaterialParameterCollection.h"
+#include "Kismet/KismetMaterialLibrary.h"
 
 namespace Crew
 {
@@ -118,7 +120,13 @@ FReply SPartnerPanel::OnKeyDown(const FGeometry&,const FKeyEvent& E)
         if (K==EKeys::M&&!Street.Dialog()) Street.Map=!Street.Map;
         if (K==EKeys::E||K==EKeys::Enter||K==EKeys::SpaceBar) Street.Act();
         if (Street.Choosing && (K==EKeys::One||K==EKeys::Two)) Street.Act(K==EKeys::One?1:2);
-        if (K==EKeys::F5) Street.Save();
+        if (K==EKeys::F5&&Street.Save()) SavedAt=Street.Clock;
+        if (K==EKeys::R)
+        {
+            auto* Water=LoadObject<UMaterialParameterCollection>(nullptr,TEXT("/Game/Study/MPC_HarbourTide.MPC_HarbourTide"));
+            Rough=!Rough;
+            if (Water) UKismetMaterialLibrary::SetScalarParameterValue(World.Get(),Water,TEXT("Long swell cm"),Rough?65.f:0.f);
+        }
     }
     else if (K==EKeys::Enter) Next();
     else if (K==EKeys::Tab) Change((Tab+(E.IsShiftDown()?5:1))%6);

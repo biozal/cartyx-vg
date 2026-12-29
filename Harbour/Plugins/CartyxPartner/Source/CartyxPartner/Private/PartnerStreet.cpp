@@ -22,7 +22,7 @@ void FWalker::Update(FVector2D Where,int Direction,bool Moving,double Time)
     if (Frame!=LastFrame) Material->SetScalarParameterValue(TEXT("Frame"),Frame);
     if (Where!=Pos || LastFrame<0)
     {
-        Body->SetActorLocation(FVector(Where,Height*46./136.+1.1));
+        Body->SetActorLocation(FVector(Where.X+DepthOffset,Where.Y,Height*46./136.+1.1));
         Shadow->SetActorLocation(FVector(Where,3.2));
     }
     LastFrame=Frame;
@@ -57,6 +57,8 @@ bool FStreet::Start(UWorld* World,FSheet& Source)
     auto Add=[&](const FSheet& Look,FVector2D At,float Scale,int Facing,bool Mobile)
     {
         auto& W=*People.Add_GetRef(MakeUnique<FWalker>());
+        // Keep overlapping masked character quads out of the same depth plane.
+        W.DepthOffset=People.Num()*.37f;
         W.Facing=Facing;
         for (int I=0;I<8;++I)
         {
@@ -129,6 +131,7 @@ bool FStreet::Walkable(FVector2D P)
     if (X< -570 || X> (Y<5910?372:Y<7190?727:Y<8040?435:Y<9070?871:Y<10143?1051:Y<11270?793:Y<12030?523:Y<12950?430:Y<14509?723:487)) return false;
     // Solid footprints are expanded by the radius of the character's feet.
     static const int R[][4]={
+        {412,14718,91,110},{412,15841,91,109},{412,16287,91,112},{579,11344,76,94},{481,11770,67,67},
         {156,4702,156,196},{267,5376,156,196},{448,6109,156,196},{499,7028,156,196},
         {-465,5847,137,173},{-429,11543,130,173},{115,15420,132,160},{340,7931,83,208},
         {682,6916,75,228},{28,9620,163,169},{665,11031,88,140},{773,10577,66,142},
@@ -187,8 +190,11 @@ void FStreet::Step(FVector2D Axis,bool Sprint,double Dt)
     }
     Focus+=(Player-Focus)*(1.-FMath::Exp(-9.*Dt));
     const float Land=FMath::SmoothStep(3010.f,5360.f,float(Focus.Y));
-    Camera->SetActorLocationAndRotation({-2940+Focus.X*.75,Focus.Y,1230+Land*179.},
-                                         FRotator(-13.48-7.9*Land,0.,0.));
+    float Square=1-FMath::SmoothStep(393.f,1585.f,float(FMath::Abs(Focus.Y-9610)));
+    float Church=1-FMath::SmoothStep(315.f,1375.f,float(FMath::Abs(Focus.Y-13747)));
+    Camera->GetCameraComponent()->SetFieldOfView(47.5f+Land*2.5f+Square*2.5f+Church*5.f);
+    Camera->SetActorLocationAndRotation({-2940+Focus.X*.75-Land*118.,Focus.Y,1230+Land*183.},
+                                         FRotator(-13.48-4.51*Land+Square*1.6+Church*3.51,0.,0.));
 }
 FString FStreet::District() const
 {

@@ -12,7 +12,7 @@ struct FWalker
     TWeakObjectPtr<UMaterialInstanceDynamic> Material;
     TStrongObjectPtr<UTexture2D> Strips[8];
     FVector2D Pos;
-    float Height=272;
+    float Height=272,DepthOffset=0;
     int Facing=0, LastFrame=-1;
     void Update(FVector2D Where,int Direction,bool Moving,double Time);
 };

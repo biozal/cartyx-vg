@@ -44,7 +44,7 @@ void SPartnerPanel::Overlay(FPage& D)
         if (!Finished) D.Jewel(X(Goal.Pos.Y),365,9,Gold);
         D.Jewel(192,594,6,Teal); D.Label(216,594,Sheet.P.Name+TEXT("   /   ")+Street.District(),15,Teal,1);
         D.Jewel(192,644,6,Gold);D.Label(216,644,Finished?TEXT("The wagon is ready. Explore at your own pace."):Goal.Label,15,Gold,1);
-        D.Label(186,715,TEXT("WASD   Walk       Shift   Run       E   Interact       F5   Save       Esc   Save and exit"),13,Grey);
+        D.Label(186,715,TEXT("WASD   Walk       Shift   Run       E   Interact       R   Waves       F5   Save       Esc   Save and exit"),13,Grey);
         return;
     }
     Hud(25,23,474,82);
@@ -56,6 +56,7 @@ void SPartnerPanel::Overlay(FPage& D)
     if (!Finished) D.Label(482,82,Goal.Near(Street.Player)?TEXT("E"):Metric+Arrow,13,Teal,1,-1);
     D.Button(1117,25,115,40,TEXT("Map   M"),[this]{Street.Map=true;},false,false,12);
     D.Button(1241,25,92,40,TEXT("Exit"),[this]{ExitPreview();},false,false,12);
+    if (Street.Clock-SavedAt<2.) D.Label(952,45,TEXT("Journey saved"),13,Gold,1,148);
     if (Street.SaveFailed)
     {
         Hud(304,108,752,42);
@@ -65,22 +66,22 @@ void SPartnerPanel::Overlay(FPage& D)
     {
         const auto& Talk=Street.Lines[Street.Line];
         bool Portrait=Talk.Speaker==TEXT("The guide");
-        Hud(148,604,1064,218);
+        Hud(148,137,1064,218);
         if (Portrait)
         {
             Art.Guide.Brush.SetUVRegion(FBox2f({.038f,.008f},{.501f,.883f}));
-            D.Box(162,616,184,193,Ink::White,&Art.Guide.Brush);
+            D.Box(162,149,184,193,Ink::White,&Art.Guide.Brush);
         }
         float Start=Portrait?374:185;
-        D.Label(Start,645,Talk.Speaker,18,Gold,2,0,540);
-        D.Wrap(Start,685,1170-Start,Talk.Text,16);
+        D.Label(Start,178,Talk.Speaker,18,Gold,2,0,540);
+        D.Wrap(Start,218,1170-Start,Talk.Text,16);
         if (Street.Choosing&&Street.Line==Street.Lines.Num()-1)
         {
             bool First=Street.Pending==2;
-            D.Button(185,754,488,46,First?TEXT("1    Shelter in the sail loft"):TEXT("1    Sign my name"),[this]{Street.Act(1);});
-            D.Button(688,754,488,46,First?TEXT("2    Distract the watch"):TEXT("2    Use the guild’s mark"),[this]{Street.Act(2);});
+            D.Button(185,287,488,46,First?TEXT("1    Shelter in the sail loft"):TEXT("1    Sign my name"),[this]{Street.Act(1);});
+            D.Button(688,287,488,46,First?TEXT("2    Distract the watch"):TEXT("2    Use the guild’s mark"),[this]{Street.Act(2);});
         }
-        else D.Button(997,755,180,44,TEXT("Continue   E"),[this]{Street.Act();},false,false,12);
+        else D.Button(997,288,180,44,TEXT("Continue   E"),[this]{Street.Act();},false,false,12);
     }
     else if (!Near.Label.IsEmpty())
     {

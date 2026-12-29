@@ -25,6 +25,7 @@ def material(name,source,lit=False,glass=False,street=False):
     if source!='BostonSky':
         args.update({k:node('TextureCoordinate',-1020,i*145,coordinate_index=i)
                      for i,k in enumerate(['Tile','Dimensions','Finish'])})
+    if street: args['Viewer']=node('CameraPositionWS',-1020,817)
     if source=='Room':
         args['Surface']=node('PixelNormalWS',-1020,780)
     if lit:
@@ -37,6 +38,9 @@ def material(name,source,lit=False,glass=False,street=False):
         outputs.append(('Veil',one,'OPACITY'))
     code=(tools/(source+'.hlsl')).read_text()
     if street:
+        start=code.index('// A tiny room')
+        end=code.index('} else if(id==8.)',start)
+        code=code[:start]+(tools/'Shops.hlsl').read_text()+code[end:]
         outputs.append(('FinishRoughness',one,'ROUGHNESS'))
         code=code.replace('// The sky has', "FinishRoughness=.73;\n"+(tools/'Street.hlsl').read_text()+'\n// The sky has')
     n=node('Custom',-550,0,code=code,description=source,output_type=vec,

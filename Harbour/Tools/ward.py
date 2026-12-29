@@ -2,10 +2,13 @@
 from math import sin,cos,pi
 from boston_mesh import Wharf,BRICK,STONE,SLATE,WOOD,IVORY,OAK,GREEN,GLASS,IRON,GOLD,FIRE,FRONT
 from timber_mesh import Z,X
+from boston_mesh import SKY
 from contextlib import contextmanager
 
 PAVING,LINEN,RED,BLUE,SAGE,LEAF,BRASS,PAPER,BARK,FISH=range(12,22)
 lamps=[]
+leaves=Wharf(1811)
+smoke=Wharf(1895)
 # Five by seven brass shop lettering. Segments combine adjacent strokes.
 letters=dict(zip('ABCDEFGHIJKLMNOPQRSTUVWXYZ',[
 '0e11111f111111','1e11111e11111e','0f10101010100f','1e11111111111e','1f10101e10101f',
@@ -129,6 +132,7 @@ class Ward(Wharf):
                 self.gable(x-12,y+j*w*.284,top+109,141,132,57,WOOD,.22)
                 self.window(x-12,y+j*w*.284,top+25,63,71)
         self.chimney(x+depth*.66,y-w*.232,top,70,w*.32+112)
+        smoke.panel(x+depth*.66,y-w*.232+126,top+w*.32+106,489,512,SKY)
         for s in (-1,1):
             self.box((x-5,y+s*(w/2-12),top/2),(15,20,top),IVORY)
             self.spar((x-17,y+s*(w/2-33),27),(x-17,y+s*(w/2-33),top),4,IRON,n=5)
@@ -140,10 +144,23 @@ class Ward(Wharf):
                 if not j and not i:
                     self.entrance(x-18,cy,5,w,282,True)
                     continue
-                self.window(x-2,cy,h*i+67,90 if count==1 else 83,148,i<=1,lit=self.rand.uniform(.10,.91))
+                win=90 if count==1 else 83
+                self.window(x-2,cy,h*i+67,win,148,i<=1,lit=self.rand.uniform(.10,.91))
+                self.box((x-12,cy,h*i+141),(10,win+4,5),IVORY)
+                self.box((x-18,cy,h*i+60),(24,win+14,7),STONE)
+        if name and floors>=2 and len(name)%2:
+            # Painted bracket, a gilded trade token and the chain below it.
+            dy=y+w*.30
+            self.spar((x-2,dy,301),(x-148,dy,301),4,IRON)
+            self.spar((x-6,dy,347),(x-110,dy,301),3,IRON)
+            self.spar((x-133,dy,300),(x-133,dy,270),2,IRON)
+            self.spar((x-129,dy,229),(x-138,dy,229),44,GOLD,n=14)
+            self.spar((x-138,dy,229),(x-139,dy,229),39,trim,n=14)
+            for s in (-1,1):
+                self.spar((x-140,dy+19*s,245),(x-140,dy-19*s,213),4,BRASS,n=5)
         if name:
             self.sign(x-55,y,264,name,3.42,trim)
-            self.fixture(x-50,y-119,184,37)
+            self.fixture(x-50,y-128,173,17)
         else:
             self.lamp(x-28,y+82,164,.72)
         if roof: self.window(x-2,y,top+36,58,89)
@@ -155,13 +172,25 @@ class Ward(Wharf):
             t=i*2.38
             r=self.rand.uniform(68,177)
             a,b,c=r*cos(t),r*sin(t),self.rand.uniform(330,492)
-            self.spar(p(2,0,c-192),p(a,b,c),9*s,BARK,3*s,n=5)
-            for j in range(7):
+            mid=(a*.68,b*.56,c-91)
+            self.spar(p(2,0,c-192),p(*mid),9*s,BARK,6*s,n=6)
+            self.spar(p(*mid),p(a,b,c),6*s,BARK,2*s,n=5)
+            for j in range(10):
                 ox=a+self.rand.uniform(-76,76)
                 oy=b+self.rand.uniform(-68,68)
                 z=c+self.rand.uniform(-60,92)
-                w=self.rand.uniform(39,83)
-                self.spar(p(ox,oy,z-w*.48),p(ox+7,oy,z+w*.48),w*s,LEAF,.51*w*s,n=5)
+                w=self.rand.uniform(113,210)
+                if j%3==0: self.spar(p(a,b,c),p(ox,oy,z),3*s,BARK,1*s,n=4)
+                t=self.rand.uniform(-.85,.85)
+                tips=[p(ox+u*sin(t)+.21*v,oy+u*cos(t),z+v) for u,v in
+                     [(-w*.5,-w*.39),(w*.5,-w*.39),(w*.5,w*.39),(-w*.5,w*.39)]]
+                leaves.sheet(tips,FRONT,LEAF,self.rand.uniform(.16,1.))
+        for i in range(53):
+            t=self.rand.random()*pi*2
+            r=self.rand.uniform(27,218)*s
+            px,py=x+r*cos(t),y+r*sin(t)
+            k=self.rand.choice([SAGE,BARK,LEAF,BRASS])
+            self.sheet([(px-5,py,1),(px,py-3,1),(px+6,py+1,1),(px+1,py+4,1)],Z,k)
 
     def press(self,x,y):
         self.box((x,y,72),(99,210,20),OAK)
@@ -204,7 +233,7 @@ class Ward(Wharf):
                 self.panel(x-12,cy,z+59-j*6,self.rand.uniform(21,37),3 if not j else 1.5,IRON)
             self.spar((x-13,cy,z+11),(x-16,cy,z+11),6,BRICK)
         self.lamp(x,y-98,190,.69)
-        lamps.append((x-64,y-42,187,31,249))
+        lamps.append((x-64,y-42,187,8,249))
 
 def harbour():
     m=Ward(1732)
@@ -278,7 +307,7 @@ def market():
     for i in range(4):
         m.crate(340,7817+i*83)
     m.tree(735,8094,.92)
-    m.tree(790,5987,.84)
+    m.tree(702,5987,.77)
     return m
 
 def square():
@@ -295,7 +324,7 @@ def square():
     for p in hall.uv+hall.dims: p.x*=2.38; p.y*=2.38
     for a in ('pts','normals','uv','dims','info','tri'): setattr(m,a,getattr(hall,a))
     for side in [-1,1]:
-        m.fixture(1150,9610+side*177,0,93)
+        m.fixture(1150,9610+side*177,0,35)
         m.fixture(309,9610+side*686)
         m.tree(748,9610+side*646,.84)
         for k in range(9):
@@ -321,6 +350,9 @@ def square():
     m.board(773,10577)
     m.home(935,10772,892,3,BRICK,'PRINTING OFFICE',RED,False)
     m.press(665,11031)
+    m.cask(579,11301)
+    m.crate(590,11459)
+    m.cask(481,11770)
     m.home(617,11634,666,2,WOOD,'BINDERY',GREEN)
     m.cart(-429,11543)
     return m
@@ -341,6 +373,9 @@ def common():
     m.home(654,16183,1114,2,BRICK,'LIVERY',GREEN,False)
     m.fixture(348,14819)
     m.fixture(385,15982)
+    for cy in (14681,15799,16256):
+        m.cask(412,cy)
+        m.crate(427,cy+85)
     m.cart(-418,16496)
     for j in range(9):
         m.box((-505+j*133,16515,37),(14,14,74),OAK)

@@ -278,7 +278,7 @@ void FSheet::NormalizeSkills()
 bool FSheet::Valid() const
 {
     const auto& L=P.Look;
-    if (P.Version!=1 || P.Name.TrimStartAndEnd().IsEmpty() || P.Name.Len()>24 ||
+    if (P.Version!=1 || P.ChapterStep<0 || P.ChapterStep>6 || !FMath::IsFinite(P.North) || !FMath::IsFinite(P.East) || P.Name.TrimStartAndEnd().IsEmpty() || P.Name.Len()>24 ||
         !Find(Data.Species,P.Species)||!Find(Data.Jobs,P.CharacterClass)||!Find(Data.Origins,P.Background)) return false;
     if (!(L.Sex==TEXT("male")||L.Sex==TEXT("female")) || !(L.Frame==TEXT("large")||L.Frame==TEXT("small")) ||
         !Faces().Contains(L.Face)||!Styles().Contains(L.Hair)||!Beards().Contains(L.Beard)||!Kind().Skin.Contains(L.Skin)||
