@@ -43,14 +43,16 @@ bool FAtlas::Load(const FString& Path,bool Outfit)
             !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text),Doc)) return false;
         Pieces.Reset();
         Offsets.Reset();
+        Hands.Reset();
+        for (const auto& N:Doc->GetArrayField(TEXT("hands"))) Hands.Add(int32(N->AsNumber()));
         for (const auto& N:Doc->GetArrayField(TEXT("pieces"))) Pieces.Add(int32(N->AsNumber()));
         for (const auto& N:Doc->GetArrayField(TEXT("head_offsets"))) Offsets.Add(int32(N->AsNumber()));
-        if (Pieces.Num()!=8*30*6 || Offsets.Num()!=8*30*2 || Doc->GetIntegerField(TEXT("cell"))!=136) return false;
+        if (Hands.Num()!=8*30*2 || Pieces.Num()!=8*30*6 || Offsets.Num()!=8*30*2 || Doc->GetIntegerField(TEXT("cell"))!=136) return false;
     }
     File=Path;
     return true;
 }
-bool FAtlas::Pixel(const TArray<int32>& Layout,int32 Part,int32 Row,int32 X,int32 Y,FColor& Out) const
+bool FAtlas::Pixel(const TArray<int32>& Layout,int32 Part,int32 Row,int32 X,int32 Y,FColor& Out,uint8& Normal) const
 {
     if (Part<0 || !Layout.IsValidIndex(Part*6+5)) return false;
     const int32* R=Layout.GetData()+Part*6;
@@ -60,6 +62,7 @@ bool FAtlas::Pixel(const TArray<int32>& Layout,int32 Part,int32 Row,int32 X,int3
     if (!Indices.AsBGRA8().IsValidIndex(I)) return false;
     const int32 Color=Indices.AsBGRA8()[I].R;
     if (!Color || Color>=Palette.SizeX || Row<0 || Row>=Palette.SizeY) return false;
+    Normal=Indices.AsBGRA8()[I].A;
     Out=Palette.AsBGRA8()[Row*Palette.SizeX+Color];
     return true;
 }
@@ -72,9 +75,11 @@ static FLinearColor Tint(float Light,FLinearColor Dye,float Base,FLinearColor Sh
         FMath::Lerp(Dye,FLinearColor(V,V,V),.30f)*(.9f*FMath::Clamp(Shade-1,0.f,.5f));
 }
 
+void WalkPoses(FImage& Strip,const FAtlas& Body,const FSheet& Sheet,int Facing,float SX,float SY,bool World);
+
 // The source sheets use a local palette for each part. Alpha in the palette
 // encodes the material and overlap rules, not the final opacity.
-bool FArt::Compose(const FSheet& Sheet,int32 Facing)
+bool FArt::Compose(const FSheet& Sheet,int32 Facing,bool World)
 {
     const auto& L=Sheet.P.Look;
     const auto& Meta=Sheet.Heads();
@@ -88,22 +93,24 @@ bool FArt::Compose(const FSheet& Sheet,int32 Facing)
     const auto Skin=Dye(L.Skin),Locks=Dye(L.HairColor),Eyes=Dye(L.EyeColor),Cloth=Dye(L.Cloth);
     const float SX=Sheet.Kind().Shape[0],SY=Sheet.Kind().Shape[1];
     constexpr int32 Cell=136;
-    FImage Strip(Cell*8,Cell*2,ERawImageFormat::BGRA8,EGammaSpace::sRGB);
+    FImage Strip(Cell*8,Cell*3,ERawImageFormat::BGRA8,EGammaSpace::sRGB);
     FMemory::Memzero(Strip.RawData.GetData(),Strip.RawData.Num());
     for (int32 Frame=0;Frame<16;++Frame)
     {
         // 8 idle, 8 running, 8 jumping and 6 striking frames per direction.
         const int32 Pose=Facing*30+Frame;
+        const int32 RowOffset=Frame<8?0:2*Cell;
         const int32 DX=FMath::RoundToInt(Body.Offsets[Pose*2]*SX);
         const int32 DY=FMath::RoundToInt(Body.Offsets[Pose*2+1]*SY+65*(1-SY));
         for (int32 Y=0;Y<Cell;++Y)
         for (int32 X=0;X<Cell;++X)
         {
             FColor C(0,0,0,0),Top;
-            bool Solid=Body.Pixel(Body.Pieces,Pose,Facing,FMath::FloorToInt(68+(X+.5f-68)/SX),FMath::FloorToInt(114+(Y+.5f-114)/SY),C);
+            uint8 Normal=136;
+            bool Solid=Body.Pixel(Body.Pieces,Pose,Facing,FMath::FloorToInt(68+(X+.5f-68)/SX),FMath::FloorToInt(114+(Y+.5f-114)/SY),C,Normal);
             const uint8 Flags=C.A;
             C.A&=63;
-            auto Layer=[&](int32 Row){return Row>=0 && Head.Pixel(Meta.Pieces,Row*8+Facing,Row,X-DX,Y-DY,Top);};
+            auto Layer=[&](int32 Row){return Row>=0 && Head.Pixel(Meta.Pieces,Row*8+Facing,Row,X-DX,Y-DY,Top,Normal);};
             bool Exposed=false;
             if (!(Flags&128) && Layer(Face))
             {
@@ -124,10 +131,131 @@ bool FArt::Compose(const FSheet& Sheet,int32 Facing)
                 case 6: Ink=Skin*FLinearColor(.4f,.4f,.5f)*FMath::Min(.5f+V,1.2f); break;
             }
             Ink.A=1;
-            Strip.AsBGRA8()[(Y+Cell*(Frame/8))*Strip.SizeX+X+Cell*(Frame%8)]=Ink.ToFColorSRGB();
+            FColor& Pixel=Strip.AsBGRA8()[(Y+RowOffset)*Strip.SizeX+X+Cell*(Frame%8)];
+            Pixel=Ink.ToFColorSRGB();
+            if (World) Pixel.A=Normal;
         }
     }
+    WalkPoses(Strip,Body,Sheet,Facing,SX,SY,World);
+    if (!World && FParse::Param(FCommandLine::Get(),TEXT("PartnerTest")))
+        FImageUtils::SaveImageByExtension(*(FPaths::ProjectSavedDir()/TEXT("Agent")/FString::Printf(TEXT("Poses%d.png"),Facing)),Strip);
     Sprite.Upload(Strip);
     return true;
+}
+}
+
+namespace Crew
+{
+bool FNeighbors::Load()
+{
+    auto Sheet=[](const TCHAR* File,FImage& Image,int W,int H)
+    {
+        return Decode(File,Image)&&Image.SizeX==W&&Image.SizeY==H;
+    };
+    return Sheet(TEXT("BostonNeighbors.png"),Atlas,1448,1086) &&
+        Sheet(TEXT("WharfCrew.png"),CrewSheet,1774,887) &&
+        Sheet(TEXT("WharfWalk.png"),WharfWalk,1448,1086) &&
+        Sheet(TEXT("TownWalk.png"),TownWalk,1448,1086) &&
+        Sheet(TEXT("DeckWork.png"),DeckWork,1254,1254);
+}
+
+// Register each drawing at the supporting foot. The source isn't tightly
+// grid-aligned, particularly the hats and the canted loads on the wharf.
+struct FPoseRegion {int Center,Top,Foot;};
+static void PaintPose(FImage& Strip,int Frame,const FImage& Sheet,FPoseRegion R,int HueShift,int Height=89)
+{
+    const float Step=float(R.Foot-R.Top)/Height;
+    for (int Y=114-Height;Y<114;++Y)
+    for (int X=26;X<110;++X)
+    {
+        const int U=FMath::RoundToInt(R.Center+(X-68)*Step);
+        const int V=FMath::RoundToInt(R.Foot+(Y-114)*Step);
+        FLinearColor Ink(0,0,0,0);
+        int Count=0;
+        // Box filter in linear space. Preserve the ink contour at the cutout.
+        for (int J=0;J<4;++J) for (int I=0;I<4;++I)
+        {
+            int SX=U+int((I+.5f)*Step/4),SY=V+int((J+.5f)*Step/4);
+            if (SX<0||SX>=Sheet.SizeX||SY<0||SY>=Sheet.SizeY) continue;
+            auto C=Sheet.AsBGRA8()[SY*Sheet.SizeX+SX];
+            if (C.A>=160) {Ink+=FLinearColor::FromSRGBColor(C);++Count;}
+        }
+        if (Count<7) continue;
+        Ink/=float(Count);
+        if (HueShift && Y>46)
+        {
+            auto Dye=Ink.LinearRGBToHSV();
+            // Preserve skin, brass, unbleached linen and leather.
+            if (Dye.G>.16f && (Dye.R>58.f || Dye.R<6.f))
+            {
+                Dye.R=FMath::Fmod(Dye.R+HueShift+360.f,360.f);
+                Ink=Dye.HSVToLinearRGB();
+            }
+        }
+        auto& Pixel=Strip.AsBGRA8()[(Y+136*(Frame/4))*Strip.SizeX+136*(Frame%4)+X];
+        Pixel=Ink.ToFColorSRGB();
+        float Radius=Y<49?11.f:16.f;
+        int NX=FMath::Clamp(FMath::RoundToInt((X-68)*5/Radius),-6,6);
+        int NY=FMath::Clamp(FMath::RoundToInt((Y<49?38-Y:62-Y)*.34f),-2,6);
+        Pixel.A=136+NX*16+NY;
+    }
+}
+
+void FNeighbors::Dress(FPicture& Picture,int Cell,int HueShift,bool Roams) const
+{
+    static constexpr int Centers[]={201,549,900,1240,203,549,901,1250,194,547,895,1243,230,656,1103,1535};
+    static constexpr int Top[]={3,364,725,4},Bottom[]={357,718,1086,437};
+    static constexpr FPoseRegion Tasks[][4]={
+        {{166,3,313},{480,4,313},{793,4,313},{1104,4,313}},
+        {{168,316,626},{481,316,626},{794,316,626},{1108,316,626}},
+        {{167,627,939},{481,627,939},{794,627,939},{1106,627,939}},
+        {{144,941,1254},{457,941,1254},{771,941,1254},{1084,941,1254}}};
+    static constexpr FPoseRegion Steps[][4]={
+        {{195,4,338},{539,4,342},{900,4,338},{1254,4,339}},
+        {{175,371,701},{522,371,707},{888,371,702},{1230,371,705}},
+        {{185,729,1076},{546,729,1079},{901,729,1075},{1254,729,1078}},
+        {{211,7,345},{556,7,351},{918,7,345},{1263,7,349}},
+        {{207,367,712},{554,367,714},{914,367,712},{1264,367,714}},
+        {{211,729,1073},{560,729,1075},{920,729,1073},{1268,729,1075}}};
+    FImage Card(136*4,Roams?272:136,ERawImageFormat::BGRA8,EGammaSpace::sRGB);
+    FMemory::Memzero(Card.RawData.GetData(),Card.RawData.Num());
+    if (Cell>=16)
+    {
+        for (int I=0;I<4;++I) PaintPose(Card,I,DeckWork,Tasks[Cell-16][I],HueShift);
+    }
+    else
+    {
+        PaintPose(Card,0,Cell>=12?CrewSheet:Atlas,{Centers[Cell],Top[Cell/4],Bottom[Cell/4]},HueShift);
+        // Pixel holds for a quiet breath and a blink. Keep feet anchored,
+        // move shoulders by one pixel and close the eyelids independently.
+        static constexpr int Eyes[][3]={
+            {66,73,39},{70,76,39},{69,74,40},{67,73,39},
+            {65,72,40},{68,74,40},{67,73,38},{66,72,38},
+            {70,75,38},{68,74,41},{67,73,38},{66,72,40},
+            {65,69,35},{57,62,40},{68,74,40},{65,70,36}};
+        auto Ink=Card.AsBGRA8();
+        for (int I=1;I<4;++I)
+        for (int Y=22;Y<114;++Y)
+        for (int X=26;X<110;++X)
+        {
+            int V=Y+int((I&1)&&Y<69);
+            FColor C=Ink[V*Card.SizeX+X];
+            if (I>=2 && C.A && V>=Eyes[Cell][2]-1 && V<=Eyes[Cell][2]+1 &&
+                (FMath::Abs(X-Eyes[Cell][0])<=1||FMath::Abs(X-Eyes[Cell][1])<=1))
+            {
+                FColor Cheek=Ink[(Eyes[Cell][2]+2)*Card.SizeX+X];
+                if (Cheek.A) C=V==Eyes[Cell][2]+1?FColor(62,33,29,C.A):Cheek;
+            }
+            Ink[Y*Card.SizeX+136*I+X]=C;
+        }
+        if (Roams)
+        {
+            int R=Cell>=12?Cell-12:Cell==8?3:Cell==9?4:5;
+            check(R>=0&&R<6);
+            for (int I=0;I<4;++I)
+                PaintPose(Card,4+I,R<3?WharfWalk:TownWalk,Steps[R][I],HueShift,I%2?90:87);
+        }
+    }
+    Picture.Upload(Card);
 }
 }

@@ -46,7 +46,7 @@ void SPartnerPanel::Refresh()
 }
 void SPartnerPanel::Change(int To)
 {
-    Tab=FMath::Clamp(To,0,5); SwapIndex=-1;
+    Tab=FMath::Clamp(To,0,5); SwapIndex=-1; Section=0; CloseUp=false;
     Credits=Confirm=false;
     NameBox->SetVisibility(Tab==0?EVisibility::Visible:EVisibility::Collapsed);
     if (!Street.Started) FSlateApplication::Get().SetKeyboardFocus(SharedThis(this));
@@ -79,6 +79,7 @@ bool SPartnerPanel::StartStreet(bool Save)
 void SPartnerPanel::Next()
 {
     if (Credits||Confirm) {Change(Tab);return;}
+    if (Tab==0 && Section) {Section=0;return;}
     if (Sheet.P.Name.TrimStartAndEnd().IsEmpty() || Sheet.P.Name.Len()>24)
     {
         Change(0);Warning=TEXT("Enter a name from 1 to 24 characters, or choose Suggest.");return;
@@ -115,6 +116,7 @@ FReply SPartnerPanel::OnKeyDown(const FGeometry&,const FKeyEvent& E)
         if (Street.Map||Street.Dialog()) Street.Cancel();
         else if (Street.Room()) Street.Leave();
         else if (Credits||Confirm) Change(Tab);
+        else if (Tab==0 && Section) Section=0;
         else if (Street.SaveFailed) FPlatformMisc::RequestExit(false);
         else ExitPreview();
     }
@@ -190,34 +192,40 @@ void SPartnerPanel::Draw(FPage& D)
         }
     }
     double Time=FPlatformTime::Seconds();
-    float U=(int64(Time*(Walking?10.:5.5))%8)*.125f;
-    float V=Walking?.5f:0;
+    const bool Running=Preview==2;
+    double Pace=Running?FGait::Run:FGait::Walk;
+    double Phase=FMath::Frac(Time*Pace/FGait::Cycle(Running,Sheet.Kind().Scale*P.Look.Height*.01f));
+    int Pose=Preview?FGait::Frame(Phase,Running):int64(Time*5.5)%8;
+    float U=Pose%8*.125f;
+    float V=(Pose/8)/3.f;
     if (Tab==1 && CloseUp)
     {
-        V+=(1-Sheet.Kind().Shape[1])*.23f;
-        Art.Sprite.Brush.SetUVRegion(FBox2f({U+.03125f,V+.021f},{U+.09375f,V+.296f}));
+        V+=(1-Sheet.Kind().Shape[1])*.154f;
+        Art.Sprite.Brush.SetUVRegion(FBox2f({U+.03125f,V+.014f},{U+.09375f,V+.197f}));
         D.Box(105,139,430,470,Ink::White,&Art.Sprite.Brush);
     }
     else
     {
         float H=5.22f*Sheet.Kind().Scale*P.Look.Height;
         float W=5.22f*Sheet.Kind().Scale*P.Look.Build;
-        Art.Sprite.Brush.SetUVRegion(FBox2f({U,V},{U+.125f,V+.5f}));
+        Art.Sprite.Brush.SetUVRegion(FBox2f({U,V},{U+.125f,V+1.f/3.f}));
         D.Box(320-W*.5f,618-H*114.f/136,W,H,Ink::White,&Art.Sprite.Brush);
     }
-    D.Button(151,647,50,38,TEXT("<"),[this]{Facing=(Facing+7)%8;Refresh();});
-    D.Button(211,647,103,38,Walking?TEXT("Stand"):TEXT("Walk"),[this]{Walking=!Walking;},false,false,12);
-    D.Button(324,647,93,38,TEXT("Turn"),[this]{Facing=(Facing+4)%8;Refresh();},false,false,12);
-    D.Button(427,647,50,38,TEXT(">"),[this]{Facing=(Facing+1)%8;Refresh();});
+    D.Button(104,647,48,42,TEXT("<"),[this]{Facing=(Facing+7)%8;Refresh();});
+    const TCHAR* Modes[]={TEXT("Idle"),TEXT("Walk"),TEXT("Run")};
+    for (int I=0;I<3;++I)
+        D.Button(165+I*106,647,99,42,Modes[I],[this,I]{Preview=I;},Preview==I,false,13);
+    D.Button(488,647,48,42,TEXT(">"),[this]{Facing=(Facing+1)%8;Refresh();});
     D.Label(0,728,P.Name.IsEmpty()?TEXT("The new hire"):P.Name,24,Paper,2,640,562);
     D.Label(0,763,TEXT("Level 1   ·   ")+Title(P.Species)+TEXT(" ")+Title(P.CharacterClass)+TEXT("   ·   ")+P.Background,14,Gold,1,640);
     const FString Stats[]={TEXT("HP   ")+Num(Sheet.HP()),TEXT("AC   ")+Num(Sheet.AC()),TEXT("Speed   ")+Num(Sheet.Speed())+TEXT(" ft"),TEXT("Initiative   ")+Signed(Sheet.Initiative())};
-    for (int I=0;I<4;++I) D.Label(28+I*146,809,Stats[I],13,Paper,1,146);
+    if (Tab>=2) for (int I=0;I<4;++I) D.Label(28+I*146,809,Stats[I],13,Paper,1,146);
     D.Box(640,0,720,850,Dark);D.Box(639,0,2,850,Bronze);
     D.Box(650,12,1,826,LineColor);
     D.Jewel(650,26,5,Gold);D.Jewel(650,824,5,Gold);
-    D.Label(684,34,TEXT("LONG WHARF     /     BOSTON, MASSACHUSETTS"),10,Gold,1);
-    D.Label(684,75,Tab==5?TEXT("Freight hand wanted"):TEXT("Create your character"),25,Paper,2);
+    const TCHAR* Titles[]={TEXT("Create your character"),TEXT("Appearance"),TEXT("Your background"),TEXT("Ability scores"),TEXT("Training"),TEXT("Freight hand wanted")};
+    D.Label(684,31,TEXT("LONG WHARF     /     ")+Num(Tab+1)+TEXT("  OF  6"),11,Gold,1);
+    D.Label(684,74,Titles[Tab],24,Paper,2,0,535);
     D.Button(1234,31,82,36,TEXT("Exit"),[this]{ExitPreview();},false,false,12);
     if (Credits||Confirm)
     {
@@ -236,7 +244,7 @@ void SPartnerPanel::Draw(FPage& D)
         D.Button(684,760,123,52,TEXT("Back"),[this]{Change(Tab);});
         return;
     }
-    static const TCHAR* Tabs[]={TEXT("Identity"),TEXT("Look"),TEXT("Origin"),TEXT("Scores"),TEXT("Skills"),TEXT("Sign")};
+    static const TCHAR* Tabs[]={TEXT("Identity"),TEXT("Look"),TEXT("Origin"),TEXT("Scores"),TEXT("Skills"),TEXT("Contract")};
     for (int I=0;I<6;I++)
     {
         float X=684+I*106;
@@ -249,6 +257,12 @@ void SPartnerPanel::Draw(FPage& D)
     if (!Warning.IsEmpty()) D.Label(684,721,Warning,12,Gold,1,0,630);
     D.Button(684,763,122,51,Tab?TEXT("Back"):TEXT("Credits"),[this]{if(Tab) Change(Tab-1);else{Credits=true;NameBox->SetVisibility(EVisibility::Collapsed);}});
     if (Existing&&Tab==0) D.Button(820,763,155,51,TEXT("Continue save"),[this]{if(Sheet.Load())StartStreet(false);else Warning=TEXT("Unable to load the save.");},false,false,12);
-    D.Button(1093,763,223,51,Tab==5?TEXT("Sign and enter"):TEXT("Next    >"),[this]{Next();},false,true,14);
+    if (Tab==0 && !Section)
+        D.Button(684,617,632,57,TEXT("Review contract with these choices"),[this]{
+            if (Sheet.P.Name.TrimStartAndEnd().IsEmpty()||Sheet.P.Name.Len()>24) {Next();return;}
+            Warning.Empty(); Change(5);
+        });
+    const TCHAR* NextLabel[]={TEXT("Customize   >"),TEXT("Origin   >"),TEXT("Scores   >"),TEXT("Skills   >"),TEXT("Review   >"),TEXT("Sign and enter")};
+    D.Button(1093,763,223,51,Tab==0&&Section?TEXT("Use selection"):NextLabel[Tab],[this]{Next();},false,true,14);
 }
 }

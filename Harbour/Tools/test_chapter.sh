@@ -17,7 +17,7 @@ failed = [s for s in text.splitlines() if any(x in s for x in
           ('CHAPTER CHECK FAILED', 'Fatal error:', 'Error:', 'Ensure condition failed', 'Failed to compile Material'))]
 if failed:
     sys.exit('\n'.join(failed[:18]))
-for message in ('CHAPTER tested 432 combinations', 'Boston entered at checkpoint 0', 'CHAPTER checks finished'):
+for message in ('CHAPTER tested 432 combinations', 'CHAPTER traffic checks', 'Boston entered at checkpoint 0', 'CHAPTER checks finished'):
     if message not in text:
         sys.exit('Missing check — ' + message)
 names = ['PartnerIdentity', *[f'PartnerPage{i}' for i in range(1,6)]]

@@ -126,7 +126,8 @@ class Vessel(Joinery):
             return (x,y,height)
         for s in [-1,1]:
             for i in range(24):
-                for j in range(-6,8):
+                gate=self.loading and s==-1 and i in (12,13)
+                for j in range(-6,7 if gate else 8):
                     z=j*15
                     a=station(i,z,s)
                     b=station(i+1,z,s)
@@ -137,7 +138,9 @@ class Vessel(Joinery):
                                760,15,[(i*31,0),((i+1)*31,0),((i+1)*31,15),(i*31,15)])
                 for z,rad,k in [(14,3.1,BRASS),(35,4,WALE),(87,3.4,BRASS),
                                 (116,6,WALE),(123,2.6,BRASS),(152,3.8,OAK)]:
+                    if gate and z>107: continue
                     self.spar(station(i,z,s,2),station(i+1,z,s,2),rad,k,n=5)
+                if gate: continue
                 self.spar(station(i,111,s),station(i,153,s),3,TAR,n=5)
                 if i%2==0:
                     self.spar(station(i,149,s),station(i,159,s),4,BRASS)
@@ -178,7 +181,7 @@ class Vessel(Joinery):
             self.spar(anchor(-6+sign*27,-70),anchor(-7+sign*34,-51),6,TAR,1)
         self.line(p,station(22,133,-1,4),2.4,10,HEMP)
         self.line(p,station(18,155,-1,1),2.5,6,HEMP)
-        for i in (2,9,15):
+        for i in ((2,15) if self.loading else (2,9,15)):
             self.line(station(i,153,-1,2),station(i+3,153,-1,2),2.2,28,HEMP)
 
     def cabin(self):
@@ -309,10 +312,11 @@ class Vessel(Joinery):
             self.line(apex,(0,y,top-8),1.58)
         self.flag(y,top,119 if peak else 77)
 
-def ship(style,size):
+def ship(style,size,loading=False):
     m=Vessel(734+style)
     m.size=size
     m.style=style
+    m.loading=loading
     m.hull()
     m.cabin()
     roof_stay=148+216/size
@@ -335,5 +339,5 @@ def ship(style,size):
         m.line((0,181,423),(0,450,224),1.7,11)
         for y,z,w,h in [(-99,573,210,127),(-99,377,238,150),(181,475,176,119),(181,280,186,79)]:
             furled=(z not in (280,573)) if style==0 else (z!=475)
-            m.canvas(y,z,w,h,-.64 if style==0 else -.54,furled,1. if style==0 else 0.)
+            m.canvas(y,z,w,h,-.64 if style==0 else -.54,loading or furled,1. if style==0 else 0.)
     return m

@@ -256,7 +256,8 @@ def harbour():
         m.cask(114,cy+185,0,25)
     for x,y in [(0,-4194),(8,4211)]:
         m.crate(x,y,0,93)
-        m.crate(x-94,y)
+        # Stack the second load to leave a handcart-width route into town.
+        m.crate(x,y,93)
         m.cask(x+102,y)
     m.home(251,-3580,1010,2,WOOD,'CHANDLERY',BLUE)
     m.home(256,3654,1020,2,BRICK,'SAILMAKER',GREEN)

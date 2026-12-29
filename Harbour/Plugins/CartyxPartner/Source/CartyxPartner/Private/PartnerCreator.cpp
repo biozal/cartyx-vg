@@ -47,73 +47,123 @@ void SPartnerPanel::Creator(FPage& D)
         D.Label(684,185,TEXT("NAME ON THE CONTRACT"),11,Grey,1);
         D.Frame(684,201,440,52,Black,NameBox->HasKeyboardFocus()?Gold:Bronze);
         D.Button(1137,201,179,52,TEXT("Suggest a name"),[this]{Sheet.Suggest();NameBox->SetText(FText::FromString(Sheet.P.Name));});
-        D.Label(684,289,TEXT("Species"),17,Gold,2);
-        D.Label(1316,289,FString::Join(Sheet.Kind().Traits,TEXT("  ·  ")),11,Grey,0,-1,487);
-        for (int I=0;I<Data.Species.Num();++I)
+        if (!Section)
         {
-            const auto& K=Data.Species[I];
-            D.Button(684+I%3*213,311+I/3*49,206,42,Title(K.Id),[this,I]{Sheet.SetSpecies(I);Refresh();},P.Species==K.Id);
+            auto Choice=[&](int Y,FString Label,FString Name,FString Description,int To)
+            {
+                D.Label(684,Y,Label,11,Grey,1);
+                D.Label(684,Y+44,Title(Name),21,Gold,2,0,411);
+                D.Button(1149,Y+21,167,47,TEXT("Change ")+Label.ToLower(),[this,To]{Section=To;});
+                D.Wrap(684,Y+88,623,Description,14,Paper);
+            };
+            Choice(302,TEXT("SPECIES"),P.Species,FString::Join(Sheet.Kind().Traits,TEXT("   ·   ")),1);
+            Choice(455,TEXT("CLASS"),P.CharacterClass,J.Role,2);
         }
-        D.Label(684,491,TEXT("Class"),17,Gold,2);
-        D.Label(1316,491,J.Role,12,Grey,0,-1,482);
-        for (int I=0;I<Data.Jobs.Num();++I)
+        else
         {
-            const auto& V=Data.Jobs[I];
-            D.Button(684+I%4*160,514+I/4*49,152,42,Title(V.Id),[this,I]{Sheet.SetClass(I);Refresh();},P.CharacterClass==V.Id);
+            const bool Species=Section==1;
+            D.Label(684,309,Species?TEXT("Choose a species"):TEXT("Choose a class"),19,Gold,2);
+            D.Button(1188,286,128,46,TEXT("Done"),[this]{Section=0;},false,true);
+            const int Count=Species?Data.Species.Num():Data.Jobs.Num();
+            for (int I=0;I<Count;++I)
+            {
+                FString Id=Species?Data.Species[I].Id:Data.Jobs[I].Id;
+                D.Button(684+I%3*215,358+I/3*62,202,51,Title(Id),[this,Species,I]
+                {
+                    if (Species) Sheet.SetSpecies(I); else Sheet.SetClass(I);
+                    Refresh();
+                },Id==(Species?P.Species:P.CharacterClass));
+            }
+            D.Wrap(684,635,622,Species?FString::Join(Sheet.Kind().Traits,TEXT("   ·   ")):J.Role,15,Teal);
+            if (!Species) D.Label(684,682,TEXT("Hit die   d")+Num(J.Die)+TEXT("       Saving throws   ")+J.Saves,13,Grey);
         }
-        D.Label(684,685,TEXT("Hit die   d")+Num(J.Die)+TEXT("       Saving throws   ")+J.Saves,13,Teal);
+        return;
     }
+    auto Sections=[&](TArray<FString> Names)
+    {
+        float W=644.f/Names.Num();
+        for (int I=0;I<Names.Num();++I)
+            D.Button(684+I*W,187,W-12,47,Names[I],[this,I]{Section=I;SwapIndex=-1;},I==Section);
+    };
     if (Tab==1)
     {
-        D.Button(684,181,195,43,TEXT("Randomize look"),[this]{Sheet.RollAppearance();Refresh();});
-        D.Button(1121,181,195,43,CloseUp?TEXT("Full length"):TEXT("Zoom in"),[this]{CloseUp=!CloseUp;},CloseUp);
-        auto Sexes=TArray<FString>{TEXT("female"),TEXT("male")};
-        Cycle(D,684,251,298,TEXT("STYLE"),Sexes,Sexes.Find(L.Sex),[this,Sexes](int I){Sheet.SetSex(Sexes[I]);Refresh();});
-        PickField(D,1015,251,300,TEXT("FRAME"),{TEXT("small"),TEXT("large")},L.Frame,Redraw);
-        PickField(D,684,336,198,TEXT("FACE"),Sheet.Faces(),L.Face,Redraw);
-        PickField(D,901,336,198,TEXT("HAIR"),Sheet.Styles(),L.Hair,Redraw);
-        PickField(D,1118,336,198,TEXT("BEARD"),Sheet.Beards(),L.Beard,Redraw);
-        auto Gauge=[&](int X,FString Label,int& Value,int Min)
+        Sections({TEXT("Body"),TEXT("Face & hair"),TEXT("Colors")});
+        if (Section==0)
         {
-            TArray<FString> Choices;
-            for (int I=Min;I<=110;++I) Choices.Add(Num(I)+TEXT("%"));
-            Cycle(D,X,417,300,Label,Choices,Value-Min,[&Value,Min](int I){Value=I+Min;});
-        };
-        Gauge(684,TEXT("HEIGHT"),L.Height,90);Gauge(1015,TEXT("BUILD"),L.Build,92);
-        Colors(D,521,TEXT("Skin"),Sheet.Kind().Skin,L.Skin,Redraw);
-        Colors(D,571,TEXT("Hair"),Data.Hair,L.HairColor,Redraw);
-        Colors(D,621,TEXT("Eyes"),Data.Eye,L.EyeColor,Redraw);
-        Colors(D,671,TEXT("Clothing"),Sheet.Colors(),L.Cloth,Redraw);
+            auto Sexes=TArray<FString>{TEXT("female"),TEXT("male")};
+            Cycle(D,684,294,295,TEXT("STYLE"),Sexes,Sexes.Find(L.Sex),[this,Sexes](int I){Sheet.SetSex(Sexes[I]);Refresh();});
+            PickField(D,1020,294,296,TEXT("FRAME"),{TEXT("small"),TEXT("large")},L.Frame,Redraw);
+            auto Gauge=[&](float X,FString Label,int& Value,int Min)
+            {
+                TArray<FString> Choices;
+                for (int I=Min;I<=110;++I) Choices.Add(Num(I)+TEXT("%"));
+                Cycle(D,X,412,296,Label,Choices,Value-Min,[&Value,Min](int I){Value=I+Min;});
+            };
+            Gauge(684,TEXT("HEIGHT"),L.Height,90);
+            Gauge(1020,TEXT("BUILD"),L.Build,92);
+            D.Wrap(684,542,610,TEXT("Height and build affect your appearance. Your species determines your size options."),14,Grey);
+        }
+        else if (Section==1)
+        {
+            PickField(D,684,280,632,TEXT("FACE"),Sheet.Faces(),L.Face,Redraw);
+            PickField(D,684,389,632,TEXT("HAIR"),Sheet.Styles(),L.Hair,Redraw);
+            PickField(D,684,498,632,TEXT("BEARD"),Sheet.Beards(),L.Beard,Redraw);
+        }
+        else
+        {
+            Colors(D,316,TEXT("Skin"),Sheet.Kind().Skin,L.Skin,Redraw);
+            Colors(D,396,TEXT("Hair"),Data.Hair,L.HairColor,Redraw);
+            Colors(D,476,TEXT("Eyes"),Data.Eye,L.EyeColor,Redraw);
+            Colors(D,556,TEXT("Clothing"),Sheet.Colors(),L.Cloth,Redraw);
+        }
+        D.Button(684,639,204,47,TEXT("Randomize look"),[this]{Sheet.RollAppearance();Refresh();});
+        D.Button(1121,639,195,47,CloseUp?TEXT("Full length"):TEXT("Zoom in"),[this]{CloseUp=!CloseUp;},CloseUp);
     }
     if (Tab==2)
     {
-        D.Label(684,188,TEXT("Background"),17,Gold,2);
-        for (int I=0;I<4;++I)
+        Sections({TEXT("Background"),TEXT("Equipment")});
+        if (Section==0)
         {
-            const auto& Id=Data.Origins[I].Id;
-            D.Button(684+I*160,215,152,46,Id,[this,I]{Sheet.SetOrigin(I);},P.Background==Id);
+            D.Label(684,289,TEXT("What did you do before this job?"),17,Gold,2);
+            for (int I=0;I<Data.Origins.Num();++I)
+            {
+                const auto& Id=Data.Origins[I].Id;
+                D.Button(684+I*161,324,149,47,Id,[this,I]{Sheet.SetOrigin(I);},P.Background==Id);
+            }
+            D.Label(684,427,TEXT("Feat"),14,Grey);
+            D.Label(684,469,TEXT("Skills"),14,Grey);
+            D.Label(684,511,TEXT("Tool"),14,Grey);
+            D.Label(850,427,O.Feat,15,Paper,1);
+            D.Label(850,469,FString::Join(O.Skills,TEXT(", ")),15,Paper,1);
+            D.Label(850,511,O.Tool,15,Paper,1);
+            if (!Sheet.Kind().Lineages.IsEmpty())
+                PickField(D,684,599,300,TEXT("ANCESTRY"),Sheet.Kind().Lineages,P.Lineage,None);
+            else D.Label(684,636,Title(P.Species),16,Paper,1);
+            PickField(D,1016,599,300,TEXT("SIZE"),Sheet.SizeChoices(),P.Size,None);
         }
-        D.Label(684,288,O.Feat+TEXT("    ·    ")+FString::Join(O.Skills,TEXT(", "))+TEXT("    ·    ")+O.Tool,13,Teal,1,0,627);
-        if (!Sheet.Kind().Lineages.IsEmpty())
-            PickField(D,684,329,300,TEXT("ANCESTRY"),Sheet.Kind().Lineages,P.Lineage,None);
         else
         {
-            D.Label(684,329,TEXT("SPECIES"),11,Grey,1);
-            D.Label(684,368,Title(P.Species),14,Paper,1);
+            auto Kit=[&](float Y,FString TitleText,const TArray<FString>& Items,int32& Value)
+            {
+                D.Label(684,Y,TitleText,15,Gold,2);
+                for (int I=0;I<Items.Num();++I)
+                    D.Button(1052+I*90,Y-21,84,42,Items[I].EndsWith(TEXT(" GP"))&&Items[I].Len()<9?Items[I]:FString::Printf(TEXT("Kit %c"),'A'+I),[&Value,I]{Value=I;},Value==I,false,12);
+                D.Wrap(684,Y+59,627,Items[Value],14,Paper);
+            };
+            Kit(302,Title(P.CharacterClass)+TEXT(" equipment"),J.Gear,P.ClassKit);
+            Kit(518,P.Background+TEXT(" equipment"),O.Gear,P.OriginKit);
         }
-        PickField(D,1016,329,300,TEXT("SIZE"),Sheet.SizeChoices(),P.Size,None);
-        auto Kit=[&](float Y,FString TitleText,const TArray<FString>& Items,int32& Value)
-        {
-            D.Label(684,Y,TitleText,15,Gold,2);
-            for (int I=0;I<Items.Num();++I)
-                D.Button(1052+I*90,Y-18,84,36,Items[I].EndsWith(TEXT(" GP"))&&Items[I].Len()<9?Items[I]:FString::Printf(TEXT("Kit %c"),'A'+I),[&Value,I]{Value=I;},Value==I,false,12);
-            D.Wrap(684,Y+49,627,Items[Value],13,Paper);
-        };
-        Kit(439,Title(P.CharacterClass)+TEXT(" equipment"),J.Gear,P.ClassKit);
-        Kit(588,P.Background+TEXT(" equipment"),O.Gear,P.OriginKit);
     }
-    if (Tab==3) Scores(D);
-    if (Tab==4) Proficiencies(D);
+    if (Tab==3)
+    {
+        Sections({TEXT("Ability scores"),TEXT("Background bonus")});
+        Scores(D);
+    }
+    if (Tab==4)
+    {
+        Sections({TEXT("Class skills"),TEXT("Talents"),TEXT("Languages")});
+        Proficiencies(D);
+    }
     if (Tab==5)
     {
         D.Frame(684,182,632,197,Slate,Bronze);
@@ -135,23 +185,36 @@ void SPartnerPanel::Creator(FPage& D)
 void SPartnerPanel::Scores(FPage& D)
 {
     auto& P=Sheet.P;
+    if (Section==1)
+    {
+        D.Label(684,295,Sheet.Origin().Id+TEXT(" increases"),18,Gold,2);
+        D.Wrap(684,344,620,TEXT("Choose a pair of bonuses, or raise all three eligible scores by one."),14,Grey);
+        int K=0;
+        for (int I:Sheet.Origin().Stats) for (int J:Sheet.Origin().Stats) if (J!=I)
+        {
+            D.Button(684+(K%2)*322,404+(K/2)*65,310,52,Short(I)+TEXT(" +2     ")+Short(J)+TEXT(" +1"),
+                     [this,I,J]{Sheet.AssignBonus(I,J);},P.Bonus[I]==2&&P.Bonus[J]==1);++K;
+        }
+        D.Button(684,599,632,52,TEXT("+1 to all three"),[this]{Sheet.AssignBonus(-1,-1);},!P.Bonus.Contains(2));
+        return;
+    }
     const static TArray<FString> Types={TEXT("Standard"),TEXT("Points"),TEXT("Roll")};
     const TCHAR* Labels[]={TEXT("Standard array"),TEXT("Point buy"),TEXT("Roll 4d6")};
     for (int I=0;I<3;++I)
-        D.Button(684+I*213,181,206,42,Labels[I],[this,I]{SwapIndex=-1;Sheet.SetMethod(Types[I]);},P.Method==Types[I]);
+        D.Button(684+I*213,275,206,42,Labels[I],[this,I]{SwapIndex=-1;Sheet.SetMethod(Types[I]);},P.Method==Types[I]);
     bool Points=P.Method==TEXT("Points");
     FString Hint=Points?Num(Sheet.Points())+TEXT(" of 27 points left. Lower a score to free up points."):
         P.Method==TEXT("Roll")?TEXT("Lowest die dropped. Choose two scores to swap. Roll again to reroll."):
         TEXT("Choose two base scores to swap. Select Standard array to reset.");
-    D.Label(684,253,Hint,13,Teal,0,0,630);
-    D.Label(684,299,TEXT("ABILITY"),11,Grey,1);
-    D.Label(917,299,TEXT("BASE"),11,Grey,1,81);
-    D.Label(1049,299,TEXT("ORIGIN"),11,Grey,1,77);
-    D.Label(1144,299,TEXT("TOTAL"),11,Grey,1,77);
-    D.Label(1232,299,TEXT("MOD"),11,Grey,1,77);
+    D.Label(684,348,Hint,13,Teal,0,0,630);
+    D.Label(684,392,TEXT("ABILITY"),11,Grey,1);
+    D.Label(917,392,TEXT("BASE"),11,Grey,1,81);
+    D.Label(1049,392,TEXT("ORIGIN"),11,Grey,1,77);
+    D.Label(1144,392,TEXT("TOTAL"),11,Grey,1,77);
+    D.Label(1232,392,TEXT("MOD"),11,Grey,1,77);
     for (int I=0;I<6;++I)
     {
-        float Y=337+I*41;
+        float Y=435+I*48;
         D.Label(684,Y,Abilities[I],14,Paper,1);
         auto Adjust=[this,I](int Delta)
         {
@@ -172,52 +235,64 @@ void SPartnerPanel::Scores(FPage& D)
         D.Label(1144,Y,Num(Sheet.Score(I)),15,Gold,1,77);
         D.Label(1232,Y,Signed(Sheet.Mod(I)),15,Paper,1,77);
     }
-    D.Label(684,590,Sheet.Origin().Id+TEXT(" increases"),15,Gold,2);
-    int K=0;
-    for (int I:Sheet.Origin().Stats) for (int J:Sheet.Origin().Stats) if (J!=I)
-    {
-        D.Button(684+(K%3)*166,615+(K/3)*43,160,38,Short(I)+TEXT(" +2   ")+Short(J)+TEXT(" +1"),
-                 [this,I,J]{Sheet.AssignBonus(I,J);},P.Bonus[I]==2&&P.Bonus[J]==1,false,11);++K;
-    }
-    D.Button(1182,615,134,81,TEXT("+1 to all 3"),[this]{Sheet.AssignBonus(-1,-1);},!P.Bonus.Contains(2),false,12);
 }
 void SPartnerPanel::Proficiencies(FPage& D)
 {
     auto& P=Sheet.P;
-    D.Label(684,187,Title(P.CharacterClass)+TEXT(" training"),16,Gold,2);
-    D.Label(1316,187,TEXT("Select a skill to replace the oldest pick"),11,Grey,0,-1);
-    D.Label(684,220,TEXT("Background    ")+FString::Join(Sheet.Origin().Skills,TEXT("  ·  ")),12,Teal);
-    auto List=Sheet.AllowedSkills();
-    int Columns=List.Num()>12?4:3;
-    for (int I=0;I<List.Num();++I)
+    if (Section==0)
     {
-        auto Skill=List[I];
-        float W=640.f/Columns;
-        D.Button(684+I%Columns*W,246+I/Columns*43,W-8,38,Skill,[this,Skill]
+        D.Label(684,291,Title(P.CharacterClass)+TEXT(" training"),16,Gold,2);
+        D.Label(1316,291,TEXT("Select a skill to replace the oldest pick"),11,Grey,0,-1);
+        D.Label(684,338,TEXT("Background    ")+FString::Join(Sheet.Origin().Skills,TEXT("  ·  ")),12,Teal);
+        auto List=Sheet.AllowedSkills();
+        int Columns=List.Num()>12?4:3;
+        for (int I=0;I<List.Num();++I)
         {
-            auto& V=Sheet.P.Skills;
-            auto Before=Sheet.P;
-            V.Remove(Skill);
-            if (V.Num()>=Sheet.Job().Picks) V.RemoveAt(0);
-            V.Add(Skill);
-            Sheet.NormalizeSkills();
-            if (V.Contains(Sheet.P.SpeciesSkill))
+            auto Skill=List[I];
+            float W=640.f/Columns;
+            D.Button(684+I%Columns*W,387+I/Columns*57,W-9,48,Skill,[this,Skill]
             {
-                Sheet.P=Before;
-                Warning=TEXT("Leave Perception, Insight or Survival for Keen Senses.");
-            }
-            else Warning.Empty();
-        },P.Skills.Contains(Skill),false,12);
+                auto& V=Sheet.P.Skills;
+                auto Before=Sheet.P;
+                V.Remove(Skill);
+                if (V.Num()>=Sheet.Job().Picks) V.RemoveAt(0);
+                V.Add(Skill);
+                Sheet.NormalizeSkills();
+                if (V.Contains(Sheet.P.SpeciesSkill))
+                {
+                    Sheet.P=Before;
+                    Warning=TEXT("Leave Perception, Insight or Survival for Keen Senses.");
+                }
+                else Warning.Empty();
+            },P.Skills.Contains(Skill),false,12);
+        }
+        D.Label(684,666,TEXT("Selected   ")+FString::Join(P.Skills,TEXT(", ")),14,Teal,1,0,621);
+        return;
+    }
+    if (Section==2)
+    {
+        D.Label(684,292,TEXT("Languages"),18,Gold,2);
+        D.Label(684,339,TEXT("You speak Common. Pick two more languages."),14,Grey);
+        for (int I=0;I<2;++I)
+        {
+            auto Options=Languages;
+            Options.Remove(P.Languages[1-I]);
+            PickField(D,684+I*330,392,302,I?TEXT("SECOND LANGUAGE"):TEXT("FIRST LANGUAGE"),Options,P.Languages[I],[]{});
+        }
+        PickField(D,684,548,632,TEXT("ALIGNMENT"),Alignments,P.Alignment,[]{});
+        return;
     }
     auto Refit=[this]{Sheet.NormalizeSkills();};
-    auto None=[]{};
+    D.Label(684,290,TEXT("Talents and expertise"),19,Gold,2);
+    if (!Sheet.HasChoices()&&P.Expertise.IsEmpty()&&P.Skilled.IsEmpty())
+        D.Wrap(684,375,615,TEXT("Your current species, class and background need no additional skill choices."),15,Paper);
     if (Sheet.HasChoices())
     {
         auto Options=P.Species==TEXT("human")?Sheet.SkillPool():TArray<FString>{TEXT("Perception"),TEXT("Insight"),TEXT("Survival")};
         for (auto& Item:P.Skills) Options.Remove(Item);
         for (auto& Item:Sheet.Origin().Skills) Options.Remove(Item);
-        PickField(D,684,439,270,TEXT("SPECIES SKILL"),Options,P.SpeciesSkill,Refit);
-        if (P.Species==TEXT("human")) PickField(D,978,439,338,TEXT("ORIGIN FEAT"),Sheet.Feats(),P.HumanFeat,Refit);
+        PickField(D,684,359,270,TEXT("SPECIES SKILL"),Options,P.SpeciesSkill,Refit);
+        if (P.Species==TEXT("human")) PickField(D,978,359,338,TEXT("ORIGIN FEAT"),Sheet.Feats(),P.HumanFeat,Refit);
     }
     int N=P.Skilled.Num()+P.Expertise.Num();
     for (int I=0;I<N;++I)
@@ -228,14 +303,7 @@ void SPartnerPanel::Proficiencies(FPage& D)
         for (auto& Item:(Expert?P.Expertise:Sheet.AllSkills())) if (Item!=V) Choices.Remove(Item);
         int C=Expert?I-P.Skilled.Num():I;
         float W=640.f/(Expert?2:3);
-        PickField(D,684+C*W,Expert&&N==5?352:529,W-9,Expert?TEXT("EXPERTISE"):TEXT("SKILLED"),Choices,V,Refit);
-    }
-    PickField(D,684,636,204,TEXT("ALIGNMENT"),Alignments,P.Alignment,None);
-    for (int I=0;I<2;++I)
-    {
-        auto Options=Languages;
-        Options.Remove(P.Languages[1-I]);
-        PickField(D,898+I*214,636,204,I?TEXT("LANGUAGE 2"):TEXT("COMMON + LANGUAGE 1"),Options,P.Languages[I],None);
+        PickField(D,684+C*W,Expert&&N==5?586:475,W-9,Expert?TEXT("EXPERTISE"):TEXT("SKILLED"),Choices,V,Refit);
     }
 }
 }

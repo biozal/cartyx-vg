@@ -4,12 +4,12 @@
 
 Open **[Play Name We Carry.command](Play%20Name%20We%20Carry.command)** in Finder. This Mac launcher uses Unreal Engine 5.9, Xcode and the Boston Performance profile. It builds the C++ plugin when needed. The first launch can take a little longer while Unreal compiles shaders. To inspect the scenery in Unreal Editor, run `./Play.command --chapter --editor`. The standalone launcher adds the game controls and story.
 
-Name the partner who answers a freight notice for a job from Boston to Nashville. Choose a species and class, adjust the rest of the sheet, then sign the notice. To start quickly, choose **Suggest a name**, **Sign**, then **Sign and enter**. Walk right past Customs to the man in the black cloak by the red awning.
+Name the partner who answers a freight notice for a job from Boston to Nashville. Choose a species and class, adjust the rest of the sheet, then sign the notice. To start quickly, choose **Suggest a name**, **Review contract with these choices**, then **Sign and enter**. Choose **Customize** to edit appearance, background, equipment, scores and skills. Use the arrows under the character to rotate it and **Idle**, **Walk** or **Run** to preview the three motions. Head right past Customs to the man in the black cloak by the red awning.
 
 | Control | In Boston |
 | --- | --- |
 | WASD or arrow keys | Walk. W moves toward the buildings, S toward the camera |
-| Shift | Run while moving |
+| Shift | Hold while moving to run |
 | E, Space or Return | Interact or advance a conversation |
 | 1 or 2 | Choose a reply when both choices appear |
 | M | Open or close the route map |
@@ -26,16 +26,25 @@ This is a single-player opening prototype. The current chapter ends in Boston. T
 
 [Full-resolution Boston screenshots and walking benchmark](Results/Chapter/README.md)
 
+### Motion and the waterfront
+
+- Travel speed defaults to 248 cm/s outside combat. Hold Shift for 644 cm/s. Each eight-pose cycle advances by actual distance travelled. The normal-size stride covers 320 cm running or 152 cm walking. The character sheet’s SRD speed is unchanged.
+- `PartnerWalk.cpp` builds separate walking poses for each facing, using the chosen outfit. `PartnerArt.cpp` preserves the packed shading data for `Tools/Figure.hlsl`. `BostonNeighbors.png` and `WharfCrew.png` are original civilian and waterfront costume sheets. Dye changes target fabric colors. The street uses 9 pedestrian routes. Pedestrians stop and turn when obstructed, stationary residents breathe and blink, and 4 sailors perform separate tasks.
+- The collision tests in `PartnerStreet.cpp` use foot positions, 38 cm clearance around wharf freight and a separate footprint for each bystander. Once the guide and children join, they follow the leader’s trail. Position recovery searches for a free spot if a previously saved position is now blocked.
+- `Tools/berth.py` sets the merchant vessel’s heading, loading ramp, mooring lines, four deck positions and channel width. Crew positions use the same pitch, roll and heave as the hull. Head left from Customs to inspect the ship. The earlier BostonWharf study is separate.
+
 ### Building and testing
 
 - `Tools/generate.sh chapter` builds the chapter from the approved BostonWharf level on first use and replaces generated chapter actors on later runs. `Tools/ward.py` defines shops, street furniture and landmarks. `Tools/workrooms.py` builds the three interiors. Keep walkable bounds and host positions in `PartnerStreet.cpp` aligned with those meshes.
 - `Tools/build_partner.sh` builds the optional CartyxPartner module. The map, art and catalog are checked in. `Tools/partner_catalog.py` only needs the sibling Glimdrath and cartyx-sim checkouts when regenerating the catalog.
-- `Tools/test_chapter.sh` verifies input events, checks the level 1 defaults, exercises both routes, captures the creator and landmarks in `Saved/Agent` and exits. Test writes use `Saved/SaveGames/PartnerTest.json`. The script also checks the resolution of all 19 screenshots. See `Saved/Agent/ChapterTest.log` for the full run.
-- `./"Benchmark Name We Carry.command"` measures a 55-second walk with the fullscreen drawable, 100% scale, dynamic resolution off and hardware Lumen. The validator checks display settings, the level and arrival at the coach yard.
+- `Tools/test_chapter.sh` verifies walking, Shift, cargo and pedestrian collision, all nine routes, deck gestures and level 1 defaults, exercises both routes, captures the creator and landmarks in `Saved/Agent` and exits. Test writes use `Saved/SaveGames/PartnerTest.json`. The script also checks the resolution of all 19 screenshots. See `Saved/Agent/ChapterTest.log` for the full run.
+- `./"Benchmark Name We Carry.command"` measures a 55-second walk and run with the fullscreen drawable, 100% scale, dynamic resolution off and hardware Lumen. The validator checks display settings, the level and arrival at the coach yard.
 
 ### Credits
 
-Character art and the layered sprite format come from Glimdrath. The new wharf background and guide concept were made with OpenAI image generation. [Background prompt](../art/concepts/creator-wharf.prompt.txt) · [Guide prompt](../art/concepts/wharf-guide.prompt.txt) · [Black cloak](../art/concepts/wharf-guide-black.prompt.txt) · [Cinzel font license](Plugins/CartyxPartner/Resources/cinzel-license.txt)
+The civilian art and movement sheets were created with built-in OpenAI image generation. The source sheets are in [Resources](Plugins/CartyxPartner/Resources). Prompts for the [residents](../art/concepts/boston-neighbors.prompt.txt), [crew](../art/concepts/wharf-crew.prompt.txt), [dock work](../art/concepts/wharf-walk.prompt.txt), [town walking](../art/concepts/town-walk.prompt.txt) and [deck gestures](../art/concepts/deck-work.prompt.txt) are saved alongside the concept art.
+
+Player and party art and the layered sprite format come from Glimdrath. The new wharf background and guide concept were made with OpenAI image generation. [Background prompt](../art/concepts/creator-wharf.prompt.txt) · [Guide prompt](../art/concepts/wharf-guide.prompt.txt) · [Black cloak](../art/concepts/wharf-guide-black.prompt.txt) · [Cinzel font license](Plugins/CartyxPartner/Resources/cinzel-license.txt)
 
 The character sheet adapts the level 1 character creation rules. This work includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.
 

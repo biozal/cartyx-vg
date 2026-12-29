@@ -11,10 +11,17 @@ struct FWalker
     TWeakObjectPtr<AStaticMeshActor> Body,Shadow;
     TWeakObjectPtr<UMaterialInstanceDynamic> Material;
     TStrongObjectPtr<UTexture2D> Strips[8];
-    FVector2D Pos;
+    FVector2D Pos=FVector2D::ZeroVector;
+    double Phase=0;
+    int Costume=-1;
+    float Width=272;
+    double StartY=0,EndY=0,Pace=0,Rest=0,Delay=0;
+    int Heading=1;
+    bool OnDeck=false;
+    bool Roaming() const {return Pace>0;}
     float Height=272,DepthOffset=0;
     int Facing=0, LastFrame=-1;
-    void Update(FVector2D Where,int Direction,bool Moving,double Time);
+    void Update(FVector2D Where,int Direction,bool Moving,bool Running,double Time);
 };
 struct FLine
 {
@@ -52,6 +59,10 @@ struct FStreet
     FStop Goal() const;
     FStop Nearby() const;
     FString District() const;
+    int Joined() const {return Sheet->P.ChapterStep>=2?3:Sheet->P.ChapterStep==1?1:0;}
     static bool Walkable(FVector2D P);
+    bool CanStand(FVector2D P,int Index=0) const;
+    FVector2D ClearPlace(FVector2D Place) const;
+    void MoveResidents(double Dt);
 };
 }

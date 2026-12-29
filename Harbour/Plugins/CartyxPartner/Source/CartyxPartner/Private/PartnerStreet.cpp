@@ -1,5 +1,6 @@
 #include "PartnerStreet.h"
 #include "EngineUtils.h"
+#include "Engine/TargetPoint.h"
 #include "Camera/CameraComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "Components/StaticMeshComponent.h"
@@ -10,15 +11,42 @@ static int FaceMove(FVector2D Move)
 {
     return (FMath::RoundToInt(FMath::Atan2(Move.Y,-Move.X)*4./UE_DOUBLE_PI)+8)%8;
 }
-void FWalker::Update(FVector2D Where,int Direction,bool Moving,double Time)
+void FWalker::Update(FVector2D Where,int Direction,bool Moving,bool Running,double Time)
 {
     if (!Body.IsValid()||!Material.IsValid()) return;
-    if (Direction!=Facing || LastFrame<0)
+    const bool Local=Costume>=0;
+    if (LastFrame<0 || Direction!=Facing)
     {
-        if (Strips[Direction].IsValid()) Facing=Direction;
-        Material->SetTextureParameterValue(TEXT("Strip"),Strips[Facing].Get());
+        if (!Local && Strips[Direction].IsValid()) Facing=Direction;
+        if (!Local||LastFrame<0) Material->SetTextureParameterValue(TEXT("Strip"),Strips[Local?0:Facing].Get());
+        if (Local) Facing=Direction;
     }
-    int Frame=(int(Time*(Moving?11.:5.5))%8)+(Moving?8:0);
+    if (Moving)
+    {
+        const double Cycle=Local?(Costume==14||Costume==9?166.:190.):FGait::Cycle(Running,Height/272.f);
+        Phase=FMath::Frac(Phase+FVector2D::Distance(Where,Pos)/Cycle);
+    }
+    int Frame;
+    if (!Local) Frame=Moving?FGait::Frame(Phase,Running):int(Time*5.5)%8;
+    else if (Costume>=16)
+    {
+        // Separate rest, lift, hold and return times for each job on board.
+        static constexpr double Rhythm[][3]={{7.8,.16,1.8},{4.6,.21,.89},{6.1,.14,1.36},{5.3,.23,1.47}};
+        const double* R=Rhythm[Costume-16];
+        const double T=FMath::Fmod(Time,R[0]);
+        Frame=T<3*R[1]?int(T/R[1]):T<3*R[1]+R[2]?3:
+            FMath::Max(0,2-int((T-3*R[1]-R[2])/R[1]));
+    }
+    else
+    {
+        double Breath=FMath::Fmod(Time,2.71+Costume*.083);
+        bool Blink=FMath::Fmod(Time,3.73+Costume*.113)<.13;
+        Frame=Moving?4+(int(Phase*4)&3):int(Breath<1.07)+2*int(Blink);
+        // The sack carrier faces left at rest, all stride drawings face right.
+        bool Flip=(Facing==6)!=(!Moving&&Costume==13);
+        if (Roaming() && Frame!=LastFrame)
+            Material->SetScalarParameterValue(TEXT("Width"),Flip?-Width:Width);
+    }
     if (Frame!=LastFrame) Material->SetScalarParameterValue(TEXT("Frame"),Frame);
     if (Where!=Pos || LastFrame<0)
     {
@@ -39,7 +67,12 @@ bool FStreet::Start(UWorld* World,FSheet& Source)
     auto* Plane=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Plane.Plane"));
     auto* Paint=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Study/M_ChapterTraveler.M_ChapterTraveler"));
     auto* Shade=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Study/M_BootShadow.M_BootShadow"));
-    if (!Paint || !Plane || !Shade) return false;
+    auto* Sailor=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Study/M_ChapterDeckhand.M_ChapterDeckhand"));
+    if (!Sailor || !Paint || !Plane || !Shade) return false;
+    // Cold shader caches otherwise show opaque placeholder rectangles on
+    // the first visit. Finish only the two masked materials, once on entry.
+    Paint->EnsureIsComplete();
+    Sailor->EnsureIsComplete();
     auto Spawn=[&](float Width,float Height,UMaterialInterface* Mat,bool Flat)
     {
         auto* A=World->SpawnActor<AStaticMeshActor>();
@@ -48,36 +81,59 @@ bool FStreet::Start(UWorld* World,FSheet& Source)
         C->SetStaticMesh(Plane);
         C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         C->SetMaterial(0,Mat);
-        C->SetCastShadow(false);
+        C->SetCastShadow(!Flat);
         if (!Flat) A->SetActorRotation(FRotator(90,0,0));
         A->SetActorScale3D(FVector(Height*.01,Width*.01,.01));
         return A;
     };
     FArt Art;
-    auto Add=[&](const FSheet& Look,FVector2D At,float Scale,int Facing,bool Mobile)
+    FNeighbors Wardrobe;
+    if (!Wardrobe.Load()) return false;
+    auto Add=[&](const FSheet& Look,FVector2D At,float Scale,int Facing,bool Mobile,int Costume=-1,int Hue=0,float Deck=0,double To=0,double Speed=0)
     {
         auto& W=*People.Add_GetRef(MakeUnique<FWalker>());
         // Keep overlapping masked character quads out of the same depth plane.
         W.DepthOffset=People.Num()*.37f;
         W.Facing=Facing;
-        for (int I=0;I<8;++I)
+        W.Phase=FMath::Frac(People.Num()*.37);
+        W.Costume=Costume;
+        W.OnDeck=Deck!=0;
+        W.Delay=People.Num()*1.723;
+        W.StartY=FMath::Min(At.Y,To);
+        W.EndY=FMath::Max(At.Y,To);
+        W.Pace=Speed;
+        W.Heading=To<At.Y?-1:1;
+        if (Costume>=0)
+        {
+            Wardrobe.Dress(Art.Sprite,Costume,Hue,W.Roaming());
+            W.Strips[Facing].Reset(Art.Sprite.Texture.Get());
+        }
+        else for (int I=0;I<8;++I)
         {
             if (I!=Facing && !Mobile) continue;
-            if (!Art.Compose(Look,I)) return false;
+            if (!Art.Compose(Look,I,true)) return false;
             W.Strips[I].Reset(Art.Sprite.Texture.Get());
         }
-        W.Material=UMaterialInstanceDynamic::Create(Paint,World);
-        W.Height=Scale*2.72f*Look.P.Look.Height;
-        const float Width=Scale*2.72f*Look.P.Look.Build;
-        W.Material->SetScalarParameterValue(TEXT("Width"),Width);
+        W.Material=UMaterialInstanceDynamic::Create(Deck?Sailor:Paint,World);
+        W.Material->SetScalarParameterValue(TEXT("Columns"),Costume>=0?4.f:8.f);
+        W.Material->SetScalarParameterValue(TEXT("Rows"),Costume<0?3.f:W.Roaming()?2.f:1.f);
+        W.Height=Scale*2.72f*(Costume>=0?100:Look.P.Look.Height);
+        W.Width=Scale*2.72f*(Costume>=0?100:Look.P.Look.Build);
+        W.Material->SetScalarParameterValue(TEXT("Width"),W.Width);
         W.Material->SetScalarParameterValue(TEXT("Height"),W.Height);
-        W.Body=Spawn(Width,W.Height,W.Material.Get(),false);
-        W.Shadow=Spawn(124*Scale,115*Scale,Shade,true);
-        W.Update(At,Facing,false,0);
+        W.Body=Spawn(W.Width,W.Height,W.Material.Get(),false);
+        W.Shadow=Spawn(98*Scale,86*Scale,Shade,true);
+        W.Update(At,Facing,false,false,0);
+        if (Deck)
+        {
+            W.Body->AddActorWorldOffset(FVector(0,0,Deck));
+            W.Body->GetStaticMeshComponent()->SetBoundsScale(2.f);
+            W.Shadow->SetActorHiddenInGame(true);
+        }
         return true;
     };
     Player={Source.P.North,Source.P.East};
-    if (!Walkable(Player)) Player={-35,-138};
+    if (!FMath::IsFinite(Player.X)||!FMath::IsFinite(Player.Y)) Player={-35,-138};
     if (!Add(Source,Player,Source.Kind().Scale,0,true)) return false;
     FSheet N=Source;
     auto Resident=[&](FVector2D Place,bool Male,const TCHAR* Job,const TCHAR* Hair,const TCHAR* Color,int Dye,int Skin,int Face,float Size,int Facing,bool Mobile=false)
@@ -97,18 +153,31 @@ bool FStreet::Start(UWorld* World,FSheet& Source)
     };
     if (!Resident({30,1327},true,TEXT("ranger"),TEXT("windswept"),TEXT("342d2a"),11,4,3,1.05f,7,true)||
         !Resident({43,584},true,TEXT("monk"),TEXT("messy"),TEXT("764431"),7,3,5,.63f,1,true)||
-        !Resident({63,725},false,TEXT("bard"),TEXT("braids"),TEXT("633e29"),3,4,5,.75f,7,true)||
-        !Resident({42,-2214},true,TEXT("fighter"),TEXT("sidepart"),TEXT("b9bcc6"),2,5,1,1,1)||
-        !Resident({91,3449},false,TEXT("monk"),TEXT("bun"),TEXT("a8683a"),6,6,4,.98f,7)||
-        !Resident({109,4934},true,TEXT("barbarian"),TEXT("short"),TEXT("322222"),7,7,1,1,0)||
-        !Resident({367,6602},false,TEXT("bard"),TEXT("curly"),TEXT("a8683a"),2,3,0,.98f,7)||
-        !Resident({761,9356},true,TEXT("paladin"),TEXT("short"),TEXT("a8683a"),2,3,0,1.03f,1)||
-        !Resident({523,10702},false,TEXT("wizard"),TEXT("bob"),TEXT("483025"),8,5,8,.98f,0)||
-        !Resident({127,14938},true,TEXT("rogue"),TEXT("long"),TEXT("674538"),9,6,1,1,7)||
-        !Resident({32,-3468},true,TEXT("monk"),TEXT("shaggy"),TEXT("c18856"),10,2,4,.97f,1)||
-        !Resident({167,12328},false,TEXT("druid"),TEXT("long"),TEXT("a7a3a3"),5,4,8,.99f,0)||
-        !Resident({181,13810},true,TEXT("cleric"),TEXT("tonsure"),TEXT("aaa8aa"),0,3,2,1,7)||
-        !Resident({130,8622},true,TEXT("fighter"),TEXT("short"),TEXT("844933"),2,3,2,.99f,6,true)) return false;
+        !Resident({63,725},false,TEXT("bard"),TEXT("braids"),TEXT("633e29"),3,4,5,.75f,7,true)) return false;
+    // Host indices 5, 7 and 9 follow their doors into the interior sets.
+    struct FTown {double X,Y; int Outfit,Dye; float Scale; double To=0,Speed=0;};
+    static constexpr FTown Locals[]={
+        {42,-2214,8,0,1.02f},{91,3449,2,0,.98f},{109,4934,1,0,1.f},
+        {367,6602,3,0,.99f},{761,9356,8,115,1.05f},{523,10702,4,0,.99f},
+        {127,14938,6,0,1.03f},{32,-3468,0,0,.97f},{167,12328,5,0,.96f},
+        {181,13810,7,0,1.f},{104,8210,9,0,.96f,9180,119},{-8,-1140,12,0,1.03f,-2074,132},
+        {57,2479,15,0,.99f},{-146,5782,5,154,1.f},{186,7480,10,-66,.97f},
+        {-46,10110,11,-98,1.02f,11350,157},{-115,12559,1,-80,1.02f},{-28,14513,9,121,1.f,13650,104},
+        {-36,-824,13,0,.99f,-291,145},{26,-2598,15,0,1.04f},{-16,1860,14,0,.98f,2950,122},
+        {67,3047,10,0,1.01f},{126,148,16,-65,.98f},
+        {28,411,8,88,1.02f,-204,155},{-32,4752,14,116,.97f,6475,134},
+        {43,7815,11,0,1.f,6774,141}};
+    for (const auto& T:Locals)
+        if (!Add(N,{T.X,T.Y},T.Scale,0,false,T.Outfit,T.Dye,0,T.To,T.Speed)) return false;
+    int OnDeck=0;
+    for (TActorIterator<ATargetPoint> ItDeck(World);ItDeck;++ItDeck)
+    for (int I=0;I<4;++I) if (ItDeck->ActorHasTag(FName(*FString::Printf(TEXT("Deckhand%d"),I))))
+    {
+        FVector Spot=ItDeck->GetActorLocation();
+        if (!Add(N,{Spot.X,Spot.Y},1.f,0,false,16+I,0,Spot.Z)) return false;
+        ++OnDeck;
+    }
+    UE_LOG(LogTemp,Display,TEXT("Boston roster %d figures, %d sailors on deck"),People.Num(),OnDeck);
     Started=true;
     Jump(Player);
     return true;
@@ -156,11 +225,28 @@ bool FStreet::Walkable(FVector2D P)
     if (Y<4416)
     {
         if (X< -155||X>128) return false;
-        if (X>16 && ((Y> -1030 && Y< -793) || (Y>268 && Y<401))) return false;
-        if (X>64 && ((Y> -560 && Y< -294) || (Y>446&&Y<602) || (Y>709&&Y<939))) return false;
-        if (X>72 && ((Y>1304&&Y<1680) || (Y> -2020&&Y< -1610))) return false;
-        for (int At:{-3900,-2780,-1505,1780,2730,3860}) if (X>42&&Y>At-61&&Y<At+246) return false;
-        for (int At:{-3380,-2310,-1270,1990,3120,4190,-635,313}) if (X>99&&FMath::Abs(Y-At)<55) return false;
+        // Test the foot position, not the transparent margins of the billboard.
+        // All dimensions below are half extents in cm before adding clearance.
+        auto Block=[&](double CX,double CY,double HX,double HY)
+        {
+            const double DX=FMath::Max(0.,FMath::Abs(X-CX)-HX);
+            const double DY=FMath::Max(0.,FMath::Abs(Y-CY)-HY);
+            return DX*DX+DY*DY<38.*38.;
+        };
+        // Original loose cargo actors from build.py and quay_layout.py.
+        if (Block(62,-893,45,41)||Block(80,-784,51,47)||Block(78,-685,42,38)||
+            Block(134,259,29,24)) return false;
+        // Noticeboard, Customs steps, booths, cargo boom and stacked load by Market Row.
+        if (Block(149,-416,14,126)||Block(149,824,67,94)||Block(158,562,38,56)||
+            Block(177,1492,53,150)||Block(187,-1812,53,150)||Block(192,2220,57,52)||
+            Block(8,4211,51,47)||Block(110,4211,34,34)) return false;
+        for (int At:{-3900,-2780,-1505,1780,2730,3860})
+            if (Block(145,At,35,35)||Block(131,At+100,44,39)||Block(114,At+185,27,27)) return false;
+        for (int At:{-3380,-2310,-1270,1990,3120,4190}) if (Block(156,At,19,19)) return false;
+        for (int At:{-635,315}) if (Block(161,At,13,13)) return false;
+        for (int At:{-635,906}) if (Block(-192,At,18,18)) return false;
+        for (int Section:{-2920,0,2920})
+            for (int At=-960;At<=960;At+=240) if (Block(-202,Section+At,22,22)) return false;
         return true;
     }
     if (X< -570 || X> (Y<5910?372:Y<7190?727:Y<8040?435:Y<9070?871:Y<10143?1051:Y<11270?793:Y<12030?523:Y<12950?430:Y<14509?723:487)) return false;
@@ -176,56 +262,131 @@ bool FStreet::Walkable(FVector2D P)
     for (int At:{12962,13315,14190,14563}) if (FMath::Abs(Y-At)<69&&FMath::Abs(X-511)<69) return false;
     return true;
 }
+bool FStreet::CanStand(FVector2D P,int Index) const
+{
+    if (!Walkable(P)) return false;
+    // The player's followers reuse the leader's recorded path. Other people,
+    // including the family before recruitment, are solid in both directions.
+    for (int I=Index?0:Joined()+1;I<People.Num();++I)
+    {
+        const auto& Other=*People[I];
+        if (I==Index || Other.OnDeck) continue;
+        FVector2D D=P-Other.Pos;
+        if (FMath::Abs(D.Y)>90.) continue;
+        double Radius=FMath::Clamp((Other.Width+People[Index]->Width)*.133,56.,82.);
+        if (FMath::Square(D.X*1.12)+FMath::Square(D.Y)<Radius*Radius) return false;
+    }
+    return true;
+}
+
+FVector2D FStreet::ClearPlace(FVector2D Place) const
+{
+    if (CanStand(Place)) return Place;
+    // Old saves can be inside newly solid cargo, or a worker may be standing
+    // where the player stopped. Keep the closest free point in this room.
+    for (int R=10;R<=420;R+=10)
+        for (int I=0;I<24;++I)
+        {
+            const double A=I*UE_DOUBLE_PI/12.;
+            FVector2D Test=Place+FVector2D(-FMath::Cos(A),FMath::Sin(A))*R;
+            if (WhichRoom(Test.Y)==WhichRoom(Place.Y)&&CanStand(Test)) return Test;
+        }
+    return {-35,-138};
+}
+
 void FStreet::Jump(FVector2D Place)
 {
     Focus=Player=Place;
     static constexpr int Hosts[]={0,5,7,9};
     for (int I=1;I<=3;++I)
-        People[Hosts[I]]->Update(Room()==I?Host().Pos:Shopkeep[I],0,false,Clock);
+        People[Hosts[I]]->Update(Room()==I?Host().Pos:Shopkeep[I],0,false,false,Clock);
+    Focus=Player=ClearPlace(Place);
     Trail.Reset();
-    // Seed the queue on the accessible side of the player after a checkpoint.
-    for (int J=0;J<58;++J)
+    Trail.Add(Player);
+    // Seed behind a checkpoint in a direction with room for the party.
+    int Best=0;
+    FVector2D Direction(0,-1);
+    for (int I:{0,1,-1,4,2,-2,3,-3})
     {
-        FVector2D P=Place+FVector2D(0,(Place.Y< -3500 && !Room()?1:-1)*J*9);
-        if (!Walkable(P)) P=Trail.IsEmpty()?Place:Trail.Last();
-        Trail.Add(P);
+        const double A=I*UE_DOUBLE_PI/4.;
+        FVector2D Ray(FMath::Sin(A),-FMath::Cos(A));
+        int Steps=0;
+        while (Steps<57 && CanStand(Player+Ray*((Steps+1)*9.))) ++Steps;
+        if (Steps>Best) {Best=Steps; Direction=Ray;}
+        if (Best>=43) break;
     }
+    for (int J=1;J<58;++J) Trail.Add(Player+Direction*(FMath::Min(Best,J)*9.));
     Step({},false,0);
 }
+void FStreet::MoveResidents(double Dt)
+{
+    for (int I=4;I<People.Num();++I)
+    {
+        auto& W=*People[I];
+        FVector2D At=W.Pos;
+        if (W.Roaming() && Dt>0)
+        {
+            if (W.Rest>0) W.Rest-=Dt;
+            else
+            {
+                const double End=W.Heading>0?W.EndY:W.StartY;
+                FVector2D Next=At;
+                Next.Y=FMath::FInterpConstantTo(At.Y,End,Dt,W.Pace);
+                // Yield to the party. Never push or step through a bystander.
+                bool Free=CanStand(Next,I);
+                if (Free)
+                {
+                    // The rest of the party may not have traversed this bit yet.
+                    for (int J=0;J<=Joined()*14;J+=3)
+                        if (FVector2D::DistSquared(Next,Trail[J])<76.*76.) {Free=false;break;}
+                }
+                if (Free) At=Next;
+                if (!Free || At.Y==End)
+                {
+                    W.Rest=Free?1.7+FMath::Frac(Clock*.37+W.Delay)*2.7:.68;
+                    W.Heading*=-1;
+                }
+            }
+        }
+        const bool Moving=At!=W.Pos;
+        W.Update(At,Moving?FaceMove(At-W.Pos):W.Facing,Moving,false,Clock+W.Delay);
+    }
+}
+
 void FStreet::Step(FVector2D Axis,bool Sprint,double Dt)
 {
     if (!Started || !Camera.IsValid()) return;
     Dt=FMath::Min(.066,Dt);
     Clock+=Dt;
     if (Dialog()||Map) Axis=FVector2D::ZeroVector;
-    FVector2D Move=Axis.GetSafeNormal()*Dt*(Sprint?568.:322.);
+    FVector2D Move=Axis.GetSafeNormal()*Dt*(Sprint?FGait::Run:FGait::Walk);
     FVector2D Prev=Player;
     const int Count=FMath::Max(1,FMath::CeilToInt(Move.Size()/7));
     for (int I=0;I<Count;++I)
     {
         FVector2D Next=Player;
         Next.X+=Move.X/Count;
-        if (Walkable(Next)) Player=Next;
+        if (CanStand(Next)) Player=Next;
         Next=Player;
         Next.Y+=Move.Y/Count;
-        if (Walkable(Next)) Player=Next;
+        if (CanStand(Next)) Player=Next;
         while (FVector2D::Distance(Player,Trail[0])>=9.)
             Trail.Insert(Trail[0]+(Player-Trail[0]).GetSafeNormal()*9.,0);
         if (Trail.Num()>58) Trail.SetNum(58,EAllowShrinking::No);
     }
-    const bool Walk=Prev!=Player;
-    int Joined=Sheet->P.ChapterStep>=2?3:Sheet->P.ChapterStep==1?1:0;
-    for (int I=0;I<People.Num();++I)
+    const double Fraction=FMath::Clamp(FVector2D::Distance(Player,Trail[0])/9.,0.,1.);
+    const int Party=Joined();
+    for (int I=0;I<4;++I)
     {
         auto& W=*People[I];
         FVector2D At=W.Pos;
         if (I==0) At=Player;
-        else if (I<=Joined) At=Trail[I*14];
-        else if (I==14) At=FVector2D(-220,8478+FMath::Sin(Clock*.39)*533.);
+        else if (I<=Party) At=FMath::Lerp(Trail[I*14],Trail[I*14-1],Fraction);
         const FVector2D Delta=At-W.Pos;
-        const bool Moving=(I<=Joined&&Walk)||(I==14);
-        W.Update(At,Moving&&!Delta.IsNearlyZero()?FaceMove(Delta):W.Facing,Moving,Clock+I*.69);
+        const bool Moving=I<=Party && Prev!=Player && !Delta.IsNearlyZero() && Delta.SizeSquared()<6400.;
+        W.Update(At,Moving?FaceMove(Delta):W.Facing,Moving,Sprint,Clock+I*.69);
     }
+    MoveResidents(Dt);
     Focus+=(Player-Focus)*(1.-FMath::Exp(-9.*Dt));
     if (int I=Room())
     {

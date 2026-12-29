@@ -4,7 +4,7 @@ import sys
 import unreal as u
 tools=Path(u.Paths.convert_relative_path_to_full(u.Paths.project_content_dir())).parent/'Tools'
 sys.path.insert(0,str(tools))
-import boston, ward, workrooms
+import boston, ward, workrooms, berth
 from dock import root, props, E, M
 
 actors=u.get_editor_subsystem(u.EditorActorSubsystem)
@@ -13,7 +13,7 @@ dest=root+'/BostonChapter'
 if not E.does_asset_exist(dest):
     assert E.duplicate_asset(root+'/BostonWharf',dest)
 assert levels.load_level(dest)
-old=('Chapter_','BootShadow_','Dock_knight_','Dock_paladin_','Dock_rogue_','Dock_mage_','Dock_Arcane_')
+old=('Chapter_','Fleet_','BootShadow_','Dock_knight_','Dock_paladin_','Dock_rogue_','Dock_mage_','Dock_Arcane_')
 scene=actors.get_all_level_actors()
 discard=[a for a in scene if a.get_actor_label().startswith(old) or
          a.get_actor_label().startswith('Dock_Lamp_') and abs(a.get_actor_location().x+107)<1]
@@ -59,33 +59,45 @@ def foliage():
     assert E.save_loaded_asset(m,False)
     return m
 
-def traveler():
-    # One upright quad, 8 idle and 8 walking frames. Runtime chooses a strip per facing.
-    name='M_ChapterTraveler'
+def traveler(deck=False):
+    # One upright quad. Animated actors have three rows of eight poses.
+    name='M_ChapterDeckhand' if deck else 'M_ChapterTraveler'
     m=E.load_asset(root+'/'+name) if E.does_asset_exist(root+'/'+name) else u.AssetToolsHelpers.get_asset_tools().create_asset(name,root,u.Material,u.MaterialFactoryNew())
     M.delete_all_material_expressions(m)
-    props(m,two_sided=True,blend_mode=u.BlendMode.BLEND_MASKED)
+    props(m,two_sided=True,tangent_space_normal=False,blend_mode=u.BlendMode.BLEND_MASKED)
     def node(kind,x,y,**values):
         return props(M.create_material_expression(m,getattr(u,'MaterialExpression'+kind),x,y),**values)
-    inp=dict(W=node('WorldPosition',-1220,0),Centre=node('ObjectPositionWS',-1220,140),
+    inp=dict(W=node('WorldPosition',-1220,0,world_position_shader_offset=u.WorldPositionIncludedOffsets.WPT_EXCLUDE_ALL_SHADER_OFFSETS),Centre=node('ObjectPositionWS',-1220,140),
              SpanY=node('ScalarParameter',-1220,290,parameter_name='Width',default_value=272.),
              SpanZ=node('ScalarParameter',-1220,425,parameter_name='Height',default_value=272.),
+             Columns=node('ScalarParameter',-1220,716,parameter_name='Columns',default_value=8.),
+             Rows=node('ScalarParameter',-1220,860,parameter_name='Rows',default_value=3.),
              Phase=node('ScalarParameter',-1220,580,parameter_name='Frame',default_value=0.))
     uv=node('Custom',-850,0,output_type=u.CustomMaterialOutputType.CMOT_FLOAT2,
         inputs=[props(u.CustomInput(),input_name=k) for k in inp],code='''
         float2 uv=clamp(float2(.5,.5)+(W.yz-Centre.yz)/float2(SpanY,-SpanZ),.002,.998);
-        return (float2(fmod(Phase,8.),floor(Phase/8.))+uv)*float2(.125,.5);
+        return (float2(fmod(Phase,Columns),floor(Phase/Columns))+uv)/float2(Columns,Rows);
         ''')
     for k,v in inp.items(): assert M.connect_material_expressions(v,'',uv,k)
     art=node('TextureSampleParameter2D',-510,40,parameter_name='Strip',texture=E.load_asset(root+'/knight'))
-    glow=node('Multiply',-254,244,const_b=.42)
     assert M.connect_material_expressions(uv,'',art,'UVs')
-    assert M.connect_material_expressions(art,'',glow,'A')
-    for n,src,target in [(art,'','BASE_COLOR'),(art,'A','OPACITY_MASK'),(glow,'','EMISSIVE_COLOR')]:
-        assert M.connect_material_property(n,src,getattr(u.MaterialProperty,'MP_'+target))
+    vec=u.CustomMaterialOutputType.CMOT_FLOAT3
+    one=u.CustomMaterialOutputType.CMOT_FLOAT1
+    args={'Paint':(art,''),'Code':(art,'A'),**{k:(inp[k],'') for k in ('W','Centre','SpanZ','SpanY')}}
+    outputs=[('Cut',one,'OPACITY_MASK'),('Surface',vec,'NORMAL'),('Bounce',vec,'EMISSIVE_COLOR')]
+    figure=node('Custom',-250,0,code=(tools/'Figure.hlsl').read_text(),output_type=vec,
+        inputs=[props(u.CustomInput(),input_name=k) for k in args],
+        additional_outputs=[props(u.CustomOutput(),output_name=k,output_type=t) for k,t,_ in outputs])
+    for k,(n,src) in args.items(): assert M.connect_material_expressions(n,src,figure,k)
+    for src,_,target in [('',vec,'BASE_COLOR'),*outputs]:
+        assert M.connect_material_property(figure,src,getattr(u.MaterialProperty,'MP_'+target))
+    for y,v,k in [(480,.85,'ROUGHNESS'),(640,.13,'SPECULAR')]:
+        assert M.connect_material_property(node('Constant',-224,y,r=v),'',getattr(u.MaterialProperty,'MP_'+k))
+    if deck: berth.sailor_motion(m,node,inp['W'])
     assert E.save_loaded_asset(m,False)
 
 traveler()
+traveler(True)
 mat=boston.material('M_ChapterStreet','Boston',lit=True,street=True)
 for name,fn in [('Wharf',ward.harbour),('Streets',ward.street),('Market',ward.market),('Square',ward.square),
                 ('Common',ward.common),('Hillside',ward.hillside)]:
@@ -95,6 +107,7 @@ for i,name in enumerate(['Loft','Inn','Printer']):
 place('Leaves',ward.leaves,foliage())
 place('Chimneys',ward.smoke,boston.material('M_ChapterVapour','Smoke',glass=True),lit=False)
 props(scene['Boston_Moon'].light_component,forward_shading_priority=1)
+berth.install(actors,scene,place)
 for side in (-1,1):
     for part in ('Deck','Piles'):
         base=scene['Timber_'+part].static_mesh_component
@@ -106,11 +119,11 @@ for side in (-1,1):
     props(c,bounds_scale=1.12)
     for part,delta in [('LongWharf',7400),('Town',9700)]:
         base=scene['Boston_'+part].static_mesh_component
-        place(part+str(side),base.static_mesh,base.get_material(0),(0,side*delta,0))
+        place(part+str(side),base.static_mesh,base.get_material(0),(berth.CHANNEL,side*delta,0))
 base=scene['Boston_Evening'].static_mesh_component
-for j in (-1,1): place('Evening'+str(j),base.static_mesh,base.get_material(0),(0,j*15295,0),lit=False)
+for j in (-1,1): place('Evening'+str(j),base.static_mesh,base.get_material(0),(berth.CHANNEL,j*15295,0),lit=False)
 base=scene['Boston_Town'].static_mesh_component
-place('HighTown',base.static_mesh,base.get_material(0),(0,19400,0))
+place('HighTown',base.static_mesh,base.get_material(0),(berth.CHANNEL,19400,0))
 for i,(x,y,z,power,radius) in enumerate(ward.lamps):
     a=actors.spawn_actor_from_class(u.PointLight,u.Vector(x,y,z))
     a.set_actor_label('Chapter_Lamp_%02d'%i)

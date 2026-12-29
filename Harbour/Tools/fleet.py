@@ -13,13 +13,13 @@ import harbour_fish,shipyard
 berths=[('Customs',1420,-873,-.704,2.46),('Cutter',1190,1205,-2.98,2.13),
         ('Trader',1180,-2050,-1.570796,2.32)]
 
-def ship_material():
-    path=root+'/M_MooredVessel'
+def ship_material(name='M_MooredVessel',landing=False):
+    path=root+'/'+name
     if E.does_asset_exist(path):
         mat=E.load_asset(path)
         M.delete_all_material_expressions(mat)
     else:
-        mat=u.AssetToolsHelpers.get_asset_tools().create_asset('M_MooredVessel',root,u.Material,u.MaterialFactoryNew())
+        mat=u.AssetToolsHelpers.get_asset_tools().create_asset(name,root,u.Material,u.MaterialFactoryNew())
     props(mat,two_sided=True)
     def node(kind,x,y,**kwargs):
         return props(M.create_material_expression(mat,getattr(u,'MaterialExpression'+kind),x,y),**kwargs)
@@ -40,6 +40,10 @@ def ship_material():
         for pin,_,dest in [('',vec,slot),*outputs]:
             assert M.connect_material_property(shader,pin,getattr(u.MaterialProperty,'MP_'+dest)),dest
     src=(tools/'Mooring.hlsl').read_text().replace('// SAMPLE_SURFACE',(tools/'Swell.hlsl').read_text())
+    if landing:
+        # Dedicated bridge mesh uses Finish.y for how far it has to follow the tide.
+        src=src.replace('return rotated+float3(0.,0.,heave)-(Vertex-Pos);',
+                        'return (rotated+float3(0.,0.,heave)-(Vertex-Pos))*saturate(Finish.y);')
     motion=harbour_fish.controls(mat,harbour_fish.sea_state())
     program(src,'Swell and sail motion',-690,dict(common,**motion,Clock=node('Time',-1200,-375)),'WORLD_POSITION_OFFSET')
     surface=(tools/'Ship.hlsl').read_text().replace('// SAMPLE_SURFACE',(tools/'Swell.hlsl').read_text())

@@ -129,10 +129,12 @@ void SPartnerPanel::TestStep()
         {
             auto Position=Street.Player;
             Keys.Reset();
+            // Use the clear aisle on the near side of the pier and the road.
+            if (Position.Y>3060 && Position.Y<11500) Keys.Add(EKeys::LeftShift);
             if (Position.Y<16040)
             {
-                if (Position.Y>8060 && Position.Y<9980 && Position.X> -220) Keys.Add(EKeys::S);
-                else if (Position.Y>9980 && Position.X< -61) Keys.Add(EKeys::W);
+                double Lane=Position.Y<4490?-119.:-266.;
+                if (Position.X>Lane) Keys.Add(EKeys::S);
                 else Keys.Add(EKeys::D);
             }
             else if (TestFrame>0)
@@ -167,20 +169,89 @@ void SPartnerPanel::TestStep()
         App.ProcessKeyCharEvent(FCharacterEvent('r',FModifierKeysState(),0u,false));
         Verify(Sheet.P.Name.Contains(TEXT("r"))&&Sheet.P.Name!=TEXT("Rowan"),TEXT("typing"));
         NameBox->SetText(FText::FromString(TEXT("Rowan")));
-        Click(982,335);
+        Click(1221,346);
+        Verify(Section==1,TEXT("species panel"));
+    }
+    if (TestFrame==22)
+    {
+        Click(982,384);
         Verify(Sheet.P.Species==TEXT("elf"),TEXT("species button"));
     }
     if (TestFrame==23)
     {
-        Click(759,335);
+        Click(759,384);
         Verify(Sheet.P.Species==TEXT("human"),TEXT("species return"));
     }
+    if (TestFrame==25) Click(1223,304);
+    if (TestFrame==27) {Click(1220,500); Verify(Section==2,TEXT("class panel"));}
+    if (TestFrame==29) Click(1219,311);
+    if (TestFrame==31) {Click(519,666); Click(303,666);Verify(Preview==1&&Facing==2,TEXT("walk preview"));}
+    if (TestFrame==33) {Click(409,666);Verify(Preview==2,TEXT("run preview"));}
+    if (TestFrame==35) {Click(192,667);Click(128,665);}
     if (TestFrame==43) {Click(1191,784);Verify(Tab==1,TEXT("next button"));}
     if (TestFrame==160) Key(EKeys::D,true);
+    if (TestFrame==166)
+    {
+        Verify(Street.Started&&Street.People[0]->LastFrame>=8&&Street.People[0]->LastFrame<16,TEXT("default walk gait"));
+        Key(EKeys::LeftShift,true);
+    }
     if (TestFrame==172)
     {
+        Verify(Street.Started&&Street.People[0]->LastFrame>=16,TEXT("shift run gait"));
         Key(EKeys::D,false);
+        Key(EKeys::LeftShift,false);
         Verify(Street.Player.Y> -137,TEXT("walk key"));
+        Street.Jump({-35,-138});
+    }
+    if (TestFrame==173)
+    {
+        for (auto P:{FVector2D(62,-893),FVector2D(80,-784),FVector2D(78,-685),
+                     FVector2D(118,259),FVector2D(114,-1320),FVector2D(8,4211)})
+            Verify(!Street.Walkable(P),TEXT("cargo footprint"));
+        Street.Jump({-118,-893});
+        for (int I=0;I<14;++I) Street.Step({1,0},true,.05);
+        Verify(Street.Player.X<=-21&&Street.Player.X> -31,TEXT("sprint stops at cargo"));
+        Street.Jump({-119,-2214});
+        for (int I=0;I<14;++I) Street.Step({1,0},true,.05);
+        Verify(Street.Player.X<0&&Street.Player.X> -49&&Street.Nearby().Label==TEXT("Wharf watch"),
+               TEXT("watch blocks movement and remains reachable"));
+        Street.Jump({42,-2214});
+        Verify(Street.CanStand(Street.Player),TEXT("restore occupied position"));
+        Street.Jump({-119,-138});
+        TArray<int> Masks;
+        Masks.SetNumZeroed(Street.People.Num());
+        int Walkers=0,Sailors=0;
+        for (int J=0;J<240;++J)
+        {
+            Street.Step(FVector2D::ZeroVector,false,.05);
+            for (int I=4;I<Street.People.Num();++I)
+            {
+                const auto& Person=*Street.People[I];
+                Masks[I]|=1<<Person.LastFrame;
+                if (Person.Roaming()&&!Street.CanStand(Person.Pos,I))
+                {
+                    UE_LOG(LogTemp,Error,TEXT("CHAPTER CHECK FAILED pedestrian %d obstructed at %.0f,%.0f"),I,Person.Pos.X,Person.Pos.Y);
+                    return;
+                }
+            }
+        }
+        for (int I=4;I<Street.People.Num();++I)
+        {
+            const auto& Person=*Street.People[I];
+            if (Person.Roaming())
+            {
+                ++Walkers;
+                Verify((Masks[I]&240)==240,TEXT("complete walking cycle"));
+                Verify(!Street.CanStand(Person.Pos),TEXT("pedestrian collision"));
+            }
+            if (Person.OnDeck)
+            {
+                ++Sailors;
+                Verify(Masks[I]==15,TEXT("complete deck gesture"));
+            }
+        }
+        Verify(Walkers>=9&&Sailors==4,TEXT("street and deck actors"));
+        UE_LOG(LogTemp,Display,TEXT("CHAPTER traffic checks %d routes, %d sailors"),Walkers,Sailors);
         Street.Jump({-35,-138});
     }
     if (TestFrame==15)

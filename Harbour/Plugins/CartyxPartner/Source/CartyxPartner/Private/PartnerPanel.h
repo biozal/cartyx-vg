@@ -122,8 +122,8 @@ private:
     FSheet Sheet;
     FArt Art;
     FStreet Street;
-    int Tab=0,Facing=1,SwapIndex=-1,TestFrame=0;
-    bool Walking=false,Credits=false,Confirm=false,Existing=false,Test=false,CloseUp=false,Rough=false;
+    int Tab=0,Section=0,Preview=0,Facing=1,SwapIndex=-1,TestFrame=0;
+    bool Credits=false,Confirm=false,Existing=false,Test=false,CloseUp=false,Rough=false;
     double SavedAt=-100.;
     FString Warning,License;
     TArray<FHit> Hits;
