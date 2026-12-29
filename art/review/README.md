@@ -1,5 +1,7 @@
 # Class art review
 
+Use the [Long Wharf character guide](../../docs/character-art.md) for approved player and NPC examples, sheet layouts, fit and dyes. The [character art skill](../../.agents/skills/cartyx-character-art/SKILL.md) gives agents the creation and review workflow.
+
 Open [Review Class Art.command](Review%20Class%20Art.command) in Finder. The launcher starts a local Node server and opens [the review](http://127.0.0.1:4381/). On first use it installs the PNG decoder from the lockfile using npm. The server listens only on the Mac’s loopback address.
 
 ## Fitting room

@@ -1,0 +1,120 @@
+# Character art for Cartyx - Name We Carry
+
+**Use the double-detail Long Wharf lineup as the visual standard.** A player, a shopkeeper and a deckhand should look like they were painted by the same artist. Their faces, silhouettes, clothes and actions tell you who they are.
+
+| Print seller | Druid | Ranger | Cooper |
+| --- | --- | --- | --- |
+| ![Print seller in a burgundy dress holding a broadsheet](character-art/print-seller.png) | ![Druid in a green tunic and soft boots](character-art/druid.png) | ![Ranger in layered traveling clothes and a weathered cloak](character-art/ranger.png) | ![Cooper in a work shirt and worn apron holding a mallet](character-art/cooper.png) |
+
+These are the assembled standing poses from the approved head and collar pass. Open an image at full size to study the edges. Use a player and a resident together as references for every new character. The [agent skill](../.agents/skills/cartyx-character-art/SKILL.md) gives the short workflow.
+
+**Current scope.** The fitting room and Unreal dock comparison show this look. Normal gameplay still uses the [animated Boston wardrobe](../art/concepts/boston-wardrobe.md). Those sheets document the existing views, actions, character identities and registration. The lineup above sets the target for all new faces and clothing.
+
+## What to match
+
+- **Silhouette first.** Use compact, believable proportions and an easy-to-read outer contour. For a standing proof, turn three quarters toward screen right with both eyes visible, weight on the feet and room around the hair and boots. Make the occupation or class readable at normal camera distance.
+- **One painterly pixel style.** Give the face the same fine dark contour, crisp clusters of color and modeled shadows as the clothing. Use natural eyes and irises, a defined nose and jaw, individual brows, textured hair and a restrained expression. Avoid doll eyes, oversized heads, blurry edges and photographic faces pasted onto painted bodies.
+- **Light and materials.** Paint a soft warm key from the upper left, shadow under the jaw, folds at joints and darker overlaps where layers meet. Use broad matte cloth folds, broken highlights on worn leather and small bright accents on metal. Leave room for the wharf's cool ambient light and warm lanterns. Check that dark clothing retains its seams in shadow.
+- **Clean source.** Deliver transparent RGBA PNGs with clear gutters. Keep labels, scenery, glow, cast shadows and color fringes out of the art. Preserve the whole silhouette. Use the game's lighting and ground contact for the final scene.
+
+## Players, faces and equipment
+
+Start with an [approved class sheet and its prompt](../art/review/README.md#artwork). Keep the garment independent of the character's face and equipped weapon.
+
+| Source atlas | Column 1 | Column 2 | Column 3 | Column 4 |
+| --- | --- | --- | --- | --- |
+| Top row | Female Slim | Female Average | Female Muscular | Female Heavy |
+| Bottom row | Male Slim | Male Average | Male Muscular | Male Heavy |
+
+1. Draw eight distinct cuts of the same garment. Tailor the shoulders, chest, waist, hips and limbs to each body. Change the anatomy and the way fabric hangs. Keep the face undistorted and the pose consistent.
+2. Follow the [Ranger sheet](../art/review/assets/fit-ranger.png) for framing. Include the collar through the soles, both arms and empty hands. Leave off the head, hair and neck. Place a tiny opaque magenta square just above the center of each collar, separated by transparent pixels. Keep weapons, scabbards and other selectable gear on their own layers.
+3. Pair heads by body. The current [portrait atlas](../art/review/assets/faces-v4.png) has female heads 0–1 and male heads 2–3. Preserve native aspect ratio. Measure the crown, chin, jaw edge, ear, nape and pivot for every new portrait. Allow for hair volume and beards.
+4. Join the underside of the jaw to a short neck that widens naturally into the collar. Match its width to the head and build, with a stronger neck on the larger male forms. Carry the skin tone through to hands and throat. Look behind the ear for a ledge, a gap or a strip of neck outside the shoulder.
+5. Define `upper`, `pants`, `cloak` and `belt` independently wherever present. A sash can use the belt channel. Leave an absent layer inactive. Preserve cloth shading, fasteners, skin, hair and trim. Test each channel alone with a bright contrasting dye and again with natural colors.
+
+**Fit calibration.** The compositor already applies the approved adjustment. [Portraits](../art/review/portraits.mjs) starts from crown-to-chin fractions of 24.2% of standing height on Slim, 24.8% on Average and 25.4% on Muscular and Heavy. It accounts for the swept and bearded silhouettes before scaling both axes by 0.96 at the jaw. The mustached cooper uses 0.93 in place of 0.96. Applying either correction a second time will shrink the head again. Keep soles fixed while comparing fits. Use the reference images to judge a new silhouette.
+
+### Class cues
+
+| Class | Keep visible |
+| --- | --- |
+| Barbarian | Exposed arms, wrapped cloth, rugged trousers and fur accents. Favor fabric over a leather suit. |
+| Bard | Tailored quilted leather and a confident silhouette. |
+| Cleric, Fighter, Paladin | The current shared steel garment with class-specific color choices. |
+| Druid | A simple green forest tunic with restrained natural detailing. Keep the silhouette clear of foliage. |
+| Monk | Practical training wraps and an unrestricted stance. Leave the cloak slot empty. |
+| Ranger | Weathered travel layers and a muted cloak. Leave off the sword and compass. |
+| Rogue | Near-black, supple leather. Use soft creases and subdued highlights to distinguish it from plate. |
+| Sorcerer | Flowing ember-colored silk. |
+| Warlock | Austere, dark pact robes with restrained infernal details. Keep the silhouette distinct from the Wizard. |
+| Wizard | The approved bound spellbook and robes. Leave off loose scrolls. |
+
+These are wardrobe choices for the art direction. Equipment eligibility belongs to the rules system.
+
+## Residents and named characters
+
+| Print seller, alternate face and dyes | Cooper, fourth face |
+| --- | --- |
+| <img src="character-art/print-seller-ochre.png" width="250" alt="Older print seller with silver hair, ochre dress and indigo apron"> | <img src="character-art/cooper-mustache.png" width="250" alt="Mustached cooper showing the tapered nape and a close collar fit"> |
+| Compare her brow, hairline, nose and age with the first seller. The paper, hand and trim stay distinct from the cloth. | Compare the jaw, neck width and skin tone with the first cooper. The mallet and apron straps keep their materials. |
+
+**Begin with a reason to be here.** Record the resident's identity, trade, destination, interaction, prop states and repeatable action. Dress people for a busy eighteenth-century Boston port. Use civilian dresses, aprons, kerchiefs, coats, shirts and breeches for the street. Give porters and sailors practical work clothes that let them lift cargo or tend rigging. Reserve adventuring gear for people whose role calls for it.
+
+**Build a recognizable cast.** Vary age, hairline, hair texture, face shape, brows, nose, complexion and expression. Give nearby characters different faces before varying colors. Keep one stable identity and palette through standing, walking, working and talking. Review the group together at play size. A different shirt alone will still read as the same person.
+
+**Make the workwear reusable.** The [trade atlas](../art/review/assets/trades-v1.png) separates each head from the short neck on its body with a transparent gap. [Additional faces](../art/review/assets/townspeople-v1.png) supply three alternatives per trade. Resident face IDs 0–3 are local to each body. The two current trades use `upper` for shirt or dress and `apron` for the outer work layer. Each accepts `natural` or six RGB hex digits without a leading #. Map new garment boundaries and occlusions for each new drawing. Keep tools, paper, skin and straps out of the dye masks.
+
+**Give named characters their own designs.** Preserve the [guide's black cloak](../art/concepts/wharf-guide-black.png). Sandra and Joey each need a recognizable face, child-sized silhouette and their own walk and run poses. Use their [chapter sheets](../art/concepts/boston-wardrobe.md) for identity. Establish landmarks from the actual anatomy of each age or species before fitting clothing. Avoid scaling an adult down to make a child.
+
+## Motion and daily life
+
+Plan the sequence before drawing the poses. A porter approaches a crate empty-handed, lifts it, crosses the gangplank, sets it down, then returns unladen. Draw the loaded and unloaded states and align the hands at pickup and release. A shopper travels between stalls, inspects goods and speaks to a seller. A sailor checks a line, stops to confer with a crewmate and heads to the next station. Stagger their pauses and routes.
+
+Use separate idle, walk and run drawings. Walking is the default. Holding Shift runs with a longer stride, stronger arm swing and forward lean. Match foot contact to distance traveled. Register at the supporting foot across views. Watch a full loop on the dock for sliding, hovering, popping collars, flickering dyes, changing faces and props passing through hands.
+
+## Example art briefs
+
+Attach the two named assembled PNGs to each brief. Add the corresponding source-sheet prompt from [art review](../art/review/) for exact geometry.
+
+**New resident** — Use the print seller and ranger for finish, scale and lighting. Design a middle-aged Boston sailmaker with a square jaw, graying curls, rolled linen sleeves and a weathered canvas apron. Face three quarters screen right, feet planted. Keep the shirt and apron independently dyeable. Separate head and workwear as on the trade sheet. Plan empty hands for walking and a removable fold of sailcloth for work.
+
+**New player garment** — Use the druid and cooper for anatomy and surface texture. Fit a rain-darkened wool travel coat over a quilted upper, plain trousers and a worn belt. Keep the cloak edge distinct from the coat. Match the Ranger atlas layout with eight individually tailored, collar-to-sole cuts and clean collar markers. Leave hands empty and cover no belt space with a weapon.
+
+## Review and handoff
+
+1. Save the candidate PNG and a matching prompt with the reference names and their roles. Record new landmarks, material regions and actions. Keep the existing approved examples available for comparison.
+2. From the repository root, run the fitting tests and start the local review server. [Review Class Art.command](../art/review/Review%20Class%20Art.command) also starts the server from Finder.
+
+   ```sh
+   cd art/review
+   test -d node_modules/pngjs || npm ci --ignore-scripts --no-audit --no-fund
+   node --test *.test.mjs
+   npm start
+   ```
+
+3. Inspect the [player and resident comparison](http://127.0.0.1:4381/#ranger), [eight builds](http://127.0.0.1:4381/?view=builds#ranger) and [resident gallery](http://127.0.0.1:4381/residents). Select the changed design. Check head compatibility, all affected builds and dye boundaries. Show the candidate on the web page for user review before replacing gameplay assets.
+4. For scale and lighting, launch [Preview Dock.command](../Harbour/Preview%20Dock.command) on the MacBook. This save-free comparison runs Boston Performance with ray tracing off. Start at native resolution and gameplay distance. The [exporter](../art/review/export-dock.mjs) selects only the druid, ranger, print seller and cooper by default. Explicitly include a new design in the comparison before judging it.
+5. Report the exact variant, controls, test results and remaining gaps. Save approved changes in Git. Keep the chapter's animated sprites until the replacement has the necessary views, actions and user approval. Refresh these reference PNGs only for a newly approved standard.
+
+| Dock control | Check |
+| --- | --- |
+| **P** | Default 178-pixel double detail versus 89 pixels, crown to sole. This is sprite sampling density, independent of display resolution. |
+| **Z** | Gameplay distance and close inspection. Check silhouette first, then jaw and collar. |
+| **F** / **T** | Four face pairs and four clothing palettes independently. |
+| **B** | Average, Muscular, Heavy and Slim. |
+| **H** / **N** | Current versus previous head size, or fitted versus older NPCs. |
+| **Esc** | Exit. |
+
+For the fourth cooper face, run `./"Preview Dock.command" -DockFace=4 -DockZoom` from `Harbour`. For an automated dock pass use `./"Preview Dock.command" -PartnerTest -RenderOffscreen -unattended` and inspect `Saved/Agent/DockFit*.png`. Run `./Tools/test_chapter.sh -RenderOffscreen` when changing the playable chapter. Automated checks cover registration and behavior. Visual approval still comes from the user.
+
+## Implementation map
+
+| Change | Start here |
+| --- | --- |
+| Head landmarks, build pairing and neck width | [portraits.mjs](../art/review/portraits.mjs), [tailoring.mjs](../art/review/tailoring.mjs) |
+| Player dye masks, resident palettes and occlusion | [regions.mjs](../art/review/regions.mjs), [residents.mjs](../art/review/residents.mjs) |
+| Layer order, jaw join and static poses | [render.mjs](../art/review/render.mjs). Fitted poses use a 584 × 816 transparent canvas with the sole line at y = 784. |
+| Unreal sampling and registration | [PartnerArt.cpp](../Harbour/Plugins/CartyxPartner/Source/CartyxPartner/Private/PartnerArt.cpp). Use the same sampling and light response for residents and players. |
+| Animated wardrobe and daily routines | [PartnerTailor.cpp](../Harbour/Plugins/CartyxPartner/Source/CartyxPartner/Private/PartnerTailor.cpp), [PartnerRoutines.cpp](../Harbour/Plugins/CartyxPartner/Source/CartyxPartner/Private/PartnerRoutines.cpp) |
+
+The six images in this guide are fixed copies of the dock export from commit `c90ebdd`. In reading order their filenames under `Harbour/Saved/DockFit/` were `trade-female-0.png`, `female-1.png`, `male-1.png`, `trade-male-0.png`, `trade-female-10.png` and `trade-male-3.png`. The exporter regenerates working files there and leaves the guide unchanged.

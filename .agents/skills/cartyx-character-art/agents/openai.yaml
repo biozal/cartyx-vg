@@ -1,0 +1,4 @@
+interface:
+  display_name: "Cartyx Character Art"
+  short_description: "Create and review characters in the Long Wharf style"
+  default_prompt: "Use $cartyx-character-art to design a new Boston resident and check the result against the approved Long Wharf lineup."

@@ -1,4 +1,6 @@
-# Boston character art
+# Boston animated wardrobe
+
+This page documents the playable chapter's existing animation sheets. For new character art, use the [approved Long Wharf lineup](../../docs/character-art.md) for style and proportions. Refer to these chapter sheets for character identity, pose timing, views and registration.
 
 The character editor assembles painted layers locally. Built-in OpenAI image generation supplied the original transparent PNGs below. Each source links to the prompt used for that sheet. No image service is called during play.
 
@@ -6,7 +8,7 @@ The editor uses the same [Unreal compositor](../../Harbour/Plugins/CartyxPartner
 
 The colors in the source art are intentional. Indigo marks hair or crests, teal marks cloth, and the magenta marks above collars never appear in play. Test new sheets with `Tools/test_chapter.sh` from Harbour. It assembles all 60 sets, checks the collar and boot lines, and writes the rendered frames under `Saved/Agent/Tailor-*.png`. Check new poses beside a Boston resident at play scale and again in the zoomed creator.
 
-The Boston residents still use the approved [town](../../Harbour/Plugins/CartyxPartner/Resources/BostonNeighbors.png) and [crew](../../Harbour/Plugins/CartyxPartner/Resources/WharfCrew.png) sheets plus their work and walking poses. Reusing the creator for future residents will require civilian clothes and activity frames on the same collar grid. Today's editor includes the three player outfits.
+The playable chapter uses the [town](../../Harbour/Plugins/CartyxPartner/Resources/BostonNeighbors.png) and [crew](../../Harbour/Plugins/CartyxPartner/Resources/WharfCrew.png) sheets plus their work and walking poses. The [fitted residents](../review/README.md#boston-residents) have separate faces and dyeable civilian clothes for standing previews. They still need activity and movement frames for gameplay.
 
 ## Faces and hair
 

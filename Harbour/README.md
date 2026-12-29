@@ -1,5 +1,7 @@
 # Cartyx - Name We Carry
 
+For player and NPC artwork, start with the [illustrated character guide](../docs/character-art.md) and [character art skill](../.agents/skills/cartyx-character-art/SKILL.md). Use [Preview Dock.command](Preview%20Dock.command) to inspect the approved standing poses in Unreal.
+
 ## Play the Boston opening
 
 Open **[Play Name We Carry.command](Play%20Name%20We%20Carry.command)** in Finder. This Mac launcher uses Unreal Engine 5.9, Xcode and the Boston Performance profile. It builds the C++ plugin when needed. With external monitors attached, run `./"Play Name We Carry.command" --laptop` from Harbour for fullscreen on the built-in display. The first launch can take a little longer while Unreal compiles shaders. To inspect the scenery in Unreal Editor, run `./Play.command --chapter --editor`. The standalone launcher adds the game controls and story.
