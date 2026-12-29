@@ -1,6 +1,10 @@
 """Street furniture, full-scale Boston frontages and public buildings. +Y leads inland."""
 from math import sin,cos,pi
-from boston_mesh import Wharf,BRICK,STONE,SLATE,WOOD,IVORY,OAK,GREEN,GLASS,IRON,GOLD,FIRE,FRONT
+from boston_mesh import (Wharf,BRICK,STONE,SLATE,WOOD,IVORY,OAK,GREEN,GLASS,IRON,GOLD,FIRE,FRONT,
+                         D_CIVIC,D_GLAZED,D_GEORGIAN,D_TAVERN,D_BRACED,D_ARCHED,
+                         D_CIVIC_W,D_GLAZED_W,D_GEORGIAN_W,D_TAVERN_W,D_BRACED_W,D_ARCHED_W,
+                         D_HERO_OAK,D_HERO_WALNUT,D_HERO_OCHRE,D_HERO_SLATE,
+                         C_NATIVE,C_OAK,C_WALNUT,C_OXBLOOD,C_NAVY,C_BLACK,C_GREEN,C_OCHRE,C_SLATE)
 from timber_mesh import Z,X
 from boston_mesh import SKY
 from contextlib import contextmanager
@@ -112,7 +116,7 @@ class Ward(Wharf):
                         px,py=x-85+k*24,cy+j*12-22
                         self.spar((px,py,96),(px,py,111),8,[RED,BRASS,SAGE][i],5,5)
 
-    def home(self,x,y,w,floors,color,name='',trim=GREEN,roof=True):
+    def home(self,x,y,w,floors,color,name='',trim=GREEN,roof=True,door=None):
         h=303
         top=h*floors
         depth=min(w,630)
@@ -142,7 +146,7 @@ class Ward(Wharf):
             for j in range(-count,count+1):
                 cy=y+j*w/(count*2+1)*.94
                 if not j and not i:
-                    self.entrance(x-18,cy,5,w,282,True)
+                    self.entrance(x-18,cy,5,w,282,True,door=door)
                     continue
                 win=90 if count==1 else 83
                 self.window(x-2,cy,h*i+67,win,148,i<=1,lit=self.rand.uniform(.10,.91))
@@ -211,7 +215,7 @@ class Ward(Wharf):
         self.spar((x,y,166),(x-41,y+118,167),6,BARK)
 
 
-    def tower(self,x,y):
+    def tower(self,x,y,door=(D_ARCHED,C_BLACK)):
         for z,hi,w,finish in [(0,675,319,BRICK),(668,31,368,STONE),(699,246,282,BRICK),(945,17,311,IVORY),
                               (962,198,236,IVORY),(1160,16,254,GOLD),(1176,95,173,GREEN)]:
             self.box((x,y,z+hi*.5),(w,w,hi),finish)
@@ -223,7 +227,7 @@ class Ward(Wharf):
         self.spar((x,y,1271),(x,y,1688),106,IVORY,4,8)
         self.spar((x,y,1688),(x,y,1760),4,GOLD,2)
         self.box((x,y+24,1732),(9,52,19),GOLD)
-        self.entrance(x-173,y,5,620,292,False)
+        self.entrance(x-173,y,5,620,292,False,door=door)
         self.window(x-161,y,355,81,192,True,.91)
 
     def board(self,x,y):
@@ -259,8 +263,8 @@ def harbour():
         # Stack the second load to leave a handcart-width route into town.
         m.crate(x,y,93)
         m.cask(x+102,y)
-    m.home(251,-3580,1010,2,WOOD,'CHANDLERY',BLUE)
-    m.home(256,3654,1020,2,BRICK,'SAILMAKER',GREEN)
+    m.home(251,-3580,1010,2,WOOD,'CHANDLERY',BLUE,door=(D_GEORGIAN_W,C_NAVY))
+    m.home(256,3654,1020,2,BRICK,'SAILMAKER',GREEN,door=(D_BRACED_W,C_NATIVE))
     m.box((565,-3580,-81),(684,1113,155),OAK)
     m.box((565,3654,-81),(684,1113,155),OAK)
     for cy in [-4070,-3090,3175,4119]:
@@ -296,11 +300,11 @@ def street():
 
 def market():
     m=Ward(1721)
-    m.home(545,4850,797,3,BRICK,'FISH MARKET',BLUE,False)
-    m.home(480,5615,645,2,WOOD,'BAKER',RED)
-    m.home(891,6584,1171,2,BRICK,'THE CROWN AND ANCHOR',GREEN,False)
-    m.home(546,7656,817,3,BRICK,'DRY GOODS',BLUE)
-    m.home(1019,8599,832,2,WOOD,'SILVER',SAGE)
+    m.home(545,4850,797,3,BRICK,'FISH MARKET',BLUE,False,door=(D_BRACED_W,C_SLATE))
+    m.home(480,5615,645,2,WOOD,'BAKER',RED,door=(D_GLAZED,C_OXBLOOD))
+    m.home(891,6584,1171,2,BRICK,'THE CROWN AND ANCHOR',GREEN,False,door=(D_TAVERN_W,C_NATIVE))
+    m.home(546,7656,817,3,BRICK,'DRY GOODS',BLUE,door=(D_GLAZED,C_NAVY))
+    m.home(1019,8599,832,2,WOOD,'SILVER',SAGE,door=(D_HERO_WALNUT,C_NATIVE))
     m.stall(156,4702,BLUE)
     m.stall(267,5376,RED)
     m.stall(448,6109,SAGE)
@@ -357,29 +361,29 @@ def square():
     m.fixture(-475,8490)
     m.fixture(-475,10891)
     m.board(773,10577)
-    m.home(935,10772,892,3,BRICK,'PRINTING OFFICE',RED,False)
+    m.home(935,10772,892,3,BRICK,'PRINTING OFFICE',RED,False,door=(D_GLAZED_W,C_OXBLOOD))
     m.press(665,11031)
     m.cask(579,11301)
     m.crate(590,11459)
     m.cask(481,11770)
-    m.home(617,11634,666,2,WOOD,'BINDERY',GREEN)
+    m.home(617,11634,666,2,WOOD,'BINDERY',GREEN,door=(D_HERO_OCHRE,C_NATIVE))
     m.cart(-429,11543)
     return m
 
 def common():
     m=Ward(1690)
-    m.home(509,12480,891,3,BRICK,'APOTHECARY',SAGE,False)
-    m.home(1115,13747,1390,2,BRICK,'',GREEN,False)
-    m.tower(947,13747)
+    m.home(509,12480,891,3,BRICK,'APOTHECARY',SAGE,False,door=(D_GLAZED,C_GREEN))
+    m.home(1115,13747,1390,2,BRICK,'',GREEN,False,door=(D_GEORGIAN_W,C_OXBLOOD))
+    m.tower(947,13747,door=(D_ARCHED,C_BLACK))
     for y in (12962,13315,14190,14563): m.tree(511,y,.84+m.rand.random()*.24)
     m.fixture(510,13550)
     m.fixture(510,13944)
     m.fixture(284,12051)
     m.fixture(-519,13241)
     m.fixture(-518,15067)
-    m.home(583,15109,916,2,WOOD,'COACH OFFICE',RED)
+    m.home(583,15109,916,2,WOOD,'COACH OFFICE',RED,door=(D_GEORGIAN,C_OXBLOOD))
     m.cart(115,15420)
-    m.home(654,16183,1114,2,BRICK,'LIVERY',GREEN,False)
+    m.home(654,16183,1114,2,BRICK,'LIVERY',GREEN,False,door=(D_ARCHED_W,C_OAK))
     m.fixture(348,14819)
     m.fixture(385,15982)
     for cy in (14681,15799,16256):
@@ -389,7 +393,8 @@ def common():
     for j in range(9):
         m.box((-505+j*133,16515,37),(14,14,74),OAK)
         m.spar((-505+j*133,16515,56),(-372+j*133,16515,56),6,IRON)
-    for y in [17182,17777,18376]: m.home(690,y,565,2,WOOD)
+    for y,res_door in [(17182,(D_HERO_SLATE,C_NATIVE)),(17777,(D_HERO_OCHRE,C_NATIVE)),(18376,(D_HERO_OAK,C_NATIVE))]:
+        m.home(690,y,565,2,WOOD,door=res_door)
     return m
 
 def hillside():
@@ -402,7 +407,7 @@ def hillside():
                     m.rand.choice([2,3,3,4]),m.rand.choice([WOOD,BRICK,BRICK]))
             y+=w+m.rand.randint(43,127)
         if z: m.box((x+474,11553,z/2-8),(1081,14600,z+12),STONE)
-    m.tower(3020,6550)
-    m.tower(3717,12340)
+    m.tower(3020,6550,door=(D_ARCHED_W,C_GREEN))
+    m.tower(3717,12340,door=(D_ARCHED_W,C_WALNUT))
     return m
 

@@ -4,6 +4,19 @@ from contextlib import contextmanager
 from shipyard import Vessel
 from timber_mesh import X,Z
 BRICK,STONE,SLATE,WOOD,IVORY,OAK,GREEN,GLASS,IRON,GOLD,FIRE,SKY=range(12)
+DOOR=24
+# Door atlas slots: 0..5 Crisp Style A, 6..11 Weathered Style A, 12..15 Native Hero Georgian
+D_CIVIC,D_GLAZED,D_GEORGIAN,D_TAVERN,D_BRACED,D_ARCHED=range(6)
+D_CIVIC_W,D_GLAZED_W,D_GEORGIAN_W,D_TAVERN_W,D_BRACED_W,D_ARCHED_W=range(6,12)
+D_HERO_OAK,D_HERO_WALNUT,D_HERO_OCHRE,D_HERO_SLATE=range(12,16)
+# Door color finishes: 0=native atlas finish, 1..8=8 authentic colonial finishes
+C_NATIVE,C_OAK,C_WALNUT,C_OXBLOOD,C_NAVY,C_BLACK,C_GREEN,C_OCHRE,C_SLATE=range(9)
+DOUBLE_DOORS={D_CIVIC,D_CIVIC_W,D_ARCHED,D_ARCHED_W}
+GLAZED_DOORS={D_GLAZED,D_GLAZED_W}
+
+def door_code(slot,color=C_NATIVE):
+    return float(int(slot)+int(color)*16)
+
 FRONT=(-1,0,0)
 lights=[]
 
@@ -60,44 +73,76 @@ class Wharf(Vessel):
         finally:
             self.rand.setstate(state)
 
-    def entrance(self,x,y,z,w,h,shop):
-        width=min(w*.215,h*(.62 if shop else .51))
-        ht=h*.8
-        self.panel(x-1,y,z,width+14,ht+9,IVORY)
-        self.panel(x-2,y,z,width+5,ht+4,IRON)
-        self.panel(x-3,y,z,width,ht,GREEN)
-        self.panel(x-4,y,z+ht*.76,width*.92,ht*.21,GLASS)
+    def pick_door(self,x,y,shop):
+        # Deterministic variety across all 6 door styles (crisp + weathered) and all 8 finishes,
+        # without touching self.rand so existing building geometry stays untouched.
+        h=abs(int(round(x*13.7+y*7.3)))
+        if shop:
+            choices=[
+                (D_BRACED_W,C_NATIVE),(D_GLAZED_W,C_OXBLOOD),(D_GEORGIAN_W,C_NAVY),
+                (D_BRACED,C_SLATE),(D_GLAZED,C_GREEN),(D_HERO_OAK,C_NATIVE),
+                (D_GEORGIAN_W,C_WALNUT),(D_GLAZED_W,C_NAVY),(D_BRACED_W,C_OXBLOOD),
+                (D_HERO_OCHRE,C_NATIVE),(D_TAVERN_W,C_NATIVE),(D_HERO_SLATE,C_NATIVE),
+                (D_ARCHED_W,C_GREEN),(D_GEORGIAN,C_BLACK),
+            ]
+        else:
+            choices=[
+                (D_HERO_WALNUT,C_NATIVE),(D_GEORGIAN,C_OXBLOOD),(D_GEORGIAN_W,C_NAVY),
+                (D_HERO_OCHRE,C_NATIVE),(D_HERO_SLATE,C_NATIVE),(D_HERO_OAK,C_NATIVE),
+                (D_GEORGIAN,C_GREEN),(D_GEORGIAN_W,C_BLACK),(D_GLAZED,C_OXBLOOD),
+                (D_BRACED,C_WALNUT),(D_GEORGIAN,C_NAVY),(D_GEORGIAN_W,C_OCHRE),
+            ]
+        return choices[h%len(choices)]
+
+    def entrance(self,x,y,z,w,h,shop,door=None):
+        slot,color=self.pick_door(x,y,shop) if door is None else door
+        is_double=slot in DOUBLE_DOORS
+        is_glazed=slot in GLAZED_DOORS
+        if is_double:
+            width=min(w*.245,h*(.64 if shop else .58))
+        else:
+            width=min(w*.195,h*(.48 if shop else .44))
+        ht=h*.82
+        casing_w=width+20
+        self.panel(x-1,y,z,casing_w,ht+10,IVORY)
+        self.panel(x-2,y,z,width+6,ht+4,IRON)
+        has_transom=not is_glazed and not (slot in (D_ARCHED,D_ARCHED_W))
+        if has_transom:
+            leaf_h=ht*.78
+            self.panel(x-3.5,y,z+2,width,leaf_h-2,DOOR,door_code(slot,color))
+            self.panel(x-3.5,y,z+leaf_h+2,width*.96,ht*.19,GLASS)
+            with self.fittings():
+                self.box((x-4.5,y,z+leaf_h+1.5),(9,width+8,4.5),IVORY)
+        else:
+            self.panel(x-3.5,y,z+2,width,ht-2,DOOR,door_code(slot,color))
         with self.fittings():
-            self.box((x-6,y,z+ht+7),(19,width+21,6),IVORY)
-            self.box((x-10,y,z+2),(24,width+14,5),STONE)
-            for i in (-1,1):
-                for j in (.22,.55):
-                    self.panel(x-4,y+i*width*.223,z+ht*(j-.14),width*.38,ht*.28,IRON)
-                    self.panel(x-5,y+i*width*.223,z+ht*(j-.104),width*.31,ht*.209,GREEN)
-            self.box((x-7,y+width*.31,z+ht*.38),(5,4,5),GOLD)
+            # Moulded ivory jamb pilasters, pediment lintel and stone threshold step.
+            for side in (-1,1):
+                self.box((x-4.5,y+side*(width*.5+5.5),z+ht*.5+3),(10,9,ht+10),IVORY)
+            self.box((x-7,y,z+ht+8),(21,casing_w+10,7),IVORY)
+            self.box((x-10,y,z+2),(24,casing_w+4,5),STONE)
             if shop:
                 # Small shingled pentice and its timber brackets.
+                aw=max(width*.84,h*.36)
                 for side in (-1,1):
-                    sy=y+side*(width*.5+5)
-                    self.spar((x,sy,z+ht-20),(x-29,sy,z+ht+1),3,OAK,n=4)
-                self.sheet([(x-38,y-width*.78,z+ht),(x-38,y+width*.78,z+ht),
-                            (x,y+width*.78,z+ht+19),(x,y-width*.78,z+ht+19)],Z,SLATE)
-                self.box((x-38,y,z+ht),(5,width*1.56,5),IVORY)
+                    sy=y+side*(width*.5+6)
+                    self.spar((x,sy,z+ht-18),(x-29,sy,z+ht+2),3,OAK,n=4)
+                self.sheet([(x-38,y-aw,z+ht+1),(x-38,y+aw,z+ht+1),
+                            (x,y+aw,z+ht+20),(x,y-aw,z+ht+20)],Z,SLATE)
+                self.box((x-38,y,z+ht+1),(5,aw*2,5),IVORY)
 
     def loading_bay(self,x,y,z,w,h):
         # Only the gable-end warehouses have upper hoist doors.
         wd=w*.235
         self.panel(x-2,y,z,wd+12,h*.84,IVORY)
         self.panel(x-3,y,z,wd,h*.80,IRON)
+        hoist_colors=[C_NATIVE,C_SLATE,C_NAVY,C_OXBLOOD,C_WALNUT,C_GREEN]
+        hc=hoist_colors[abs(int(round(y*.37+z*.19)))%len(hoist_colors)]
         for side in (-1,1):
-            self.panel(x-4,y+side*wd*.74,z+3,wd*.42,h*.76,GREEN)
+            self.panel(x-4,y+side*wd*.74,z+3,wd*.42,h*.76,DOOR,door_code(D_BRACED_W,hc))
         self.box((x-14,y,z),(34,wd+16,7),OAK)
         with self.fittings():
             for side in (-1,1):
-                sy=y+side*wd*.74
-                for dz in (.10,.67):
-                    self.box((x-6,sy,z+h*dz),(6,wd*.42,5),IVORY)
-                self.spar((x-8,sy-side*wd*.18,z+h*.12),(x-8,sy+side*wd*.18,z+h*.65),2.6,IVORY,n=4)
                 self.spar((x,y+side*wd*.44,z-26),(x-26,y+side*wd*.44,z),3,OAK,n=4)
             for dy,dz in [(-.2,0),(.18,0),(.1,1)]:
                 cy=y+wd*dy
@@ -165,7 +210,7 @@ def narrow_house(m,x,y,w,height):
     m.face([(x,y-w*.5,height+8),(x,y+w*.5,height+8),(x,y,height+89)],
            [(0,0),(w,0),(w*.5,81)],(w,81),BRICK,.26,FRONT)
     m.chimney(x+204,y+w*.24,height,37,162)
-    m.entrance(x-16,y-w*.22,22,w,139,False)
+    m.entrance(x-16,y-w*.22,22,w,139,False,door=(D_GEORGIAN_W,C_OXBLOOD))
     m.box((x-42,y-w*.22,12),(53,92,9),STONE)
     m.window(x,y+w*.22,54,w*.25,75)
     for row in (1,2):
@@ -201,7 +246,7 @@ def state_house(m,x,y):
     for z,w in [(63,382),(181,387),(310,382),(451,245)]:
         m.box((x-6,y,z),(21,w,8),STONE if z<200 else IVORY)
     # The plinth sits forward of the wall, with steps up to the landing.
-    m.entrance(x-16,y,46,376,147,False)
+    m.entrance(x-16,y,46,376,147,False,door=(D_CIVIC,C_BLACK))
     for i in range(5):
         m.box((x-39-i*15,y,41-i*7),(36 if not i else 15,119+i*4,8),STONE)
     for side in (-1,1):
