@@ -212,7 +212,7 @@ static void PaintPose(FImage& Strip,int Frame,const FImage& Sheet,FPoseRegion R,
 // Single facing review poses. Player columns select builds. Resident
 // columns select faces, and each row is a different workwear palette.
 // Sample both densities directly from the same source at the same foot anchor.
-bool FNeighbors::DockLooks(const TCHAR* Key,int Count,FPicture& Matched,FPicture& Detailed)
+bool FNeighbors::DockLooks(const TCHAR* Key,int Count,FPicture& Matched,FPicture& Detailed,TArray<int>& Crowns)
 {
     const int Columns=FMath::Min(4,Count),Rows=(Count+3)/4;
     FImage Standard(136*Columns,136*Rows,ERawImageFormat::BGRA8,EGammaSpace::sRGB);
@@ -225,16 +225,22 @@ bool FNeighbors::DockLooks(const TCHAR* Key,int Count,FPicture& Matched,FPicture
         FImage Src;
         if (!FImageUtils::LoadImage(*Path,Src)||Src.SizeX!=584||Src.SizeY!=816) return false;
         Src.ChangeFormat(ERawImageFormat::BGRA8,EGammaSpace::sRGB);
-        int Top=0;
         constexpr int Sole=784;
-        for (;Top<Sole;++Top)
+        // Use the same sampling bounds for both head sizes. Measuring the
+        // smaller crown again would enlarge and resample the entire outfit.
+        if (!Crowns.IsValidIndex(I))
         {
-            int Opaque=0;
-            for (int X=0;X<Src.SizeX;++X) Opaque+=Src.AsBGRA8()[Top*Src.SizeX+X].A>=160;
-            if (Opaque>=8) break;
+            int Top=0;
+            for (;Top<Sole;++Top)
+            {
+                int Opaque=0;
+                for (int X=0;X<Src.SizeX;++X) Opaque+=Src.AsBGRA8()[Top*Src.SizeX+X].A>=160;
+                if (Opaque>=8) break;
+            }
+            if (Top>=Sole) return false;
+            Crowns.Add(Top);
         }
-        if (Top>=Sole) return false;
-        const FPoseRegion Area{Src.SizeX/2,Top,Sole};
+        const FPoseRegion Area{Src.SizeX/2,Crowns[I],Sole};
         PaintPose(Standard,I,Src,Area,0);
         PaintPose(Fine,I,Src,Area,0,89,2);
     }

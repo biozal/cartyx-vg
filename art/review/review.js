@@ -18,7 +18,7 @@ const statusLabel={pending:'Undecided',approved:'Approved',revise:'Revise'};
 const outfit=id=>['cleric','fighter','paladin'].includes(id)?'Steel armor':['monk','barbarian','sorcerer','wizard'].includes(id)?'Travel coat':'Leather';
 let state,current,mode='npc',head=2,body='male',build='average',slot='upper',dyes={},close=false,scene='paper',all,queue=Promise.resolve();
 const dirty=new Map(),timers=new Map();
-const url=(id,variant,h=head,b=body,size=build)=>'/art/'+id+'/'+variant+'/'+h+'/'+b+'.png?v=6&build='+size+
+const url=(id,variant,h=head,b=body,size=build)=>'/art/'+id+'/'+variant+'/'+h+'/'+b+'.png?v=7&build='+size+
   (['proposal','before','unfitted'].includes(variant)?'&'+new URLSearchParams(dyes):'');
 const blank=()=>({status:'pending',notes:'',head,body,build,dyes:{...dyes}});
 const dyeLabel=c=>c==='natural'?'Original':palette[c]||'#'+c;
@@ -137,7 +137,7 @@ function drawArt(){
   $('context').textContent=variant==='classic'?'Classic and Boston show the older sprites. Choose a build or dye to return to the fitting room.':
     variant==='fit'?'Both sides use the same new outfit. Change the head to check the join at the collar.':
     variant==='boston'?'Compare the current Boston outfit with the fitted version on the right.':
-    variant==='npc'||variant==='original'?'Switch between New NPC and Old NPC to compare the same resident beside your character at equal standing height.':
+    variant==='npc'||variant==='original'?'Switch between New NPC and Old NPC to compare the same resident beside your character on a shared ground line.':
     'Both figures wear the same outfit and dyes. Choose New NPC to compare proportions with Boston residents.';
   $('description').textContent='Review the face, proportions and dyes. The body artwork is approved.';
   $('approve').title='Approve this fit and palette';

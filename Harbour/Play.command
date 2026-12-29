@@ -54,7 +54,7 @@ fi
 echo "Launching $map fullscreen at $size"
 if [[ " $* " == *" -DockFit "* ]]; then
   echo "Long Wharf character study. F cycles faces, T cycles dyes, N compares original residents."
-  echo "P toggles detail for everyone, H changes the ranger's head size, B changes build, Z changes view."
+  echo "P toggles detail, H compares head sizes, B changes build, Z changes view."
 elif [[ "$map" == /Game/Study/BostonChapter ]]; then
   echo "Cartyx - Name We Carry. Use WASD to walk, hold Shift to run, E to interact and M for the map."
 elif [[ "$map" != /Game/Study/HarbourPlugin ]]; then echo "Press R to switch between calm and rough water."; fi

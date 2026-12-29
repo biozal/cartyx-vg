@@ -93,8 +93,8 @@ void FStreet::RefreshDock()
     for (const auto& Entry:People)
     {
         auto& W=*Entry;
-        const bool Alternate=(W.ReviewResident()&&OriginalResidents)||(W.Costume==FWalker::ReviewMan&&OriginalHead);
-        const int Slot=(Alternate?2:0)+(FineDetail?1:0);
+        const int Pair=W.ReviewResident()&&OriginalResidents?4:W.ReviewPose()&&OriginalHead?2:0;
+        const int Slot=Pair+(FineDetail?1:0);
         if (W.Strips[Slot].IsValid()) W.Material->SetTextureParameterValue(TEXT("Strip"),W.Strips[Slot].Get());
         if (W.ReviewResident())
         {
@@ -170,26 +170,21 @@ bool FStreet::Start(UWorld* World,FSheet& Source)
         if (W.ReviewPose())
         {
             // Keep both sample densities ready for immediate comparison.
-            auto LoadPair=[&](const TCHAR* Key,int Slot)
+            TArray<int> Crowns;
+            auto LoadPair=[&](const FString& Key,int Slot,int Frames)
             {
                 FPicture Detail;
-                const int Frames=W.ReviewResident()?(Slot==0?16:1):4;
-                if (!FNeighbors::DockLooks(Key,Frames,Art.Sprite,Detail)) return false;
+                if (!FNeighbors::DockLooks(*Key,Frames,Art.Sprite,Detail,Crowns)) return false;
                 W.Strips[Slot].Reset(Art.Sprite.Texture.Get());
                 W.Strips[Slot+1].Reset(Detail.Texture.Get());
                 return true;
             };
-            if (W.ReviewResident())
-            {
-                const bool Seller=Costume==FWalker::ReviewSeller;
-                if (!LoadPair(Seller?TEXT("trade-female"):TEXT("trade-male"),0)||
-                    !LoadPair(Seller?TEXT("npc-female"):TEXT("npc-male"),2)) return false;
-            }
-            else
-            {
-                if (!LoadPair(Costume==FWalker::ReviewWoman?TEXT("female"):TEXT("male"),0)) return false;
-                if (Costume==FWalker::ReviewMan&&!LoadPair(TEXT("original-male"),2)) return false;
-            }
+            const FString BodyType=Costume==FWalker::ReviewWoman||Costume==FWalker::ReviewSeller?TEXT("female"):TEXT("male");
+            const FString SetKey=W.ReviewResident()?TEXT("trade-")+BodyType:BodyType;
+            const int Frames=W.ReviewResident()?16:4;
+            if (!LoadPair(TEXT("previous-")+SetKey,2,Frames)||!LoadPair(SetKey,0,Frames)) return false;
+            Crowns.Reset();
+            if (W.ReviewResident()&&!LoadPair(TEXT("npc-")+BodyType,4,1)) return false;
             W.Pose=W.ReviewResident()?0:FitBuild;
         }
         else if (Costume>=0)

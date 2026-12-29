@@ -3,7 +3,7 @@ import { PNG } from 'pngjs';
 import { readFileSync } from 'node:fs';
 import {measure, visible, neckWidth, builds, compatible} from './tailoring.mjs';
 import {pigment} from './regions.mjs';
-import {neighbors,portrait} from './portraits.mjs';
+import {headScale,neighbors,portrait} from './portraits.mjs';
 import {residentParts} from './residents.mjs';
 export const root = new URL('../../Harbour/Plugins/CartyxPartner/Resources/', import.meta.url);
 const local = new URL('./assets/',import.meta.url);
@@ -109,7 +109,7 @@ function tint(r,g,b,head,cloth) {
 function boston(job,head,body,variant,build,color,resident) {
   const fit=variant!=='current';
   const tailored=['proposal','unfitted','before','originalsize','trade'].includes(variant);
-  const face=tailored&&variant!=='before'?portrait(head,body,build,variant==='originalsize'):null;
+  const face=tailored&&variant!=='before'?portrait(head,body,build,variant==='originalsize'||variant==='trade'):null;
   const scale=2, width=292*scale,height=408*scale;
   const out=new PNG({width,height}),d=out.data;
   const ox=146,oy=tailored&&body==='female'?142:128;
@@ -148,17 +148,28 @@ function boston(job,head,body,variant,build,color,resident) {
   }
   if(variant==='trade'){
     const {outfit:a,head:h,tint:workwear}=residentParts(body,resident);
-    // Match the selected player's height for the review page. Each resident
-    // has independently authored face and outfit proportions across builds.
+    // Register clothing to the previous pose so changing head size leaves
+    // the shirt opening, material masks and soles in exactly the same place.
     const tall=392-oy+face.height-face.drop;
     const chinY=392-tall*(1-a.ratio), seam=chinY-3;
     const torso=(392-seam)/(a.sole-a.collar);
     layer(image('@trades-v1'),a.left,a.right,a.collar,a.sole,a.center,a.sole,torso,ox,392,false,workwear);
-    const scaleHead=tall*a.ratio/(h.chin-h.top);
+    const previous=resident?.previousSize===true;
+    const scaleHead=tall*a.ratio/(h.chin-h.top)*(previous?1:h.scale??headScale);
     function jaw(r,g,b,u,v){
       // The new portraits have longer neck stems. Narrow the stem just
       // below the jaw to keep it inside the actual shirt opening.
       const ribbon=h.cell===3&&u<167;
+      // The newer men's sheets extend the back of the neck in a straight
+      // line below the ear. Taper into the left edge of the open shirt
+      // before the chin, then let the existing collar take over.
+      if(!previous&&h.cell>=3&&!ribbon&&v<=h.chin){
+        const above=(h.chin-v)*scaleHead;
+        const behind=(h.headX-u)*scaleHead;
+        const nape=41*torso+4+above*.55;
+        if(behind>nape)return null;
+        if(above<11&&behind>nape-2)return [Math.round(r*.64),Math.round(g*.62),Math.round(b*.62)];
+      }
       if(h.tone&&v>h.chin&&!ribbon){
         const half=(body==='female'?35:41)*torso;
         const drop=(v-h.chin)*scaleHead;

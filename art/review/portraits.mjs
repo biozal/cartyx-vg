@@ -19,15 +19,17 @@ const landmarks=[
   {top:646,chin:1186,pivot:913,ear:1031,nape:815,drop:11,
     edge:[[815,1021],[851,1036],[863,1035],[860,1082],[870,1100],[907,1127]]}
 ];
-export function portrait(head,body,build,originalSize=false){
+export const headScale=.96;
+export function portrait(head,body,build,previousSize=false){
   const p=landmarks[head], i=builds.indexOf(build);
   const torso=body==='female'?250:264;
   // Crown to chin / crown to sole. Scale both axes together and register
   // at the jaw. Curls extending below the chin don't count as head height.
   // At 178 px the swept hair spanned 48 px beside the cooper's 45.
   // Reduce the larger silhouette more than the narrower bearded portrait.
-  const ratio=[.242,.248,.254,.254][i]*(originalSize?1:[1,1,.92,.97][head]);
-  const height=(torso-p.drop)*ratio/(1-ratio);
+  const previousRatio=[.242,.248,.254,.254][i]*[1,1,.92,.97][head];
+  const height=(torso-p.drop)*previousRatio/(1-previousRatio)*(previousSize?1:headScale);
+  const ratio=height/(torso-p.drop+height);
   const scale=height/(p.chin-p.top);
   const join={x:0,y:p.drop,ear:(p.ear-p.chin)*scale,nape:(p.nape-p.pivot)*scale,chin:0};
   return {...p,scale,join,ratio,height,left:(head%2)*627,row:head<2?0:627};

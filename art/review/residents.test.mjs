@@ -17,6 +17,22 @@ for(const body of ['female','male']){
     [[283,443],[381,436],[363,404],[224,410],[258,757]]:
     [[205,414],[393,452],[407,373],[286,323],[230,745]];
   const raw=(face,upper='natural',apron='natural')=>PNG.sync.read(renderResident(body,{face,upper,apron})).data;
+  test(body+' head comparison keeps the outfit fixed',()=>{
+    for(let face=0;face<4;face++){
+      const before=PNG.sync.read(renderResident(body,{face,previousSize:true})).data;
+      const after=raw(face);
+      const top=data=>Math.floor(data.findIndex((v,i)=>i%4===3&&v>160)/(584*4));
+      const chin=seller?284:267;
+      assert(Math.abs((chin-top(after))/(chin-top(before))-(!seller&&face===3?.93:.96))<.012);
+      const shirt=pixel(0,chin+24);
+      assert(before.subarray(shirt).equals(after.subarray(shirt)));
+      if(!seller&&face===3){
+        // A horizontal shelf at the nape used to jump ten pixels at the jaw.
+        const left=y=>after.subarray(pixel(0,y),pixel(0,y+1)).findIndex((v,i)=>i%4===3&&v>160)>>2;
+        for(let y=254;y<=271;y++)assert(Math.abs(left(y)-left(y-1))<=2,'neck ledge at '+y);
+      }
+    }
+  });
   test(body+' faces have distinct silhouettes, fitted collars and stable footwear',()=>{
     const faces=[];
     const original=render(jobs[0],seller?0:2,body,'trade');

@@ -18,7 +18,7 @@ function card(face){
   img.alt=(group==='female'?'Print seller':'Cooper')+' · '+name;
   img.onerror=()=>{$('warning').hidden=false};
   function update(){
-    img.src='/resident/'+group+'/'+face+'.png?'+new URLSearchParams({upper:outfit[0],apron:outfit[1]});
+    img.src='/resident/'+group+'/'+face+'.png?v=2&'+new URLSearchParams({upper:outfit[0],apron:outfit[1]});
     for(const [part,row] of [...panel.querySelectorAll('.picker')].entries()){
       let matched=false;
       for(const btn of row.querySelectorAll('button')){

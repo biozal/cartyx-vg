@@ -37,33 +37,49 @@ function bounds({data,width}){
   }
   return [start,end+1];
 }
+// Match FNeighbors::DockLooks. An isolated hair tip can disappear when the
+// sprite is sampled on the review grid, even with an identical scale ratio.
+function dockCrown({data,width,height}){
+  for(let y=0;y<height;y++){
+    let opaque=0;
+    for(let x=0;x<width;x++)if(data[(y*width+x)*4+3]>=160)opaque++;
+    if(opaque>=8)return y;
+  }
+  assert.fail('empty sprite');
+}
 test('head sizes follow the resident reference with a silhouette correction for male heads',()=>{
   const ratios=neighbors.map(n=>(n.chin-n.top)/(n.foot-n.top));
   for(const body of ['female','male'])for(const build of builds)for(const head of headsByBody[body]){
-    const [top,end]=bounds(preview(jobs[0],head,body,build));
+    const current=preview(jobs[0],head,body,build);
+    const [top,end]=bounds(current);
     const [crown,sole]=bounds(preview(jobs[0],head,body,build,{},'npc'));
     const chin=(body==='female'?284:256)+portrait(head,body,build).drop*2;
     const ratio=(chin-top)/(end-top);
     const factor=[1,1,.92,.97][head];
     const unscaled=portrait(head,body,build,true);
-    assert(unscaled.ratio>=Math.min(...ratios)&&unscaled.ratio<=Math.max(...ratios));
-    assert(Math.abs(ratio-unscaled.ratio*factor)<.004);
+    assert(unscaled.ratio/factor>=Math.min(...ratios)&&unscaled.ratio/factor<=Math.max(...ratios));
+    assert(Math.abs(ratio-portrait(head,body,build).ratio)<.004);
+    const prior=preview(jobs[0],head,body,build,{},'originalsize');
+    assert.equal(portrait(head,body,build).height,unscaled.height*.96);
+    assert(Math.abs((chin-dockCrown(current))/(chin-dockCrown(prior))-.96)<.005);
+    assert(current.data.subarray((chin+40)*584*4).equals(prior.data.subarray((chin+40)*584*4)));
     assert(Math.abs(crown-top)<=2 && Math.abs(sole-end)<=2);
   }
 });
 
 test('the swept ranger head fits the cooper’s silhouette at double detail',()=>{
   const job=jobs.find(j=>j.id==='ranger');
+  const [oldTop,sole]=bounds(preview(job,2,'male','average',{},'originalsize'));
   function widthAt178(variant){
     const img=preview(job,2,'male','average',{},variant);
-    const [top,end]=bounds(img);
+    const [top]=bounds(img);
     let left=img.width,right=0;
     for(let y=top;y<264;y++)for(let x=0;x<img.width;x++)
       if(img.data[4*(y*img.width+x)+3]){left=Math.min(x,left);right=Math.max(x,right)}
-    return Math.round((right-left+1)*178/(end-top));
+    return Math.round((right-left+1)*178/(sole-oldTop));
   }
-  assert.equal(widthAt178('originalsize'),48);
-  assert.equal(widthAt178('proposal'),44);
+  assert.equal(widthAt178('originalsize'),44);
+  assert.equal(widthAt178('proposal'),42);
 });
 
 test('both assembled residents meet the collar and share the player baseline',()=>{

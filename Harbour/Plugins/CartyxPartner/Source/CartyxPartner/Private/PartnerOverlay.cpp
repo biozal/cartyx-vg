@@ -27,7 +27,7 @@ void SPartnerPanel::Overlay(FPage& D)
             [this]{Street.ToggleResidents();},false,false,12);
         D.Button(707,25,163,40,Street.FineDetail?TEXT("P    Double detail"):TEXT("P    Single detail"),
             [this]{Street.ToggleDensity();},false,false,12);
-        D.Button(879,25,161,40,Street.OriginalHead?TEXT("H    Original head"):TEXT("H    Smaller head"),
+        D.Button(879,25,161,40,Street.OriginalHead?TEXT("H    Previous size"):TEXT("H    Smaller heads"),
             [this]{Street.ToggleHead();},false,false,12);
         D.Button(1049,25,148,40,FString(TEXT("B     "))+Builds[Street.FitBuild],
             [this]{Street.FitBuild=(Street.FitBuild+1)%4;},false,false,12);
@@ -264,10 +264,16 @@ void SPartnerPanel::TestStep()
             Verify(Street.People[2]->LastFrame==15&&Street.People[3]->LastFrame==15,TEXT("resident palettes"));
             Shot(TEXT("DockFitResidents3"));
         }
-        if (TestFrame==340) Tap(EKeys::N);
-        if (TestFrame==345) Verify(Street.People[2]->LastFrame==0,TEXT("original resident fallback"));
-        if (TestFrame==350) {Tap(EKeys::F);Tap(EKeys::T);}
-        if (TestFrame==358)
+        if (TestFrame==340) Tap(EKeys::H);
+        if (TestFrame==355)
+        {
+            Verify(Street.OriginalHead&&Street.People[3]->LastFrame==15,TEXT("portrait keeps resident face and dyes"));
+            Shot(TEXT("DockFitResidents3Previous"));
+        }
+        if (TestFrame==366) {Tap(EKeys::H);Tap(EKeys::N);}
+        if (TestFrame==372) Verify(Street.People[2]->LastFrame==0,TEXT("original resident fallback"));
+        if (TestFrame==378) {Tap(EKeys::F);Tap(EKeys::T);}
+        if (TestFrame==386)
         {
             Verify(!Street.OriginalResidents&&Street.ResidentDye==0&&Street.ResidentFace==0,TEXT("resident reset"));
             Tap(EKeys::Escape);

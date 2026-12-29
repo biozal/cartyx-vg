@@ -14,7 +14,7 @@ const faces={
     null,
     {cell:3,top:524,chin:920,headX:272,tone:[1.05,1.12,1.13]},
     {cell:4,top:536,chin:940,headX:754,tone:[1.06,1.04,1.09]},
-    {cell:5,top:532,chin:933,headX:1271,tone:[.70,.63,.60]}
+    {cell:5,top:532,chin:933,headX:1271,tone:[.70,.63,.60],scale:.93}
   ]
 };
 // One row per outfit palette. First column is the dress/shirt, second is the apron.
@@ -47,7 +47,7 @@ const cooperHand=[364,418,379,411,386,433,404,443,415,451,407,469,377,477,366,45
 const leftStrap=[246,274,261,274,288,315,296,325,301,357,289,356,279,328];
 const rightStrap=[309,280,320,276,354,313,363,359,354,360,342,327];
 function registration(body){
-  const a=trades[body],p=portrait(body==='female'?0:2,body,'average');
+  const a=trades[body],p=portrait(body==='female'?0:2,body,'average',true);
   const tall=(body==='female'?250:264)+p.height-p.drop;
   return 2*(tall*(1-a.ratio)+3)/(a.sole-a.collar);
 }

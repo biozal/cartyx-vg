@@ -14,6 +14,14 @@ void SPartnerPanel::Construct(const FArguments& Args)
     World=GEngine->GameViewport->GetWorld();
     Test=FParse::Param(FCommandLine::Get(),TEXT("PartnerTest"));
     Street.DockPreview=FParse::Param(FCommandLine::Get(),TEXT("DockFit"));
+    if (Street.DockPreview&&!Test)
+    {
+        int32 Face=1;
+        if (FParse::Value(FCommandLine::Get(),TEXT("DockFace="),Face))
+            Street.ResidentFace=FMath::Clamp(Face,1,4)-1;
+        Street.InspectFit=FParse::Param(FCommandLine::Get(),TEXT("DockZoom"));
+        UE_LOG(LogTemp,Display,TEXT("Dock study face %d, close view %d"),Street.ResidentFace+1,int(Street.InspectFit));
+    }
     if (!Sheet.Init() || !Art.Dock.Load(TEXT("LongWharf.png")) || !Art.Guide.Load(TEXT("Guide.png"))) return;
     Existing=!Street.DockPreview&&!Test&&IFileManager::Get().FileExists(*SavePath());
     if (Existing && !Sheet.Load()) Warning=TEXT("Could not read your save. It will only be replaced if you confirm.");
