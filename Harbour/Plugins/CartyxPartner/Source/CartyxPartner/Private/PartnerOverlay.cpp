@@ -240,6 +240,8 @@ void SPartnerPanel::TestStep()
         FKeyEvent Event(K,FModifierKeysState(),0u,false,0u,0u);
         if (Down) App.ProcessKeyDownEvent(Event); else App.ProcessKeyUpEvent(Event);
     };
+    if (TestFrame==5&&FParse::Param(FCommandLine::Get(),TEXT("PartnerTest"))&&FParse::Param(FCommandLine::Get(),TEXT("HeadFit")))
+        Verify(FArt::CheckHeadFits(Sheet),TEXT("head, neck and collar registration"));
     if (FParse::Param(FCommandLine::Get(),TEXT("PartnerTest"))&&FParse::Param(FCommandLine::Get(),TEXT("LookResume")))
     {
         // Exercise the existing-character path using PartnerTest.json only.

@@ -281,7 +281,8 @@ void SPartnerPanel::Draw(FPage& D)
     {
         float H=5.22f*Sheet.Kind().Scale*P.Look.Height;
         if (P.Look.Boston&&!Preview) H*=1.f+FMath::RoundToInt(1.+FMath::Sin(Time*2.13))/178.f;
-        float W=Portrait?H:5.22f*Sheet.Kind().Scale*P.Look.Build;
+        // Boston fits the garment inside the atlas. Keep the head square.
+        float W=P.Look.Boston?H:5.22f*Sheet.Kind().Scale*P.Look.Build;
         Art.Sprite.Brush.SetUVRegion(FBox2f({U,V},{U+Span,V+1.f/3.f}));
         D.Box(320-W*.5f,618-H*114.f/136,W,H,Ink::White,&Art.Sprite.Brush);
     }

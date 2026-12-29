@@ -56,6 +56,8 @@ The playable cast loads from `Plugins/CartyxPartner/Resources/Quay/Boston`. In c
 
 Open the [Boston cast book](../art/review/harbor.html) to compare both shifts, inspect the guide and children, or try hair and beards over the raw faces. The character name selects a stable cast of 30 residents. For an explicit cast, use `./"Play Name We Carry.command" --laptop -HarborShift=0` or change the last digit to `1`.
 
+**Player fit** uses the Unreal renderer. From `Harbour`, run `Tools/test_chapter.sh -RenderOffscreen -LookResume -HeadFit` before opening the [fit comparison](../art/review/harbor.html#fit). It checks all 270 faces on four builds, ten class garments and 28 frames of each travel outfit. It measures face width relative to the throat, then checks coverage under the jaw and overlap with the collar without relying on hair or a beard. It writes comparison sheets to `Saved/Agent/HeadFit-*.png`. Compare one face across all builds with and without hair. The comparison keeps the Monk garment fixed. Check your own class and accessories in the creator as well.
+
 **Match gear** uses the class equipment selected under **Origin → Equipment**. Chain mail or a chain shirt uses the steel set. Leather and studded leather use the short cape and quilted leather. Other starting kits use the travel coat. Choosing a specific outfit overrides this visually. In town, press **V** to cycle the looks. The matching look restores automatic selection. Appearance changes never grant armor, change the inventory or alter AC.
 
 [Animated art and build steps](../art/review/README.md#animated-boston-cast) · [Generation prompts and sheets](../art/review/harbor/) · [Previous wardrobe](../art/concepts/boston-wardrobe.md)

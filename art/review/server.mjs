@@ -36,6 +36,11 @@ const server=http.createServer(async(req,res)=>{
     const {pathname:path,searchParams}=new URL(req.url,origin);
     if(req.method==='GET'){
       if(Object.hasOwn(files,path)){const [type,file]=files[path];return send(200,readFileSync(file),type);}
+      const fit=path.match(/^\/quay\/(HeadFit-[a-z]+-(?:female|male)\.png)$/);
+      if(fit){
+        const file=local('../../Harbour/Saved/Agent/'+fit[1]);
+        return existsSync(file)?send(200,readFileSync(file),'image/png'):send(404,'Run the Unreal head fit check first');
+      }
       const cast=path.match(/^\/quay\/([a-z0-9-]+\.png)$/);
       if(cast){
         const file=cast[1].startsWith('review-')?local('harbor-v2/preview/'+cast[1]):new URL('Quay/'+cast[1],root);

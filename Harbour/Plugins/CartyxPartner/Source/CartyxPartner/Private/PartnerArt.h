@@ -45,6 +45,7 @@ struct FArt
     int CachedHair=-1,CachedWhiskers=-1,CachedExtra=-1;
     FPicture Portraits;
     int CachedKit=-1,CachedHeads=-1;
+    static bool CheckHeadFits(FSheet Sheet);
     bool Tailor(const FSheet& Sheet,int Facing,bool World);
     bool Compose(const FSheet& Sheet,int32 Facing,bool World=false);
 };

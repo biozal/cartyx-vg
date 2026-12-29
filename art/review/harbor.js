@@ -27,7 +27,9 @@ const tabs=['ship','town','party','faces','hair','beards','dwarves']
 let mode=0,sex='male',race=new URLSearchParams(location.search).get('species')==='tiefling'?'tiefling':'human',action=0,face=0,haircut=14,beard=0,paused=false,tick=0,cards=[]
 let originalFit=false,previous=false,viewBack=false
 let worldScale=candidate
-if(candidate){modes.push('Conversation');tabs.push('talk')}
+if(candidate){modes.push('Conversation','Player fit');tabs.push('talk','fit')}
+const builds=['Slim','Average','Muscular','Heavy']
+let build=0,styled=1,fitFace=0
 const chat=window.HarborTalk
 const params=new URLSearchParams(location.search)
 let exchange=0,story=0,variant=0,slow=0,closeup=Number(new URLSearchParams(location.search).get('view')==='neck')
@@ -132,9 +134,11 @@ function img(key){
   const el=new Image()
   imgs[key]=el
   el.onload=paint
-  el.onerror=()=>{$('#summary').textContent='Missing atlas '+key}
+  el.onerror=()=>{$('#summary').textContent=key.startsWith('HeadFit-')?
+   'Generate the Unreal sheets first. From Harbour, run Tools/test_chapter.sh -RenderOffscreen -LookResume -HeadFit, then reload.':'Missing atlas '+key}
   const localReview=resource!=='/quay/'&&key.startsWith('review-')
-  el.src=(localReview?'harbor-v2/preview/':resource)+key+'.png'+revision
+  const localFit=resource!=='/quay/'&&key.startsWith('HeadFit-')
+  el.src=(localFit?'../../Harbour/Saved/Agent/':localReview?'harbor-v2/preview/':resource)+key+'.png'+revision
  }
  return imgs[key]
 }
@@ -197,7 +201,9 @@ function paint(){
  for(const {canvas,person} of cards){
   const c=canvas.getContext('2d')
   c.clearRect(0,0,canvas.width,canvas.height)
-  if(ready()){
+  if(mode===8){
+    tile(c,'HeadFit-'+race+'-'+sex,person.face+15*(person.build+styled*4),15,160)
+  }else if(ready()){
     const body=img('review-guard-'+person.shift+'-'+person.slot)
     window.SailorGear.draw(c,body,img('review-sidearms'),person,weapon,tick)
   }else if(chatting()){
@@ -217,8 +223,8 @@ function paint(){
 }
 function add(person,title,detail){
  const figure=document.createElement('figure'),canvas=document.createElement('canvas')
- canvas.width=ready()?194:mode<3?170:256
- canvas.height=mode<3?246:256
+ canvas.width=mode===8?160:ready()?194:mode<3?170:256
+ canvas.height=mode===8?160:mode<3?246:256
  const cap=document.createElement('figcaption'),info=document.createElement('span')
  cap.textContent=title;info.textContent=detail;cap.append(info);figure.append(canvas,cap);figure.tabIndex=0;figure.role='button'
  const card={person,canvas}
@@ -248,6 +254,19 @@ function render(){
  $('section').replaceChildren();$('#filters').replaceChildren()
  $('#pause').hidden=!inMotion()
  document.querySelectorAll('nav button').forEach((b,i)=>b.setAttribute('aria-pressed',b.textContent===modes[mode]))
+ if(mode===8){
+  const names=faces[sex][race],order=names.map((_,i)=>(i+9)%names.length)
+  filter('Species',species,species.indexOf(race),v=>{race=species[v];beard=0})
+  filter('Body',['Male','Female'],+(sex==='female'),v=>{sex=v?'female':'male';beard=0})
+  if(race!=='dragonborn')filter('Hair',['Bare',sex==='male'?'Short':'Bun'],styled,v=>styled=v)
+  filter('Face',['All faces',...order.map(i=>names[i])],fitFace,v=>fitFace=v)
+  if(!fitFace)filter('Build',builds,build,v=>build=v)
+  for(const i of fitFace?[order[fitFace-1]]:order)
+   for(const b of fitFace?[0,1,2,3]:[build])add({face:i,build:b},names[i],builds[b]+' · '+sex)
+  $('#summary').textContent='Unreal portraits on the Monk outfit. Choose one face to compare all four builds. Select a portrait to enlarge it.'
+  paint()
+  return
+ }
  const castMode=mode<2
  const motion=castMode?['Working','Walking','Resting']:['Idle','Walk','Run']
  if(candidate)motion.push('Talking','Listening')
@@ -328,7 +347,7 @@ function render(){
  paint()
 }
 modes.forEach((label,i)=>{const b=document.createElement('button');b.textContent=label;b.onclick=()=>{location.hash=tabs[i]};$('nav').append(b)})
-if(candidate)$('nav').insertBefore($('nav').lastElementChild,$('nav').children[2])
+if(candidate)$('nav').insertBefore($('nav').children[7],$('nav').children[2])
 $('dialog button').onclick=()=>$('dialog').close()
 $('#pause').onclick=e=>{paused=!paused;e.target.textContent=paused?'Resume motion':'Pause motion'}
 function view(){

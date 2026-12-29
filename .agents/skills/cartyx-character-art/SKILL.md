@@ -27,6 +27,8 @@ If a design adds or changes a story fact, follow the [story skill](../cartyx-sto
 
 ## Review the result
 
+For Boston player faces, use the [Unreal fit check](../../../Harbour/README.md#boston-character-art) and the **Player fit** tab in the cast book. Run `Tools/test_chapter.sh -RenderOffscreen -LookResume -HeadFit` from `Harbour` in your linked worktree to refresh the sheets. Check a narrow and a broad jaw on all four builds with hair hidden, then with hair. Preserve the face aspect ratio, keep accessories on the same pivot, and check that the neck follows the jaw color and shadow during motion. The raw Faces tab omits the body and cannot verify a join.
+
 For modular NPCs, use the [cast book neck fitting procedure](../../../art/review/README.md#animated-boston-cast) and [neck rig](../../../art/review/neck-rig.mjs). Measure the peg on each body pose and the anatomical attachment point on each head angle. Keep the joint fixed while changing direction, mouth or hairstyle. Check narrow and broad heads, the front-facing canvas worker and both mirrored views in [Neck close-up](http://127.0.0.1:4382/harbor?view=neck#talk). Pixel overlap alone cannot establish that a join looks natural.
 
 Sample one [skin palette](../../../art/review/skin-palette.mjs) per identity from the resting face. Continue it across exposed skin and preserve the painted chin shadow. Blend away the throat edge only over fully covered pixels in every pose. Check that cloth and hair stay outside the skin mask.

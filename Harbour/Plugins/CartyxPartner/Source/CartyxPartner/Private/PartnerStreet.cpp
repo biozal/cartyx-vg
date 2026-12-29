@@ -218,7 +218,7 @@ bool FStreet::Start(UWorld* World,FSheet& Source)
         W.Material->SetScalarParameterValue(TEXT("Columns"),W.ReviewResident()?1.f:Costume>=0?4.f:8.f);
         W.Material->SetScalarParameterValue(TEXT("Rows"),Costume<0?3.f:W.ReviewPose()?Art.Sprite.Texture->GetSizeY()/136.f:Art.Sprite.Texture->GetSizeY()/272.f);
         W.Height=Scale*2.72f*(Costume>=0&&Costume!=22?100:Look.P.Look.Height);
-        W.Width=Scale*2.72f*(Costume>=0&&Costume!=22?100:Look.P.Look.Build);
+        W.Width=Costume>=0?W.Height:Scale*2.72f*Look.P.Look.Build;
         W.Material->SetScalarParameterValue(TEXT("Width"),W.Width);
         W.Material->SetScalarParameterValue(TEXT("Height"),W.Height);
         W.Body=Spawn(W.Width,W.Height,W.Material.Get(),false);
