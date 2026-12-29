@@ -8,7 +8,7 @@ sys.path.insert(0,str(tools))
 from dock import root, props, E, M
 import boston_mesh, counting_house
 
-def material(name,source,lit=False,glass=False):
+def material(name,source,lit=False,glass=False,street=False):
     if E.does_asset_exist(root+'/'+name):
         m=E.load_asset(root+'/'+name)
         M.delete_all_material_expressions(m)
@@ -36,6 +36,9 @@ def material(name,source,lit=False,glass=False):
     if glass:
         outputs.append(('Veil',one,'OPACITY'))
     code=(tools/(source+'.hlsl')).read_text()
+    if street:
+        outputs.append(('FinishRoughness',one,'ROUGHNESS'))
+        code=code.replace('// The sky has', "FinishRoughness=.73;\n"+(tools/'Street.hlsl').read_text()+'\n// The sky has')
     n=node('Custom',-550,0,code=code,description=source,output_type=vec,
            inputs=[props(u.CustomInput(),input_name=k) for k in args],
            additional_outputs=[props(u.CustomOutput(),output_name=k,output_type=t) for k,t,_ in outputs])
@@ -45,6 +48,7 @@ def material(name,source,lit=False,glass=False):
         assert M.connect_material_property(n,pin,getattr(u.MaterialProperty,'MP_'+dest))
     if lit:
         for y,v,k in [(480,.73,'ROUGHNESS'),(640,.24,'SPECULAR')]:
+            if street and k=='ROUGHNESS': continue
             assert M.connect_material_property(node('Constant',-250,y,r=v),'',getattr(u.MaterialProperty,'MP_'+k))
     assert E.save_loaded_asset(m,False)
     return m

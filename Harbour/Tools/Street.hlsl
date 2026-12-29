@@ -1,0 +1,41 @@
+// Additional finishes for the playable district. All dimensions in centimetres.
+if (id==12.) {
+    // Rounded fieldstone setts, dark joints, wheel wear and rain in the gutters.
+    float2 v=Pos.yx + float2(grain,stone)*1.76;
+    float2 u=v/float2(25.,15.);
+    u.x+=floor(u.y)*.5;
+    float2 g=floor(u);
+    float rnd=frac(52.982*frac(dot(g,float2(.06711,.005837))));
+    float2 f=frac(u)-.5;
+    float2 edgeDist=abs(f)*float2(25.,15.)-float2(9.3,4.35);
+    float gap=2.98-length(max(edgeDist,0.))-min(max(edgeDist.x,edgeDist.y),0.)+grain*2.3;
+    float crown=smoothstep(.62,2.4,gap);
+    float3 granite=lerp(float3(.078,.076,.086),float3(.242,.186,.137),rnd);
+    granite*=.56+stone+grain*.85+stain*.7;
+    float rut=abs(abs(Pos.x+112.+sin(Pos.y*.0019)*29.)-85.);
+    float wet=smoothstep(.29,.39,stain+grain*.08+.06*exp(-.0021*rut*rut));
+    col=lerp(float3(.03,.026,.021),granite,.35+.65*crown)*lerp(1.,.53,wet);
+    col*=.79+.21*smoothstep(0.,110.,abs(Pos.x+445.));
+    Relief=normalize(float3(((1.-crown)*sign(f)*smoothstep(-1.8,2.,edgeDist)*.51+relief*.9)*(1.-wet*.71),1));
+    FinishRoughness=lerp(.76,.26,wet);
+} else if (id>=13. && id<=16.) {
+    // Canvas, russet, blue and buff. Darken the stitched hems.
+    float3 paint=id==13.?float3(.70,.50,.258):id==14.?float3(.328,.038,.022):id==15.?float3(.027,.087,.147):float3(.115,.154,.069);
+    col=paint*(.76+grain*.85+runoff*.35)*(.53+.47*smoothstep(.25,1.7,lip));
+    Relief=normalize(float3(relief*.54,1.));
+} else if (id==17.) {
+    col=lerp(float3(.032,.06,.04),float3(.26,.208,.052),seed)*(.47+runoff+grain);
+} else if (id==18.) {
+    col=float3(.54,.36,.098)*(.86+grain+stone*.42);
+    glow=col*.49;
+} else if (id==19.) {
+    col=float3(.72,.59,.34)*(.87+grain);
+    glow=col*.24;
+} else if (id==20.) {
+    col=lerp(float3(.083,.033,.013),float3(.35,.16,.033),seed)*(.63+grain);
+    glow=col*.18;
+} else if (id==21.) {
+    col=float3(.215,.334,.31)*(.92+grain);
+    FinishRoughness=.29;
+}
+
