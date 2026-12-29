@@ -1,0 +1,10 @@
+Original RPG sprite atlas on genuine transparency. Hand painted textured hair with strong shadows and fine brass details, sharply defined pixel-art ink edges, same angle finish and lighting as reference. EXACTLY FOUR equal columns by FOUR rows = 16 BALD ADULT MALE heads wearing 16 distinct kinds of facial hair. All are the same clean-shaven smooth bald masculine peach heads aside from each specific moustache or beard. Nose angled three quarter screen RIGHT, both eyes visible. Empty, smooth peach forehead, natural peach face and complexion. All facial hair dyed BLUE indigo from dark navy through bright cornflower blue (game recolors these parts). No scalp hair or blue eyebrows. NO necks, no clothes or shoulders. Leave clear gaps between heads. Wide padding for beards, no overlap. Keep every chin, tip, ear, curl and beard entirely within its equally sized tile. NO labels or frames. The facial hair should be very distinct even at small size.
+Row 1 left to right: thin designer full stubble, tiny soul patch only, thick drooping moustache with small separate patch, horseshoe moustache.
+Row 2 left to right: Pencil line moustache, English thin tapered moustache, Handlebar moustache, thin very long pointed Dali moustache.
+Row 3 left to right: Imperial upcurved moustache, Toothbrush moustache, Chevron moustache, Painter's brush moustache.
+Row 4 left to right: Pyramid moustache, Lampshade moustache, Huge drooping walrus moustache, Long thin Fu Manchu moustache.
+
+References
+docs/character-art/ranger.png
+docs/character-art/print-seller.png
+docs/character-art/cooper-mustache.png

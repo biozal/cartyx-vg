@@ -11,6 +11,9 @@ const local=name=>new URL(name,import.meta.url);
 const store=local('decisions.json');
 const decisions=existsSync(store)?JSON.parse(readFileSync(store)):{};
 const files={
+  '/harbor':['text/html',local('harbor.html')],
+  '/harbor.js':['text/javascript',local('harbor.js')],
+  '/harbor-data.js':['text/javascript',local('harbor-data.js')],
   '/residents':['text/html',local('residents.html')],
   '/residents.js':['text/javascript',local('residents.js')],
   '/residents.css':['text/css',local('residents.css')],
@@ -31,6 +34,11 @@ const server=http.createServer(async(req,res)=>{
     const {pathname:path,searchParams}=new URL(req.url,origin);
     if(req.method==='GET'){
       if(Object.hasOwn(files,path)){const [type,file]=files[path];return send(200,readFileSync(file),type);}
+      const cast=path.match(/^\/quay\/([a-z0-9-]+\.png)$/);
+      if(cast){
+        const file=new URL('Quay/'+cast[1],root);
+        return existsSync(file)?send(200,readFileSync(file),'image/png'):send(404,'Unknown atlas');
+      }
       if(path==='/api/residents')return send(200,JSON.stringify(workDyes),'application/json');
       const citizen=path.match(/^\/resident\/(female|male)\/([0-3])\.png$/);
       if(citizen){

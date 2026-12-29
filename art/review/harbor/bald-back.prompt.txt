@@ -1,0 +1,7 @@
+A transparent game atlas of precisely SIX columns by THREE rows. BACKS OF BALD HEADS ONLY. No faces, no hair, no clothing, no necks. All turning their backs to us, cropped exactly at nape. Warm tan skin, rich miniature hand-painted pixel shadows, thin crisp dark ink edging and color like the style reference. Gaps of 10% in both directions. Three pairs of heads per row, a man and a woman in each pair. Row 1 pairs adult human, pointy ear elf, broad dwarf. Row 2 pairs adult halfling, gnome, orc. Row 3 pairs goliath, horned tiefling, scaled dragonborn. Every single head is seen directly from behind, no eyes or mouths. Keep them perfectly aligned on an evenly spaced 6x3 grid. No captions or borders.
+
+References
+art/review/harbor/face-human.png
+art/review/harbor/face-elf.png
+art/review/harbor/face-tiefling.png
+art/review/harbor/face-dragonborn.png

@@ -26,7 +26,7 @@ struct FWalker
     FVector2D Pos=FVector2D::ZeroVector;
     double Phase=0;
     int Costume=-1;
-    static constexpr int ReviewWoman=23,ReviewMan=24,ReviewSeller=25,ReviewCooper=26;
+    static constexpr int ReviewWoman=23,ReviewMan=24,ReviewSeller=25,ReviewCooper=26,Guide=27;
     bool ReviewPose() const {return Costume>=ReviewWoman&&Costume<=ReviewCooper;}
     bool ReviewResident() const {return Costume==ReviewSeller||Costume==ReviewCooper;}
     float Width=272;

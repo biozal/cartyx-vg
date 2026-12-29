@@ -122,6 +122,7 @@ private:
     FSheet Sheet;
     FArt Art;
     FStreet Street;
+    int Feature=0,FeaturePage=0;
     int Tab=0,Section=0,Preview=0,Facing=1,SwapIndex=-1,TestFrame=0;
     bool Credits=false,Confirm=false,Existing=false,Test=false,CloseUp=false,Rough=false;
     double SavedAt=-100.;

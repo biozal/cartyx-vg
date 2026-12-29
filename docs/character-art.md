@@ -8,7 +8,7 @@
 
 These are the assembled standing poses from the approved head and collar pass. Open an image at full size to study the edges. Use a player and a resident together as references for every new character. The [agent skill](../.agents/skills/cartyx-character-art/SKILL.md) gives the short workflow.
 
-**Current scope.** The fitting room and Unreal dock comparison show this look. Normal gameplay still uses the [animated Boston wardrobe](../art/concepts/boston-wardrobe.md). Those sheets document the existing views, actions, character identities and registration. The lineup above sets the target for all new faces and clothing.
+**Playable chapter** — Use the [Boston cast book](../art/review/harbor.html) to check movement, portrait layers, trades and the two casts. The [build instructions](../art/review/README.md#animated-boston-cast) cover the atlas layouts and facial landmarks. The fitting room and Unreal dock comparison still show the approved standing reference. The new animated set is in play for review. Keep the lineup above until the user approves a new standard.
 
 ## What to match
 
@@ -115,6 +115,8 @@ For the fourth cooper face, run `./"Preview Dock.command" -DockFace=4 -DockZoom`
 | Player dye masks, resident palettes and occlusion | [regions.mjs](../art/review/regions.mjs), [residents.mjs](../art/review/residents.mjs) |
 | Layer order, jaw join and static poses | [render.mjs](../art/review/render.mjs). Fitted poses use a 584 × 816 transparent canvas with the sole line at y = 784. |
 | Unreal sampling and registration | [PartnerArt.cpp](../Harbour/Plugins/CartyxPartner/Source/CartyxPartner/Private/PartnerArt.cpp). Use the same sampling and light response for residents and players. |
+| Animated source sheets, poses, tints and cast membership | [harbor](../art/review/harbor/), [build-harbor.mjs](../art/review/build-harbor.mjs), [harbor-cast.mjs](../art/review/harbor-cast.mjs) |
+| Beard alignment on each male portrait | [beard-fit.mjs](../art/review/beard-fit.mjs). Compare the same head, hairstyle and beard with **Show first fit** in the cast book. |
 | Animated wardrobe and daily routines | [PartnerTailor.cpp](../Harbour/Plugins/CartyxPartner/Source/CartyxPartner/Private/PartnerTailor.cpp), [PartnerRoutines.cpp](../Harbour/Plugins/CartyxPartner/Source/CartyxPartner/Private/PartnerRoutines.cpp) |
 
 The six images in this guide are fixed copies of the dock export from commit `c90ebdd`. In reading order their filenames under `Harbour/Saved/DockFit/` were `trade-female-0.png`, `female-1.png`, `male-1.png`, `trade-male-0.png`, `trade-female-10.png` and `trade-male-3.png`. The exporter regenerates working files there and leaves the guide unchanged.

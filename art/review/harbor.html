@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Boston cast • Name We Carry</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;background:#0e1c22;color:#f6e8cb;font:15px system-ui}
+body{margin:auto;padding:3vw;max-width:1650px}
+h1,h2{margin:8px 0 20px;font:normal clamp(36px,5vw,68px) Georgia}
+small{color:#d9ae70;letter-spacing:3px;text-transform:uppercase}
+nav,fieldset,header{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+header{justify-content:space-between}
+nav{border-block:1px solid #4e5a58;padding:12px 0}
+button,select{font:inherit;color:inherit;background:#1c3036;border:1px solid #506361;padding:9px 14px;cursor:pointer;border-radius:4px}
+button:hover,select:hover{border-color:#d9ae70}
+button[aria-pressed=true]{color:#152830;background:#ebc683}
+#filters{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0;align-items:center}
+label{display:flex;align-items:center;gap:5px;color:#cad7ce}
+section{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(181px,100%),1fr));gap:12px;margin:12px auto}
+figure{margin:0;padding:10px 0 17px;border-radius:6px;background:radial-gradient(ellipse at 50% 40%,#5f7071,#24383d 70%);border:1px solid #3c5150;overflow:hidden;text-align:center;cursor:zoom-in}
+figcaption{text-transform:capitalize;font-size:14px;padding:0 5px}figcaption span{display:block;margin-top:4px;font-size:12px;color:#c3cebc}
+canvas{width:100%;image-rendering:pixelated}
+#summary{color:#b3c4c0;line-height:1.5}
+dialog{background:#142a30;border:1px solid #876745;padding:6px;max-width:min(94vw,640px);width:100%}
+dialog::backdrop{background:#061017e0}dialog button{position:absolute;right:20px;top:20px}
+dialog figure{background:radial-gradient(ellipse at center,#718585,#31474e);cursor:zoom-out}
+</style>
+<header><div><small>Cartyx &nbsp; / &nbsp; Name We Carry</small><h1>Boston cast book</h1></div><button id="pause">Pause motion</button></header>
+<nav></nav><div id="filters"></div><div id="summary"></div><section></section><dialog><button>Close</button></dialog>
+<script src="harbor-data.js"></script><script src="harbor.js"></script></html>

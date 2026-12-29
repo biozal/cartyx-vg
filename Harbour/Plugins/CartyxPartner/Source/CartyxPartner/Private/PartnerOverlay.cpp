@@ -309,15 +309,32 @@ void SPartnerPanel::TestStep()
     if (TestFrame==43) {Click(1191,784);Verify(Tab==1,TEXT("next button"));}
     if (TestFrame==44) Click(960,332);
     if (TestFrame==44) Click(971,210);
-    if (TestFrame==45) {Click(915,355);Click(1112,530);}
+    if (TestFrame==45) {Click(878,355);Click(1112,579);}
     if (TestFrame==46)
     {
         Verify(Sheet.P.Look.Garb==1&&Sheet.P.Look.Style==1&&Sheet.P.Look.Sex==TEXT("male"),TEXT("outfit and face selection"));
         Shot(TEXT("PartnerArmor"));
     }
-    if (TestFrame==47) {Click(747,355);Click(892,531);}
+    if (TestFrame==47) {Click(747,355);Click(892,579);}
     if (TestFrame==49) Shot(TEXT("PartnerFaces"));
-    if (TestFrame==50) Click(1195,661);
+    // Let Slate lay out the new hit targets after changing a tab or a page.
+    if (TestFrame==48) Click(840,262);
+    if (TestFrame==49||TestFrame==50) Click(1292,262);
+    if (TestFrame==51)
+    {
+        Click(875,340);
+        Verify(Ready&&Sheet.P.Look.Hair==Sheet.Styles()[21],TEXT("last hair page"));
+        Click(1195,661);
+    }
+    if (TestFrame==70) Click(972,264);
+    if (TestFrame==71) Click(1178,266);
+    if (TestFrame==72)
+    {
+        Click(1255,460);
+        Verify(Ready&&Sheet.P.Look.Beard==Sheet.Beards().Last()&&Sheet.P.Look.Face==Sheet.Faces()[0]&&
+            Sheet.P.Look.Hair==Sheet.Styles()[21],TEXT("facial hair page preserves face and hair"));
+        Shot(TEXT("PartnerWhiskers"));
+    }
     if (TestFrame==52) Shot(TEXT("PartnerClose"));
     if (TestFrame==160) Key(EKeys::D,true);
     if (TestFrame==166)
@@ -378,7 +395,7 @@ void SPartnerPanel::TestStep()
             if (Person.OnDeck)
             {
                 ++Sailors;
-                Verify((Masks[I]&255)==255,TEXT("complete deck gesture"));
+                Verify((Masks[I]&0xff0)==0xff0,TEXT("complete deck gesture"));
             }
         }
         Verify(Walkers>=9&&Sailors==4,TEXT("street and deck actors"));
@@ -421,11 +438,25 @@ void SPartnerPanel::TestStep()
                 Copy.SetSpecies(I);
                 Copy.SetSex((I?J:J/2)?TEXT("male"):TEXT("female"));
                 Copy.P.Look.Style=J%2;
+                Copy.P.Look.Face=Copy.Faces()[(I+J+3*Garb)%9];
                 Copy.P.Look.Garb=Garb;
                 Copy.P.Look.Skin=Copy.Kind().Skin[2];
+                if(Copy.Beards().Num()>1)
+                    Copy.P.Look.Beard=Copy.Beards()[I==2?41+Garb*3:Garb==0?7:Garb==1?22:34];
                 Verify(Wardrobe.Compose(Copy,0,true),TEXT("compose illustrated character"));
             }
             UE_LOG(LogTemp,Display,TEXT("CHAPTER rendered 60 character sets"));
+            Copy.SetSpecies(2);Copy.SetSex(TEXT("male"));
+            Verify(Copy.Beards().Num()==49&&Copy.Styles().Num()==25,TEXT("dwarf beard and hair counts"));
+            Copy.P.Look.Beard=Copy.Beards().Last();
+            Copy.P.Look.Face=Copy.Faces()[0];
+            Verify(Wardrobe.Compose(Copy,1),TEXT("dwarf beard selection"));
+            Verify(Wardrobe.Compose(Copy,1,true),TEXT("dwarf beard in motion"));
+            Copy.SetSpecies(0);
+            Verify(Copy.P.Look.Beard==TEXT("none")&&Copy.Beards().Num()==41,TEXT("species beard filters"));
+            Copy.SetSex(TEXT("female"));
+            Verify(Copy.Beards().Num()==1&&Copy.Styles().Num()==25,TEXT("body hair filters"));
+
         }
         UE_LOG(LogTemp,Display,TEXT("CHAPTER tested %d combinations"),N);
     }
@@ -435,9 +466,9 @@ void SPartnerPanel::TestStep()
     if (TestFrame>=53&&TestFrame<=133&&(TestFrame-53)%20==0) Change((TestFrame-53)/20+1);
     if (TestFrame>=62&&TestFrame<=142&&(TestFrame-62)%20==0) Shot(TEXT("PartnerPage")+Num(Tab));
     if (TestFrame==64) {Click(967,210);}
-    if (TestFrame==65) {Click(767,522);Verify(Sheet.Outfit()==2,TEXT("match starting leather"));}
+    if (TestFrame==65) {Click(767,582);Verify(Sheet.Outfit()==2,TEXT("match starting leather"));}
     if (TestFrame==67) Shot(TEXT("PartnerLeather"));
-    if (TestFrame==69) Click(881,522);
+    if (TestFrame==69) Click(881,582);
     if (TestFrame==158)
     {
         Click(1189,788);
@@ -466,6 +497,8 @@ void SPartnerPanel::TestStep()
         FSheet ReadBack=Sheet;
         Verify(ReadBack.Load()&&ReadBack.P.ChapterStep==Before+1&&ReadBack.P.Name==Sheet.P.Name&&
             ReadBack.P.Look.Boston==Sheet.P.Look.Boston&&ReadBack.P.Look.Style==Sheet.P.Look.Style&&
+            ReadBack.P.Look.Face==Sheet.P.Look.Face&&ReadBack.P.Look.Hair==Sheet.P.Look.Hair&&
+            ReadBack.P.Look.Beard==Sheet.P.Look.Beard&&
             ReadBack.P.Look.Garb==Sheet.P.Look.Garb,TEXT("checkpoint and outfit"));
     };
     if (TestFrame==251) Shot(TEXT("BostonStart"));

@@ -1,4 +1,5 @@
 #include "PartnerStreet.h"
+#include "Misc/Crc.h"
 #include "EngineUtils.h"
 #include "Engine/TargetPoint.h"
 #include "Camera/CameraComponent.h"
@@ -42,19 +43,12 @@ void FWalker::Update(FVector2D Where,int Direction,bool Moving,bool Running,doub
         else if (Costume==12)
         {
             if (Pose>=0) Frame=Pose;
-            else if (!Moving) Frame=Carrying?0:8;
-            else Frame=Step+(Facing==4?12:Facing==0?16:Carrying?4:8);
-        }
-        else if (Costume>=16)
-        {
-            Frame=Moving?4+Step:FMath::Max(Pose,0);
-            if (!Moving && Costume==16) Flip=!Flip;
+            else if (!Moving) Frame=Carrying?1:20;
+            else Frame=Step+(!Carrying?4:Facing==4?12:Facing==0?8:0);
         }
         else
         {
-            bool Blink=FMath::Fmod(Time,3.73+Costume*.113)<.13;
-            Frame=Moving?4+Step:Pose>=0?Pose:int(FMath::Fmod(Time,2.71+Costume*.083)<1.07)+2*int(Blink);
-            if (!Moving&&Costume==13) Flip=!Flip;
+            Frame=Moving?4+Step:Pose>=0?Pose:(int(Time*2.1)&3);
         }
         if (Flipped!=Flip)
         {
@@ -153,9 +147,14 @@ bool FStreet::Start(UWorld* World,FSheet& Source)
         return A;
     };
     FArt Art;
-    FNeighbors Wardrobe;
-    if (!Wardrobe.Load()) return false;
-    auto Add=[&](const FSheet& Look,FVector2D At,float Scale,int Facing,bool Mobile,int Costume=-1,int Hue=0,float Deck=0,double Speed=0)
+    // Two casts share the same tested destinations. Stable for the save,
+    // including reloads, changing equipment, and entering a room.
+    int Shift=FCrc::StrCrc32(*Source.P.Name)&1;
+    int Override;
+    if(FParse::Value(FCommandLine::Get(),TEXT("HarborShift="),Override))
+        Shift=FMath::Clamp(Override,0,1);
+    UE_LOG(LogTemp,Display,TEXT("Long Wharf cast %d"),Shift);
+    auto Add=[&](const FSheet& Look,FVector2D At,float Scale,int Facing,bool Mobile,int Costume=-1,float Deck=0,double Speed=0)
     {
         auto& W=*People.Add_GetRef(MakeUnique<FWalker>());
         // Keep overlapping masked character quads out of the same depth plane.
@@ -193,14 +192,14 @@ bool FStreet::Start(UWorld* World,FSheet& Source)
             {
                 if (!Art.Compose(Look,0,true)) return false;
             }
-            else Wardrobe.Dress(Art.Sprite,Costume,Hue,W.Roaming(),W.WorkRow);
-            W.Strips[0].Reset(Art.Sprite.Texture.Get());
-            if (DockPreview&&Costume!=22)
+            else
             {
-                FPicture Detail;
-                Wardrobe.Dress(Detail,Costume,Hue,W.Roaming(),W.WorkRow,2);
-                W.Strips[1].Reset(Detail.Texture.Get());
+                FPicture Low;
+                if(!FNeighbors::Cast(Art.Sprite,People.Num()-1,Shift,DockPreview?&Low:nullptr))return false;
+                W.WorkRow=Costume>=20?-1:Costume==12?5:2;
+                if(DockPreview) W.Strips[0].Reset(Low.Texture.Get());
             }
+            W.Strips[DockPreview?1:0].Reset(Art.Sprite.Texture.Get());
         }
         else for (int I=0;I<8;++I)
         {
@@ -210,7 +209,7 @@ bool FStreet::Start(UWorld* World,FSheet& Source)
         }
         W.Material=UMaterialInstanceDynamic::Create((Deck||Costume==12)?Sailor:Paint,World);
         W.Material->SetScalarParameterValue(TEXT("Columns"),W.ReviewResident()?1.f:Costume>=0?4.f:8.f);
-        W.Material->SetScalarParameterValue(TEXT("Rows"),Costume<0?3.f:Costume==22?7.f:Art.Sprite.Texture->GetSizeY()/136.f);
+        W.Material->SetScalarParameterValue(TEXT("Rows"),Costume<0?3.f:W.ReviewPose()?Art.Sprite.Texture->GetSizeY()/136.f:Art.Sprite.Texture->GetSizeY()/272.f);
         W.Height=Scale*2.72f*(Costume>=0&&Costume!=22?100:Look.P.Look.Height);
         W.Width=Scale*2.72f*(Costume>=0&&Costume!=22?100:Look.P.Look.Build);
         W.Material->SetScalarParameterValue(TEXT("Width"),W.Width);
@@ -229,11 +228,6 @@ bool FStreet::Start(UWorld* World,FSheet& Source)
     if (!FMath::IsFinite(Player.X)||!FMath::IsFinite(Player.Y)) Player={-35,-138};
     FSheet N=Source;
     N.New();
-    N.SetSex(TEXT("male"));
-    N.P.CharacterClass=TEXT("ranger");
-    auto& L=N.P.Look;
-    L.Boston=false; L.Frame=TEXT("large"); L.Face=N.Faces()[3]; L.Hair=TEXT("windswept");
-    L.HairColor=TEXT("342d2a"); L.Cloth=N.Data.Cloth[11]; L.Skin=N.Kind().Skin[4]; L.Beard=TEXT("full");
     if (DockPreview)
     {
         // Use the party slots so resident scripts retain their normal indices.
@@ -245,23 +239,23 @@ bool FStreet::Start(UWorld* World,FSheet& Source)
             !Add(N,{35,56},1.f,7,false,FWalker::ReviewCooper)) return false;
     }
     else if (!Add(Source,Player,Source.Kind().Scale,0,true,Source.P.Look.Boston?22:-1) ||
-        !Add(N,{30,1327},1.05f,7,true) ||
+        !Add(N,{30,1327},1.05f,7,true,FWalker::Guide) ||
         !Add(N,{43,584},.65f,1,false,20) || !Add(N,{63,725},.77f,7,false,21)) return false;
     // Host indices 5, 7 and 9 follow their doors into the interior sets.
-    struct FTown {double X,Y; int Outfit,Dye; float Scale; double Speed=0;};
+    struct FTown {double X,Y; int Outfit; float Scale; double Speed=0;};
     static constexpr FTown Locals[]={
-        {42,-2214,8,0,1.02f,112},{91,3449,2,0,.98f},{109,4934,1,0,1.f},
-        {367,6602,3,0,.99f},{761,9356,8,115,1.05f,112},{523,10702,4,0,.99f},
-        {127,14938,6,0,1.03f},{32,-3468,0,0,.97f},{167,12328,5,0,.96f},
-        {181,13810,7,0,1.f},{104,8210,9,0,.96f,119},{-8,-1140,12,0,1.03f,132},
-        {57,2479,15,0,.99f},{-146,5782,5,154,1.f},{186,7480,10,-66,.97f},
-        {-46,10110,11,-98,1.02f,157},{-115,12559,1,-80,1.02f},{-28,14513,9,121,1.f,104},
-        {-36,-824,13,0,.99f,145},{26,-2598,15,0,1.04f},{-16,1860,14,0,.98f,122},
-        {67,3047,10,0,1.01f},{126,148,16,-65,.98f},
-        {28,411,8,88,1.02f,155},{-32,4752,14,116,.97f,134},
-        {43,7815,11,0,1.f,141}};
+        {42,-2214,8,1.02f,112},{91,3449,2,.98f},{109,4934,1,1.f},
+        {367,6602,3,.99f},{761,9356,8,1.05f,112},{523,10702,4,.99f},
+        {127,14938,6,1.03f},{32,-3468,0,.97f},{167,12328,5,.96f},
+        {181,13810,7,1.f},{104,8210,9,.96f,119},{-8,-1140,12,1.03f,132},
+        {57,2479,15,.99f},{-146,5782,5,1.f},{186,7480,10,.97f},
+        {-46,10110,11,1.02f,157},{-115,12559,1,1.02f},{-28,14513,9,1.f,104},
+        {-36,-824,13,.99f,145},{26,-2598,15,1.04f},{-16,1860,14,.98f,122},
+        {67,3047,10,1.01f},{126,148,16,.98f},
+        {28,411,8,1.02f,155},{-32,4752,14,.97f,134},
+        {43,7815,11,1.f,141}};
     for (const auto& T:Locals)
-        if (!Add(N,{T.X,T.Y},T.Scale,0,false,T.Outfit,T.Dye,0,T.Speed)) return false;
+        if (!Add(N,{T.X,T.Y},T.Scale,0,false,T.Outfit,0,T.Speed)) return false;
     for (TActorIterator<AStaticMeshActor> ItBox(World);ItBox;++ItBox)
     {
         if (ItBox->ActorHasTag(TEXT("DeckFreight"))) ShipBox=*ItBox;
@@ -274,7 +268,7 @@ bool FStreet::Start(UWorld* World,FSheet& Source)
     for (TActorIterator<ATargetPoint> ItDeck(World);ItDeck;++ItDeck) if (ItDeck->ActorHasTag(FName(*FString::Printf(TEXT("Deckhand%d"),I))))
     {
         FVector Spot=ItDeck->GetActorLocation();
-        if (!Add(N,{Spot.X,Spot.Y},1.f,0,false,16+I,0,Spot.Z,113+I*5)) return false;
+        if (!Add(N,{Spot.X,Spot.Y},1.f,0,false,16+I,Spot.Z,113+I*5)) return false;
         ++OnDeck;
     }
     UE_LOG(LogTemp,Display,TEXT("Boston roster %d figures, %d sailors on deck"),People.Num(),OnDeck);

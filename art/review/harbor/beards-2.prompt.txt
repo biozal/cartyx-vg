@@ -1,0 +1,10 @@
+Original RPG sprite atlas on genuine transparency. Hand painted textured hair with strong shadows and fine brass details, sharply defined pixel-art ink edges, same angle finish and lighting as reference. EXACTLY FOUR equal columns by FOUR rows = 16 BALD ADULT MALE heads wearing 16 distinct kinds of facial hair. All are the same clean-shaven smooth bald masculine peach heads aside from each specific moustache or beard. Nose angled three quarter screen RIGHT, both eyes visible. Empty, smooth peach forehead, natural peach face and complexion. All facial hair dyed BLUE indigo from dark navy through bright cornflower blue (game recolors these parts). No scalp hair or blue eyebrows. NO necks, no clothes or shoulders. Leave clear gaps between heads. Wide padding for beards, no overlap. Keep every chin, tip, ear, curl and beard entirely within its equally sized tile. NO labels or frames. The facial hair should be very distinct even at small size.
+Row 1 left to right: Ducktail full, Fork split full, Garibaldi wide curly, Ned Kelly square full.
+Row 2 left to right: single long plait beard, bushy full, long wizard beard, short boxed.
+Row 3 left to right: dwarven twin hefty plaits, single dwarf beard bound by copper rings, broad dwarven fanned spade, dwarf four small braided knots.
+Row 4 left to right: forked long flowing beard with rune rings, cascading waves bound with clasp, thick short curled coils, braided regal beard with a chain.
+
+References
+docs/character-art/ranger.png
+docs/character-art/print-seller.png
+docs/character-art/cooper-mustache.png

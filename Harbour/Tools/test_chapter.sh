@@ -26,7 +26,7 @@ if failed:
 for message in ('CHAPTER tested 432 combinations', 'CHAPTER rendered 60 character sets', 'CHAPTER traffic checks', 'Boston entered at checkpoint 0', 'CHAPTER checks finished'):
     if message not in text:
         sys.exit('Missing check — ' + message)
-names = ['PartnerIdentity', 'PartnerArmor', 'PartnerFaces', 'PartnerClose', 'PartnerLeather', *[f'PartnerPage{i}' for i in range(1,6)]]
+names = ['PartnerIdentity', 'PartnerArmor', 'PartnerFaces', 'PartnerClose', 'PartnerWhiskers', 'PartnerLeather', *[f'PartnerPage{i}' for i in range(1,6)]]
 names += ['Boston'+n for n in ('Start','Family','Freight','Map','Guide','Loft','Market','Square','Press',
                                 'Chapel','Coach','Landing','Workshop','Tavern','Printroom')]
 for name in names:

@@ -171,12 +171,12 @@ void FStreet::MoveResidents(double Dt)
             else if (Cue.Act==EAct::Lift||Cue.Act==EAct::Lower)
             {
                 bool Lift=Cue.Act==EAct::Lift;
-                W.Pose=20+FMath::Min(3,int((Lift?T:1-T)*4));
+                W.Pose=16+FMath::Min(3,int((Lift?T:1-T)*4));
                 if (Lift && FreightSide!=-1) Freight(-1);
                 if (Finish)
                 {
                     W.Carrying=Lift;
-                    if (!Lift) {Freight(W.Pos.X>400?1:0);++Transfers;W.Pose=8;}
+                    if (!Lift) {Freight(W.Pos.X>400?1:0);++Transfers;W.Pose=20;}
                 }
             }
         }

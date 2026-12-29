@@ -1,14 +1,8 @@
-# Boston animated wardrobe
+# Previous Boston animated wardrobe
 
-This page documents the playable chapter's existing animation sheets. For new character art, use the [approved Long Wharf lineup](../../docs/character-art.md) for style and proportions. Refer to these chapter sheets for character identity, pose timing, views and registration.
+The sheets below are the earlier chapter references for identity, actions and framing. The playable chapter now uses the [animated Boston cast](../review/README.md#animated-boston-cast). Use the [Long Wharf lineup](../../docs/character-art.md) for approved proportions, the [cast book](../review/harbor.html) for the new game art and the [source folder](../review/harbor/) for the current prompts.
 
-The character editor assembles painted layers locally. Built-in OpenAI image generation supplied the original transparent PNGs below. Each source links to the prompt used for that sheet. No image service is called during play.
-
-The editor uses the same [Unreal compositor](../../Harbour/Plugins/CartyxPartner/Source/CartyxPartner/Private/PartnerTailor.cpp) for the large preview and the playable character. Neck markers register each outfit independently, so adding a set takes two movement sheets shared across all 20 head designs. A face and its hairstyle stay together. Human faces have four choices. Each other species has two. Classic remains available for independent hairstyles and beards.
-
-The colors in the source art are intentional. Indigo marks hair or crests, teal marks cloth, and the magenta marks above collars never appear in play. Test new sheets with `Tools/test_chapter.sh` from Harbour. It assembles all 60 sets, checks the collar and boot lines, and writes the rendered frames under `Saved/Agent/Tailor-*.png`. Check new poses beside a Boston resident at play scale and again in the zoomed creator.
-
-The playable chapter uses the [town](../../Harbour/Plugins/CartyxPartner/Resources/BostonNeighbors.png) and [crew](../../Harbour/Plugins/CartyxPartner/Resources/WharfCrew.png) sheets plus their work and walking poses. The [fitted residents](../review/README.md#boston-residents) have separate faces and dyeable civilian clothes for standing previews. They still need activity and movement frames for gameplay.
+Built-in OpenAI image generation supplied these original transparent PNGs. No image service is called during play.
 
 ## Faces and hair
 

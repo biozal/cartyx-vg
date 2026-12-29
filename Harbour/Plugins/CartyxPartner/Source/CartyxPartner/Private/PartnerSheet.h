@@ -120,7 +120,7 @@ namespace Crew
     struct FSheet
     {
         FPartnerCatalog Data;
-        FPartnerHeads Male,Female;
+        FPartnerHeads Male,Female,Harbor;
         FPartnerRecord P;
         bool Init();
         void New();

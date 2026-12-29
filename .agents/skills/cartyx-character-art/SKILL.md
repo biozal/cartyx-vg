@@ -13,6 +13,8 @@ Open at least one assembled player and one assembled resident from `docs/charact
 
 Match the high-resolution, hand-painted pixel miniatures at double detail. Use grounded anatomy, individual faces, small expressive eyes, crisp contours, tactile materials and warm upper-left light. Keep the face, clothing and surrounding cast at the same level of finish. Use older chapter sheets for movement, story identity and framing only.
 
+For the playable chapter, start with the [animated cast instructions](../../../art/review/README.md#animated-boston-cast) and [cast book](../../../art/review/harbor.html). Check each new beard against the actual upper lip, visible ear, far cheek and chin in `art/review/beard-fit.mjs`. A beard that faces the camera on a turned head needs a fresh fit. Recheck the near side, foreshortening, lip contact and plait direction at both portrait and gameplay scale.
+
 ## Choose the asset
 
 If a design adds or changes a story fact, follow the [story skill](../cartyx-story/SKILL.md) and [lore check](../cartyx-lore-check/SKILL.md) first. Examples include a faction badge, rank, family relationship, public display of magic or the name of a business.

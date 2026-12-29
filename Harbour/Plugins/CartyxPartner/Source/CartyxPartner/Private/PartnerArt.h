@@ -31,17 +31,16 @@ struct FGait
 };
 struct FNeighbors
 {
-    FImage Atlas,CrewSheet,WharfWalk,TownWalk,DeckWork;
-    FImage Children[2],Runs[2],Freight,SailorSteps,Trades[3];
-    bool Load();
+    static bool Cast(FPicture& Picture,int Index,int Shift,FPicture* Low=nullptr);
     static bool DockLooks(const TCHAR* Key,int Count,FPicture& Standard,FPicture& Detailed,TArray<int>& Crowns);
-    void Dress(FPicture& Picture,int Cell,int HueShift,bool Roams,int& WorkRow,int Density=1) const;
 };
 struct FArt
 {
     FPicture Dock,Guide,Sprite;
     FAtlas Body,Head;
-    FImage Heads,Kit,Sprint;
+    FImage Heads,Kit,HairLayer,RearHair,Bare,Whiskers;
+    bool Accessories=false;
+    int CachedHair=-1,CachedWhiskers=-1;
     FPicture Portraits;
     int CachedKit=-1,CachedHeads=-1;
     bool Tailor(const FSheet& Sheet,int Facing,bool World);

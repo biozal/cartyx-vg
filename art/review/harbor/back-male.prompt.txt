@@ -1,0 +1,11 @@
+A transparent game texture sheet for the new hair selector in my RPG. Render exactly SIX columns × FOUR rows = 24 separate male hairstyles, one on each smooth featureless peach-colored male adult human mannequin HEAD (no neck), all the same size. Camera straight BEHIND all heads showing rear of hairstyles, only nape and ears visible from behind, do not show eyes or noses. All hair must be dyed indigo DENIM BLUE including shading from navy blue darkest to pale periwinkle brightest, distinct from the warm peach head. No hats. This is for game layers. Strong matching pixel clusters and crisp ink edges, warm key upper left light, natural flowing locks, richly shaded and grounded, high-quality hand painted pixel style like the references. No clothes, no shoulders or bodies or necks. NO labels, wide clear gutters, full hair silhouettes, equal cell grid, all heads centered, keep longest pieces within cell. Use exactly these hairstyles in this order:
+row 1: afro, bowl, braids, buzzcut, curly, curtains
+row 2: dreadlocks, fauxhawk, long, mane, messy, mohawk
+row 3: ponytail, shaggy, short, sidepart, slicked, spiky
+row 4: tonsure, topknot, undercut, viking, wavy, windswept
+All BLUE hair, same orientation, separate floating heads against genuine transparency.
+
+References
+docs/character-art/ranger.png
+docs/character-art/print-seller.png
+docs/character-art/cooper-mustache.png

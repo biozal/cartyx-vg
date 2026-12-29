@@ -4,6 +4,30 @@ Use the [Long Wharf character guide](../../docs/character-art.md) for approved p
 
 Open [Review Class Art.command](Review%20Class%20Art.command) in Finder. The launcher starts a local Node server and opens [the review](http://127.0.0.1:4381/). On first use it installs the PNG decoder from the lockfile using npm. The server listens only on the Mac’s loopback address.
 
+## Animated Boston cast
+
+Open [harbor.html](harbor.html) directly in a browser or visit [the cast book](http://127.0.0.1:4381/harbor) with the review server running. Select a card to enlarge it. Check Working, Walking and Resting for the crew and town, then compare the guide, Sandra and Joey in Idle, Walk and Run. The browser shows the same sprite sheets as Unreal. It uses a neutral hair color and omits scene lighting. Children appear smaller in play.
+
+**Faces and facial hair** — Select a species and body under Faces. Choose Bald and None to see a raw head. Hair shows every cut. Facial hair shows the [36 chart styles](https://commons.wikimedia.org/wiki/File:Facial_hairstyles.svg) in their original order, with four more styles and a clean-shaven option. The chart supplied the categories. The drawings are original. Dwarf beards isolates the additional eight designs. Use **Show first fit** to compare the previous beard placement without changing the head. All 72 male heads that accept facial hair have their own upper lip, near ear, far cheek and slope measurements in [beard-fit.mjs](beard-fit.mjs).
+
+**Residents** — [harbor-cast.mjs](harbor-cast.mjs) assigns roles to the existing route indices. Two shifts share 30 positions, with four people aboard, five sailors ashore and 21 townspeople. There are 18 sailor faces, nine sailor outfits, 40 town faces and 40 town outfits. Two town looks recur across shifts with different tints. The name on the save chooses a stable shift. Pass `-HarborShift=0` or `-HarborShift=1` to force it for inspection. Dress colors are baked per assignment using natural fabric or one of five tints. Tune the pigments in [build-harbor.mjs](build-harbor.mjs). Check hands against sleeves on every frame after changing skin tones.
+
+**Rebuild** — [harbor/](harbor/) holds the 66 original sheets and their matching generation prompts and references. Built-in OpenAI image generation produced the source drawings. The importer uses local PNGs and the existing creator catalog. Check in the regenerated [game atlases](../../Harbour/Plugins/CartyxPartner/Resources/Quay/) and `harbor-data.js` along with any changed sources.
+
+```sh
+cd art/review
+test -d node_modules/pngjs || npm ci --ignore-scripts --no-audit --no-fund
+node build-harbor.mjs
+node --test *.test.mjs
+cd ../../Harbour
+Tools/test_chapter.sh -RenderOffscreen -HarborShift=0
+Tools/test_chapter.sh -RenderOffscreen -HarborShift=1
+```
+
+- **Residents** use four columns of 272 px cells. Rows show the resting pose, walk cycle and job. The porter has six rows for carrying sideways, walking empty-handed, carrying toward and away from the camera, lifting or lowering, and resting. Set the sole at y = 228. Use explicit neck landmarks when a raised prop extends above the collar.
+- **Party** sheets use four standing views followed by three walk and three run rows. For the player, each 384 px garment cell has its collar at (192,60) and boots at y = 320. The front and side body views share a three-quarter portrait. The rear uses separate artwork.
+- **Player heads** use 256 px cells with a chin pivot at (128,158). Front hair has an additional (12,20) inset. Each fitted beard uses a 160 × 168 crop beginning at (62,89) with its pivot at (66,69). Each face has six columns and eight rows in its species sheet. The browser and Unreal must sample the same cell. Preserve the original face and haircut IDs in saves.
+
 ## Fitting room
 
 The body artwork from commit `a0274c4` is approved. This pass reviews the faces, proportions and independent dyes. Start with the [NPC comparison](http://127.0.0.1:4381/#ranger) or [all eight Ranger builds](http://127.0.0.1:4381/?view=builds#ranger). Select a figure to inspect it. **All designs** compares the twelve classes using the selected head, body, build and colors.
@@ -45,7 +69,7 @@ To test the controls, run `./"Preview Dock.command" -PartnerTest -RenderOffscree
 
 The [player portrait sheet](assets/faces-v4.png) was generated with the built-in OpenAI image tool using [this prompt](faces-v4.prompt.txt), the creator faces, Boston neighbors and approved Barbarian sheet. The original assets remain intact. The four adults measured without hats on `BostonNeighbors.png` have crown-to-chin heights of 84–88 pixels and standing heights of 346–350 pixels. Base head heights are 24.2% of total height on Slim, 24.8% on Average and 25.4% on Muscular and Heavy. The swept male portrait uses 92% of the base ratio and the narrower bearded one uses 97%. Both axes scale together at the jaw. The current fit reduces each head’s linear dimensions by 4% from that base. The mustached cooper uses a 7% reduction and a tapered neck. On Average the swept silhouette now spans about 42 pixels at double detail, down from 44.
 
-The [two new residents](assets/trades-v1.png) use separate heads and work clothes. The [prompt](trades-v1.prompt.txt) used the assembled druid and ranger as style references and `BostonNeighbors.png` for the clothing and occupations. See `portraits.mjs` for jaw, collar and sole measurements. These are two standing examples for review. The regular chapter still uses the animated residents.
+The [two new residents](assets/trades-v1.png) use separate heads and work clothes. The [prompt](trades-v1.prompt.txt) used the assembled druid and ranger as style references and `BostonNeighbors.png` for the clothing and occupations. See `portraits.mjs` for jaw, collar and sole measurements. These two standing examples remain the approved reference. See the [cast book](harbor.html) for the animated chapter.
 
 ## Artwork
 

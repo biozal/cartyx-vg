@@ -44,6 +44,7 @@ static FString Pick(const TArray<FString>& List){ return List[FMath::RandHelper(
 bool FSheet::Init()
 {
     if (!Read(Resource(TEXT("Catalog.json")),Data) || Data.Species.Num()!=9 || Data.Jobs.Num()!=12 || Data.Origins.Num()!=4 ||
+        !Read(Resource(TEXT("Quay/styles.json")),Harbor)||Harbor.Beards.Num()!=48 ||
         !Read(Resource(TEXT("People/male/heads.json")),Male) || !Read(Resource(TEXT("People/female/heads.json")),Female)) return false;
     New();
     return true;
@@ -75,7 +76,12 @@ TArray<FString> FSheet::Styles() const
 TArray<FString> FSheet::Beards() const
 {
     TArray<FString> Result={TEXT("none")};
-    if (P.Species!=TEXT("dragonborn")) Result.Append(Heads().Beards);
+    if (P.Species!=TEXT("dragonborn")&&P.Look.Sex==TEXT("male"))
+    {
+        if (P.Look.Boston)
+            Result.Append(Harbor.Beards.GetData(),P.Species==TEXT("dwarf")?48:40);
+        else Result.Append(Heads().Beards);
+    }
     return Result;
 }
 TArray<FString> FSheet::Colors() const

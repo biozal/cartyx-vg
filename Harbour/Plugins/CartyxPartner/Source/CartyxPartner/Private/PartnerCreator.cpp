@@ -87,7 +87,7 @@ void SPartnerPanel::Creator(FPage& D)
     };
     if (Tab==1)
     {
-        Sections({TEXT("Body"),L.Boston?TEXT("Face & outfit"):TEXT("Face & hair"),TEXT("Colors")});
+        Sections({TEXT("Body"),TEXT("Face & hair"),TEXT("Colors")});
         if (Section==0)
         {
             auto Sexes=TArray<FString>{TEXT("female"),TEXT("male")};
@@ -108,35 +108,61 @@ void SPartnerPanel::Creator(FPage& D)
             Gauge(684,TEXT("HEIGHT"),L.Height,90);
             Gauge(1020,TEXT("BUILD"),L.Build,92);
             D.Label(684,515,TEXT("ART STYLE"),11,Grey,1);
-            D.Button(684,533,295,46,TEXT("Boston"),[this]{Sheet.P.Look.Boston=true;Refresh();},L.Boston);
-            D.Button(1020,533,296,46,TEXT("Classic"),[this]{Sheet.P.Look.Boston=false;Refresh();},!L.Boston);
+            D.Button(684,533,295,46,TEXT("Boston"),[this]{Sheet.P.Look.Boston=true;Sheet.Fit();Refresh();},L.Boston);
+            D.Button(1020,533,296,46,TEXT("Classic"),[this]{Sheet.P.Look.Boston=false;Sheet.Fit();Refresh();},!L.Boston);
             D.Label(684,605,L.Boston?TEXT("Match gear follows your armor choice in Origin. Other looks are cosmetic."):TEXT("Classic uses class outfits and individual hair and beard options."),13,Grey);
         }
         else if (Section==1&&L.Boston)
         {
-            int Kind=Data.Species.IndexOfByPredicate([&](const auto& K){return K.Id==P.Species;});
-            const int Male=L.Sex==TEXT("male");
-            const int First=Kind?2*((Kind-1)%2)+Male:2*Male;
-            const int Count=Kind?1:2;
-            const int Active=Kind?0:L.Style;
-            D.Label(684,273,Title(P.Species).ToUpper()+TEXT("   /   ")+L.Sex.ToUpper()+TEXT("   /   FACE & HAIR"),11,Grey,1);
-            for (int I=0;I<Count;++I)
+            const auto Faces=Sheet.Faces(),Styles=Sheet.Styles(),Beards=Sheet.Beards();
+            const bool CanBeard=Beards.Num()>1;
+            if((Feature==2&&!CanBeard)||(Feature==1&&Styles.Num()<2)) { Feature=0; FeaturePage=0; }
+            const auto& Options=Feature==0?Faces:Feature==1?Styles:Beards;
+            const int Active=Options.Find(Feature==0?L.Face:Feature==1?L.Hair:L.Beard);
+            // Keep "none" accessible on every page and give the eight
+            // additional dwarf beards a page of their own.
+            const int First=Feature==2?1:0;
+            const int Pages=(Options.Num()-First+9)/10;
+            FeaturePage=FMath::Clamp(FeaturePage,0,Pages-1);
+            auto Group=[&](int I,const TCHAR* Label)
             {
-                float X=684+I*162;
-                D.Button(X,294,146,138,TEXT(""),[this,I,Kind]
-                {
-                    if (!Kind) Sheet.P.Look.Style=I;
-                    Refresh();
-                },Active==I);
-                auto& B=Art.Portraits.Brush;
-                B.SetUVRegion(FBox2f({(First+I)*.25f,0},{(First+I+1)*.25f,1}));
-                D.Box(X+7,297,132,132,Ink::White,&B);
+                D.Button(684+I*117,246,111,36,Label,[this,I]{Feature=I;FeaturePage=0;},Feature==I,false,12);
+            };
+            Group(0,TEXT("Face"));
+            if(Styles.Num()>1) Group(1,TEXT("Hair"));
+            if(CanBeard) Group(2,TEXT("Facial hair"));
+            if(Feature==2)
+                D.Button(1035,246,110,36,TEXT("Clean shaven"),[this]{Sheet.P.Look.Beard=TEXT("none");Refresh();},Active==0,false,12);
+            if(Pages>1)
+            {
+                D.Button(1156,246,44,36,TEXT("<"),[this,Pages]{FeaturePage=(FeaturePage+Pages-1)%Pages;});
+                D.Label(1202,265,Title(Num(FeaturePage+1)+TEXT(" / ")+Num(Pages)),13,Paper,1,66);
+                D.Button(1272,246,44,36,TEXT(">"),[this,Pages]{FeaturePage=(FeaturePage+1)%Pages;});
             }
-            D.Label(684,481,TEXT("OUTFIT"),11,Grey,1);
-            for (int I=-1;I<=2;++I)
-                D.Button(684+(I+1)*162,501,146,50,FSheet::OutfitName(I),
+            for(int I=0;I<10;++I)
+            {
+                const int Item=First+FeaturePage*10+I;
+                if(!Options.IsValidIndex(Item)) break;
+                const float X=684+(I%5)*128,Y=294+(I/5)*119;
+                D.Button(X,Y,120,112,TEXT(""),[this,Value=Options[Item],Item,GroupIndex=Feature]
+                {
+                    auto& Look=Sheet.P.Look;
+                    if(GroupIndex==0) {Look.Face=Value; Look.Style=Item%2;}
+                    else if(GroupIndex==1) Look.Hair=Value;
+                    else Look.Beard=Value;
+                    Refresh();
+                },Active==Item);
+                const int Cell=(Feature==0?0:Feature==1?9:34)+Item;
+                auto& B=Art.Portraits.Brush;
+                float U=(Cell%4)*.25f,V=(Cell/4)/21.f;
+                B.SetUVRegion(FBox2f({U,V},{U+.25f,V+1.f/21.f}));
+                D.Box(X+14,Y-2,92,92,Ink::White,&B);
+                D.Label(X+2,Y+96,Title(Options[Item]),11,Active==Item?Gold:Paper,1,116,113);
+            }
+            D.Label(684,547,TEXT("OUTFIT"),11,Grey,1);
+            for(int I=-1;I<=2;++I)
+                D.Button(684+(I+1)*162,562,146,44,FSheet::OutfitName(I),
                     [this,I]{Sheet.P.Look.Garb=I;Refresh();},L.Garb==I,false,12);
-            D.Label(684,589,TEXT("Match gear follows your armor. Press V in Boston to try other looks."),13,Grey);
         }
         else if (Section==1)
         {
@@ -147,8 +173,8 @@ void SPartnerPanel::Creator(FPage& D)
         else
         {
             Colors(D,316,TEXT("Skin"),Sheet.Kind().Skin,L.Skin,Redraw);
-            if (!(L.Boston&&P.Species==TEXT("goliath")&&L.Sex==TEXT("male")))
-                Colors(D,396,L.Boston&&P.Species==TEXT("dragonborn")?TEXT("Crest"):TEXT("Hair"),Data.Hair,L.HairColor,Redraw);
+            if (!L.Boston||P.Species!=TEXT("dragonborn"))
+                Colors(D,396,TEXT("Hair"),Data.Hair,L.HairColor,Redraw);
             Colors(D,476,TEXT("Eyes"),Data.Eye,L.EyeColor,Redraw);
             Colors(D,556,TEXT("Clothing"),Sheet.Colors(),L.Cloth,Redraw);
         }
