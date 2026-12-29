@@ -1,27 +1,39 @@
 # Class art review
 
-Open [Review Class Art.command](Review%20Class%20Art.command) in Finder on the Mac. The launcher starts a local Node server and opens [the review](http://127.0.0.1:4381/). On first use it installs the PNG decoder from the lockfile using npm. The server binds only to the Mac’s loopback address.
+Open [Review Class Art.command](Review%20Class%20Art.command) in Finder. The launcher starts a local Node server and opens [the review](http://127.0.0.1:4381/). On first use it installs the PNG decoder from the lockfile using npm. The server listens only on the Mac’s loopback address.
 
-Choose **All designs** for the full lineup. The first row contains the six revised outfits. The page opens with the swept male head on Corin’s frame. Switch heads and frames independently in Preview.
+## Fitting room
 
-- **Outfit** compares the previous draft and the revised outfit. For Monk and Sorcerer, the left side shows Boston.
-- **Neck fit** compares the old and new joins on identical clothes. The preview follows the jaw under each male head to exclude the neck fragment already painted there. It draws a single neck from the ear to the collar, with the width set by the frame. For the four retained outfits this view uses the existing Boston garments.
-- **Boston** compares the six revised outfits with their in-game versions.
-- **Classic** shows the older separate female and male sprites next to Boston’s shared clothing.
+Start with [all eight Barbarian builds](http://127.0.0.1:4381/?view=builds#barbarian). Select any figure to inspect it. **All builds** compares the eight fits of the selected outfit. **All designs** compares the twelve classes using the selected head, body, build and dye.
 
-These are standing three-quarter previews with an approximation of the game palette. Animation and Unreal lighting remain outside the scope of this page.
+- **Outfit** keeps the last artwork on the left and the new cut on the right. Only the original Ranger and Rogue references show weapons. Every new garment leaves both hands and the weapon slot free.
+- **Neck fit** compares both joins on the same drawing. The new neck follows the underside of the jaw and tapers into the selected collar. Body selection picks a matching head by default. Select another head to test mixed combinations.
+- **Boston** compares the in-game outfit with the fitted version. **Classic** compares the original pixel sprites with Boston.
+- **Outfit dye** offers seven swatches and a custom color picker. The circular arrow restores the original colors. Dye uses color ranges and brightness from the source garment, so related materials may pick up a little of the dye. The separate face layer is untouched.
 
-Use **Approve** or **Revise** in Outfit or Boston view. Changes to notes and decisions are stored in `decisions.json` beside this page and excluded from Git. **Undo decision** returns a class to undecided and keeps notes. **Export review** downloads Markdown. The web app has no route to apply a design to the game.
+Use **Approve** or **Revise** on the four new designs. Local notes and decisions include the head, body, build and dye. They live in `decisions.json`, excluded from Git. **Undo decision** returns a class to undecided and keeps notes. **Export review** downloads Markdown. The eight retained designs remain references and have no approval buttons.
 
-## Source art
+These are standing three-quarter previews with an approximation of the game palette. They do not include walking, combat, equipment overlays or Unreal lighting. The review app has no route to apply changes to the game.
 
-Built-in OpenAI image generation supplied the transparent source sheets, all outside Harbour. The web renderer combines them with the existing Boston heads. The game’s resources remain the source for current outfits and Classic sprites.
+## Artwork
 
-| Asset | Proposal | Prompt |
+Built-in OpenAI image generation supplied ten new outfit sheets and their prompts. Each has a female row and a male row. The four columns are Slim, Average, Muscular and Heavy. The renderer measures each cell independently using the magenta collar marker and the soles, then draws it at a uniform aspect ratio. Female garments are 250 preview units tall and male garments are 264, with a shared baseline. Faces keep their native proportions across builds.
+
+| Class | Fitted artwork | Prompt |
 | --- | --- | --- |
-| [Revised wardrobe](assets/wardrobe-v2.png) | Barbarian, Druid, Ranger, Rogue, Warlock and Wizard | [Revision prompt](wardrobe-v2.prompt.txt) |
-| [Monk](assets/monk.png) | Training wraps and cloth slippers | [Monk prompt](monk.prompt.txt) |
-| [First wardrobe](assets/wardrobe.png) | Sorcerer and earlier drafts of Barbarian, Druid, Rogue, Warlock and Wizard | [Wardrobe prompt](wardrobe.prompt.txt) |
-| [Earlier Ranger](assets/ranger.png) | Buckskin, bow and forest cloak | [Ranger prompt](ranger.prompt.txt) |
+| Barbarian | [Battle wraps](assets/fit-barbarian.png) | [Prompt](fit-barbarian.prompt.txt) |
+| Ranger | [Travel cloak](assets/fit-ranger.png) | [Prompt](fit-ranger.prompt.txt) |
+| Rogue | [Soft leather](assets/fit-rogue.png) | [Prompt](fit-rogue.prompt.txt) |
+| Warlock | [Cinder robes](assets/fit-warlock.png) | [Prompt](fit-warlock.prompt.txt) |
+| Bard | [Quilted leather](assets/fit-bard.png) | [Prompt](fit-bard.prompt.txt) |
+| Cleric, Fighter and Paladin | [Steel armor](assets/fit-fighter.png) | [Prompt](fit-fighter.prompt.txt) |
+| Druid | [Forest tunic](assets/fit-druid.png) | [Prompt](fit-druid.prompt.txt) |
+| Monk | [Training wraps](assets/fit-monk.png) | [Prompt](fit-monk.prompt.txt) |
+| Sorcerer | [Ember silk](assets/fit-sorcerer.png) | [Prompt](fit-sorcerer.prompt.txt) |
+| Wizard | [Bound spellbook](assets/fit-wizard.png) | [Prompt](fit-wizard.prompt.txt) |
 
-Bard, Cleric, Fighter and Paladin remain references. Alternate drawings of three of those classes on the wardrobe sheet are unused. The current Boston game has three garment sets selected by equipment. This is why some current outfits are identical apart from cloth color.
+Cleric, Fighter and Paladin share the steel garment and class dye defaults from the Boston preview. The Barbarian silhouette draws on the exposed arms and wrapped clothing in [D&D Beyond’s 2024 artwork](https://www.dndbeyond.com/posts/1750-2024-barbarian-vs-2014-barbarian-whats-new). The source sheets are original Cartyx designs.
+
+The previous [second wardrobe](assets/wardrobe-v2.png), [Monk](assets/monk.png), [first wardrobe](assets/wardrobe.png) and [early Ranger](assets/ranger.png) remain intact. The renderer reads existing Boston heads and legacy equipment from the game resources.
+
+Run `node --test tailoring.test.mjs` from this folder to check face registration, neck continuity, distinct fits and dye behavior.

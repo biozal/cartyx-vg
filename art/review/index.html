@@ -25,7 +25,7 @@
 <header>
   <div class="brand"><svg><use href="#rose"/></svg><span>Cartyx</span></div>
   <span class="divider"></span><h1>Class art review</h1>
-  <div class="progress"><span id="count">0 of 8 reviewed</span><div id="meter"></div></div>
+  <div class="progress"><span id="count">Outfit review</span><div id="meter"></div></div>
   <button id="galleryButton"><svg viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg><span>All designs</span></button>
   <button id="downloadButton"><svg><use href="#download"/></svg>Export<span> review</span></button>
 </header>
@@ -36,8 +36,8 @@
   </aside>
   <section class="workspace">
     <div class="title">
-      <div><div class="eyebrow" id="step">Class art</div><h2 id="className">Monk</h2></div>
-      <div class="arrows"><button id="prev" aria-label="Previous class" title="Previous class (←)"><svg><use href="#next"/></svg></button><button id="nextClass" aria-label="Next class" title="Next class (→)"><svg><use href="#next"/></svg></button></div>
+      <div><div class="eyebrow" id="step">Class art</div><h2 id="className">Barbarian</h2></div>
+      <div class="arrows"><button id="buildGallery">All builds</button><button id="prev" aria-label="Previous class" title="Previous class (←)"><svg><use href="#next"/></svg></button><button id="nextClass" aria-label="Next class" title="Next class (→)"><svg><use href="#next"/></svg></button></div>
     </div>
     <div class="stage" id="stage">
       <div class="plate">
@@ -65,12 +65,18 @@
   </section>
   <section id="controls">
     <div class="previewControls">
-      <h3>Preview</h3>
+      <h3>Fitting room</h3>
+      <div class="segments" id="bodies" role="group" aria-label="Choose body">
+        <button data-body="female">Female</button><button data-body="male">Male</button>
+      </div>
+      <div class="label">Build</div>
+      <div class="segments" id="builds" role="group" aria-label="Choose build"></div>
       <div class="label">Head <span id="headName">Corin</span></div>
       <div id="heads" role="group" aria-label="Choose head"></div>
-      <div class="label">Body <span id="scale"></span></div>
-      <div class="segments" id="bodies" role="group" aria-label="Choose body">
-        <button data-body="female">Corin’s frame</button><button data-body="male">Broad frame</button>
+      <div class="label">Outfit dye <span id="dyeName"></span></div>
+      <div id="dyes" role="group" aria-label="Outfit dye">
+        <button data-dye="natural" title="Original colors" aria-label="Original colors">↺</button>
+        <input type="color" id="customDye" value="#bf8438" title="Custom color" aria-label="Custom color">
       </div>
     </div>
     <div class="feedback">
@@ -89,8 +95,8 @@
     <div class="notice">Review only · No changes to the game</div>
   </section>
 </main>
-<dialog id="gallery">
-  <div class="title"><h3>All designs</h3><button id="dismiss" aria-label="Close gallery">Close</button></div>
+<dialog id="gallery" aria-labelledby="galleryTitle">
+  <div class="title"><h3 id="galleryTitle">All designs</h3><button id="dismiss" aria-label="Close gallery">Close</button></div>
   <div id="collection"></div>
 </dialog>
 <div id="error" role="alert" hidden></div>
