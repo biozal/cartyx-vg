@@ -33,6 +33,10 @@ void SPartnerPanel::Overlay(FPage& D)
             [this]{Street.FitBuild=(Street.FitBuild+1)%4;},false,false,12);
         D.Button(1206,25,127,40,Street.InspectFit?TEXT("Z    Game view"):TEXT("Z    Zoom"),
             [this]{Street.InspectFit=!Street.InspectFit;},false,false,12);
+        D.Button(527,74,171,36,TEXT("F    NPC faces   ")+Num(Street.ResidentFace+1)+TEXT("/4"),
+            [this]{Street.NextResidentFace();},false,false,12);
+        D.Button(707,74,163,36,TEXT("T    NPC dyes   ")+Num(Street.ResidentDye+1)+TEXT("/4"),
+            [this]{Street.NextResidentDye();},false,false,12);
         D.Button(1206,74,127,36,TEXT("Esc    Exit"),[this]{ExitPreview();},false,false,12);
         return;
     }
@@ -248,7 +252,26 @@ void SPartnerPanel::TestStep()
             Verify(!Street.OriginalResidents&&Street.OriginalHead&&Street.FineDetail,TEXT("original portrait"));
             Shot(TEXT("DockFitOriginalHead"));
         }
-        if (TestFrame==268) Tap(EKeys::Escape);
+        if (TestFrame==265) {Tap(EKeys::H);Tap(EKeys::F);Tap(EKeys::T);}
+        if (TestFrame==278) Shot(TEXT("DockFitResidents1"));
+        if (TestFrame==288) Tap(EKeys::F);
+        if (TestFrame==292) Verify(Street.People[2]->LastFrame==6&&Street.People[3]->LastFrame==6,TEXT("independent faces"));
+        if (TestFrame==296) Tap(EKeys::T);
+        if (TestFrame==307) Shot(TEXT("DockFitResidents2"));
+        if (TestFrame==318) {Tap(EKeys::F);Tap(EKeys::T);}
+        if (TestFrame==330)
+        {
+            Verify(Street.People[2]->LastFrame==15&&Street.People[3]->LastFrame==15,TEXT("resident palettes"));
+            Shot(TEXT("DockFitResidents3"));
+        }
+        if (TestFrame==340) Tap(EKeys::N);
+        if (TestFrame==345) Verify(Street.People[2]->LastFrame==0,TEXT("original resident fallback"));
+        if (TestFrame==350) {Tap(EKeys::F);Tap(EKeys::T);}
+        if (TestFrame==358)
+        {
+            Verify(!Street.OriginalResidents&&Street.ResidentDye==0&&Street.ResidentFace==0,TEXT("resident reset"));
+            Tap(EKeys::Escape);
+        }
         return;
     }
     if (TestFrame==18) Click(884,228);

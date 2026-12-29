@@ -209,12 +209,14 @@ static void PaintPose(FImage& Strip,int Frame,const FImage& Sheet,FPoseRegion R,
     }
 }
 
-// These are single facing review poses. Each column is a build, not a stride.
+// Single facing review poses. Player columns select builds. Resident
+// columns select faces, and each row is a different workwear palette.
 // Sample both densities directly from the same source at the same foot anchor.
 bool FNeighbors::DockLooks(const TCHAR* Key,int Count,FPicture& Matched,FPicture& Detailed)
 {
-    FImage Standard(136*Count,136,ERawImageFormat::BGRA8,EGammaSpace::sRGB);
-    FImage Fine(272*Count,272,ERawImageFormat::BGRA8,EGammaSpace::sRGB);
+    const int Columns=FMath::Min(4,Count),Rows=(Count+3)/4;
+    FImage Standard(136*Columns,136*Rows,ERawImageFormat::BGRA8,EGammaSpace::sRGB);
+    FImage Fine(272*Columns,272*Rows,ERawImageFormat::BGRA8,EGammaSpace::sRGB);
     FMemory::Memzero(Standard.RawData.GetData(),Standard.RawData.Num());
     FMemory::Memzero(Fine.RawData.GetData(),Fine.RawData.Num());
     for (int I=0;I<Count;++I)

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Boston residents · Cartyx</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/residents.css">
+  <script type="module" src="/residents.js"></script>
+</head>
+<body>
+<header>
+  <div class="brand">Cartyx</div>
+  <span class="divider"></span><h1>Boston residents</h1>
+  <a class="residentLink" href="/">Class art</a>
+</header>
+<div id="wardrobe">
+  <section class="heading">
+    <div><div class="eyebrow">Long Wharf &nbsp; / &nbsp; 01</div><h2>Print sellers</h2></div>
+    <div class="segments" role="group" aria-label="Occupation">
+      <button data-role="female">Print sellers</button><button data-role="male">Coopers</button>
+    </div>
+  </section>
+  <div id="tools">
+    <span>Compare four faces in the same outfit, or dye each one separately.</span>
+    <button id="zoom" aria-pressed="false">Close-up</button>
+    <button id="natural">Same outfit</button>
+    <button id="vary">Vary colors</button>
+  </div>
+  <div id="lineup"></div>
+  <footer><span>Changes stay in this browser. The dock preview uses the four preset palettes.</span>
+    <button id="download">Export colors</button>
+  </footer>
+  <p id="warning" role="alert" hidden>Could not load the resident artwork. Refresh to retry.</p>
+</div>
+<template id="sample">
+  <article>
+    <div class="figure"><img alt=""></div>
+    <div class="tailoring">
+      <div class="captionRow"><strong></strong><button class="restore">Reset</button></div>
+    </div>
+  </article>
+</template>
+</body>
+</html>

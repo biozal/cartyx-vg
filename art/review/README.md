@@ -16,11 +16,20 @@ Use **Approve** or **Revise** for each class’s fit. Local notes and decisions 
 
 These are standing three-quarter previews with an approximation of the game palette. They do not include walking, combat, equipment overlays or Unreal lighting. The review app has no route to apply changes to the game.
 
+## Boston residents
+
+Open [NPCs](http://127.0.0.1:4381/residents) from the review header. **Print sellers** and **Coopers** each show four faces. Choose **Same outfit** to see all four in the original colors, or **Vary colors** for the dock palettes. Set the dress or shirt and the apron independently using swatches or the square custom color picker. The circular arrow restores a single material. **Reset** restores one person. **Close-up** shows the faces and collar fit.
+
+The browser remembers each person's colors locally. **Export colors** saves eight records in `boston-residents.json`. Each record has a body, face index within that body, upper color and apron color. The two colors are six-digit RGB values or `natural`. The web page never edits the game's save or artwork.
+
+The [six additional heads](assets/townspeople-v1.png) were generated with [this prompt](townspeople-v1.prompt.txt) from the approved [trade sheet](assets/trades-v1.png). Face zero on each sheet keeps the approved portrait and body. `residents.mjs` defines the new portrait landmarks, skin adjustments, clothing masks and dock palettes. Keep a resident's face and dyes stable between poses. In a group, use distinct faces first, then vary outfits if a face must repeat.
+
 ## Long Wharf in Unreal
 
 Open [Preview Dock.command](../../Harbour/Preview%20Dock.command) on the MacBook. It exports the female druid and male ranger to `Harbour/Saved/DockFit` and starts the Boston chapter in a separate, save-free comparison mode. A print seller and a cooper stand beside them. The four figures share a depth plane, the wharf lights and the resident sprite renderer. The new outfits are standing poses only. Normal play keeps the animated outfits.
 
-- **N** swaps the print seller and cooper between the new and original designs at the current detail level.
+- **F** cycles through four face pairs. **T** cycles through four palettes independently of the face. The approved faces, original clothing colors and smaller ranger head are the defaults.
+- **N** swaps the print seller and cooper between the new and original designs at the current detail level. **F** or **T** returns to the new designs.
 - **P** switches everyone in the dock preview, including the walking residents and deckhands, between 178 pixels (default) and 89 pixels from crown to sole. Both versions are sampled from source art.
 - **H** compares the ranger’s smaller head with its original size.
 - **B** cycles through Average, Muscular, Heavy and Slim.
@@ -55,4 +64,4 @@ Cleric, Fighter and Paladin share the steel garment and class dye defaults from 
 
 The previous [second wardrobe](assets/wardrobe-v2.png), [Monk](assets/monk.png), [first wardrobe](assets/wardrobe.png) and [early Ranger](assets/ranger.png) remain intact. The renderer reads existing Boston heads and legacy equipment from the game resources.
 
-Run `node --test tailoring.test.mjs` from this folder to check face registration, neck continuity, distinct fits and dye behavior.
+Run `node --test *.test.mjs` from this folder to check face registration, neck continuity, distinct fits, resident silhouettes and dye behavior.

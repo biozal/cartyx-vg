@@ -117,6 +117,8 @@ FReply SPartnerPanel::OnKeyDown(const FGeometry&,const FKeyEvent& E)
         if (K==EKeys::Escape) ExitPreview();
         if (K==EKeys::P) Street.ToggleDensity();
         if (K==EKeys::N) Street.ToggleResidents();
+        if (K==EKeys::F) Street.NextResidentFace();
+        if (K==EKeys::T) Street.NextResidentDye();
         if (K==EKeys::H) Street.ToggleHead();
         if (K==EKeys::B) Street.FitBuild=(Street.FitBuild+1)%4;
         if (K==EKeys::Z) Street.InspectFit=!Street.InspectFit;

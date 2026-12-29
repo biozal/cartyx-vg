@@ -1,6 +1,7 @@
 import http from 'node:http';
 import {readFileSync,writeFileSync,renameSync,existsSync} from 'node:fs';
-import {render,jobs,revisions,root} from './render.mjs';
+import {render,renderResident,jobs,revisions,root} from './render.mjs';
+import {workDyes} from './residents.mjs';
 import {builds,headsByBody,compatible} from './tailoring.mjs';
 import {slots,validDye,validPalette,paletteFor} from './regions.mjs';
 import {neighbors} from './portraits.mjs';
@@ -10,6 +11,9 @@ const local=name=>new URL(name,import.meta.url);
 const store=local('decisions.json');
 const decisions=existsSync(store)?JSON.parse(readFileSync(store)):{};
 const files={
+  '/residents':['text/html',local('residents.html')],
+  '/residents.js':['text/javascript',local('residents.js')],
+  '/residents.css':['text/css',local('residents.css')],
   '/':['text/html',local('index.html')],'/style.css':['text/css',local('style.css')],
   '/review.js':['text/javascript',local('review.js')],'/cinzel.ttf':['font/ttf',new URL('Cinzel.ttf',root)],
   '/wharf.png':['image/png',new URL('LongWharf.png',root)]
@@ -27,6 +31,19 @@ const server=http.createServer(async(req,res)=>{
     const {pathname:path,searchParams}=new URL(req.url,origin);
     if(req.method==='GET'){
       if(Object.hasOwn(files,path)){const [type,file]=files[path];return send(200,readFileSync(file),type);}
+      if(path==='/api/residents')return send(200,JSON.stringify(workDyes),'application/json');
+      const citizen=path.match(/^\/resident\/(female|male)\/([0-3])\.png$/);
+      if(citizen){
+        const [,body,face]=citizen;
+        const upper=searchParams.get('upper')??'natural',apron=searchParams.get('apron')??'natural';
+        if(!validDye(upper)||!validDye(apron))return send(400,'Invalid workwear dye');
+        const key=path+'/'+upper+'/'+apron;
+        if(!sprites.has(key)){
+          if(sprites.size>=180)sprites.delete(sprites.keys().next().value);
+          sprites.set(key,renderResident(body,{face:+face,upper,apron}));
+        }
+        return send(200,sprites.get(key),'image/png');
+      }
       if(path==='/api/review')return send(200,JSON.stringify({decisions,revisions,builds,headsByBody,slots,neighbors:neighbors.map(n=>n.name),reference:[]}),'application/json');
       const matches=path.match(/^\/art\/([a-z]+)\/(current|proposal|previous|unfitted|fit|classic|before|npc|trade)\/([0-3])\/(female|male)\.png$/);
       if(matches){

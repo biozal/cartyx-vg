@@ -60,11 +60,13 @@ struct FStreet
     int32 Line=0, Pending=-1;
     bool Choosing=false,Map=false,SaveFailed=false,Started=false;
     bool DockPreview=false,FineDetail=true,InspectFit=false,OriginalResidents=false,OriginalHead=false;
-    int FitBuild=1;
+    int FitBuild=1,ResidentFace=0,ResidentDye=0;
     void RefreshDock();
     void ToggleDensity() {FineDetail=!FineDetail;RefreshDock();}
     void ToggleResidents() {OriginalResidents=!OriginalResidents;RefreshDock();}
     void ToggleHead() {OriginalHead=!OriginalHead;RefreshDock();}
+    void NextResidentFace() {OriginalResidents=false;ResidentFace=(ResidentFace+1)%4;RefreshDock();}
+    void NextResidentDye() {OriginalResidents=false;ResidentDye=(ResidentDye+1)%4;RefreshDock();}
     double Clock=0;
     FVector2D Player,Focus;
     FSheet* Sheet=nullptr;

@@ -96,6 +96,14 @@ void FStreet::RefreshDock()
         const bool Alternate=(W.ReviewResident()&&OriginalResidents)||(W.Costume==FWalker::ReviewMan&&OriginalHead);
         const int Slot=(Alternate?2:0)+(FineDetail?1:0);
         if (W.Strips[Slot].IsValid()) W.Material->SetTextureParameterValue(TEXT("Strip"),W.Strips[Slot].Get());
+        if (W.ReviewResident())
+        {
+            const float Cells=OriginalResidents?1.f:4.f;
+            W.Material->SetScalarParameterValue(TEXT("Columns"),Cells);
+            W.Material->SetScalarParameterValue(TEXT("Rows"),Cells);
+            W.Pose=OriginalResidents?0:4*ResidentDye+ResidentFace;
+            W.Update(W.Pos,W.Facing,false,false,Clock);
+        }
     }
 }
 
@@ -161,12 +169,12 @@ bool FStreet::Start(UWorld* World,FSheet& Source)
         W.Speed=Speed;
         if (W.ReviewPose())
         {
-            // Each art choice has its own 1x and 2x samples. The residents
-            // each occupy a single cell, the players have four build columns.
+            // Keep both sample densities ready for immediate comparison.
             auto LoadPair=[&](const TCHAR* Key,int Slot)
             {
                 FPicture Detail;
-                if (!FNeighbors::DockLooks(Key,W.ReviewResident()?1:4,Art.Sprite,Detail)) return false;
+                const int Frames=W.ReviewResident()?(Slot==0?16:1):4;
+                if (!FNeighbors::DockLooks(Key,Frames,Art.Sprite,Detail)) return false;
                 W.Strips[Slot].Reset(Art.Sprite.Texture.Get());
                 W.Strips[Slot+1].Reset(Detail.Texture.Get());
                 return true;

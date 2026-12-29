@@ -12,6 +12,8 @@ header,.brand,.title,.arrows,.toolbar,.swatches,.actions,.saveLine,.label,.decis
 header{height:76px;border-bottom:1px solid #3d4547;padding:0 32px;gap:24px;background:#101b25}
 .brand{gap:11px;font:600 26px Cinzel,serif;color:var(--gold);letter-spacing:3px;text-transform:uppercase}
 .brand svg{width:38px;height:38px}
+.residentLink{color:var(--gold);font-weight:600;text-underline-offset:4px;font-size:13px}
+@media(max-width:480px){header .progress{display:none}}
 .divider{width:1px;height:24px;background:#4c4d4b}
 h1{margin:0;font:400 19px var(--serif);letter-spacing:.02em}
 .progress{margin-left:auto;font-size:12px;color:var(--muted);min-width:146px}

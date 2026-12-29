@@ -3,7 +3,8 @@ import { PNG } from 'pngjs';
 import { readFileSync } from 'node:fs';
 import {measure, visible, neckWidth, builds, compatible} from './tailoring.mjs';
 import {pigment} from './regions.mjs';
-import {neighbors,portrait,trades} from './portraits.mjs';
+import {neighbors,portrait} from './portraits.mjs';
+import {residentParts} from './residents.mjs';
 export const root = new URL('../../Harbour/Plugins/CartyxPartner/Resources/', import.meta.url);
 const local = new URL('./assets/',import.meta.url);
 function read(name) { return JSON.parse(readFileSync(new URL(name+'.json',root))); }
@@ -105,26 +106,18 @@ function tint(r,g,b,head,cloth) {
 }
 // Render from the same marker, palette and face data as PartnerTailor. A
 // proposed join is anchored to the underside of the jaw, independently of hair.
-function boston(job,head,body,variant,build,color) {
+function boston(job,head,body,variant,build,color,resident) {
   const fit=variant!=='current';
   const tailored=['proposal','unfitted','before','originalsize','trade'].includes(variant);
   const face=tailored&&variant!=='before'?portrait(head,body,build,variant==='originalsize'):null;
-  const candidate=tailored?measure(job.id,body,build,image):
-    variant==='previous'&&originals[job.id];
-  const [sheet,x0,x1,y0,y1,nx,ny,foot,depth,dx]=candidate||garments[equipment(job)];
-  const [top,bottom,h,px,oldY]=heads[head];
   const scale=2, width=292*scale,height=408*scale;
   const out=new PNG({width,height}),d=out.data;
-  const cloth=dyeColor(job),ox=146,oy=tailored&&body==='female'?142:128;
-  const naturalColor=(tailored||variant==='previous')&&fullColor.has(job.id);
-  const dress=pigment(job.id,builds.indexOf(build)+(body==='male'?4:0),tailored?color:'natural',
-    (r,g,b)=>naturalColor?[r,g,b]:tint(r,g,b,false,cloth));
-  const join=face?face.join:joins[head];
+  const ox=146,oy=tailored&&body==='female'?142:128;
   function point(x,y,rgb){
     const i=(y*width+x)*4;
     d[i]=rgb[0]; d[i+1]=rgb[1]; d[i+2]=rgb[2]; d[i+3]=255;
   }
-  function layer(img,l,r,t,b,cx,cy,s,atX,atY,isHead,workwear=false){
+  function layer(img,l,r,t,b,cx,cy,s,atX,atY,isHead,paint){
     const raw=img.data;
     const startY=Math.max(0,Math.floor((atY+(t-cy)*s)*scale));
     const endY=Math.min(height,Math.ceil((atY+(b-cy)*s)*scale));
@@ -137,7 +130,11 @@ function boston(job,head,body,variant,build,color) {
         const k=(v*img.width+u)*4;
         if(raw[k+3]<160)continue;
         const red=raw[k],green=raw[k+1],blue=raw[k+2];
-        if(workwear){point(x,y,[red,green,blue]);continue}
+        if(paint){
+          const rgb=paint(red,green,blue,u,v);
+          if(rgb)point(x,y,rgb);
+          continue;
+        }
         if(isHead&&face){
           if(!belowJaw(face.edge,u,v))point(x,y,[red,green,blue]);
           continue;
@@ -150,17 +147,40 @@ function boston(job,head,body,variant,build,color) {
     }
   }
   if(variant==='trade'){
-    const a=trades[body], atlas=image('@trades-v1');
+    const {outfit:a,head:h,tint:workwear}=residentParts(body,resident);
     // Match the selected player's height for the review page. Each resident
     // has independently authored face and outfit proportions across builds.
     const tall=392-oy+face.height-face.drop;
     const chinY=392-tall*(1-a.ratio), seam=chinY-3;
     const torso=(392-seam)/(a.sole-a.collar);
-    layer(atlas,a.left,a.right,a.collar,a.sole,a.center,a.sole,torso,ox,392,false,true);
-    layer(atlas,a.left,a.right,a.top,315,a.headX,a.chin,tall*a.ratio/(a.chin-a.top),
-      ox+(a.neckX-a.center)*torso,chinY,true,true);
+    layer(image('@trades-v1'),a.left,a.right,a.collar,a.sole,a.center,a.sole,torso,ox,392,false,workwear);
+    const scaleHead=tall*a.ratio/(h.chin-h.top);
+    function jaw(r,g,b,u,v){
+      // The new portraits have longer neck stems. Narrow the stem just
+      // below the jaw to keep it inside the actual shirt opening.
+      const ribbon=h.cell===3&&u<167;
+      if(h.tone&&v>h.chin&&!ribbon){
+        const half=(body==='female'?35:41)*torso;
+        const drop=(v-h.chin)*scaleHead;
+        const dx=(u-h.headX)*scaleHead;
+        const collar=body==='female'?7.4+.08*dx-.025*dx*dx:8.1+.26*dx-.015*dx*dx;
+        if(Math.abs(dx)>half+Math.max(0,4-drop)*1.9||drop>collar)return null;
+      }
+      return [r,g,b];
+    }
+    layer(image(h.sheet),h.left,h.right,h.top,h.bottom,h.headX,h.chin,scaleHead,
+      ox+(a.neckX-a.center)*torso,chinY,true,jaw);
     return out;
   }
+  const candidate=tailored?measure(job.id,body,build,image):
+    variant==='previous'&&originals[job.id];
+  const [sheet,x0,x1,y0,y1,nx,ny,foot,depth,dx]=candidate||garments[equipment(job)];
+  const [top,bottom,h,px,oldY]=heads[head];
+  const cloth=dyeColor(job);
+  const naturalColor=(tailored||variant==='previous')&&fullColor.has(job.id);
+  const dress=pigment(job.id,builds.indexOf(build)+(body==='male'?4:0),tailored?color:'natural',
+    (r,g,b)=>naturalColor?[r,g,b]:tint(r,g,b,false,cloth));
+  const join=face?face.join:joins[head];
   layer(image(sheet),x0,x1,y0,y1,nx,ny,(392-oy)/(foot-ny),ox,oy,false);
   const radius=head<2?13:15;
   const oldWidth=body==='female'?10:10.5;
@@ -250,8 +270,11 @@ function classic(job,head,body){
   }
   return out;
 }
-export function render(job,head,body,variant,build='average',color='natural'){
+export function render(job,head,body,variant,build='average',color='natural',resident){
   if(!compatible(head,body))throw new RangeError('Incompatible head and body');
-  const img=variant==='npc'?neighbor(head,body,build):variant==='classic'?classic(job,head,body):boston(job,head,body,variant,build,color);
+  const img=variant==='npc'?neighbor(head,body,build):variant==='classic'?classic(job,head,body):boston(job,head,body,variant,build,color,resident);
   return PNG.sync.write(img,{deflateLevel:3});
+}
+export function renderResident(body,options){
+  return render(null,body==='male'?2:0,body,'trade','average','natural',options);
 }
