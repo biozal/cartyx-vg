@@ -62,6 +62,7 @@ void SPartnerPanel::Change(int To)
 }
 bool SPartnerPanel::StartStreet(bool Save)
 {
+    if (Street.Started) return true;
     auto& P=Sheet.P;
     P.Name.TrimStartAndEndInline();
     if (!Sheet.Valid())
@@ -79,6 +80,7 @@ bool SPartnerPanel::StartStreet(bool Save)
         Warning=TEXT("Boston could not start. Rebuild the chapter assets.");
         return false;
     }
+    Hits.Reset();
     NameBox->SetVisibility(EVisibility::Collapsed);
     GEngine->GameViewport->bDisableWorldRendering=false;
     Keys.Empty();
@@ -87,6 +89,7 @@ bool SPartnerPanel::StartStreet(bool Save)
 }
 void SPartnerPanel::Next()
 {
+    if (Street.Started) return;
     if (Credits||Confirm) {Change(Tab);return;}
     if (Tab==0 && Section) {Section=0;return;}
     if (Sheet.P.Name.TrimStartAndEnd().IsEmpty() || Sheet.P.Name.Len()>24)
