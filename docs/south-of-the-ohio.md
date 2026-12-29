@@ -4,11 +4,11 @@
 
 ## The father
 
-The man lost custody of his children in a divorce. His former wife let the Echor authorities take them. The Empire killed them.
+The man lost custody of his children in a divorce. His former wife let the Echor authorities take their children because she genuinely believed they would help them. The Empire killed them.
 
 Now he is helping two children born with magic escape Boston and reach Kentucky. Bounty hunters are looking for all three of them.
 
-What his former wife knew when she let the authorities take their children, and why she did it, remain open. The deaths of his children are real.
+What the authorities told her and whether he can forgive her remain open.
 
 ## Proposed story
 
@@ -65,7 +65,11 @@ End the chapter there. Let the player wonder why the guide cared so much about t
 
 At a later stop, the girl catches him reading an old letter. It’s a reply from an imperial clerk. After the authorities took his children, he kept asking for a few words in their own handwriting. Every answer he received was in the same clerk’s hand.
 
-This is where the player learns about the divorce, his former wife’s decision and what Echor did to his children. Give him a memory of them from before the divorce, too. Let the player hear what used to make them laugh.
+The girl asks why he keeps turning the letter over. On the back, his former wife had written a question for him to include in his next petition.
+
+> Will you ask if they can teach me, too? I want to know how to help them when they come home.
+
+Here the player learns about the divorce and what Echor did to the children. Let the girl read the note and ask what they were like. Give him a moment to remember something that used to make them laugh.
 
 The route west passes through House Brown’s territory into Ohio, where House Smith rules for the crown. In Cincinnati, the children see a prisoner convoy arriving from the South. One of the prisoners recognizes their guide. The party has been traveling against the flow of a road that carries captured mages back into Echor.
 
