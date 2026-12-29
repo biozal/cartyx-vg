@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Class art review · Cartyx</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/review.js"></script>
+</head>
+<body>
+<svg aria-hidden="true" class="defs" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="rose" viewBox="0 0 64 64">
+    <circle cx="32" cy="32" r="22" fill="none" stroke="currentColor" stroke-width="1.5"/>
+    <circle cx="32" cy="32" r="19" fill="none" stroke="currentColor" stroke-width=".7"/>
+    <path fill="currentColor" d="M32 0l5 25 25 7-25 6-5 26-5-26-25-6 25-7zM13 13l11 13 4-4zm38 0L40 26l-4-4zm0 38L40 38l-4 4zm-38 0l11-13 4 4z"/>
+    <path fill="var(--dark)" d="M32 8v24l-4-6zm0 48V32l4 6zM8 32h24l-6 4zm48 0H32l6-4z"/><circle cx="32" cy="32" r="3.2" fill="currentColor"/>
+  </symbol>
+  <symbol id="next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+  <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5m3 6v4H4v-4"/></symbol>
+  <symbol id="zoom" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6m-3-3v6"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+  <symbol id="pen" viewBox="0 0 24 24"><path d="m4 16 12-12 4 4L8 20H4zm10-10 4 4"/></symbol>
+</svg>
+<header>
+  <div class="brand"><svg><use href="#rose"/></svg><span>Cartyx</span></div>
+  <span class="divider"></span><h1>Class art review</h1>
+  <div class="progress"><span id="count">0 of 8 reviewed</span><div id="meter"></div></div>
+  <button id="galleryButton"><svg viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg><span>All designs</span></button>
+  <button id="downloadButton"><svg><use href="#download"/></svg>Export<span> review</span></button>
+</header>
+<main>
+  <aside>
+    <nav aria-label="Classes" id="classes"></nav>
+    <select id="mobile" aria-label="Choose a class"></select>
+  </aside>
+  <section class="workspace">
+    <div class="title">
+      <div><div class="eyebrow" id="step">Class art</div><h2 id="className">Monk</h2></div>
+      <div class="arrows"><button id="prev" aria-label="Previous class" title="Previous class (←)"><svg><use href="#next"/></svg></button><button id="nextClass" aria-label="Next class" title="Next class (→)"><svg><use href="#next"/></svg></button></div>
+    </div>
+    <div class="stage" id="stage">
+      <div class="plate">
+        <div class="plateTitle" id="leftTitle">Current</div><div class="portrait"><img id="before" alt=""></div>
+        <div class="caption" id="leftCap"></div>
+      </div>
+      <div class="rule"><svg><use href="#rose"/></svg></div>
+      <div class="plate">
+        <div class="plateTitle" id="rightTitle">Proposed</div><div class="portrait"><img id="after" alt=""></div>
+        <div class="caption" id="rightCap"></div>
+      </div>
+    </div>
+    <div class="toolbar">
+      <div class="segments" id="modes" aria-label="Compare artwork" role="group">
+        <button data-mode="proposal">Outfit</button><button data-mode="fit">Neck fit</button><button data-mode="classic">Classic</button>
+      </div>
+      <div class="swatches" role="group" aria-label="Backdrop">
+        <button title="Parchment" aria-label="Parchment" data-scene="paper"></button>
+        <button title="Night" aria-label="Night" data-scene="night"></button>
+        <button title="Boston harbor" aria-label="Boston harbor" data-scene="harbor"></button>
+      </div>
+      <button id="zoomButton" aria-pressed="false"><svg><use href="#zoom"/></svg><span>Close-up</span></button>
+    </div>
+    <p id="context"></p>
+  </section>
+  <section id="controls">
+    <div class="previewControls">
+      <h3>Preview</h3>
+      <div class="label">Head <span id="headName">Corin</span></div>
+      <div id="heads" role="group" aria-label="Choose head"></div>
+      <div class="label">Body <span id="scale"></span></div>
+      <div class="segments" id="bodies" role="group" aria-label="Choose body">
+        <button data-body="female">Corin’s frame</button><button data-body="male">Broad frame</button>
+      </div>
+    </div>
+    <div class="feedback">
+      <div class="decisionTitle"><h3>Review</h3><span id="status" aria-live="polite"></span></div>
+      <p id="description"></p>
+      <div id="decisions">
+        <label for="notes" class="label">Notes</label>
+        <textarea maxlength="2000" id="notes" placeholder="What should change?"></textarea>
+        <div class="actions">
+          <button id="approve"><svg><use href="#check"/></svg>Approve</button>
+          <button id="revise"><svg><use href="#pen"/></svg>Revise</button>
+        </div>
+        <div class="saveLine"><span id="saving" role="status">Saved locally</span><button id="clear">Undo decision</button></div>
+      </div>
+    </div>
+    <div class="notice">Review only · No changes to the game</div>
+  </section>
+</main>
+<dialog id="gallery">
+  <div class="title"><h3>All designs</h3><button id="dismiss" aria-label="Close gallery">Close</button></div>
+  <div id="collection"></div>
+</dialog>
+<div id="error" role="alert" hidden></div>
+</body>
+</html>

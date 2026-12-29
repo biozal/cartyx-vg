@@ -1,0 +1,55 @@
+import http from 'node:http';
+import {readFileSync,writeFileSync,renameSync,existsSync} from 'node:fs';
+import {render,jobs,revisions,root} from './render.mjs';
+const host='127.0.0.1',port=Number(process.env.REVIEW_PORT||4381);
+const origin='http://'+host+':'+port;
+const local=name=>new URL(name,import.meta.url);
+const store=local('decisions.json');
+const decisions=existsSync(store)?JSON.parse(readFileSync(store)):{};
+const files={
+  '/':['text/html',local('index.html')],'/style.css':['text/css',local('style.css')],
+  '/review.js':['text/javascript',local('review.js')],'/cinzel.ttf':['font/ttf',new URL('Cinzel.ttf',root)],
+  '/wharf.png':['image/png',new URL('LongWharf.png',root)]
+};
+const sprites=new Map();
+const server=http.createServer(async(req,res)=>{
+  const send=(status,data,type='text/plain')=>{
+    res.writeHead(status,{'Content-Type':type,'Cache-Control':type==='image/png'?'private, max-age=3600':'no-store',
+      'X-Content-Type-Options':'nosniff','Cross-Origin-Resource-Policy':'same-origin',
+      'Content-Security-Policy':"default-src 'self'; object-src 'none'; frame-ancestors 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:"});
+    res.end(data);
+  };
+  try{
+    if(req.headers.host!==host+':'+port||req.headers.origin&&req.headers.origin!==origin)return send(403,'Local use only');
+    const path=new URL(req.url,origin).pathname;
+    if(req.method==='GET'){
+      if(Object.hasOwn(files,path)){const [type,file]=files[path];return send(200,readFileSync(file),type);}
+      if(path==='/api/review')return send(200,JSON.stringify({decisions,revisions,reference:jobs.map(j=>j.id).filter(k=>!revisions.includes(k))}),'application/json');
+      const matches=path.match(/^\/art\/([a-z]+)\/(current|proposal|fit|classic)\/([0-3])\/(female|male)\.png$/);
+      if(matches){
+        const [,id,variant,head,body]=matches,job=jobs.find(j=>j.id===id);
+        if(!job)return send(404,'Unknown class');
+        if(!sprites.has(path)){
+          if(sprites.size>=180)sprites.delete(sprites.keys().next().value);
+          sprites.set(path,render(job,+head,body,variant));
+        }
+        return send(200,sprites.get(path),'image/png');
+      }
+    }
+    if(path==='/api/review'&&req.method==='POST'&&req.headers.origin===origin&&req.headers['content-type']==='application/json'){
+      let raw='';req.setEncoding('utf8');
+      for await(const chunk of req){raw+=chunk;if(raw.length>12000)return send(413,'Too large');}
+      const {id,status,notes,body,head}=JSON.parse(raw);
+      if(!revisions.includes(id)||!['pending','approved','revise'].includes(status)||typeof notes!=='string'||notes.length>2000||
+          !['female','male'].includes(body)||![0,1,2,3].includes(head))return send(400,'Invalid decision');
+      const entry={status,notes,head,body,updated:new Date().toISOString()};
+      const tmp=local('decisions.json.tmp');
+      writeFileSync(tmp,JSON.stringify({...decisions,[id]:entry},null,2)+'\n',{mode:0o600});
+      renameSync(tmp,store);
+      decisions[id]=entry;
+      return send(200,JSON.stringify(entry),'application/json');
+    }
+    send(404,'Not found');
+  }catch(error){console.error(error);send(500,'Could not load or save review.');}
+});
+server.listen(port,host,()=>console.log('Class art review on '+origin));
