@@ -16,7 +16,7 @@ test('male necks widen with the build',()=>{
 
 test('incompatible portraits cannot be rendered',()=>{
   for(const [head,body] of [[0,'male'],[1,'male'],[2,'female'],[3,'female']]){
-    for(const version of ['proposal','classic','before','unfitted','current','npc'])
+    for(const version of ['proposal','classic','before','unfitted','current','npc','trade','originalsize'])
       assert.throws(()=>render(jobs[0],head,body,version),/Incompatible/);
   }
 });
@@ -37,15 +37,46 @@ function bounds({data,width}){
   }
   return [start,end+1];
 }
-test('head heights match adult Boston residents at the same standing height',()=>{
+test('head sizes follow the resident reference with a silhouette correction for male heads',()=>{
   const ratios=neighbors.map(n=>(n.chin-n.top)/(n.foot-n.top));
   for(const body of ['female','male'])for(const build of builds)for(const head of headsByBody[body]){
     const [top,end]=bounds(preview(jobs[0],head,body,build));
     const [crown,sole]=bounds(preview(jobs[0],head,body,build,{},'npc'));
     const chin=(body==='female'?284:256)+portrait(head,body,build).drop*2;
     const ratio=(chin-top)/(end-top);
-    assert(ratio>=Math.min(...ratios)-.004 && ratio<=Math.max(...ratios)+.004);
+    const factor=[1,1,.92,.97][head];
+    const unscaled=portrait(head,body,build,true);
+    assert(unscaled.ratio>=Math.min(...ratios)&&unscaled.ratio<=Math.max(...ratios));
+    assert(Math.abs(ratio-unscaled.ratio*factor)<.004);
     assert(Math.abs(crown-top)<=2 && Math.abs(sole-end)<=2);
+  }
+});
+
+test('the swept ranger head fits the cooper’s silhouette at double detail',()=>{
+  const job=jobs.find(j=>j.id==='ranger');
+  function widthAt178(variant){
+    const img=preview(job,2,'male','average',{},variant);
+    const [top,end]=bounds(img);
+    let left=img.width,right=0;
+    for(let y=top;y<264;y++)for(let x=0;x<img.width;x++)
+      if(img.data[4*(y*img.width+x)+3]){left=Math.min(x,left);right=Math.max(x,right)}
+    return Math.round((right-left+1)*178/(end-top));
+  }
+  assert.equal(widthAt178('originalsize'),48);
+  assert.equal(widthAt178('proposal'),44);
+});
+
+test('both assembled residents meet the collar and share the player baseline',()=>{
+  for(const [head,body] of [[0,'female'],[2,'male']]){
+    const img=preview(jobs[0],head,body,'average',{},'trade');
+    const [top,end]=bounds(img);
+    assert.equal(end,784);
+    const chin=Math.round(top+(end-top)*(body==='male'?.232:.235));
+    for(let y=chin-16;y<=chin+20;y++)for(let x=286;x<=296;x++)
+      assert.equal(img.data[4*(y*img.width+x)+3],255,body+' neck gap');
+    const original=preview(jobs[0],head,body,'average',{},'npc');
+    assert(!original.data.equals(img.data));
+    assert(Math.abs(top-bounds(original)[0])<=2);
   }
 });
 

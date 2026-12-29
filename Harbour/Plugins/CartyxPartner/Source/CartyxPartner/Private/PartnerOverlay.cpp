@@ -20,16 +20,20 @@ void SPartnerPanel::Overlay(FPage& D)
     if (Street.DockPreview)
     {
         static const TCHAR* Builds[]={TEXT("Slim"),TEXT("Average"),TEXT("Muscular"),TEXT("Heavy")};
-        Hud(24,24,514,76);
+        Hud(24,24,487,76);
         D.Label(44,47,TEXT("Long Wharf    /    Character study"),15,Gold,1);
-        D.Label(44,77,TEXT("Resident     ·     Female druid     ·     Male ranger     ·     Resident"),13,Paper);
-        D.Button(631,25,220,40,Street.FineDetail?TEXT("P     Double detail"):TEXT("P     NPC pixel size"),
+        D.Label(44,77,TEXT("Print seller     ·     Female druid     ·     Male ranger     ·     Cooper"),12,Paper);
+        D.Button(527,25,171,40,Street.OriginalResidents?TEXT("N    Original NPCs"):TEXT("N    New NPCs"),
+            [this]{Street.ToggleResidents();},false,false,12);
+        D.Button(707,25,163,40,Street.FineDetail?TEXT("P    Double detail"):TEXT("P    Single detail"),
             [this]{Street.ToggleDensity();},false,false,12);
-        D.Button(860,25,169,40,FString(TEXT("B     "))+Builds[Street.FitBuild],
+        D.Button(879,25,161,40,Street.OriginalHead?TEXT("H    Original head"):TEXT("H    Smaller head"),
+            [this]{Street.ToggleHead();},false,false,12);
+        D.Button(1049,25,148,40,FString(TEXT("B     "))+Builds[Street.FitBuild],
             [this]{Street.FitBuild=(Street.FitBuild+1)%4;},false,false,12);
-        D.Button(1038,25,161,40,Street.InspectFit?TEXT("Z     Game view"):TEXT("Z     Look closer"),
+        D.Button(1206,25,127,40,Street.InspectFit?TEXT("Z    Game view"):TEXT("Z    Zoom"),
             [this]{Street.InspectFit=!Street.InspectFit;},false,false,12);
-        D.Button(1208,25,125,40,TEXT("Esc    Exit"),[this]{ExitPreview();},false,false,12);
+        D.Button(1206,74,127,36,TEXT("Esc    Exit"),[this]{ExitPreview();},false,false,12);
         return;
     }
     if (Street.Map)
@@ -207,20 +211,24 @@ void SPartnerPanel::TestStep()
     if (Street.DockPreview)
     {
         auto Tap=[&](FKey K){Key(K,true);Key(K,false);};
-        if (TestFrame==80) Shot(TEXT("DockFit"));
+        if (TestFrame==80)
+        {
+            Verify(Street.FineDetail&&!Street.OriginalResidents&&!Street.OriginalHead,TEXT("dock defaults"));
+            Shot(TEXT("DockFitFine"));
+        }
         if (TestFrame==93) Tap(EKeys::P);
         if (TestFrame==110)
         {
-            Verify(Street.FineDetail,TEXT("dock detail"));
-            Shot(TEXT("DockFitFine"));
+            Verify(!Street.FineDetail,TEXT("dock detail"));
+            Shot(TEXT("DockFit"));
         }
         if (TestFrame==120) Tap(EKeys::Z);
-        if (TestFrame==136) Shot(TEXT("DockFitCloseFine"));
+        if (TestFrame==136) Shot(TEXT("DockFitClose"));
         if (TestFrame==146) Tap(EKeys::P);
         if (TestFrame==162)
         {
-            Verify(Street.InspectFit&&!Street.FineDetail,TEXT("dock closeup"));
-            Shot(TEXT("DockFitClose"));
+            Verify(Street.InspectFit&&Street.FineDetail,TEXT("dock closeup"));
+            Shot(TEXT("DockFitCloseFine"));
         }
         if (TestFrame==173||TestFrame==181||TestFrame==189) Tap(EKeys::B);
         if (TestFrame==202)
@@ -228,7 +236,19 @@ void SPartnerPanel::TestStep()
             Verify(Street.FitBuild==0&&Street.People[0]->LastFrame==0&&Street.People[1]->LastFrame==0,TEXT("dock builds"));
             Shot(TEXT("DockFitSlim"));
         }
-        if (TestFrame==216) Tap(EKeys::Escape);
+        if (TestFrame==211) {Tap(EKeys::B);Tap(EKeys::N);}
+        if (TestFrame==227)
+        {
+            Verify(Street.OriginalResidents&&!Street.OriginalHead&&Street.FineDetail,TEXT("original residents"));
+            Shot(TEXT("DockFitOriginalNPCs"));
+        }
+        if (TestFrame==237) {Tap(EKeys::N);Tap(EKeys::H);}
+        if (TestFrame==254)
+        {
+            Verify(!Street.OriginalResidents&&Street.OriginalHead&&Street.FineDetail,TEXT("original portrait"));
+            Shot(TEXT("DockFitOriginalHead"));
+        }
+        if (TestFrame==268) Tap(EKeys::Escape);
         return;
     }
     if (TestFrame==18) Click(884,228);

@@ -211,15 +211,15 @@ static void PaintPose(FImage& Strip,int Frame,const FImage& Sheet,FPoseRegion R,
 
 // These are single facing review poses. Each column is a build, not a stride.
 // Sample both densities directly from the same source at the same foot anchor.
-bool FNeighbors::DockLooks(const TCHAR* Body,FPicture& Matched,FPicture& Detailed)
+bool FNeighbors::DockLooks(const TCHAR* Key,int Count,FPicture& Matched,FPicture& Detailed)
 {
-    FImage Standard(544,136,ERawImageFormat::BGRA8,EGammaSpace::sRGB);
-    FImage Fine(1088,272,ERawImageFormat::BGRA8,EGammaSpace::sRGB);
+    FImage Standard(136*Count,136,ERawImageFormat::BGRA8,EGammaSpace::sRGB);
+    FImage Fine(272*Count,272,ERawImageFormat::BGRA8,EGammaSpace::sRGB);
     FMemory::Memzero(Standard.RawData.GetData(),Standard.RawData.Num());
     FMemory::Memzero(Fine.RawData.GetData(),Fine.RawData.Num());
-    for (int I=0;I<4;++I)
+    for (int I=0;I<Count;++I)
     {
-        const FString Path=FPaths::ProjectSavedDir()/TEXT("DockFit")/FString::Printf(TEXT("%s-%d.png"),Body,I);
+        const FString Path=FPaths::ProjectSavedDir()/TEXT("DockFit")/FString::Printf(TEXT("%s-%d.png"),Key,I);
         FImage Src;
         if (!FImageUtils::LoadImage(*Path,Src)||Src.SizeX!=584||Src.SizeY!=816) return false;
         Src.ChangeFormat(ERawImageFormat::BGRA8,EGammaSpace::sRGB);
@@ -227,9 +227,9 @@ bool FNeighbors::DockLooks(const TCHAR* Body,FPicture& Matched,FPicture& Detaile
         constexpr int Sole=784;
         for (;Top<Sole;++Top)
         {
-            int Count=0;
-            for (int X=0;X<Src.SizeX;++X) Count+=Src.AsBGRA8()[Top*Src.SizeX+X].A>=160;
-            if (Count>=8) break;
+            int Opaque=0;
+            for (int X=0;X<Src.SizeX;++X) Opaque+=Src.AsBGRA8()[Top*Src.SizeX+X].A>=160;
+            if (Opaque>=8) break;
         }
         if (Top>=Sole) return false;
         const FPoseRegion Area{Src.SizeX/2,Top,Sole};
@@ -266,10 +266,10 @@ static void GridPose(FImage& Card,int Frame,const FImage& Art,int Row,int Col,in
     }
     if (Last<=First) return;
     if (Fixed) First=Last-FMath::RoundToInt((B-T)*.97);
-    PaintPose(Card,Frame,Art,{(L+R)/2,First,Last,L,R,T},Hue,Fixed||(Row==0&&Rows==4)?89:Col%2?90:87);
+    PaintPose(Card,Frame,Art,{(L+R)/2,First,Last,L,R,T},Hue,Fixed||(Row==0&&Rows==4)?89:Col%2?90:87,Card.SizeX/(136*4));
 }
 
-void FNeighbors::Dress(FPicture& Picture,int Cell,int HueShift,bool Roams,int& WorkRow) const
+void FNeighbors::Dress(FPicture& Picture,int Cell,int HueShift,bool Roams,int& WorkRow,int Density) const
 {
     static constexpr int Centers[]={201,549,900,1240,203,549,901,1250,194,547,895,1243,230,656,1103,1535};
     static constexpr int Top[]={3,364,725,4},Bottom[]={357,718,1086,437};
@@ -288,7 +288,8 @@ void FNeighbors::Dress(FPicture& Picture,int Cell,int HueShift,bool Roams,int& W
     int Job=Cell<=8?Cell:Cell==10?9:Cell==15?10:-1;
     WorkRow=Job>=0?(Roams?2:1):Cell>=16&&Cell<20?0:-1;
     const int Rows=Cell>=20?7:Cell==12?6:FMath::Max(WorkRow+1,Roams?2:1);
-    FImage Card(136*4,136*Rows,ERawImageFormat::BGRA8,EGammaSpace::sRGB);
+    const int Side=136*Density;
+    FImage Card(Side*4,Side*Rows,ERawImageFormat::BGRA8,EGammaSpace::sRGB);
     FMemory::Memzero(Card.RawData.GetData(),Card.RawData.Num());
     if (Cell>=20)
     {
@@ -299,13 +300,13 @@ void FNeighbors::Dress(FPicture& Picture,int Cell,int HueShift,bool Roams,int& W
     {
         for (int I=0;I<4;++I)
         {
-            PaintPose(Card,I,DeckWork,Tasks[Cell-16][I],HueShift);
+            PaintPose(Card,I,DeckWork,Tasks[Cell-16][I],HueShift,89,Density);
             if (Roams) GridPose(Card,4+I,SailorSteps,Cell-16,I,4,HueShift);
         }
     }
     else
     {
-        PaintPose(Card,0,Cell>=12?CrewSheet:Atlas,{Centers[Cell],Top[Cell/4],Bottom[Cell/4]},HueShift);
+        PaintPose(Card,0,Cell>=12?CrewSheet:Atlas,{Centers[Cell],Top[Cell/4],Bottom[Cell/4]},HueShift,89,Density);
         // Pixel holds for a quiet breath and a blink. Keep feet anchored,
         // move shoulders by one pixel and close the eyelids independently.
         static constexpr int Eyes[][3]={
@@ -315,25 +316,26 @@ void FNeighbors::Dress(FPicture& Picture,int Cell,int HueShift,bool Roams,int& W
             {65,69,35},{57,62,40},{68,74,40},{65,70,36}};
         auto Ink=Card.AsBGRA8();
         for (int I=1;I<4;++I)
-        for (int Y=22;Y<114;++Y)
-        for (int X=26;X<110;++X)
+        for (int Y=22*Density;Y<114*Density;++Y)
+        for (int X=26*Density;X<110*Density;++X)
         {
-            int V=Y+int((I&1)&&Y<69);
+            int V=Y+Density*int((I&1)&&Y<69*Density);
             FColor C=Ink[V*Card.SizeX+X];
-            if (I>=2 && C.A && V>=Eyes[Cell][2]-1 && V<=Eyes[Cell][2]+1 &&
-                (FMath::Abs(X-Eyes[Cell][0])<=1||FMath::Abs(X-Eyes[Cell][1])<=1))
+            const int EyeY=Eyes[Cell][2];
+            if (I>=2 && C.A && FMath::Abs(V/Density-EyeY)<=1 &&
+                (FMath::Abs(X/Density-Eyes[Cell][0])<=1||FMath::Abs(X/Density-Eyes[Cell][1])<=1))
             {
-                FColor Cheek=Ink[(Eyes[Cell][2]+2)*Card.SizeX+X];
-                if (Cheek.A) C=V==Eyes[Cell][2]+1?FColor(62,33,29,C.A):Cheek;
+                FColor Cheek=Ink[(EyeY+2)*Density*Card.SizeX+X];
+                if (Cheek.A) C=V/Density==EyeY+1?FColor(62,33,29,C.A):Cheek;
             }
-            Ink[Y*Card.SizeX+136*I+X]=C;
+            Ink[Y*Card.SizeX+Side*I+X]=C;
         }
         if (Roams)
         {
             int R=Cell>=12?Cell-12:Cell==8?3:Cell==9?4:5;
             check(R>=0&&R<6);
             for (int I=0;I<4;++I)
-                PaintPose(Card,4+I,R<3?WharfWalk:TownWalk,Steps[R][I],HueShift,I%2?90:87);
+                PaintPose(Card,4+I,R<3?WharfWalk:TownWalk,Steps[R][I],HueShift,I%2?90:87,Density);
         }
     }
     if (Cell==12) for (int I=0;I<16;++I) GridPose(Card,8+I,Freight,I/4,I%4,4,HueShift,true);

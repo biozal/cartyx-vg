@@ -87,14 +87,15 @@ void FWalker::Update(FVector2D Where,int Direction,bool Moving,bool Running,doub
     Pos=Where;
 }
 
-void FStreet::ToggleDensity()
+void FStreet::RefreshDock()
 {
     if (!DockPreview||!Started) return;
-    FineDetail=!FineDetail;
-    for (int I=0;I<2;++I)
+    for (const auto& Entry:People)
     {
-        auto& W=*People[I];
-        W.Material->SetTextureParameterValue(TEXT("Strip"),W.Strips[FineDetail?1:0].Get());
+        auto& W=*Entry;
+        const bool Alternate=(W.ReviewResident()&&OriginalResidents)||(W.Costume==FWalker::ReviewMan&&OriginalHead);
+        const int Slot=(Alternate?2:0)+(FineDetail?1:0);
+        if (W.Strips[Slot].IsValid()) W.Material->SetTextureParameterValue(TEXT("Strip"),W.Strips[Slot].Get());
     }
 }
 
@@ -160,11 +161,28 @@ bool FStreet::Start(UWorld* World,FSheet& Source)
         W.Speed=Speed;
         if (W.ReviewPose())
         {
-            FPicture Detail;
-            if (!FNeighbors::DockLooks(Costume==FWalker::ReviewWoman?TEXT("female"):TEXT("male"),Art.Sprite,Detail)) return false;
-            W.Strips[0].Reset(Art.Sprite.Texture.Get());
-            W.Strips[1].Reset(Detail.Texture.Get());
-            W.Pose=FitBuild;
+            // Each art choice has its own 1x and 2x samples. The residents
+            // each occupy a single cell, the players have four build columns.
+            auto LoadPair=[&](const TCHAR* Key,int Slot)
+            {
+                FPicture Detail;
+                if (!FNeighbors::DockLooks(Key,W.ReviewResident()?1:4,Art.Sprite,Detail)) return false;
+                W.Strips[Slot].Reset(Art.Sprite.Texture.Get());
+                W.Strips[Slot+1].Reset(Detail.Texture.Get());
+                return true;
+            };
+            if (W.ReviewResident())
+            {
+                const bool Seller=Costume==FWalker::ReviewSeller;
+                if (!LoadPair(Seller?TEXT("trade-female"):TEXT("trade-male"),0)||
+                    !LoadPair(Seller?TEXT("npc-female"):TEXT("npc-male"),2)) return false;
+            }
+            else
+            {
+                if (!LoadPair(Costume==FWalker::ReviewWoman?TEXT("female"):TEXT("male"),0)) return false;
+                if (Costume==FWalker::ReviewMan&&!LoadPair(TEXT("original-male"),2)) return false;
+            }
+            W.Pose=W.ReviewResident()?0:FitBuild;
         }
         else if (Costume>=0)
         {
@@ -174,6 +192,12 @@ bool FStreet::Start(UWorld* World,FSheet& Source)
             }
             else Wardrobe.Dress(Art.Sprite,Costume,Hue,W.Roaming(),W.WorkRow);
             W.Strips[0].Reset(Art.Sprite.Texture.Get());
+            if (DockPreview&&Costume!=22)
+            {
+                FPicture Detail;
+                Wardrobe.Dress(Detail,Costume,Hue,W.Roaming(),W.WorkRow,2);
+                W.Strips[1].Reset(Detail.Texture.Get());
+            }
         }
         else for (int I=0;I<8;++I)
         {
@@ -182,7 +206,7 @@ bool FStreet::Start(UWorld* World,FSheet& Source)
             W.Strips[I].Reset(Art.Sprite.Texture.Get());
         }
         W.Material=UMaterialInstanceDynamic::Create((Deck||Costume==12)?Sailor:Paint,World);
-        W.Material->SetScalarParameterValue(TEXT("Columns"),Costume>=0?4.f:8.f);
+        W.Material->SetScalarParameterValue(TEXT("Columns"),W.ReviewResident()?1.f:Costume>=0?4.f:8.f);
         W.Material->SetScalarParameterValue(TEXT("Rows"),Costume<0?3.f:Costume==22?7.f:Art.Sprite.Texture->GetSizeY()/136.f);
         W.Height=Scale*2.72f*(Costume>=0&&Costume!=22?100:Look.P.Look.Height);
         W.Width=Scale*2.72f*(Costume>=0&&Costume!=22?100:Look.P.Look.Build);
@@ -214,7 +238,8 @@ bool FStreet::Start(UWorld* World,FSheet& Source)
         Player={35,-125};
         if (!Add(N,{35,-181},.95f,1,false,FWalker::ReviewWoman) ||
             !Add(N,{35,-69},1.f,7,false,FWalker::ReviewMan) ||
-            !Add(N,{35,-325},.95f,1,false,4) || !Add(N,{35,56},1.f,7,false,10)) return false;
+            !Add(N,{35,-325},.95f,1,false,FWalker::ReviewSeller) ||
+            !Add(N,{35,56},1.f,7,false,FWalker::ReviewCooper)) return false;
     }
     else if (!Add(Source,Player,Source.Kind().Scale,0,true,Source.P.Look.Boston?22:-1) ||
         !Add(N,{30,1327},1.05f,7,true) ||
@@ -254,6 +279,7 @@ bool FStreet::Start(UWorld* World,FSheet& Source)
     DirectResidents();
     Started=true;
     Jump(Player);
+    if (DockPreview) RefreshDock();
     return true;
 }
 
@@ -422,7 +448,7 @@ void FStreet::Step(FVector2D Axis,bool Sprint,double Dt)
         auto& W=*People[I];
         if (DockPreview)
         {
-            if (W.ReviewPose()) W.Pose=FitBuild;
+            if (!W.ReviewResident()) W.Pose=FitBuild;
             W.Update(W.Pos,W.Facing,false,false,Clock+I*.69);
             continue;
         }

@@ -209,7 +209,7 @@ button:disabled{opacity:.4;cursor:default}
  #modes button{padding-inline:8px}
 }
 @media(max-width:720px){
- #modes{width:100%}#modes button{padding:0 2px;flex:auto}
+ #modes{width:100%;display:grid;grid-template-columns:repeat(3,1fr)}#modes button{padding:0 2px;flex:auto}
  .swatches{margin-left:3px}
  .progress{min-width:0}
 }

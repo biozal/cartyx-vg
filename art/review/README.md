@@ -4,9 +4,9 @@ Open [Review Class Art.command](Review%20Class%20Art.command) in Finder. The lau
 
 ## Fitting room
 
-The body artwork from commit `1cfef6a` is approved. This pass reviews the faces, proportions and independent dyes. Start with the [NPC comparison](http://127.0.0.1:4381/#ranger) or [all eight Ranger builds](http://127.0.0.1:4381/?view=builds#ranger). Select a figure to inspect it. **All designs** compares the twelve classes using the selected head, body, build and colors.
+The body artwork from commit `a0274c4` is approved. This pass reviews the faces, proportions and independent dyes. Start with the [NPC comparison](http://127.0.0.1:4381/#ranger) or [all eight Ranger builds](http://127.0.0.1:4381/?view=builds#ranger). Select a figure to inspect it. **All designs** compares the twelve classes using the selected head, body, build and colors.
 
-- **NPC scale** places a Boston resident alongside the player at equal standing height. This compares proportions independently of the game camera.
+- **New NPC** and **Old NPC** compare the new and original print seller or cooper beside a player at equal standing height. Switching builds keeps the same resident as a reference.
 - **[Faces](http://127.0.0.1:4381/?view=faces#ranger)** shows the previous head on the left and the revised portrait on the right, with identical clothes and dyes.
 - **Neck fit** compares both joins on the same drawing. The new neck follows the underside of the jaw and tapers into the selected collar. Each body offers two matching heads. Changing bodies keeps the first or second choice within the new set.
 - **Boston** compares the in-game outfit with the fitted version. **Classic** compares the original pixel sprites with Boston.
@@ -20,7 +20,9 @@ These are standing three-quarter previews with an approximation of the game pale
 
 Open [Preview Dock.command](../../Harbour/Preview%20Dock.command) on the MacBook. It exports the female druid and male ranger to `Harbour/Saved/DockFit` and starts the Boston chapter in a separate, save-free comparison mode. A print seller and a cooper stand beside them. The four figures share a depth plane, the wharf lights and the resident sprite renderer. The new outfits are standing poses only. Normal play keeps the animated outfits.
 
-- **P** switches the two center figures between 89 and 178 pixels from crown to sole. Residents stay at 89. Both versions are sampled directly from the review artwork.
+- **N** swaps the print seller and cooper between the new and original designs at the current detail level.
+- **P** switches everyone in the dock preview, including the walking residents and deckhands, between 178 pixels (default) and 89 pixels from crown to sole. Both versions are sampled from source art.
+- **H** compares the ranger’s smaller head with its original size.
 - **B** cycles through Average, Muscular, Heavy and Slim.
 - **Z** toggles the regular game camera and a closer view. **Esc** exits.
 
@@ -28,7 +30,9 @@ To test the controls, run `./"Preview Dock.command" -PartnerTest -RenderOffscree
 
 ## Portrait reference
 
-The [new portrait sheet](assets/faces-v4.png) was generated with the built-in OpenAI image tool using [this prompt](faces-v4.prompt.txt), the creator faces, Boston neighbors and approved Barbarian sheet. The original assets remain intact. The four adults measured without hats on `BostonNeighbors.png` have crown-to-chin heights of 84–88 pixels and standing heights of 346–350 pixels. The revised faces use 24.2% of total height on Slim, 24.8% on Average and 25.4% on Muscular and Heavy. Both axes scale together. See `portraits.mjs` for jaw landmarks and NPC crops.
+The [player portrait sheet](assets/faces-v4.png) was generated with the built-in OpenAI image tool using [this prompt](faces-v4.prompt.txt), the creator faces, Boston neighbors and approved Barbarian sheet. The original assets remain intact. The four adults measured without hats on `BostonNeighbors.png` have crown-to-chin heights of 84–88 pixels and standing heights of 346–350 pixels. Base head heights are 24.2% of total height on Slim, 24.8% on Average and 25.4% on Muscular and Heavy. The swept male portrait uses 92% of the base ratio and the narrower bearded one uses 97%. Both axes scale together at the jaw. On Average the swept silhouette now spans 44 pixels at double detail, down from 48.
+
+The [two new residents](assets/trades-v1.png) use separate heads and work clothes. The [prompt](trades-v1.prompt.txt) used the assembled druid and ranger as style references and `BostonNeighbors.png` for the clothing and occupations. See `portraits.mjs` for jaw, collar and sole measurements. These are two standing examples for review. The regular chapter still uses the animated residents.
 
 ## Artwork
 

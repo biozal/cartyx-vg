@@ -7,8 +7,13 @@ const output=new URL('../../Harbour/Saved/DockFit/',import.meta.url);
 mkdirSync(output,{recursive:true});
 for(const [body,head,id] of [['female',0,'druid'],['male',2,'ranger']]){
   const job=jobs.find(j=>j.id===id);
+  for(const variant of ['trade','npc']){
+    writeFileSync(new URL(variant+'-'+body+'-0.png',output),render(job,head,body,variant));
+  }
   for(const [index,build] of builds.entries()){
     const pose=render(job,head,body,'proposal',build);
     writeFileSync(new URL(body+'-'+index+'.png',output),pose);
+    if(body==='male')writeFileSync(new URL('original-male-'+index+'.png',output),
+      render(job,head,body,'originalsize',build));
   }
 }

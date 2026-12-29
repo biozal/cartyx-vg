@@ -18,7 +18,7 @@ const statusLabel={pending:'Undecided',approved:'Approved',revise:'Revise'};
 const outfit=id=>['cleric','fighter','paladin'].includes(id)?'Steel armor':['monk','barbarian','sorcerer','wizard'].includes(id)?'Travel coat':'Leather';
 let state,current,mode='npc',head=2,body='male',build='average',slot='upper',dyes={},close=false,scene='paper',all,queue=Promise.resolve();
 const dirty=new Map(),timers=new Map();
-const url=(id,variant,h=head,b=body,size=build)=>'/art/'+id+'/'+variant+'/'+h+'/'+b+'.png?v=5&build='+size+
+const url=(id,variant,h=head,b=body,size=build)=>'/art/'+id+'/'+variant+'/'+h+'/'+b+'.png?v=6&build='+size+
   (['proposal','before','unfitted'].includes(variant)?'&'+new URLSearchParams(dyes):'');
 const blank=()=>({status:'pending',notes:'',head,body,build,dyes:{...dyes}});
 const dyeLabel=c=>c==='natural'?'Original':palette[c]||'#'+c;
@@ -106,22 +106,23 @@ function updateStatus(){
 function drawArt(){
   const variant=mode;
   const pairs={
-    npc:['npc','proposal'],
+    npc:['trade','proposal'],
+    original:['npc','proposal'],
     proposal:['before','proposal'],
     boston:['current','proposal'],
     fit:['unfitted','proposal'],
     classic:['classic','current']
   };
   const pair=pairs[variant];
-  const titles={classic:'Classic',current:'Boston',before:'Previous face',npc:'Boston NPC',unfitted:'Narrow neck',proposal:variant==='fit'?'Fitted neck':variant==='proposal'?'New face':'Player'};
+  const titles={classic:'Classic',current:'Boston',before:'Previous face',npc:'Original NPC',trade:'New NPC',unfitted:'Narrow neck',proposal:variant==='fit'?'Fitted neck':variant==='proposal'?'New face':'Player'};
   const caption=fitLabel(body,build);
-  const npcIndex=(body==='male'?2:0)+Number(build==='heavy'||build==='muscular');
-  const captions={classic:title(current),current:outfit(current),before:caption,npc:state.neighbors[npcIndex],unfitted:caption,proposal:caption};
+  const npcIndex=body==='male'?2:0;
+  const captions={classic:title(current),current:outfit(current),before:caption,npc:state.neighbors[npcIndex],trade:state.neighbors[npcIndex],unfitted:caption,proposal:caption};
   for(const [i,id] of ['before','after'].entries()){
     const img=$(id),version=pair[i];
     $(i?'rightTitle':'leftTitle').textContent=titles[version];
     $(i?'rightCap':'leftCap').textContent=captions[version];
-    img.src=url(current,version);img.alt=version==='npc'?captions.npc:title(current)+' · '+titles[version]+' · '+names[head];
+    img.src=url(current,version);img.alt=['npc','trade'].includes(version)?captions[version]:title(current)+' · '+titles[version]+' · '+names[head];
     img.classList.toggle('classic',version==='classic');
   }
   $('stage').className='stage '+scene+(close?' close':'');
@@ -136,8 +137,8 @@ function drawArt(){
   $('context').textContent=variant==='classic'?'Classic and Boston show the older sprites. Choose a build or dye to return to the fitting room.':
     variant==='fit'?'Both sides use the same new outfit. Change the head to check the join at the collar.':
     variant==='boston'?'Compare the current Boston outfit with the fitted version on the right.':
-    variant==='npc'?'Both figures are shown at the same standing height. Choose Faces to compare the old and new portraits.':
-    'Both figures wear the same outfit and dyes. Switch to NPC scale to compare proportions with Boston residents.';
+    variant==='npc'||variant==='original'?'Switch between New NPC and Old NPC to compare the same resident beside your character at equal standing height.':
+    'Both figures wear the same outfit and dyes. Choose New NPC to compare proportions with Boston residents.';
   $('description').textContent='Review the face, proportions and dyes. The body artwork is approved.';
   $('approve').title='Approve this fit and palette';
   $('revise').title='Request changes to this fit';

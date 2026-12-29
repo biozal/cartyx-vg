@@ -34,8 +34,8 @@ struct FNeighbors
     FImage Atlas,CrewSheet,WharfWalk,TownWalk,DeckWork;
     FImage Children[2],Runs[2],Freight,SailorSteps,Trades[3];
     bool Load();
-    static bool DockLooks(const TCHAR* Body,FPicture& Matched,FPicture& Detailed);
-    void Dress(FPicture& Picture,int Cell,int HueShift,bool Roams,int& WorkRow) const;
+    static bool DockLooks(const TCHAR* Key,int Count,FPicture& Standard,FPicture& Detailed);
+    void Dress(FPicture& Picture,int Cell,int HueShift,bool Roams,int& WorkRow,int Density=1) const;
 };
 struct FArt
 {
