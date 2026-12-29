@@ -119,6 +119,13 @@ bool FStreet::ChangeOutfit()
 
 bool FStreet::Start(UWorld* World,FSheet& Source)
 {
+    if (Started) return true;
+    for (const auto& Entry:People)
+    {
+        if (Entry->Body.IsValid()) Entry->Body->Destroy();
+        if (Entry->Shadow.IsValid()) Entry->Shadow->Destroy();
+    }
+    People.Reset();
     Sheet=&Source;
     TActorIterator<ACameraActor> It(World); if (It) Camera=*It;
     if (!Camera.IsValid()||!World->GetFirstPlayerController()) return false;

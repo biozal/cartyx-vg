@@ -8,6 +8,18 @@ sys.path.insert(0,str(tools))
 from dock import root, props, E, M
 import boston_mesh, counting_house
 
+def import_doors():
+    path=root+'/T_BostonDoors'
+    src=str(tools.parent/'SourceArt/T_BostonDoors.png')
+    task=props(u.AssetImportTask(),filename=src,destination_path=root,destination_name='T_BostonDoors',
+               automated=True,replace_existing=True,replace_existing_settings=False,save=True,factory=u.TextureFactory())
+    u.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])
+    tex=E.load_asset(path)
+    assert tex, 'Failed to import '+src
+    props(tex,srgb=True,compression_settings=u.TextureCompressionSettings.TC_DEFAULT)
+    E.save_loaded_asset(tex,False)
+    return tex
+
 def material(name,source,lit=False,glass=False,street=False):
     if E.does_asset_exist(root+'/'+name):
         m=E.load_asset(root+'/'+name)
@@ -25,15 +37,16 @@ def material(name,source,lit=False,glass=False,street=False):
     if source!='BostonSky':
         args.update({k:node('TextureCoordinate',-1020,i*145,coordinate_index=i)
                      for i,k in enumerate(['Tile','Dimensions','Finish'])})
-    if street: args['Viewer']=node('CameraPositionWS',-1020,817)
+    if lit: args['Viewer']=node('CameraPositionWS',-1020,817)
     if source=='Room':
         args['Surface']=node('PixelNormalWS',-1020,780)
     if lit:
         args.update(Stone=node('TextureObject',-1020,-240,texture=E.load_asset(root+'/T_Greystone')),
-                    Oak=node('TextureObject',-1020,-490,texture=E.load_asset(root+'/T_SaltOak')))
+                    Oak=node('TextureObject',-1020,-490,texture=E.load_asset(root+'/T_SaltOak')),
+                    Doors=node('TextureObject',-1020,-740,texture=import_doors()))
     vec=u.CustomMaterialOutputType.CMOT_FLOAT3
     one=u.CustomMaterialOutputType.CMOT_FLOAT1
-    outputs=[('Light',vec,'EMISSIVE_COLOR'),('Relief',vec,'NORMAL')] if lit else []
+    outputs=[('Light',vec,'EMISSIVE_COLOR'),('Relief',vec,'NORMAL'),('FinishRoughness',one,'ROUGHNESS')] if lit else []
     if glass:
         outputs.append(('Veil',one,'OPACITY'))
     code=(tools/(source+'.hlsl')).read_text()
@@ -41,8 +54,7 @@ def material(name,source,lit=False,glass=False,street=False):
         start=code.index('// A tiny room')
         end=code.index('} else if(id==8.)',start)
         code=code[:start]+(tools/'Shops.hlsl').read_text()+code[end:]
-        outputs.append(('FinishRoughness',one,'ROUGHNESS'))
-        code=code.replace('// The sky has', "FinishRoughness=.73;\n"+(tools/'Street.hlsl').read_text()+'\n// The sky has')
+        code=code.replace('// The sky has', (tools/'Street.hlsl').read_text()+'\n// The sky has')
     n=node('Custom',-550,0,code=code,description=source,output_type=vec,
            inputs=[props(u.CustomInput(),input_name=k) for k in args],
            additional_outputs=[props(u.CustomOutput(),output_name=k,output_type=t) for k,t,_ in outputs])
@@ -51,9 +63,7 @@ def material(name,source,lit=False,glass=False,street=False):
     for pin,_,dest in [('',vec,'BASE_COLOR' if lit else 'EMISSIVE_COLOR'),*outputs]:
         assert M.connect_material_property(n,pin,getattr(u.MaterialProperty,'MP_'+dest))
     if lit:
-        for y,v,k in [(480,.73,'ROUGHNESS'),(640,.24,'SPECULAR')]:
-            if street and k=='ROUGHNESS': continue
-            assert M.connect_material_property(node('Constant',-250,y,r=v),'',getattr(u.MaterialProperty,'MP_'+k))
+        assert M.connect_material_property(node('Constant',-250,640,r=.24),'',u.MaterialProperty.MP_SPECULAR)
     assert E.save_loaded_asset(m,False)
     return m
 
