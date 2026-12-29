@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Boston · Long Wharf</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b1019;color:#f0f5fc;font:15px/1.5 system-ui,sans-serif}
+main{max-width:min(96vw,calc((100vh - 166px)*1.5941));min-width:min(900px,96vw);margin:18px auto}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+h1{font:normal 28px Georgia,serif;margin:0}p{margin:4px 0;color:#a1b4c9;font-size:13px}
+button,a{background:#18263a;border:1px solid #384864;color:inherit;padding:7px 12px;border-radius:6px;font:inherit;cursor:pointer;text-decoration:none}
+button:hover,a:hover{background:#284464}button[aria-pressed=true]{background:#f6d497;color:#092031}
+figure{margin:14px 0}img{width:100%;display:block}
+@media(max-width:750px){main{width:96vw}h1{font-size:22px}button{font-size:13px}}
+</style>
+<main>
+<header><div><h1>Boston · Long Wharf</h1><p>3456 × 2168 · Custom water · Hardware ray tracing off</p></div>
+<nav><button data-shot="Wharf.png" aria-pressed="false">First pass</button>
+<button data-shot="Dusk.png" aria-pressed="true">Weathered brick and new skyline</button></nav></header>
+<figure><img src="Dusk.png" alt="Weathered brick and new skyline"></figure>
+<footer><p>Use the arrow keys to switch views. The second shot tilts the camera up slightly.</p>
+<a href="Dusk.png" target="_blank">Full size ↗</a></footer>
+</main>
+<script>
+const shots=[...document.querySelectorAll('button')], img=document.querySelector('img'), link=document.querySelector('a');
+function show(b){
+  img.src=link.href=b.dataset.shot;
+  img.alt=b.textContent;
+  for(const s of shots) s.setAttribute('aria-pressed',s===b);
+}
+for(const b of shots) b.onclick=()=>show(b);
+document.addEventListener('keydown',e=>{
+  if(e.key==='ArrowLeft') show(shots[0]);
+  if(e.key==='ArrowRight') show(shots[1]);
+});
+</script>
+</html>

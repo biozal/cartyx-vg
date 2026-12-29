@@ -15,16 +15,16 @@ class Wharf(Vessel):
         self.panel(x-1,y,z-3,w+8,h+7,IRON)
         self.panel(x-2,y,z-1,w+4,h+3,IVORY)
         self.panel(x-3,y,z,w,h,GLASS,seed)
-        self.box((x-4,y,z-3),(12,w+13,5),IVORY)
+        self.box((x-7,y,z-3),(18,w+13,6),IVORY)
         if detail:
-            self.box((x-5,y,z+h+5),(14,w+16,9),STONE)
+            self.box((x-10,y,z+h+5),(24,w+16,10),STONE)
             for s in [-1,1]:
                 self.box((x-4,y+s*(w/2+2),z+h/2),(5,4,h+4),IVORY)
                 shutter=y+s*(w*.73+6)
-                self.box((x-3,shutter,z+h/2),(5,w*.44,h+2),GREEN)
+                self.box((x-6,shutter,z+h/2),(10,w*.44,h+2),GREEN)
                 for dz in (.25,.75):
-                    self.panel(x-6,shutter,z+h*dz-h*.2,w*.34,h*.4,IRON)
-                    self.panel(x-7,shutter,z+h*dz-h*.17,w*.28,h*.34,GREEN)
+                    self.panel(x-12,shutter,z+h*dz-h*.2,w*.34,h*.4,IRON)
+                    self.panel(x-13,shutter,z+h*dz-h*.17,w*.28,h*.34,GREEN)
 
     def lamp(self,x,y,z,k=1):
         for h,w,d,finish in [(0,22,5,IRON),(4,18,29,FIRE),(33,25,4,IRON),(37,19,4,GOLD),(41,12,4,IRON)]:
@@ -45,9 +45,9 @@ class Wharf(Vessel):
         for side in [-1,1]:
             end=y+side*(w/2+6)
             low=z-rise*12/w
-            self.sheet([(a,b,c) for a,b,c in [(x-9,end,low),(x+depth+9,end,low),
-                        (x+depth+9,y,z+rise),(x-9,y,z+rise)]],Z,SLATE,.5*tint)
-            self.spar((x-10,end,low),(x-10,y,z+rise),5,IVORY,n=4)
+            self.sheet([(a,b,c) for a,b,c in [(x-23,end,low),(x+depth+9,end,low),
+                        (x+depth+9,y,z+rise),(x-23,y,z+rise)]],Z,SLATE,.5*tint)
+            self.spar((x-24,end,low),(x-24,y,z+rise),5,IVORY,n=4)
         self.box((x-3,y,z),(9,w+5,8),IVORY)
 
     def store(self,x,y,z,w,h,stories,finish,loft=False):
@@ -59,7 +59,7 @@ class Wharf(Vessel):
         longside=w>375 or (not loft and tint<.38)
         if longside:
             height=depth*(.28+.14*tint)
-            for a in (x-12,x+depth+12):
+            for a in (x-35,x+depth+12):
                 self.sheet([(a,y-w*.5-9,top),(a,y+w*.5+9,top),
                             (x+depth*.5,y+w*.5+9,top+height),(x+depth*.5,y-w*.5-9,top+height)],Z,SLATE,tint*.68)
             for j in (-1,1):
@@ -70,7 +70,7 @@ class Wharf(Vessel):
                     self.box((x+49,cy,top+38),(74,64,66),WOOD)
                     self.gable(x+12,cy,top+71,67,96,29,WOOD,.52)
                     self.window(x+12,cy,top+14,34,48)
-            self.box((x-6,y,top),(16,w+20,9),IVORY)
+            self.box((x-14,y,top),(34,w+20,11),IVORY)
         else:
             self.gable(x,y,top,w,depth,w*(.26+.22*tint),finish,tint)
         if self.rand.random()<.8:
@@ -192,21 +192,30 @@ def wharf():
 def town():
     m=Wharf(1768)
     m.panel(7400,0,-210,15300,4220,SKY)
-    for x,z,n in [(3650,88,20),(4500,164,25),(5730,236,30)]:
+    for x,z,n in [(3650,54,20),(4500,95,25),(5730,138,30)]:
         m.box((x+465,0,z/2-87),(993,9700,z+174),STONE)
         y=-n*181
         for i in range(n):
             w=m.rand.randint(188,462)
-            m.store(x+m.rand.randrange(235),y+w/2,z,w,m.rand.randint(76,119),
-                    m.rand.choice((2,2,3,3,4)),WOOD if m.rand.random()<.54 else BRICK)
+            # Rooflines step down to the clock tower and the slip beyond it.
+            centre=y+w/2
+            gap=abs(centre-550)<430 or abs(centre+260)<272
+            floors=m.rand.choice((1,2)) if gap else m.rand.choice((2,2,3,4))
+            m.store(x+m.rand.randrange(235),centre,z,w,m.rand.randint(76,119),
+                    floors,WOOD if m.rand.random()<.54 else BRICK)
             y+=w+m.rand.randint(32,60)
-    for x,y,z,k,clock in [(4320,-218,212,.965,True),(5630,1250,249,.78,False)]:
+    for x,y,z,k,clock in [(4320,-218,212,1.,True),(4850,1020,287,.835,False)]:
         for bottom,height,width,kind in [(0,332,173,BRICK),(322,24,194,IVORY),(346,114,132,IVORY),
                                           (459,11,147,IVORY),(470,72,89,IVORY),(542,13,116,IVORY)]:
             m.box((x,y,z+(bottom+height*.5)*k),(width*k,width*k,height*k),kind)
         for i in (-1,0,1):
             m.panel(x-68*k,y+i*33*k,z+365*k,22*k,77*k,IRON)
             m.panel(x-69*k,y+i*33*k,z+368*k,16*k,70*k,GLASS,.84)
+        if not clock:
+            for dz,h,r1,r2,kind in [(551,21,68,66,GREEN),(572,34,66,36,GREEN),(606,16,36,7,GREEN),
+                                     (622,61,4,3,GOLD),(682,12,12,7,GOLD)]:
+                m.spar((x,y,z+dz*k),(x,y,z+(dz+h)*k),r1*k,kind,r2*k,n=12)
+            continue
         for dz,h,r1,r2,kind in [(550,236,56,3,IVORY),(786,42,3,2,GOLD),(825,10,9,5,GOLD)]:
             m.spar((x,y,z+dz*k),(x,y,z+(dz+h)*k),r1*k,kind,r2*k,n=8)
         m.box((x,y+19*k,z+818*k),(6*k,42*k,14*k),GOLD)
@@ -214,8 +223,6 @@ def town():
             m.box((x,y,z+dz*k),(w*k,w*k,7*k),GOLD)
         for i in [-1,1]:
             m.box((x-49*k,y+i*23*k,z+504*k),(4*k,19*k,46*k),IRON)
-        if not clock:
-            continue
         m.spar((x-92*k,y,z+242*k),(x-100*k,y,z+242*k),56*k,IVORY,n=24)
         m.spar((x-101*k,y,z+242*k),(x-104*k,y,z+242*k),49*k,IRON,n=24)
         for i in range(12):

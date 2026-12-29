@@ -26,11 +26,12 @@ def waterfront():
     hlsl=(tools/'Boston.hlsl').read_text()
     n=node('Custom',-550,0,code=hlsl,description='Boston wharf',output_type=vec,
            inputs=[props(u.CustomInput(),input_name=k) for k in args],
-           additional_outputs=[props(u.CustomOutput(),output_name='Light',output_type=vec)])
+           additional_outputs=[props(u.CustomOutput(),output_name=k,output_type=vec) for k in ('Light','Relief')])
     for key,value in args.items():
         assert M.connect_material_expressions(value,'',n,key)
     assert M.connect_material_property(n,'',u.MaterialProperty.MP_BASE_COLOR)
     assert M.connect_material_property(n,'Light',u.MaterialProperty.MP_EMISSIVE_COLOR)
+    assert M.connect_material_property(n,'Relief',u.MaterialProperty.MP_NORMAL)
     for y,v,k in [(480,.73,'ROUGHNESS'),(640,.24,'SPECULAR')]:
         assert M.connect_material_property(node('Constant',-250,y,r=v),'',getattr(u.MaterialProperty,'MP_'+k))
     assert E.save_loaded_asset(m,False)
@@ -55,7 +56,7 @@ assert old_set and actors.destroy_actors(old_set)
 for a in actors.get_all_level_actors():
     label=a.get_actor_label()
     if label.startswith('Dock_View_'):
-        a.set_actor_location_and_rotation(u.Vector(-2940,0,1230),u.Rotator(0,-14.7,0),False,True)
+        a.set_actor_location_and_rotation(u.Vector(-2940,0,1230),u.Rotator(0,-13.48,0),False,True)
         props(a.camera_component,field_of_view=47.5)
         levels.set_level_viewport_camera_info(a.get_actor_location(),a.get_actor_rotation(),'None')
     elif label.startswith('Dock_SeaMist_'):
@@ -78,17 +79,34 @@ for name,fn in [('Customs',boston_mesh.customs),('LongWharf',boston_mesh.wharf),
     c.set_static_mesh(mesh)
     c.set_material(0,mat)
     c.set_collision_enabled(u.CollisionEnabled.NO_COLLISION)
-    c.set_cast_shadow(name=='Customs')
+    c.set_cast_shadow(True)
+    # The grazing key is isolated from the party, water and ships.
+    props(c,lighting_channels=u.LightingChannels(False,True,False),cast_shadow_as_two_sided=True)
+key=actors.spawn_actor_from_class(u.DirectionalLight,u.Vector(0,0,1180),u.Rotator(0,-33,61))
+key.set_actor_label('Boston_Moon')
+sun=key.light_component
+sun.set_mobility(u.ComponentMobility.MOVABLE)
+props(sun,lighting_channels=u.LightingChannels(False,True,False),
+      dynamic_shadow_distance_movable_light=11200.,dynamic_shadow_cascades=4,
+      cascade_distribution_exponent=1.28,shadow_bias=.26,shadow_slope_bias=.35)
+sun.set_light_color(u.LinearColor(.57,.69,1,1))
+sun.set_intensity(3.55)
+sun.set_cast_shadows(True)
 for i,(x,y,z,power,r) in enumerate(boston_mesh.lights):
     a=actors.spawn_actor_from_class(u.PointLight,u.Vector(x,y,z))
     a.set_actor_label('Boston_Lamp'+str(i))
     c=a.light_component
     c.set_mobility(u.ComponentMobility.MOVABLE)
     c.set_intensity_units(u.LightUnits.CANDELAS)
-    c.set_intensity(power)
+    c.set_intensity(power*.52 if i<2 else power*1.25)
     c.set_light_color(u.LinearColor(1,.46,.158,1))
     c.set_attenuation_radius(r)
     c.set_source_radius(12)
-    c.set_cast_shadows(False)
+    # Position the local key just behind the lamp casing to keep its own
+    # opaque lantern mesh from blocking all illumination toward the wall.
+    if i<2:
+        a.set_actor_location(u.Vector(171,y,z),False,True)
+    props(c,lighting_channels=u.LightingChannels(True,True,False),shadow_bias=.32)
+    c.set_cast_shadows(i<2)
 assert levels.save_current_level()
 u.log('BOSTON ready '+dest)
