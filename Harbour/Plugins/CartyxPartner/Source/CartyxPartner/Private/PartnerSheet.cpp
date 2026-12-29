@@ -278,6 +278,8 @@ void FSheet::NormalizeSkills()
 bool FSheet::Valid() const
 {
     const auto& L=P.Look;
+    if (P.ClueDice.Num()>3) return false;
+    for (int Roll:P.ClueDice) if (Roll<0||Roll>20) return false;
     if (P.Version!=1 || P.ChapterStep<0 || P.ChapterStep>6 || !FMath::IsFinite(P.North) || !FMath::IsFinite(P.East) || P.Name.TrimStartAndEnd().IsEmpty() || P.Name.Len()>24 ||
         !Find(Data.Species,P.Species)||!Find(Data.Jobs,P.CharacterClass)||!Find(Data.Origins,P.Background)) return false;
     if (!(L.Sex==TEXT("male")||L.Sex==TEXT("female")) || !(L.Frame==TEXT("large")||L.Frame==TEXT("small")) ||

@@ -62,7 +62,7 @@ bool SPartnerPanel::StartStreet(bool Save)
     }
     if (Save)
     {
-        P.ChapterStep=0; P.ByBoat=false; P.UsedOwnName=false; P.North=-35; P.East=-138;
+        P.ChapterStep=0; P.ClueDice.Reset(); P.ByBoat=false; P.UsedOwnName=false; P.North=-35; P.East=-138;
         if (!Sheet.Save()){Warning=TEXT("Unable to write a character save.");return false;}
     }
     if (!Street.Start(World.Get(),Sheet))
@@ -95,7 +95,9 @@ void SPartnerPanel::ExitPreview()
 }
 FReply SPartnerPanel::OnMouseButtonDown(const FGeometry& G,const FPointerEvent& E)
 {
-    auto At=G.AbsoluteToLocal(E.GetScreenSpacePosition());
+    auto At=Design(G).AbsoluteToLocal(E.GetScreenSpacePosition());
+    if (NameBox->GetVisibility().IsVisible() && FSlateRect(684,201,1124,253).ContainsPoint(At))
+        return FReply::Handled().SetUserFocus(NameBox.ToSharedRef());
     auto Result=FReply::Handled().SetUserFocus(SharedThis(this));
     for (int I=Hits.Num()-1;I>=0;--I) if (Hits[I].Area.ContainsPoint(At))
     {
@@ -111,12 +113,14 @@ FReply SPartnerPanel::OnKeyDown(const FGeometry&,const FKeyEvent& E)
     if (K==EKeys::Escape)
     {
         if (Street.Map||Street.Dialog()) Street.Cancel();
+        else if (Street.Room()) Street.Leave();
         else if (Credits||Confirm) Change(Tab);
         else if (Street.SaveFailed) FPlatformMisc::RequestExit(false);
         else ExitPreview();
     }
     else if (Street.Started)
     {
+        if (K==EKeys::X && Street.Room()&&!Street.Dialog()) Street.Leave();
         if (K==EKeys::M&&!Street.Dialog()) Street.Map=!Street.Map;
         if (K==EKeys::E||K==EKeys::Enter||K==EKeys::SpaceBar) Street.Act();
         if (Street.Choosing && (K==EKeys::One||K==EKeys::Two)) Street.Act(K==EKeys::One?1:2);
@@ -145,16 +149,16 @@ void SPartnerPanel::Tick(const FGeometry& G,const double Time,const float Delta)
                      double(Held(EKeys::D,EKeys::Right)-Held(EKeys::A,EKeys::Left))},
                      Held(EKeys::LeftShift,EKeys::RightShift)!=0,Delta);
     }
-    if (Test) TestStep();
     Invalidate(EInvalidateWidgetReason::Paint);
 }
 int32 SPartnerPanel::OnPaint(const FPaintArgs& Args,const FGeometry& G,const FSlateRect& Clip,FSlateWindowElementList& Out,int32 Layer,const FWidgetStyle& Style,bool Enabled) const
 {
     auto* Self=const_cast<SPartnerPanel*>(this);
     Self->Hits.Reset();
-    FPage D{G,Out,Layer,Self->Hits,G.AbsoluteToLocal(FSlateApplication::Get().GetCursorPos())};
+    const FGeometry Layout=Design(G);
+    FPage D{Layout,Out,Layer,Self->Hits,Layout.AbsoluteToLocal(FSlateApplication::Get().GetCursorPos())};
     Self->Draw(D);
-    return SCompoundWidget::OnPaint(Args,G,Clip,Out,D.Layer+1,Style,Enabled);
+    return SCompoundWidget::OnPaint(Args,Layout,Clip,Out,D.Layer+1,Style,Enabled);
 }
 
 void SPartnerPanel::Draw(FPage& D)

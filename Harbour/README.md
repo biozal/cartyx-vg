@@ -1,6 +1,43 @@
 # Cartyx - Name We Carry
 
-An isolated graphics study for Unreal Engine 5.9 on Apple Silicon. The scene is a staged shot. The camera is fixed so comparisons use identical framing. There is no combat or exploration yet.
+## Play the Boston opening
+
+Open **[Play Name We Carry.command](Play%20Name%20We%20Carry.command)** in Finder. This Mac launcher uses Unreal Engine 5.9, Xcode and the Boston Performance profile. It builds the C++ plugin when needed. The first launch can take a little longer while Unreal compiles shaders. To inspect the scenery in Unreal Editor, run `./Play.command --chapter --editor`. The standalone launcher adds the game controls and story.
+
+Name the partner who answers a freight notice for a job from Boston to Nashville. Choose a species and class, adjust the rest of the sheet, then sign the notice. To start quickly, choose **Suggest a name**, **Sign**, then **Sign and enter**. Walk right past Customs to the man in the black cloak by the red awning.
+
+| Control | In Boston |
+| --- | --- |
+| WASD or arrow keys | Walk. W moves toward the buildings, S toward the camera |
+| Shift | Run while moving |
+| E, Space or Return | Interact or advance a conversation |
+| 1 or 2 | Choose a reply when both choices appear |
+| M | Open or close the route map |
+| X | Leave a workroom |
+| R | Switch between calm and rough water |
+| F5 | Save the journey |
+| Esc | Close a conversation or map, leave an interior, or save and quit from the street |
+
+The **Exit** button also saves and quits during play. One local character and checkpoint live in `Saved/SaveGames/Partner.json`. Story changes and entering or leaving buildings save automatically. **Continue save** restores that file. Signing a new contract asks before replacing it. Edits on the creation screen only apply to a new contract.
+
+The route runs from the landing and chandlery through the wharf, Market Row and King Street to the coach yard. Step toward the buildings to reach a shopkeeper. Inside the sail loft, Crown and Anchor or printing office, move left to investigate a clue or right to talk to the owner. A d20 roll, ability modifier and applicable proficiency or Expertise determine each optional clue. The roll persists in the save. Either escape route can reach the wagon.
+
+This is a single-player opening prototype. The current chapter ends in Boston. The road south, train, combat, full class feature and spell choices, audio and releases for other platforms remain future work. The streets compress the real geography into a side-scrolling route. The rooms are separate sets in the same level. Travel by boat and waiting for the watch happen between scenes. [Story notes with spoilers](../docs/south-of-the-ohio.md)
+
+### Building and testing
+
+- `Tools/generate.sh chapter` builds the chapter from the approved BostonWharf level on first use and replaces generated chapter actors on later runs. `Tools/ward.py` defines shops, street furniture and landmarks. `Tools/workrooms.py` builds the three interiors. Keep walkable bounds and host positions in `PartnerStreet.cpp` aligned with those meshes.
+- `Tools/build_partner.sh` builds the optional CartyxPartner module. The map, art and catalog are checked in. `Tools/partner_catalog.py` only needs the sibling Glimdrath and cartyx-sim checkouts when regenerating the catalog.
+- `./"Play Name We Carry.command" -PartnerTest -RenderOffscreen -unattended` checks the level 1 defaults, exercises both routes, captures the creator and landmarks in `Saved/Agent` and exits. Test writes use `Saved/SaveGames/PartnerTest.json`. Look for `CHAPTER checks finished` and check for any `CHAPTER CHECK FAILED` entries in the Unreal log.
+- `./"Benchmark Name We Carry.command"` measures a 55-second walk with the fullscreen drawable, 100% scale, dynamic resolution off and hardware Lumen. The validator checks display settings, the level and arrival at the coach yard.
+
+### Credits
+
+Character art and the layered sprite format come from Glimdrath. The new wharf background and guide concept were made with OpenAI image generation. [Background prompt](../art/concepts/creator-wharf.prompt.txt) · [Guide prompt](../art/concepts/wharf-guide.prompt.txt) · [Black cloak](../art/concepts/wharf-guide-black.prompt.txt) · [Cinzel font license](Plugins/CartyxPartner/Resources/cinzel-license.txt)
+
+The character sheet adapts the level 1 character creation rules. This work includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.
+
+## Original fixed-camera studies
 
 Open **Play.command** in Finder to launch the HarbourWater level fullscreen through Unreal Editor at the main display’s current pixel resolution. Use **Software.command** for a fresh process with hardware ray tracing disabled. **Edit.command** opens the level in the editor. The first run may take several minutes to compile shaders. Press **Esc** in the game to quit the preview and leave the editor open.
 

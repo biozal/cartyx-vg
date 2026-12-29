@@ -44,6 +44,10 @@ struct FStreet
     void Act(int Choice=0);
     void Cancel();
     bool Save();
+    int Room() const;
+    void Leave();
+    void Inspect();
+    FStop Host() const;
     bool Dialog() const {return Lines.IsValidIndex(Line);}
     FStop Goal() const;
     FStop Nearby() const;

@@ -156,8 +156,16 @@ class Ward(Wharf):
             self.spar((x-133,dy,300),(x-133,dy,270),2,IRON)
             self.spar((x-129,dy,229),(x-138,dy,229),44,GOLD,n=14)
             self.spar((x-138,dy,229),(x-139,dy,229),39,trim,n=14)
-            for s in (-1,1):
-                self.spar((x-140,dy+19*s,245),(x-140,dy-19*s,213),4,BRASS,n=5)
+            if name=='SAILMAKER':
+                self.face([(x-140,dy-21,217),(x-140,dy+16,217),(x-140,dy-16,255)],[(0,0),(37,0),(5,38)],(37,38),PAPER,.66,FRONT)
+                self.panel(x-141,dy,210,48,4,BRASS)
+            elif name=='FISH MARKET':
+                self.spar((x-141,dy-17,229),(x-141,dy+18,231),12,PAPER,3,n=7)
+                self.spar((x-141,dy+17,231),(x-141,dy+26,230),2,PAPER,10,n=7)
+            else:
+                self.panel(x-141,dy,216,23,26,PAPER if name=='PRINTING OFFICE' else BRASS)
+                self.panel(x-142,dy,244,13,5,BRASS)
+                for dz in [221,228,235]: self.panel(x-143,dy,dz,17,2,trim)
         if name:
             self.sign(x-55,y,264,name,3.42,trim)
             self.fixture(x-50,y-128,173,17)
@@ -242,7 +250,7 @@ def harbour():
     m.stall(228,1492,RED,False)
     m.stall(238,-1812,BLUE)
     for cy in [-3380,-2310,-1270,1990,3120,4190]: m.fixture(156,cy)
-    for cy in [-3900,-2780,-1505,1780,2730,3650]:
+    for cy in [-3900,-2780,-1505,1780,2730,3860]:
         m.cask(145,cy)
         m.crate(131,cy+100)
         m.cask(114,cy+185,0,25)

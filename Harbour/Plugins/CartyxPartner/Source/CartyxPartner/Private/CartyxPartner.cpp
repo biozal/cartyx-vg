@@ -3,12 +3,10 @@
 #include "Engine/Engine.h"
 #include "GameFramework/PlayerController.h"
 #include "Modules/ModuleManager.h"
-#include "Widgets/Layout/SBox.h"
-#include "Widgets/Layout/SScaleBox.h"
 
 class FCartyxPartner : public IModuleInterface
 {
-    FTSTicker::FDelegateHandle Handle;
+    FTSTicker::FDelegateHandle Handle,Checks;
     TWeakObjectPtr<UGameViewportClient> View;
     TSharedPtr<SWidget> Root;
     bool Mount(float)
@@ -18,14 +16,23 @@ class FCartyxPartner : public IModuleInterface
         UWorld* World=View->GetWorld();
         if (!World||!World->HasBegunPlay()||!World->GetFirstPlayerController()) return true;
         if (!World->GetMapName().EndsWith(TEXT("BostonChapter"))) return false;
-        auto Panel=SNew(Crew::SPartnerPanel);
+        auto Panel=SNew(Crew::SPartnerPanel).Visibility(EVisibility::Visible);
         if (!Panel->Ready)
         {
             UE_LOG(LogTemp,Error,TEXT("Cartyx creator could not load the catalog or artwork"));
             return false;
         }
-        Root=SNew(SScaleBox).Stretch(EStretch::ScaleToFit).HAlign(HAlign_Center).VAlign(VAlign_Center)
-            [SNew(SBox).WidthOverride(1360).HeightOverride(850)[Panel]];
+        Root=Panel;
+        // SWidget::Tick runs inside paint, before Slate registers this widget
+        // in the hit-test grid. Send test input between complete Slate frames.
+        if (FParse::Param(FCommandLine::Get(),TEXT("PartnerTest")))
+        {
+            Checks=FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Weak=Panel.ToWeakPtr()](float)
+            {
+                if (auto UI=Weak.Pin()) { UI->TestStep();return true; }
+                return false;
+            }));
+        }
         View->AddViewportWidgetContent(Root.ToSharedRef(),100);
         View->bDisableWorldRendering=true;
         auto* PC=World->GetFirstPlayerController();
@@ -42,6 +49,7 @@ class FCartyxPartner : public IModuleInterface
     void ShutdownModule() override
     {
         FTSTicker::GetCoreTicker().RemoveTicker(Handle);
+        FTSTicker::GetCoreTicker().RemoveTicker(Checks);
         if (Root&&View.IsValid())
         {
             View->RemoveViewportWidgetContent(Root.ToSharedRef());

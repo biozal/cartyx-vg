@@ -4,7 +4,7 @@ import sys
 import unreal as u
 tools=Path(u.Paths.convert_relative_path_to_full(u.Paths.project_content_dir())).parent/'Tools'
 sys.path.insert(0,str(tools))
-import boston, ward
+import boston, ward, workrooms
 from dock import root, props, E, M
 
 actors=u.get_editor_subsystem(u.EditorActorSubsystem)
@@ -90,6 +90,8 @@ mat=boston.material('M_ChapterStreet','Boston',lit=True,street=True)
 for name,fn in [('Wharf',ward.harbour),('Streets',ward.street),('Market',ward.market),('Square',ward.square),
                 ('Common',ward.common),('Hillside',ward.hillside)]:
     place(name,fn(),mat)
+for i,name in enumerate(['Loft','Inn','Printer']):
+    place(name,workrooms.interior(i),mat)
 place('Leaves',ward.leaves,foliage())
 place('Chimneys',ward.smoke,boston.material('M_ChapterVapour','Smoke',glass=True),lit=False)
 props(scene['Boston_Moon'].light_component,forward_shading_priority=1)

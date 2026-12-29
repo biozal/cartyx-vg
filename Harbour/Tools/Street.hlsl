@@ -39,3 +39,9 @@ if (id==12.) {
     FinishRoughness=.29;
 }
 
+
+if (id==23.) {
+    float wave=sin(Clock*5.+seed*18.)*.19+sin(Clock*13.+seed*5.)*.11;
+    col=float3(.46,.051,.008);
+    glow=lerp(float3(2.4,.94,.14),float3(.71,.08,.003),saturate(t.y+wave))*(.82+wave);
+}

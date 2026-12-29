@@ -114,9 +114,44 @@ bool FStreet::Start(UWorld* World,FSheet& Source)
     return true;
 }
 
+// These coordinates are shared with Tools/workrooms.py. A room is a real
+// part of the level, so the normal save position also restores its interior.
+static constexpr double Rooms[]={0.,-15400.,-19900.,-24400.};
+static int WhichRoom(double Y)
+{
+    for (int I=1;I<=3;++I) if (FMath::Abs(Y-Rooms[I])<1020.) return I;
+    return 0;
+}
+int FStreet::Room() const {return WhichRoom(Player.Y);}
+static const TCHAR* HouseNames[]={TEXT(""),TEXT("Sail loft"),TEXT("Crown and Anchor"),TEXT("Printing office")};
+static const FVector2D Outside[]={{0,0},{-65,3450},{143,6602},{265,10702}};
+static const FVector2D Shopkeep[]={{0,0},{91,3449},{367,6602},{523,10702}};
+FStop FStreet::Host() const
+{
+    const int I=Room();
+    const TCHAR* PeopleHere[]={TEXT(""),TEXT("Sailmaker"),TEXT("Innkeeper"),TEXT("Printer")};
+    return {PeopleHere[I],{I==2?72.:120.,Rooms[I]+110.},343};
+}
+void FStreet::Leave()
+{
+    if (!Room()) return;
+    Cancel();
+    Jump(Outside[Room()]);
+    Save();
+}
 bool FStreet::Walkable(FVector2D P)
 {
     const double X=P.X,Y=P.Y;
+    if (int I=WhichRoom(Y))
+    {
+        double Local=Y-Rooms[I];
+        if (X< -397||X>135||FMath::Abs(Local)>781) return false;
+        if (FMath::Abs(Local)>699&&X< -50&&X> -301) return false;
+        if (I==2 && FMath::Abs(Local)>399 && X> -61) return false;
+        if (I==1 && FMath::Abs(Local)>477 && X>47) return false;
+        if (I==3 && Local< -181 && X>69) return false;
+        return true;
+    }
     if (Y< -4010 || Y>16168) return false;
     if (Y<4416)
     {
@@ -124,7 +159,7 @@ bool FStreet::Walkable(FVector2D P)
         if (X>16 && ((Y> -1030 && Y< -793) || (Y>268 && Y<401))) return false;
         if (X>64 && ((Y> -560 && Y< -294) || (Y>446&&Y<602) || (Y>709&&Y<939))) return false;
         if (X>72 && ((Y>1304&&Y<1680) || (Y> -2020&&Y< -1610))) return false;
-        for (int At:{-3900,-2780,-1505,1780,2730,3650}) if (X>42&&Y>At-61&&Y<At+246) return false;
+        for (int At:{-3900,-2780,-1505,1780,2730,3860}) if (X>42&&Y>At-61&&Y<At+246) return false;
         for (int At:{-3380,-2310,-1270,1990,3120,4190,-635,313}) if (X>99&&FMath::Abs(Y-At)<55) return false;
         return true;
     }
@@ -144,11 +179,14 @@ bool FStreet::Walkable(FVector2D P)
 void FStreet::Jump(FVector2D Place)
 {
     Focus=Player=Place;
+    static constexpr int Hosts[]={0,5,7,9};
+    for (int I=1;I<=3;++I)
+        People[Hosts[I]]->Update(Room()==I?Host().Pos:Shopkeep[I],0,false,Clock);
     Trail.Reset();
     // Seed the queue on the accessible side of the player after a checkpoint.
     for (int J=0;J<58;++J)
     {
-        FVector2D P=Place+FVector2D(0,(Place.Y< -3500?1:-1)*J*9);
+        FVector2D P=Place+FVector2D(0,(Place.Y< -3500 && !Room()?1:-1)*J*9);
         if (!Walkable(P)) P=Trail.IsEmpty()?Place:Trail.Last();
         Trail.Add(P);
     }
@@ -189,6 +227,13 @@ void FStreet::Step(FVector2D Axis,bool Sprint,double Dt)
         W.Update(At,Moving&&!Delta.IsNearlyZero()?FaceMove(Delta):W.Facing,Moving,Clock+I*.69);
     }
     Focus+=(Player-Focus)*(1.-FMath::Exp(-9.*Dt));
+    if (int I=Room())
+    {
+        Camera->GetCameraComponent()->SetFieldOfView(45.f);
+        Camera->SetActorLocationAndRotation({-2300+Focus.X*.21,Rooms[I]+(Focus.Y-Rooms[I])*.42,1182.},
+                                             FRotator(-21.75,0.,0.));
+        return;
+    }
     const float Land=FMath::SmoothStep(3010.f,5360.f,float(Focus.Y));
     float Square=1-FMath::SmoothStep(393.f,1585.f,float(FMath::Abs(Focus.Y-9610)));
     float Church=1-FMath::SmoothStep(315.f,1375.f,float(FMath::Abs(Focus.Y-13747)));
@@ -198,6 +243,7 @@ void FStreet::Step(FVector2D Axis,bool Sprint,double Dt)
 }
 FString FStreet::District() const
 {
+    if (Room()) return HouseNames[Room()];
     if (Player.Y< -1390) return TEXT("The Landing");
     if (Player.Y<2580) return TEXT("Long Wharf");
     if (Player.Y<4380) return TEXT("The Sail Loft");
@@ -209,6 +255,12 @@ FString FStreet::District() const
 
 FStop FStreet::Goal() const
 {
+    if (int I=Room())
+    {
+        if (Sheet->P.ChapterStep==I+1 && (I!=1 || !Sheet->P.ByBoat))
+            return {TEXT("Speak to the ")+Host().Label.ToLower(),Host().Pos,Host().Radius};
+        return {TEXT("Return to the street"),{-370,Rooms[I]},183};
+    }
     switch (Sheet->P.ChapterStep)
     {
         case 0:return {TEXT("Find the man in the black cloak"),{30,1327}};
@@ -229,6 +281,13 @@ static const TArray<FStop> Stops={
     {TEXT("Coachman"),{127,14938}},{TEXT("Derrick"),{170,2220}}};
 FStop FStreet::Nearby() const
 {
+    if (int I=Room())
+    {
+        if (Player.X< -296 && FMath::Abs(Player.Y-Rooms[I])<195) return {TEXT("Return to the street"),Player};
+        if (Player.Y<Rooms[I]-429.) return {I==1?TEXT("Inspect the folded sail"):I==2?TEXT("Listen by the table"):TEXT("Read the discarded proof"),Player};
+        if (Host().Near(Player)) return Goal().Label.StartsWith(TEXT("Speak"))?Goal():Host();
+        return {TEXT(""),Player};
+    }
     if (Sheet->P.ChapterStep<6&&Goal().Near(Player)) return Goal();
     FStop Result={TEXT(""),Player};
     double Best=UE_BIG_NUMBER;
@@ -254,6 +313,30 @@ void FStreet::Cancel()
     Choosing=false;
     Line=0;
 }
+void FStreet::Inspect()
+{
+    int I=Room()-1;
+    auto& P=Sheet->P;
+    P.ClueDice.SetNumZeroed(3);
+    if (!P.ClueDice[I]) {P.ClueDice[I]=FMath::RandRange(1,20);Save();}
+    static const TCHAR* Skills[]={TEXT("Investigation"),TEXT("Perception"),TEXT("History")};
+    static const int AbilitiesUsed[]={3,4,3};
+    static const TCHAR* Success[]={
+        TEXT("The seam hides a shipping receipt. The same seed grain was sold in Louisville and billed again to House Smith in Ohio."),
+        TEXT("A constable repeats his instructions. ‘Tell them the mages stole the seed. No one will count sacks after a hungry winter.’"),
+        TEXT("The royal seal belongs to the prison office. Why did a prison order crates of crystal from a glassworks in Ohio?")};
+    static const TCHAR* Failure[]={
+        TEXT("There is paper in the seam, but the stitches are too fine to pick out without ruining the sail."),
+        TEXT("The bell rings just as one of the men lowers his voice. All you catch is a place name. Louisville."),
+        TEXT("The seal is familiar. A thumbprint in the wet ink has blurred the letters around its edge.")};
+    const int Ability=Sheet->Mod(AbilitiesUsed[I]);
+    const int Prof=P.Expertise.Contains(Skills[I])?4:Sheet->AllSkills().Contains(Skills[I])?2:0;
+    const int Total=P.ClueDice[I]+Ability+Prof;
+    FString Roll=FString::Printf(TEXT("d20   %d    %s %+d    Training %+d    =    %d   /   DC 12"),
+        P.ClueDice[I],*Abilities[AbilitiesUsed[I]],Ability,Prof,Total);
+    Lines.Add({FString(Skills[I])+(Total>=12?TEXT("    ·    Success"):TEXT("    ·    Miss")),Roll});
+    Lines.Add({HouseNames[I+1],Total>=12?Success[I]:Failure[I]});
+}
 void FStreet::Act(int Choice)
 {
     auto& P=Sheet->P;
@@ -267,7 +350,7 @@ void FStreet::Act(int Choice)
             P.ChapterStep=Pending;
             if (Pending==2) P.ByBoat=Choice==2;
             if (Pending==5) P.UsedOwnName=Choice==1;
-            if (Pending==3) Jump(P.ByBoat?FVector2D(-129,4647):FVector2D(-75,4146));
+            if (Pending==3&&P.ByBoat) Jump({-129,4647});
             Save();
         }
         Cancel();
@@ -276,6 +359,27 @@ void FStreet::Act(int Choice)
     auto Say=[this](FString Who,FString What){Lines.Add({Who,What});};
     const auto Target=Nearby();
     if (Target.Label.IsEmpty()) return;
+    if (Room())
+    {
+        if (Target.Label==TEXT("Return to the street")) {Leave();return;}
+        if (Target.Pos==Player && Target.Label!=Host().Label) {Inspect();return;}
+        if (Target.Label!=Goal().Label)
+        {
+            const TCHAR* Aside[]={TEXT(""),TEXT("Check the seam on the folded sail to your left. They’ve been sewing their bills into the cloth."),
+                TEXT("I wouldn’t interrupt those two at the left table. You might learn something if you listen."),
+                TEXT("There’s a proof left on the press at the far left. Tell me if you recognize the seal.")};
+            Say(Host().Label,Aside[Room()]);return;
+        }
+    }
+    else
+    {
+        for (int I=1;I<=3;++I)
+            if (Target.Pos==Shopkeep[I])
+            {
+                Jump({-123,Rooms[I]-271.});
+                Save();return;
+            }
+    }
     if (Target.Label==Goal().Label)
     {
         Pending=P.ChapterStep+1;

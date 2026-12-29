@@ -108,6 +108,7 @@ public:
     void Construct(const FArguments& Args);
     bool Ready=false;
     bool StartStreet(bool Save);
+    void TestStep();
     virtual bool SupportsKeyboardFocus() const override {return true;}
     virtual FReply OnMouseButtonDown(const FGeometry& G,const FPointerEvent& E) override;
     virtual FReply OnTouchStarted(const FGeometry& G,const FPointerEvent& E) override {return OnMouseButtonDown(G,E);}
@@ -128,6 +129,15 @@ private:
     TArray<FHit> Hits;
     TSet<FKey> Keys;
     TSharedPtr<SEditableText> NameBox;
+    // Keep the hit-test root at the size of the game viewport. The virtual
+    // canvas is shared by painting, text layout, pointer input and UI tests.
+    static FGeometry Design(const FGeometry& G)
+    {
+        const FVector2f Size=G.GetLocalSize();
+        const FVector2f Base(1360,850);
+        float Scale=FMath::Max(.001f,FMath::Min(Size.X/Base.X,Size.Y/Base.Y));
+        return G.MakeChild(Base,FSlateLayoutTransform(Scale,(Size-Base*Scale)*.5f));
+    }
     void Change(int To);
     void Refresh();
     void Draw(FPage& D);
@@ -136,7 +146,7 @@ private:
     void Proficiencies(FPage& D);
     void Overlay(FPage& D);
     void Next();
-    void TestStep();
+
     void ExitPreview();
 };
 }

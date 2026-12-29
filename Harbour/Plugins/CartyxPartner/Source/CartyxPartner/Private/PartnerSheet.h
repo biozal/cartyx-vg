@@ -100,6 +100,7 @@ struct FPartnerRecord
     UPROPERTY() int32 ClassKit=0;
     UPROPERTY() int32 OriginKit=0;
     UPROPERTY() int32 ChapterStep=0;
+    UPROPERTY() TArray<int32> ClueDice;
     UPROPERTY() bool ByBoat=false;
     UPROPERTY() bool UsedOwnName=false;
     UPROPERTY() float North=-35;

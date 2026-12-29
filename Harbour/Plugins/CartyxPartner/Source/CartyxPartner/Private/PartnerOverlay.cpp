@@ -39,9 +39,12 @@ void SPartnerPanel::Overlay(FPage& D)
             D.Jewel(U,388,5,Gold);
             D.Label(U-70,Up?304:470,Names[I],12,Paper,1,140);
         }
-        D.Jewel(X(Street.Player.Y),388,11,Teal);
-        D.Jewel(X(Street.Player.Y),388,6,Dark);
-        if (!Finished) D.Jewel(X(Goal.Pos.Y),365,9,Gold);
+        const int Inside=Street.Room();
+        const float HousePos[]={0,3450,6602,10702};
+        float Here=Inside?HousePos[Inside]:Street.Player.Y;
+        D.Jewel(X(Here),388,11,Teal);
+        D.Jewel(X(Here),388,6,Dark);
+        if (!Finished) D.Jewel(X(Inside?Here:Goal.Pos.Y),365,9,Gold);
         D.Jewel(192,594,6,Teal); D.Label(216,594,Sheet.P.Name+TEXT("   /   ")+Street.District(),15,Teal,1);
         D.Jewel(192,644,6,Gold);D.Label(216,644,Finished?TEXT("The wagon is ready. Explore at your own pace."):Goal.Label,15,Gold,1);
         D.Label(186,715,TEXT("WASD   Walk       Shift   Run       E   Interact       R   Waves       F5   Save       Esc   Save and exit"),13,Grey);
@@ -49,14 +52,18 @@ void SPartnerPanel::Overlay(FPage& D)
     }
     Hud(25,23,474,82);
     D.Label(46,49,Street.District(),16,Gold,2);
-    FString Arrow=Diff>=0?TEXT("  >"):TEXT("  <");
+    float Depth=Goal.Pos.X-Street.Player.X;
+    FString Arrow=FMath::Abs(Depth)>FMath::Abs(Diff)?(Depth>0?TEXT("   W"):TEXT("   S")):
+        Diff>=0?TEXT("  >"):TEXT("  <");
     FString Metric=Num(FMath::CeilToInt(FVector2D::Distance(Goal.Pos,Street.Player)/100.))+TEXT(" m");
     FString Nav=Finished?TEXT("The wagon is ready   ·   Explore Boston"):Goal.Label;
     D.Label(46,82,Nav,13,Paper,1,0,385);
     if (!Finished) D.Label(482,82,Goal.Near(Street.Player)?TEXT("E"):Metric+Arrow,13,Teal,1,-1);
+    if (Street.Room()&&!Street.Dialog())
+        D.Button(900,25,208,40,TEXT("Return outside    X"),[this]{Street.Leave();},false,false,12);
     D.Button(1117,25,115,40,TEXT("Map   M"),[this]{Street.Map=true;},false,false,12);
     D.Button(1241,25,92,40,TEXT("Exit"),[this]{ExitPreview();},false,false,12);
-    if (Street.Clock-SavedAt<2.) D.Label(952,45,TEXT("Journey saved"),13,Gold,1,148);
+    if (!Street.Room() && Street.Clock-SavedAt<2.) D.Label(952,45,TEXT("Journey saved"),13,Gold,1,148);
     if (Street.SaveFailed)
     {
         Hud(304,108,752,42);
@@ -108,6 +115,74 @@ void SPartnerPanel::TestStep()
     {
         if (!Ok) UE_LOG(LogTemp,Error,TEXT("CHAPTER CHECK FAILED %s"),Msg);
     };
+    static const bool Traverse=FParse::Param(FCommandLine::Get(),TEXT("ChapterWalk"));
+    if (Traverse)
+    {
+        // The benchmark runs the normal movement, collision and camera logic.
+        // AgentCapture stops the process after the timed stretch.
+        if (TestFrame==9)
+        {
+            Sheet.P.ChapterStep=3;
+            Verify(StartStreet(false),TEXT("enter route test"));
+        }
+        if (TestFrame>=235 && Street.Started)
+        {
+            auto Position=Street.Player;
+            Keys.Reset();
+            if (Position.Y<16040)
+            {
+                if (Position.Y>8060 && Position.Y<9980 && Position.X> -220) Keys.Add(EKeys::S);
+                else if (Position.Y>9980 && Position.X< -61) Keys.Add(EKeys::W);
+                else Keys.Add(EKeys::D);
+            }
+            else if (TestFrame>0)
+            {
+                UE_LOG(LogTemp,Display,TEXT("CHAPTER traversed Long Wharf to coach yard at %.2f seconds"),Street.Clock);
+                TestFrame=-100000;
+            }
+            if (Street.Clock>68) ExitPreview();
+        }
+        return;
+    }
+    // Exercise the same Slate hit testing and focus path as a real player.
+    auto& App=FSlateApplication::Get();
+    auto Click=[this,&App](float X,float Y)
+    {
+        auto Window=App.FindWidgetWindow(SharedThis(this));
+        auto At=Design(GetCachedGeometry()).LocalToAbsolute(FVector2D(X,Y));
+        if (!Window) {UE_LOG(LogTemp,Error,TEXT("No Slate window"));return;}
+        const TSet<FKey> Pressed={EKeys::LeftMouseButton},Released;
+        App.ProcessMouseButtonDownEvent(Window->GetNativeWindow(),FPointerEvent(0,At,At,Pressed,EKeys::LeftMouseButton,0,FModifierKeysState()));
+        App.ProcessMouseButtonUpEvent(FPointerEvent(0,At,At,Released,EKeys::LeftMouseButton,0,FModifierKeysState()));
+    };
+    auto Key=[&App](FKey K,bool Down)
+    {
+        FKeyEvent Event(K,FModifierKeysState(),0u,false,0u,0u);
+        if (Down) App.ProcessKeyDownEvent(Event); else App.ProcessKeyUpEvent(Event);
+    };
+    if (TestFrame==18) Click(884,228);
+    if (TestFrame==20)
+    {
+        Verify(NameBox->HasKeyboardFocus(),TEXT("name focus"));
+        App.ProcessKeyCharEvent(FCharacterEvent('r',FModifierKeysState(),0u,false));
+        Verify(Sheet.P.Name.Contains(TEXT("r"))&&Sheet.P.Name!=TEXT("Rowan"),TEXT("typing"));
+        NameBox->SetText(FText::FromString(TEXT("Rowan")));
+        Click(982,335);
+        Verify(Sheet.P.Species==TEXT("elf"),TEXT("species button"));
+    }
+    if (TestFrame==23)
+    {
+        Click(759,335);
+        Verify(Sheet.P.Species==TEXT("human"),TEXT("species return"));
+    }
+    if (TestFrame==43) {Click(1191,784);Verify(Tab==1,TEXT("next button"));}
+    if (TestFrame==160) Key(EKeys::D,true);
+    if (TestFrame==172)
+    {
+        Key(EKeys::D,false);
+        Verify(Street.Player.Y> -137,TEXT("walk key"));
+        Street.Jump({-35,-138});
+    }
     if (TestFrame==15)
     {
         FSheet Copy=Sheet;
@@ -128,7 +203,9 @@ void SPartnerPanel::TestStep()
     if (TestFrame>=62&&TestFrame<=142&&(TestFrame-62)%20==0) Shot(TEXT("PartnerPage")+Num(Tab));
     if (TestFrame==158)
     {
-        Verify(StartStreet(true),TEXT("enter"));
+        Click(1189,788);
+        Verify(Street.Started,TEXT("signing button"));
+        if (!Street.Started) Verify(StartStreet(true),TEXT("enter"));
         if (!Street.Started){ExitPreview();return;}
     }
     if (TestFrame<159)return;
@@ -136,7 +213,19 @@ void SPartnerPanel::TestStep()
     {
         int Before=Sheet.P.ChapterStep;
         Street.Act();
+        if (Street.Room()&&!Street.Dialog())
+        {
+            int Room=Street.Room();
+            Street.Jump({-153,Street.Host().Pos.Y-641});
+            Street.Act();
+            Verify(Street.Dialog()&&Sheet.P.ClueDice.Num()==3,TEXT("clue"));
+            Street.Cancel();
+            Street.Jump({-93,Street.Host().Pos.Y-159});
+            Street.Act();
+            Verify(Street.Room()==Room&&Street.Dialog(),TEXT("interior encounter"));
+        }
         for (int I=0;I<16&&Street.Dialog();++I) Street.Act(Choice);
+        if (Street.Room()) Street.Leave();
         FSheet ReadBack=Sheet;
         Verify(ReadBack.Load()&&ReadBack.P.ChapterStep==Before+1&&ReadBack.P.Name==Sheet.P.Name,TEXT("checkpoint"));
     };
@@ -173,6 +262,16 @@ void SPartnerPanel::TestStep()
         Street.Jump({330,10743});Complete(2);
         Street.Jump({-19,14861});Complete(2);
         Verify(!Sheet.P.UsedOwnName&&Sheet.P.ByBoat&&Sheet.P.ChapterStep==6,TEXT("boat ending"));
+    }
+    if (TestFrame==823) {Street.Jump({-17,3431}); Street.Act();}
+    if (TestFrame==881) Shot(TEXT("BostonWorkshop"));
+    if (TestFrame==891) {Street.Leave();Street.Jump({206,6589}); Street.Act();}
+    if (TestFrame==956) Shot(TEXT("BostonTavern"));
+    if (TestFrame==965) {Street.Leave();Street.Jump({353,10705});Street.Act();}
+    if (TestFrame==1029) Shot(TEXT("BostonPrintroom"));
+    if (TestFrame==1042)
+    {
+        Street.Leave();
         UE_LOG(LogTemp,Display,TEXT("CHAPTER checks finished"));
         ExitPreview();
     }
