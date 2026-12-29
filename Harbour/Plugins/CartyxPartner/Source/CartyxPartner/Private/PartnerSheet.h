@@ -62,6 +62,9 @@ USTRUCT()
 struct FPartnerLook
 {
     GENERATED_BODY()
+    UPROPERTY() bool Boston=true;
+    UPROPERTY() int32 Style=0;
+    UPROPERTY() int32 Garb=-1; // -1 follows equipped armor
     UPROPERTY() FString Sex=TEXT("female");
     UPROPERTY() FString Frame=TEXT("small");
     UPROPERTY() FString Face=TEXT("freckled");
@@ -141,6 +144,8 @@ namespace Crew
         int32 HP() const { return Job().Die+Mod(2)+(P.Species==TEXT("dwarf")); }
         int32 Speed() const;
         int32 AC() const;
+        int32 Outfit() const;
+        static const TCHAR* OutfitName(int32 Index);
         int32 Points() const;
         int32 Initiative() const;
         const FPartnerSpecies& Kind() const;

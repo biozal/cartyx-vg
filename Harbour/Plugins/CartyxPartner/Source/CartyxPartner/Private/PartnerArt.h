@@ -6,6 +6,7 @@
 
 namespace Crew
 {
+bool Decode(const FString& Path,FImage& Image);
 struct FPicture
 {
     TStrongObjectPtr<UTexture2D> Texture;
@@ -31,13 +32,18 @@ struct FGait
 struct FNeighbors
 {
     FImage Atlas,CrewSheet,WharfWalk,TownWalk,DeckWork;
+    FImage Children[2],Runs[2],Freight,SailorSteps,Trades[3];
     bool Load();
-    void Dress(FPicture& Picture,int Cell,int HueShift,bool Roams) const;
+    void Dress(FPicture& Picture,int Cell,int HueShift,bool Roams,int& WorkRow) const;
 };
 struct FArt
 {
     FPicture Dock,Guide,Sprite;
     FAtlas Body,Head;
+    FImage Heads,Kit,Sprint;
+    FPicture Portraits;
+    int CachedKit=-1,CachedHeads=-1;
+    bool Tailor(const FSheet& Sheet,int Facing,bool World);
     bool Compose(const FSheet& Sheet,int32 Facing,bool World=false);
 };
 }

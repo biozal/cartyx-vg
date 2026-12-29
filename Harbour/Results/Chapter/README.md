@@ -4,6 +4,16 @@
 
 These stills show the opening in Unreal Engine 5.9 at 3456 × 2168 on the Mac display. The test character is Rowan, a level 1 Ranger. [Launch instructions and controls](../../README.md)
 
+## Boston wardrobe and residents
+
+[Travel coat](PartnerFaces.png) · [Leather](PartnerLeather.png) · [Steel](PartnerArmor.png) · [Player near the wharf crew, Joey and Sandra](BostonFamily.png) · [Loading and conversation on deck](BostonFreight.png)
+
+These five Unreal captures use the Mac drawable resolution of 3456 × 2168 with offscreen rendering. Compare the first two to see the same face and palette on different clothes. The player in the Customs view wears leather. The original stills above show the earlier Classic character. [Source art and prompts](../../../art/concepts/boston-wardrobe.md)
+
+The automated chapter run tested 432 level 1 builds, 60 face and outfit combinations, both routes and checkpoint restores. During a 70-second traffic simulation, all 30 residents completed a script, the porter made six transfers and eight conversations began near the test position.
+
+The [offscreen walk](WardrobeOffscreen.json) reached the coach yard at 48.99 seconds. Over 55.02 seconds, it averaged 54.2 FPS at 3456 × 2168, 100% resolution, hardware Lumen and Boston Performance. Mean GPU time was 18.02 ms. The 95th percentile frame took 20.58 ms. The Mac session was locked, so this measurement excludes visible fullscreen presentation. Run the normal benchmark from an unlocked session before comparing directly with the fullscreen numbers below.
+
 ## Animated streets
 
 [Long Wharf with the new crew](Traffic.png) · [Timing record](Traffic.json)

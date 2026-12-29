@@ -6,6 +6,18 @@
 
 namespace Crew
 {
+// An actor owns its own repeating script. Coordinates are foot positions,
+// including the height of a moving deck. Interaction anchors never move.
+enum class EAct { Walk, Work, Look, Talk, Lift, Lower };
+struct FCue
+{
+    EAct Act;
+    FVector Destination;
+    double Seconds;
+    int Other=0;
+    const TCHAR* Line=nullptr;
+    const TCHAR* Reply=nullptr;
+};
 struct FWalker
 {
     TWeakObjectPtr<AStaticMeshActor> Body,Shadow;
@@ -15,12 +27,14 @@ struct FWalker
     double Phase=0;
     int Costume=-1;
     float Width=272;
-    double StartY=0,EndY=0,Pace=0,Rest=0,Delay=0;
-    int Heading=1;
-    bool OnDeck=false;
-    bool Roaming() const {return Pace>0;}
+    TArray<FCue> Script;
+    double Elapsed=0,Blocked=0,Delay=0,Speed=0,HeightAtFeet=0;
+    int Cue=0,Pose=-1,WorkRow=-1,Visits=0;
+    bool OnDeck=false,Carrying=false,Flipped=false;
+    bool Roaming() const {return Speed>0;}
+    bool HasGaits() const {return Costume>=20;}
     float Height=272,DepthOffset=0;
-    int Facing=0, LastFrame=-1;
+    int Facing=0, LastFrame=-1, Breath=0;
     void Update(FVector2D Where,int Direction,bool Moving,bool Running,double Time);
 };
 struct FLine
@@ -48,6 +62,7 @@ struct FStreet
     bool Start(UWorld* World,FSheet& Source);
     void Step(FVector2D Axis,bool Sprint,double Dt);
     void Jump(FVector2D Place);
+    bool ChangeOutfit();
     void Act(int Choice=0);
     void Cancel();
     bool Save();
@@ -63,6 +78,18 @@ struct FStreet
     static bool Walkable(FVector2D P);
     bool CanStand(FVector2D P,int Index=0) const;
     FVector2D ClearPlace(FVector2D Place) const;
+    void DirectResidents();
     void MoveResidents(double Dt);
+    TWeakObjectPtr<AStaticMeshActor> PierBox,ShipBox;
+    int FreightSide=0,Transfers=0,Exchanges=0;
+    void Freight(int Side);
+    struct FConversation
+    {
+        int A=0,B=0;
+        const TCHAR *Question=nullptr,*Answer=nullptr;
+        double Begin=-20;
+    } Chat;
+    bool Talking(int I) const {return Clock-Chat.Begin<4.75&&(I==Chat.A||I==Chat.B);}
+    int Speaker() const {return Clock-Chat.Begin<2.32?Chat.A:Chat.B;}
 };
 }

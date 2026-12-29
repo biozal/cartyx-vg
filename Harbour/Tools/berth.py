@@ -59,12 +59,14 @@ def brow():
 
 def sailor_motion(m,node,vertex):
     # Use the exact ship transform, including roll and wave filtering.
-    args=dict(Vertex=vertex,Clock=node('Time',-1350,1035),
+    args=dict(Vertex=vertex,Ride=node('ScalarParameter',-1320,900,parameter_name='Ride',default_value=1.),Clock=node('Time',-1350,1035),
               **harbour_fish.controls(m,harbour_fish.sea_state()))
     for i,key in enumerate(('BaseX','BaseY','Heading','Size')):
         args[key]=node('Constant',-1400,1200+i*130,r=PIVOT[i])
     path=Path(__file__).parent
     code='float2 Tile=0.,Finish=0.;\n'+(path/'Mooring.hlsl').read_text().replace('// SAMPLE_SURFACE',(path/'Swell.hlsl').read_text())
+    code=code.replace('return rotated+float3(0.,0.,heave)-(Vertex-Pos);',
+                      'return (rotated+float3(0.,0.,heave)-(Vertex-Pos))*Ride;')
     wave=node('Custom',-580,923,code=code,output_type=u.CustomMaterialOutputType.CMOT_FLOAT3,
               inputs=[props(u.CustomInput(),input_name=k) for k in args])
     for k,v in args.items(): assert M.connect_material_expressions(v,'',wave,k)
@@ -94,6 +96,25 @@ def install(actors,scene,place):
     c=place('Brow',brow(),fleet.ship_material('M_ChapterBrow',True))
     props(c,lighting_channels=u.LightingChannels(True,False,False))
     link(c)
+    # Alternate the same load between two real, shadow-casting cargo positions.
+    # The deck copy takes its wave motion from the hull. While the porter has it,
+    # both meshes are hidden and the box is part of his carrying poses.
+    parcel=shipyard.Vessel(188)
+    parcel.box((0,0,31),(63,68,62),shipyard.TEAK)
+    for side in (-1,1):
+        parcel.box((0,side*29,31),(69,8,65),shipyard.OAK)
+        parcel.box((-33,0,31+side*26),(6,69,7),shipyard.WALE)
+    parcel.spar((-36,-29,6),(-36,29,57),4,shipyard.OAK,n=4)
+    mesh=parcel.build('SM_ChapterParcel')
+    for tag,loc in [('PierFreight',(45,-1010,1)),('DeckFreight',(708,-1389,166))]:
+        if tag=='PierFreight':
+            for uv in parcel.info: uv.y=0.
+            c=place(tag,parcel.build('SM_ChapterPierParcel'),E.load_asset(root+'/M_ChapterBrow'),loc)
+        else:
+            c=place(tag,mesh,E.load_asset(root+'/M_MooredVessel'),loc)
+        props(c.get_owner(),tags=[tag])
+        props(c,lighting_channels=u.LightingChannels(True,False,False))
+        link(c)
     # Persist foot positions in the map so runtime never duplicates hull geometry.
     for i,(x,y,z) in enumerate([(-61,-151,118),(-78,-23,111),(-56,118,114),(-38,254,129)]):
         foot=actors.spawn_actor_from_class(u.TargetPoint,u.Vector(*world(x,y,z)))

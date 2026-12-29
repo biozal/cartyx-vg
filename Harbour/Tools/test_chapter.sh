@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 mkdir -p Saved/Agent
 log=$PWD/Saved/Agent/ChapterTest.log
 size=$(Tools/display.sh drawable)
-./"Play Name We Carry.command" -PartnerTest -unattended "-abslog=$log" "$@"
+./"Play Name We Carry.command" -PartnerTest -TailorTest -unattended "-abslog=$log" "$@"
 python3 - "$log" "$size" <<'PY'
 from pathlib import Path
 import struct
@@ -13,15 +13,21 @@ import sys
 
 log = Path(sys.argv[1])
 text = log.read_text(errors='replace')
-failed = [s for s in text.splitlines() if any(x in s for x in
+# Offscreen Slate has no native window for the Mac input method. The
+# name entry assertion still exercises Slate's character and focus events.
+offscreen = any(line.startswith('LogInit: Command Line:') and '-RenderOffscreen' in line.split() for line in text.splitlines())
+def missing_ime_window(line):
+    return offscreen and 'LogMacTextInputMethodSystem: Error:' in line and "context failed when its window couldn't be found" in line
+
+failed = [s for s in text.splitlines() if not missing_ime_window(s) and any(x in s for x in
           ('CHAPTER CHECK FAILED', 'Fatal error:', 'Error:', 'Ensure condition failed', 'Failed to compile Material'))]
 if failed:
     sys.exit('\n'.join(failed[:18]))
-for message in ('CHAPTER tested 432 combinations', 'CHAPTER traffic checks', 'Boston entered at checkpoint 0', 'CHAPTER checks finished'):
+for message in ('CHAPTER tested 432 combinations', 'CHAPTER rendered 60 character sets', 'CHAPTER traffic checks', 'Boston entered at checkpoint 0', 'CHAPTER checks finished'):
     if message not in text:
         sys.exit('Missing check — ' + message)
-names = ['PartnerIdentity', *[f'PartnerPage{i}' for i in range(1,6)]]
-names += ['Boston'+n for n in ('Start','Map','Guide','Loft','Market','Square','Press',
+names = ['PartnerIdentity', 'PartnerArmor', 'PartnerFaces', 'PartnerClose', 'PartnerLeather', *[f'PartnerPage{i}' for i in range(1,6)]]
+names += ['Boston'+n for n in ('Start','Family','Freight','Map','Guide','Loft','Market','Square','Press',
                                 'Chapel','Coach','Landing','Workshop','Tavern','Printroom')]
 for name in names:
     if f'Tracing Screenshot "{name}"' not in text:

@@ -138,6 +138,7 @@ void FSheet::SetOrigin(int32 Index)
 void FSheet::RollAppearance()
 {
     auto& L=P.Look;
+    L.Style=FMath::RandRange(0,1); L.Garb=FMath::RandRange(0,2);
     L.Sex=FMath::RandBool()?TEXT("female"):TEXT("male");
     L.Frame=FMath::RandBool()?TEXT("small"):TEXT("large");
     L.Face=Pick(Faces()); L.Hair=Pick(Styles()); L.Beard=Pick(Beards());
@@ -191,6 +192,18 @@ int32 FSheet::Points() const
 int32 FSheet::Speed() const
 {
     return (P.Species==TEXT("goliath")||P.Lineage==TEXT("Wood Elf"))?35:30;
+}
+int32 FSheet::Outfit() const
+{
+    if (P.Look.Garb>=0) return P.Look.Garb;
+    const auto& Gear=Job().Gear[P.ClassKit];
+    if (Gear.Contains(TEXT("Chain Mail"))||Gear.Contains(TEXT("Chain Shirt"))) return 1;
+    return Gear.Contains(TEXT("Leather Armor"))?2:0;
+}
+const TCHAR* FSheet::OutfitName(int32 Index)
+{
+    static constexpr const TCHAR* Names[]={TEXT("Match gear"),TEXT("Travel coat"),TEXT("Steel armor"),TEXT("Leather")};
+    return Names[Index+1];
 }
 int32 FSheet::AC() const
 {
@@ -285,7 +298,7 @@ bool FSheet::Valid() const
     if (!(L.Sex==TEXT("male")||L.Sex==TEXT("female")) || !(L.Frame==TEXT("large")||L.Frame==TEXT("small")) ||
         !Faces().Contains(L.Face)||!Styles().Contains(L.Hair)||!Beards().Contains(L.Beard)||!Kind().Skin.Contains(L.Skin)||
         !Data.Hair.Contains(L.HairColor)||!Data.Eye.Contains(L.EyeColor)||!Colors().Contains(L.Cloth)||
-        L.Height<90||L.Height>110||L.Build<92||L.Build>110||!SizeChoices().Contains(P.Size)||
+        L.Style<0||L.Style>1||L.Garb< -1||L.Garb>2||L.Height<90||L.Height>110||L.Build<92||L.Build>110||!SizeChoices().Contains(P.Size)||
         !(Kind().Lineages.IsEmpty()?P.Lineage.IsEmpty():Kind().Lineages.Contains(P.Lineage))) return false;
     if (!Job().Gear.IsValidIndex(P.ClassKit)||!Origin().Gear.IsValidIndex(P.OriginKit)) return false;
     if (P.Base.Num()!=6||P.Bonus.Num()!=6) return false;

@@ -14,6 +14,7 @@ Name the partner who answers a freight notice for a job from Boston to Nashville
 | 1 or 2 | Choose a reply when both choices appear |
 | M | Open or close the route map |
 | X | Leave a workroom |
+| V | Cycle through travel coat, steel armor and leather with the Boston art style |
 | R | Switch between calm and rough water |
 | F5 | Save the journey |
 | Esc | Close a conversation or map, leave an interior, or save and quit from the street |
@@ -26,10 +27,19 @@ This is a single-player opening prototype. The current chapter ends in Boston. T
 
 [Full-resolution Boston screenshots and walking benchmark](Results/Chapter/README.md)
 
+### Boston character art
+
+**Look → Face & outfit** shows a choice of four human heads and two per other species. Each combines a face and hair style. **Colors** changes skin, hair or crest, eyes and cloth. **Body** sets proportions and switches between Boston and Classic. Classic retains the older independent face, hair, beard and frame choices. Older saves open in Boston style, retaining their original Classic fields.
+
+**Match gear** uses the class equipment selected under **Origin → Equipment**. Chain mail or a chain shirt uses the steel set. Leather and studded leather use the short cape and quilted leather. Other starting kits use the travel coat. Choosing a specific outfit overrides this visually. In town, press **V** to cycle the looks. The matching look restores automatic selection. Appearance changes never grant armor, change the inventory or alter AC.
+
+[Art and generation prompts](../art/concepts/boston-wardrobe.md) · [Creator preview](Results/Chapter/PartnerLeather.png) · [Beside the residents](Results/Chapter/BostonFamily.png)
+
 ### Motion and the waterfront
 
-- Travel speed defaults to 248 cm/s outside combat. Hold Shift for 644 cm/s. Each eight-pose cycle advances by actual distance travelled. The normal-size stride covers 320 cm running or 152 cm walking. The character sheet’s SRD speed is unchanged.
-- `PartnerWalk.cpp` builds separate walking poses for each facing, using the chosen outfit. `PartnerArt.cpp` preserves the packed shading data for `Tools/Figure.hlsl`. `BostonNeighbors.png` and `WharfCrew.png` are original civilian and waterfront costume sheets. Dye changes target fabric colors. The street uses 9 pedestrian routes. Pedestrians stop and turn when obstructed, stationary residents breathe and blink, and 4 sailors perform separate tasks.
+- Travel speed defaults to 248 cm/s outside combat. Hold Shift for 644 cm/s. Each cycle advances by actual distance travelled. The normal-size stride covers 320 cm running or 152 cm walking. The character sheet’s SRD speed is unchanged.
+- `PartnerTailor.cpp` assembles the Boston character from painted head and outfit layers, using 544-pixel preview cells and 272-pixel world cells. The standing poses include a three-quarter view. Travel uses front, back and mirrored side views with four distinct frames per walk or run cycle. Sandra and Joey have their own movement sheets. `PartnerWalk.cpp` supplies the eight-pose Classic gait.
+- `PartnerRoutines.cpp` assigns a repeating sequence to each of 30 Boston residents. Ten walk routes on shore, four patrol the ship, the porter moves a crate between the pier and deck, and the others work at their stations. Nearby conversations appear over the speaker. Look for the loading ramp left of Customs and the shoppers on Market Row.
 - The collision tests in `PartnerStreet.cpp` use foot positions, 38 cm clearance around wharf freight and a separate footprint for each bystander. Once the guide and children join, they follow the leader’s trail. Position recovery searches for a free spot if a previously saved position is now blocked.
 - `Tools/berth.py` sets the merchant vessel’s heading, loading ramp, mooring lines, four deck positions and channel width. Crew positions use the same pitch, roll and heave as the hull. Head left from Customs to inspect the ship. The earlier BostonWharf study is separate.
 
@@ -37,14 +47,14 @@ This is a single-player opening prototype. The current chapter ends in Boston. T
 
 - `Tools/generate.sh chapter` builds the chapter from the approved BostonWharf level on first use and replaces generated chapter actors on later runs. `Tools/ward.py` defines shops, street furniture and landmarks. `Tools/workrooms.py` builds the three interiors. Keep walkable bounds and host positions in `PartnerStreet.cpp` aligned with those meshes.
 - `Tools/build_partner.sh` builds the optional CartyxPartner module. The map, art and catalog are checked in. `Tools/partner_catalog.py` only needs the sibling Glimdrath and cartyx-sim checkouts when regenerating the catalog.
-- `Tools/test_chapter.sh` verifies walking, Shift, cargo and pedestrian collision, all nine routes, deck gestures and level 1 defaults, exercises both routes, captures the creator and landmarks in `Saved/Agent` and exits. Test writes use `Saved/SaveGames/PartnerTest.json`. The script also checks the resolution of all 19 screenshots. See `Saved/Agent/ChapterTest.log` for the full run.
+- `Tools/test_chapter.sh` verifies walking, Shift, cargo and pedestrian collision, all resident routines, cargo transfers, conversations, 60 combinations of faces and outfits, deck gestures and level 1 defaults, exercises both routes, captures the creator and landmarks in `Saved/Agent` and exits. Test writes use `Saved/SaveGames/PartnerTest.json`. The script also checks the resolution of all 25 screenshots. Use `Tools/test_chapter.sh -RenderOffscreen` to run the same checks without a visible window at the drawable resolution. See `Saved/Agent/ChapterTest.log` for the full run.
 - `./"Benchmark Name We Carry.command"` measures a 55-second walk and run with the fullscreen drawable, 100% scale, dynamic resolution off and hardware Lumen. The validator checks display settings, the level and arrival at the coach yard.
 
 ### Credits
 
 The civilian art and movement sheets were created with built-in OpenAI image generation. The source sheets are in [Resources](Plugins/CartyxPartner/Resources). Prompts for the [residents](../art/concepts/boston-neighbors.prompt.txt), [crew](../art/concepts/wharf-crew.prompt.txt), [dock work](../art/concepts/wharf-walk.prompt.txt), [town walking](../art/concepts/town-walk.prompt.txt) and [deck gestures](../art/concepts/deck-work.prompt.txt) are saved alongside the concept art.
 
-Player and party art and the layered sprite format come from Glimdrath. The new wharf background and guide concept were made with OpenAI image generation. [Background prompt](../art/concepts/creator-wharf.prompt.txt) · [Guide prompt](../art/concepts/wharf-guide.prompt.txt) · [Black cloak](../art/concepts/wharf-guide-black.prompt.txt) · [Cinzel font license](Plugins/CartyxPartner/Resources/cinzel-license.txt)
+The Classic creator and the guide’s in-game sprite use Glimdrath art. The [Boston creator, children and work poses](../art/concepts/boston-wardrobe.md) use original sprite sheets made with built-in OpenAI image generation. The new wharf background and guide concept were made with OpenAI image generation. [Background prompt](../art/concepts/creator-wharf.prompt.txt) · [Guide prompt](../art/concepts/wharf-guide.prompt.txt) · [Black cloak](../art/concepts/wharf-guide-black.prompt.txt) · [Cinzel font license](Plugins/CartyxPartner/Resources/cinzel-license.txt)
 
 The character sheet adapts the level 1 character creation rules. This work includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.
 

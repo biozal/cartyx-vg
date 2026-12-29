@@ -8,7 +8,7 @@ The first name the player writes is their own, on a public freight contract. On 
 
 ## The two contracts
 
-The player creates the partner who answers a freight notice in Boston. The black-cloaked father is the guide who posted it. He and the player take two of the four party slots. The children travel under their protection.
+The player creates the partner who answers a freight notice in Boston. The black-cloaked father is the guide who posted it. He and the player take two of the four party slots. Sandra and her younger brother Joey travel under their protection. Sandra wears a brass comb and carries a satchel. Joey wears a blue coat with a burn on the sleeve.
 
 The first contract pays for the transport of trade goods to Nashville, Tennessee. The guide’s private mission is to get two children born with magic all the way to Atlanta. In Kentucky the party discovers how the Empire is turning towns against the families who help them. In Nashville the freight contract ends. The party takes the train to Atlanta with the children.
 
@@ -46,21 +46,21 @@ The children have never met their guide. Their mother has asked him to do the on
 
 Long Wharf, Boston. The lamps are being lit. A man from House Adams’ Sorcery Suppressors pays the wharf watch to put up a fresh notice. We see the paste brush, the coins and the bottom of the paper. Three rewards for three people, payable separately.
 
-The player finds the guide outside a shuttered stall. The two have barely begun discussing the cargo when a boy studying the notice interrupts them.
+The player finds the guide outside a shuttered stall. The two have barely begun discussing the cargo when Joey, studying the notice, interrupts them.
 
-> **Boy** — You were supposed to be here before they lit the lamps.
+> **Joey** — You were supposed to be here before they lit the lamps.
 >
 > **Man** — How do you know who I am?
 >
-> **Boy** — They put you in the middle.
+> **Joey** — They put you in the middle.
 
-Now we see the whole sheet. The boy on one side, his older sister on the other, the guide in the middle. The girl is watching from the steps of the customs office. She shakes her head when he looks toward their boat.
+Now we see the whole sheet. The boy on one side, his older sister on the other, the guide in the middle. Sandra is watching from the steps of the customs office. She shakes her head when he looks toward their boat.
 
-> **Girl** — That’s the man who came to our house. He’s wearing the captain’s coat.
+> **Sandra** — That’s the man who came to our house. He’s wearing the captain’s coat.
 
 **First objective — Get both children off Long Wharf.** The hunter on the boat is watching the gangplank. The player has a few moments before the watchman reaches the customs office and sees all three faces together.
 
-The children’s mother arranged their passage through a chain of families, dockworkers and boat crews. She told the children what to do if their guide never came. The boy went looking for him while his sister watched the boat. They have already made two decisions that saved his life.
+The children’s mother arranged their passage through a chain of families, dockworkers and boat crews. She told the children what to do if their guide never came. Joey went looking for him while his sister watched the boat. They have already made two decisions that saved his life.
 
 ### The first choice
 
@@ -73,15 +73,15 @@ Either path gets all four to a wagon outside Boston. The children stay together 
 
 ### A message home
 
-Before the wagon leaves, the girl spots a fishmonger heading back into Boston. He knows her mother. She asks him to tell her mother they made it out.
+Before the wagon leaves, Sandra spots a fishmonger heading back into Boston. He knows her mother. She asks him to tell her mother they made it out.
 
 The guide tears a blank strip off the bottom of the wanted notice and offers her a pencil.
 
-> **Girl** — He can just tell her.
+> **Sandra** — He can just tell her.
 >
 > **Man** — I know.
 >
-> **Girl** — She’ll believe him.
+> **Sandra** — She’ll believe him.
 >
 > **Man** — Let her see your handwriting anyway.
 
@@ -91,9 +91,9 @@ End the chapter there. Let the player wonder why the guide cared so much about t
 
 ## The road south
 
-At a later stop, the girl catches him reading an old letter. It’s a reply from an imperial clerk. After the authorities took his children, he kept asking for a few words in their own handwriting. Every answer he received was in the same clerk’s hand.
+At a later stop, Sandra catches him reading an old letter. It’s a reply from an imperial clerk. After the authorities took his children, he kept asking for a few words in their own handwriting. Every answer he received was in the same clerk’s hand.
 
-The girl asks why he keeps turning the letter over. On the back, his former wife had written a question for him to include in his next petition.
+Sandra asks why he keeps turning the letter over. On the back, his former wife had written a question for him to include in his next petition.
 
 > Will you ask if they can teach me, too? I want to know how to help them when they come home.
 
@@ -101,7 +101,7 @@ Here the player learns about the divorce and what Echor did to the children. Let
 
 The route west passes through House Brown’s territory into Ohio, where House Smith rules for the crown. In Cincinnati, the children see a prisoner convoy arriving from the South. One of the prisoners recognizes their guide. The party has been traveling against the flow of a road that carries captured mages back into Echor.
 
-The children cross the Ohio River into Kentucky. Relatives offer shelter while the party sorts out the missing cargo. Give the children a few days of ordinary life. The boy attends a lesson with his cousins and writes home.
+The children cross the Ohio River into Kentucky. Relatives offer shelter while the party sorts out the missing cargo. Give the children a few days of ordinary life. Joey attends a lesson with his cousins and writes home.
 
 > Mama, I made the little lights again. I did it in front of everybody. The teacher asked me to do it again.
 
@@ -113,7 +113,7 @@ Kentucky is a full member of the United Southern Regions. Its towns make decisio
 
 **In Kentucky**, Echor’s heralds claim that fugitive mages are stealing farmers’ crops and that the families sheltering them are covering it up. House Smith offers replacement seed if the Assembly will share passenger lists and the names of households taking in new arrivals. A farmer who helped the children now wants the deal. He has seed for four days of planting and a season’s rent coming due.
 
-**In Ohio**, the same heralds say Southern teachers are recruiting children and sending forbidden ideas back upriver. The girl lets the guide copy her brother’s letter on one condition. Leave off their names. It passes from parent to parent until someone at an Ohio town meeting asks a question the crown has spent generations keeping out of public life.
+**In Ohio**, the same heralds say Southern teachers are recruiting children and sending forbidden ideas back upriver. Sandra lets the guide copy her brother’s letter on one condition. Leave off their names. It passes from parent to parent until someone at an Ohio town meeting asks a question the crown has spent generations keeping out of public life.
 
 > If a town in Kentucky can hire a teacher for children like mine, why can’t we?
 

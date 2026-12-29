@@ -87,12 +87,18 @@ void SPartnerPanel::Creator(FPage& D)
     };
     if (Tab==1)
     {
-        Sections({TEXT("Body"),TEXT("Face & hair"),TEXT("Colors")});
+        Sections({TEXT("Body"),L.Boston?TEXT("Face & outfit"):TEXT("Face & hair"),TEXT("Colors")});
         if (Section==0)
         {
             auto Sexes=TArray<FString>{TEXT("female"),TEXT("male")};
             Cycle(D,684,294,295,TEXT("STYLE"),Sexes,Sexes.Find(L.Sex),[this,Sexes](int I){Sheet.SetSex(Sexes[I]);Refresh();});
-            PickField(D,1020,294,296,TEXT("FRAME"),{TEXT("small"),TEXT("large")},L.Frame,Redraw);
+            if (L.Boston)
+            {
+                TArray<FString> Clothes;
+                for (int I=-1;I<=2;++I) Clothes.Add(FSheet::OutfitName(I));
+                Cycle(D,1020,294,296,TEXT("OUTFIT"),Clothes,L.Garb+1,[this](int I){Sheet.P.Look.Garb=I-1;Refresh();});
+            }
+            else PickField(D,1020,294,296,TEXT("FRAME"),{TEXT("small"),TEXT("large")},L.Frame,Redraw);
             auto Gauge=[&](float X,FString Label,int& Value,int Min)
             {
                 TArray<FString> Choices;
@@ -101,7 +107,36 @@ void SPartnerPanel::Creator(FPage& D)
             };
             Gauge(684,TEXT("HEIGHT"),L.Height,90);
             Gauge(1020,TEXT("BUILD"),L.Build,92);
-            D.Wrap(684,542,610,TEXT("Height and build affect your appearance. Your species determines your size options."),14,Grey);
+            D.Label(684,515,TEXT("ART STYLE"),11,Grey,1);
+            D.Button(684,533,295,46,TEXT("Boston"),[this]{Sheet.P.Look.Boston=true;Refresh();},L.Boston);
+            D.Button(1020,533,296,46,TEXT("Classic"),[this]{Sheet.P.Look.Boston=false;Refresh();},!L.Boston);
+            D.Label(684,605,L.Boston?TEXT("Match gear follows your armor choice in Origin. Other looks are cosmetic."):TEXT("Classic uses class outfits and individual hair and beard options."),13,Grey);
+        }
+        else if (Section==1&&L.Boston)
+        {
+            int Kind=Data.Species.IndexOfByPredicate([&](const auto& K){return K.Id==P.Species;});
+            int First=Kind?2*((Kind-1)%2):0;
+            int Count=Kind?2:4;
+            int Active=Kind?int(L.Sex==TEXT("male")):L.Style+2*(L.Sex==TEXT("male"));
+            D.Label(684,273,Title(P.Species).ToUpper()+TEXT("   /   FACE & HAIR"),11,Grey,1);
+            for (int I=0;I<Count;++I)
+            {
+                float X=684+I*162;
+                D.Button(X,294,146,138,TEXT(""),[this,I,Kind]
+                {
+                    Sheet.SetSex((Kind?I:I/2)?TEXT("male"):TEXT("female"));
+                    if (!Kind) Sheet.P.Look.Style=I%2;
+                    Refresh();
+                },Active==I);
+                auto& B=Art.Portraits.Brush;
+                B.SetUVRegion(FBox2f({(First+I)*.25f,0},{(First+I+1)*.25f,1}));
+                D.Box(X+7,297,132,132,Ink::White,&B);
+            }
+            D.Label(684,481,TEXT("OUTFIT"),11,Grey,1);
+            for (int I=-1;I<=2;++I)
+                D.Button(684+(I+1)*162,501,146,50,FSheet::OutfitName(I),
+                    [this,I]{Sheet.P.Look.Garb=I;Refresh();},L.Garb==I,false,12);
+            D.Label(684,589,TEXT("Match gear follows your armor. Press V in Boston to try other looks."),13,Grey);
         }
         else if (Section==1)
         {
@@ -112,7 +147,8 @@ void SPartnerPanel::Creator(FPage& D)
         else
         {
             Colors(D,316,TEXT("Skin"),Sheet.Kind().Skin,L.Skin,Redraw);
-            Colors(D,396,TEXT("Hair"),Data.Hair,L.HairColor,Redraw);
+            if (!(L.Boston&&P.Species==TEXT("goliath")&&L.Sex==TEXT("male")))
+                Colors(D,396,L.Boston&&P.Species==TEXT("dragonborn")?TEXT("Crest"):TEXT("Hair"),Data.Hair,L.HairColor,Redraw);
             Colors(D,476,TEXT("Eyes"),Data.Eye,L.EyeColor,Redraw);
             Colors(D,556,TEXT("Clothing"),Sheet.Colors(),L.Cloth,Redraw);
         }
@@ -147,11 +183,16 @@ void SPartnerPanel::Creator(FPage& D)
             {
                 D.Label(684,Y,TitleText,15,Gold,2);
                 for (int I=0;I<Items.Num();++I)
-                    D.Button(1052+I*90,Y-21,84,42,Items[I].EndsWith(TEXT(" GP"))&&Items[I].Len()<9?Items[I]:FString::Printf(TEXT("Kit %c"),'A'+I),[&Value,I]{Value=I;},Value==I,false,12);
+                    D.Button(1052+I*90,Y-21,84,42,Items[I].EndsWith(TEXT(" GP"))&&Items[I].Len()<9?Items[I]:FString::Printf(TEXT("Kit %c"),'A'+I),[this,&Value,I]{Value=I;if (&Value==&Sheet.P.ClassKit&&Sheet.P.Look.Boston&&Sheet.P.Look.Garb<0) Refresh();},Value==I,false,12);
                 D.Wrap(684,Y+59,627,Items[Value],14,Paper);
             };
             Kit(302,Title(P.CharacterClass)+TEXT(" equipment"),J.Gear,P.ClassKit);
             Kit(518,P.Background+TEXT(" equipment"),O.Gear,P.OriginKit);
+            if (L.Boston)
+            {
+                D.Label(684,673,FString(L.Garb<0?TEXT("Wearing   "):TEXT("Custom look   "))+FSheet::OutfitName(Sheet.Outfit()),14,Teal,1);
+                if (L.Garb>=0) D.Button(1111,651,205,45,TEXT("Match gear"),[this]{Sheet.P.Look.Garb=-1;Refresh();});
+            }
         }
     }
     if (Tab==3)

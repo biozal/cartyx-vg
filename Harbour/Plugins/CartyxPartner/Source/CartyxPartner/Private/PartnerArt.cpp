@@ -6,7 +6,7 @@
 
 namespace Crew
 {
-static bool Decode(const FString& Path,FImage& Image)
+bool Decode(const FString& Path,FImage& Image)
 {
     if (!FImageUtils::LoadImage(*Resource(Path),Image)) return false;
     Image.ChangeFormat(ERawImageFormat::BGRA8,EGammaSpace::sRGB);
@@ -82,6 +82,7 @@ void WalkPoses(FImage& Strip,const FAtlas& Body,const FSheet& Sheet,int Facing,f
 bool FArt::Compose(const FSheet& Sheet,int32 Facing,bool World)
 {
     const auto& L=Sheet.P.Look;
+    if (L.Boston) return Tailor(Sheet,Facing,World);
     const auto& Meta=Sheet.Heads();
     const FString Root=TEXT("People")/L.Sex;
     if (!Head.Load(Root/TEXT("heads"),false) || !Body.Load(Root/L.Frame/Sheet.P.CharacterClass,true)) return false;
@@ -156,12 +157,17 @@ bool FNeighbors::Load()
         Sheet(TEXT("WharfCrew.png"),CrewSheet,1774,887) &&
         Sheet(TEXT("WharfWalk.png"),WharfWalk,1448,1086) &&
         Sheet(TEXT("TownWalk.png"),TownWalk,1448,1086) &&
-        Sheet(TEXT("DeckWork.png"),DeckWork,1254,1254);
+        Sheet(TEXT("DeckWork.png"),DeckWork,1254,1254) &&
+        Decode(TEXT("Joey.png"),Children[0]) && Decode(TEXT("Sandra.png"),Children[1]) &&
+        Decode(TEXT("JoeyRun.png"),Runs[0]) && Decode(TEXT("SandraRun.png"),Runs[1]) &&
+        Decode(TEXT("Freight.png"),Freight) && Decode(TEXT("SailorSteps.png"),SailorSteps) &&
+        Decode(TEXT("Trades0.png"),Trades[0]) && Decode(TEXT("Trades1.png"),Trades[1]) &&
+        Decode(TEXT("Trades2.png"),Trades[2]);
 }
 
 // Register each drawing at the supporting foot. The source isn't tightly
 // grid-aligned, particularly the hats and the canted loads on the wharf.
-struct FPoseRegion {int Center,Top,Foot;};
+struct FPoseRegion {int Center,Top,Foot,Left=0,Right=MAX_int32,Start=0;};
 static void PaintPose(FImage& Strip,int Frame,const FImage& Sheet,FPoseRegion R,int HueShift,int Height=89)
 {
     const float Step=float(R.Foot-R.Top)/Height;
@@ -176,7 +182,7 @@ static void PaintPose(FImage& Strip,int Frame,const FImage& Sheet,FPoseRegion R,
         for (int J=0;J<4;++J) for (int I=0;I<4;++I)
         {
             int SX=U+int((I+.5f)*Step/4),SY=V+int((J+.5f)*Step/4);
-            if (SX<0||SX>=Sheet.SizeX||SY<0||SY>=Sheet.SizeY) continue;
+            if (SX<R.Left||SX>=R.Right||SX>=Sheet.SizeX||SY<R.Start||SY>=Sheet.SizeY) continue;
             auto C=Sheet.AsBGRA8()[SY*Sheet.SizeX+SX];
             if (C.A>=160) {Ink+=FLinearColor::FromSRGBColor(C);++Count;}
         }
@@ -201,7 +207,35 @@ static void PaintPose(FImage& Strip,int Frame,const FImage& Sheet,FPoseRegion R,
     }
 }
 
-void FNeighbors::Dress(FPicture& Picture,int Cell,int HueShift,bool Roams) const
+// Keep each row in register. Do not stretch a crouch into a standing pose.
+static void GridPose(FImage& Card,int Frame,const FImage& Art,int Row,int Col,int Rows,int Hue,bool Fixed=false)
+{
+    int L=Col*Art.SizeX/4,R=(Col+1)*Art.SizeX/4;
+    int T=Row*Art.SizeY/Rows,B=(Row+1)*Art.SizeY/Rows;
+    // The crate crosses the nominal grid line during the lift.
+    if (Art.SizeX==1230&&Art.SizeY==1278)
+    {
+        static constexpr int Cuts[]={0,307,626,952,1278};
+        T=Cuts[Row];B=Cuts[Row+1];
+    }
+    if (Rows==3&&Row>0)
+    {
+        const int Cut=Art.SizeX==1199?845:860;
+        if (Row==1) B=Cut; else T=Cut;
+    }
+    int First=B,Last=T;
+    for (int Y=T;Y<B;++Y)
+    {
+        int N=0;
+        for (int X=L;X<R;++X) N+=Art.AsBGRA8()[Y*Art.SizeX+X].A>=160;
+        if (N>8) {First=FMath::Min(Y,First);Last=Y+1;}
+    }
+    if (Last<=First) return;
+    if (Fixed) First=Last-FMath::RoundToInt((B-T)*.97);
+    PaintPose(Card,Frame,Art,{(L+R)/2,First,Last,L,R,T},Hue,Fixed||(Row==0&&Rows==4)?89:Col%2?90:87);
+}
+
+void FNeighbors::Dress(FPicture& Picture,int Cell,int HueShift,bool Roams,int& WorkRow) const
 {
     static constexpr int Centers[]={201,549,900,1240,203,549,901,1250,194,547,895,1243,230,656,1103,1535};
     static constexpr int Top[]={3,364,725,4},Bottom[]={357,718,1086,437};
@@ -217,11 +251,23 @@ void FNeighbors::Dress(FPicture& Picture,int Cell,int HueShift,bool Roams) const
         {{211,7,345},{556,7,351},{918,7,345},{1263,7,349}},
         {{207,367,712},{554,367,714},{914,367,712},{1264,367,714}},
         {{211,729,1073},{560,729,1075},{920,729,1073},{1268,729,1075}}};
-    FImage Card(136*4,Roams?272:136,ERawImageFormat::BGRA8,EGammaSpace::sRGB);
+    int Job=Cell<=8?Cell:Cell==10?9:Cell==15?10:-1;
+    WorkRow=Job>=0?(Roams?2:1):Cell>=16&&Cell<20?0:-1;
+    const int Rows=Cell>=20?7:Cell==12?6:FMath::Max(WorkRow+1,Roams?2:1);
+    FImage Card(136*4,136*Rows,ERawImageFormat::BGRA8,EGammaSpace::sRGB);
     FMemory::Memzero(Card.RawData.GetData(),Card.RawData.Num());
-    if (Cell>=16)
+    if (Cell>=20)
     {
-        for (int I=0;I<4;++I) PaintPose(Card,I,DeckWork,Tasks[Cell-16][I],HueShift);
+        for (int I=0;I<16;++I) GridPose(Card,I,Children[Cell-20],I/4,I%4,4,0);
+        for (int I=0;I<12;++I) GridPose(Card,16+I,Runs[Cell-20],I/4,I%4,3,0);
+    }
+    else if (Cell>=16)
+    {
+        for (int I=0;I<4;++I)
+        {
+            PaintPose(Card,I,DeckWork,Tasks[Cell-16][I],HueShift);
+            if (Roams) GridPose(Card,4+I,SailorSteps,Cell-16,I,4,HueShift);
+        }
     }
     else
     {
@@ -256,6 +302,8 @@ void FNeighbors::Dress(FPicture& Picture,int Cell,int HueShift,bool Roams) const
                 PaintPose(Card,4+I,R<3?WharfWalk:TownWalk,Steps[R][I],HueShift,I%2?90:87);
         }
     }
+    if (Cell==12) for (int I=0;I<16;++I) GridPose(Card,8+I,Freight,I/4,I%4,4,HueShift,true);
+    if (Job>=0) for (int I=0;I<4;++I) GridPose(Card,4*WorkRow+I,Trades[Job/4],Job%4,I,4,HueShift,true);
     Picture.Upload(Card);
 }
 }

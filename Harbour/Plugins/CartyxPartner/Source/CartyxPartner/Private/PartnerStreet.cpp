@@ -23,38 +23,83 @@ void FWalker::Update(FVector2D Where,int Direction,bool Moving,bool Running,doub
     }
     if (Moving)
     {
-        const double Cycle=Local?(Costume==14||Costume==9?166.:190.):FGait::Cycle(Running,Height/272.f);
+        const double Cycle=HasGaits()?FGait::Cycle(Running,Height/272.f):
+            Local?(Costume==14||Costume==9?166.:190.):FGait::Cycle(Running,Height/272.f);
         Phase=FMath::Frac(Phase+FVector2D::Distance(Where,Pos)/Cycle);
     }
     int Frame;
     if (!Local) Frame=Moving?FGait::Frame(Phase,Running):int(Time*5.5)%8;
-    else if (Costume>=16)
-    {
-        // Separate rest, lift, hold and return times for each job on board.
-        static constexpr double Rhythm[][3]={{7.8,.16,1.8},{4.6,.21,.89},{6.1,.14,1.36},{5.3,.23,1.47}};
-        const double* R=Rhythm[Costume-16];
-        const double T=FMath::Fmod(Time,R[0]);
-        Frame=T<3*R[1]?int(T/R[1]):T<3*R[1]+R[2]?3:
-            FMath::Max(0,2-int((T-3*R[1]-R[2])/R[1]));
-    }
     else
     {
-        double Breath=FMath::Fmod(Time,2.71+Costume*.083);
-        bool Blink=FMath::Fmod(Time,3.73+Costume*.113)<.13;
-        Frame=Moving?4+(int(Phase*4)&3):int(Breath<1.07)+2*int(Blink);
-        // The sack carrier faces left at rest, all stride drawings face right.
-        bool Flip=(Facing==6)!=(!Moving&&Costume==13);
-        if (Roaming() && Frame!=LastFrame)
+        int Step=int(Phase*4)&3;
+        bool Flip=Facing>=5;
+        if (HasGaits())
+        {
+            int View=FMath::Min(Facing,8-Facing);
+            Frame=Moving?(Running?16:4)+(View==0?0:View>=3?8:4)+Step:FMath::Min(3,View);
+        }
+        else if (Costume==12)
+        {
+            if (Pose>=0) Frame=Pose;
+            else if (!Moving) Frame=Carrying?0:8;
+            else Frame=Step+(Facing==4?12:Facing==0?16:Carrying?4:8);
+        }
+        else if (Costume>=16)
+        {
+            Frame=Moving?4+Step:FMath::Max(Pose,0);
+            if (!Moving && Costume==16) Flip=!Flip;
+        }
+        else
+        {
+            bool Blink=FMath::Fmod(Time,3.73+Costume*.113)<.13;
+            Frame=Moving?4+Step:Pose>=0?Pose:int(FMath::Fmod(Time,2.71+Costume*.083)<1.07)+2*int(Blink);
+            if (!Moving&&Costume==13) Flip=!Flip;
+        }
+        if (Flipped!=Flip)
+        {
             Material->SetScalarParameterValue(TEXT("Width"),Flip?-Width:Width);
+            Flipped=Flip;
+        }
     }
     if (Frame!=LastFrame) Material->SetScalarParameterValue(TEXT("Frame"),Frame);
-    if (Where!=Pos || LastFrame<0)
+    // A held breath is one world-art pixel per step. Leave the boot
+    // position unchanged and return to the base pose before a stride.
+    int Rise=HasGaits()&&!Moving?FMath::RoundToInt(1.+FMath::Sin(Time*2.13)):0;
+    float Span=Height*(1+Rise/178.f);
+    if (Rise!=Breath)
     {
-        Body->SetActorLocation(FVector(Where.X+DepthOffset,Where.Y,Height*46./136.+1.1));
+        Material->SetScalarParameterValue(TEXT("Height"),Span);
+        Body->SetActorScale3D(FVector(Span*.01,Width*.01,.01));
+    }
+    if (Where!=Pos || LastFrame<0 || Rise!=Breath)
+    {
+        Breath=Rise;
+        Body->SetActorLocation(FVector(Where.X+DepthOffset,Where.Y,Span*46./136.+1.1+HeightAtFeet));
+        if (Costume==12)
+        {
+            Material->SetScalarParameterValue(TEXT("Ride"),FMath::Clamp(float((Where.X-188.)/393.),0.f,1.f));
+            Shadow->SetActorHiddenInGame(Where.X>188);
+        }
         Shadow->SetActorLocation(FVector(Where,3.2));
     }
     LastFrame=Frame;
     Pos=Where;
+}
+
+bool FStreet::ChangeOutfit()
+{
+    if (!Started||!Sheet->P.Look.Boston||!People[0]->Material.IsValid()) return false;
+    auto& W=*People[0];
+    auto& Garb=Sheet->P.Look.Garb;
+    int Previous=Garb;
+    int Next=(Sheet->Outfit()+1)%3;
+    Garb=-1;
+    if (Sheet->Outfit()!=Next) Garb=Next;
+    FArt Art;
+    if (!Art.Compose(*Sheet,0,true)) {Garb=Previous;return false;}
+    W.Strips[0].Reset(Art.Sprite.Texture.Get());
+    W.Material->SetTextureParameterValue(TEXT("Strip"),W.Strips[0].Get());
+    return true;
 }
 
 bool FStreet::Start(UWorld* World,FSheet& Source)
@@ -89,7 +134,7 @@ bool FStreet::Start(UWorld* World,FSheet& Source)
     FArt Art;
     FNeighbors Wardrobe;
     if (!Wardrobe.Load()) return false;
-    auto Add=[&](const FSheet& Look,FVector2D At,float Scale,int Facing,bool Mobile,int Costume=-1,int Hue=0,float Deck=0,double To=0,double Speed=0)
+    auto Add=[&](const FSheet& Look,FVector2D At,float Scale,int Facing,bool Mobile,int Costume=-1,int Hue=0,float Deck=0,double Speed=0)
     {
         auto& W=*People.Add_GetRef(MakeUnique<FWalker>());
         // Keep overlapping masked character quads out of the same depth plane.
@@ -99,14 +144,16 @@ bool FStreet::Start(UWorld* World,FSheet& Source)
         W.Costume=Costume;
         W.OnDeck=Deck!=0;
         W.Delay=People.Num()*1.723;
-        W.StartY=FMath::Min(At.Y,To);
-        W.EndY=FMath::Max(At.Y,To);
-        W.Pace=Speed;
-        W.Heading=To<At.Y?-1:1;
+        W.HeightAtFeet=Deck;
+        W.Speed=Speed;
         if (Costume>=0)
         {
-            Wardrobe.Dress(Art.Sprite,Costume,Hue,W.Roaming());
-            W.Strips[Facing].Reset(Art.Sprite.Texture.Get());
+            if (Costume==22)
+            {
+                if (!Art.Compose(Look,0,true)) return false;
+            }
+            else Wardrobe.Dress(Art.Sprite,Costume,Hue,W.Roaming(),W.WorkRow);
+            W.Strips[0].Reset(Art.Sprite.Texture.Get());
         }
         else for (int I=0;I<8;++I)
         {
@@ -114,70 +161,68 @@ bool FStreet::Start(UWorld* World,FSheet& Source)
             if (!Art.Compose(Look,I,true)) return false;
             W.Strips[I].Reset(Art.Sprite.Texture.Get());
         }
-        W.Material=UMaterialInstanceDynamic::Create(Deck?Sailor:Paint,World);
+        W.Material=UMaterialInstanceDynamic::Create((Deck||Costume==12)?Sailor:Paint,World);
         W.Material->SetScalarParameterValue(TEXT("Columns"),Costume>=0?4.f:8.f);
-        W.Material->SetScalarParameterValue(TEXT("Rows"),Costume<0?3.f:W.Roaming()?2.f:1.f);
-        W.Height=Scale*2.72f*(Costume>=0?100:Look.P.Look.Height);
-        W.Width=Scale*2.72f*(Costume>=0?100:Look.P.Look.Build);
+        W.Material->SetScalarParameterValue(TEXT("Rows"),Costume<0?3.f:Costume==22?7.f:Art.Sprite.Texture->GetSizeY()/136.f);
+        W.Height=Scale*2.72f*(Costume>=0&&Costume!=22?100:Look.P.Look.Height);
+        W.Width=Scale*2.72f*(Costume>=0&&Costume!=22?100:Look.P.Look.Build);
         W.Material->SetScalarParameterValue(TEXT("Width"),W.Width);
         W.Material->SetScalarParameterValue(TEXT("Height"),W.Height);
         W.Body=Spawn(W.Width,W.Height,W.Material.Get(),false);
         W.Shadow=Spawn(98*Scale,86*Scale,Shade,true);
         W.Update(At,Facing,false,false,0);
-        if (Deck)
+        if (Deck||Costume==12)
         {
-            W.Body->AddActorWorldOffset(FVector(0,0,Deck));
             W.Body->GetStaticMeshComponent()->SetBoundsScale(2.f);
-            W.Shadow->SetActorHiddenInGame(true);
+            W.Shadow->SetActorHiddenInGame(Deck!=0);
         }
         return true;
     };
     Player={Source.P.North,Source.P.East};
     if (!FMath::IsFinite(Player.X)||!FMath::IsFinite(Player.Y)) Player={-35,-138};
-    if (!Add(Source,Player,Source.Kind().Scale,0,true)) return false;
+    if (!Add(Source,Player,Source.Kind().Scale,0,true,Source.P.Look.Boston?22:-1)) return false;
     FSheet N=Source;
-    auto Resident=[&](FVector2D Place,bool Male,const TCHAR* Job,const TCHAR* Hair,const TCHAR* Color,int Dye,int Skin,int Face,float Size,int Facing,bool Mobile=false)
-    {
-        N.New();
-        N.SetSex(Male?TEXT("male"):TEXT("female"));
-        N.P.CharacterClass=Job;
-        auto& L=N.P.Look;
-        L.Frame=Male && Size>=1 ? TEXT("large"):TEXT("small");
-        L.Face=N.Faces()[Face];
-        L.Hair=Hair;
-        L.HairColor=Color;
-        L.Cloth=N.Data.Cloth[Dye];
-        L.Skin=N.Kind().Skin[Skin];
-        if (Male && Size>=1) L.Beard=TEXT("full");
-        return Add(N,Place,Size,Facing,Mobile);
-    };
-    if (!Resident({30,1327},true,TEXT("ranger"),TEXT("windswept"),TEXT("342d2a"),11,4,3,1.05f,7,true)||
-        !Resident({43,584},true,TEXT("monk"),TEXT("messy"),TEXT("764431"),7,3,5,.63f,1,true)||
-        !Resident({63,725},false,TEXT("bard"),TEXT("braids"),TEXT("633e29"),3,4,5,.75f,7,true)) return false;
+    N.New();
+    N.SetSex(TEXT("male"));
+    N.P.CharacterClass=TEXT("ranger");
+    auto& L=N.P.Look;
+    L.Boston=false; L.Frame=TEXT("large"); L.Face=N.Faces()[3]; L.Hair=TEXT("windswept");
+    L.HairColor=TEXT("342d2a"); L.Cloth=N.Data.Cloth[11]; L.Skin=N.Kind().Skin[4]; L.Beard=TEXT("full");
+    if (!Add(N,{30,1327},1.05f,7,true) ||
+        !Add(N,{43,584},.65f,1,false,20) || !Add(N,{63,725},.77f,7,false,21)) return false;
     // Host indices 5, 7 and 9 follow their doors into the interior sets.
-    struct FTown {double X,Y; int Outfit,Dye; float Scale; double To=0,Speed=0;};
+    struct FTown {double X,Y; int Outfit,Dye; float Scale; double Speed=0;};
     static constexpr FTown Locals[]={
-        {42,-2214,8,0,1.02f},{91,3449,2,0,.98f},{109,4934,1,0,1.f},
-        {367,6602,3,0,.99f},{761,9356,8,115,1.05f},{523,10702,4,0,.99f},
+        {42,-2214,8,0,1.02f,112},{91,3449,2,0,.98f},{109,4934,1,0,1.f},
+        {367,6602,3,0,.99f},{761,9356,8,115,1.05f,112},{523,10702,4,0,.99f},
         {127,14938,6,0,1.03f},{32,-3468,0,0,.97f},{167,12328,5,0,.96f},
-        {181,13810,7,0,1.f},{104,8210,9,0,.96f,9180,119},{-8,-1140,12,0,1.03f,-2074,132},
+        {181,13810,7,0,1.f},{104,8210,9,0,.96f,119},{-8,-1140,12,0,1.03f,132},
         {57,2479,15,0,.99f},{-146,5782,5,154,1.f},{186,7480,10,-66,.97f},
-        {-46,10110,11,-98,1.02f,11350,157},{-115,12559,1,-80,1.02f},{-28,14513,9,121,1.f,13650,104},
-        {-36,-824,13,0,.99f,-291,145},{26,-2598,15,0,1.04f},{-16,1860,14,0,.98f,2950,122},
+        {-46,10110,11,-98,1.02f,157},{-115,12559,1,-80,1.02f},{-28,14513,9,121,1.f,104},
+        {-36,-824,13,0,.99f,145},{26,-2598,15,0,1.04f},{-16,1860,14,0,.98f,122},
         {67,3047,10,0,1.01f},{126,148,16,-65,.98f},
-        {28,411,8,88,1.02f,-204,155},{-32,4752,14,116,.97f,6475,134},
-        {43,7815,11,0,1.f,6774,141}};
+        {28,411,8,88,1.02f,155},{-32,4752,14,116,.97f,134},
+        {43,7815,11,0,1.f,141}};
     for (const auto& T:Locals)
-        if (!Add(N,{T.X,T.Y},T.Scale,0,false,T.Outfit,T.Dye,0,T.To,T.Speed)) return false;
+        if (!Add(N,{T.X,T.Y},T.Scale,0,false,T.Outfit,T.Dye,0,T.Speed)) return false;
+    for (TActorIterator<AStaticMeshActor> ItBox(World);ItBox;++ItBox)
+    {
+        if (ItBox->ActorHasTag(TEXT("DeckFreight"))) ShipBox=*ItBox;
+        if (ItBox->ActorHasTag(TEXT("PierFreight"))) PierBox=*ItBox;
+    }
+    if (!PierBox.IsValid()||!ShipBox.IsValid()) return false;
+    Freight(0);
     int OnDeck=0;
-    for (TActorIterator<ATargetPoint> ItDeck(World);ItDeck;++ItDeck)
-    for (int I=0;I<4;++I) if (ItDeck->ActorHasTag(FName(*FString::Printf(TEXT("Deckhand%d"),I))))
+    for (int I=0;I<4;++I)
+    for (TActorIterator<ATargetPoint> ItDeck(World);ItDeck;++ItDeck) if (ItDeck->ActorHasTag(FName(*FString::Printf(TEXT("Deckhand%d"),I))))
     {
         FVector Spot=ItDeck->GetActorLocation();
-        if (!Add(N,{Spot.X,Spot.Y},1.f,0,false,16+I,0,Spot.Z)) return false;
+        if (!Add(N,{Spot.X,Spot.Y},1.f,0,false,16+I,0,Spot.Z,113+I*5)) return false;
         ++OnDeck;
     }
     UE_LOG(LogTemp,Display,TEXT("Boston roster %d figures, %d sailors on deck"),People.Num(),OnDeck);
+    if (OnDeck!=4) return false;
+    DirectResidents();
     Started=true;
     Jump(Player);
     return true;
@@ -265,6 +310,7 @@ bool FStreet::Walkable(FVector2D P)
 bool FStreet::CanStand(FVector2D P,int Index) const
 {
     if (!Walkable(P)) return false;
+    if (FreightSide==0 && Index!=15 && FMath::Abs(P.X-45)<70 && FMath::Abs(P.Y+1010)<72) return false;
     // The player's followers reuse the leader's recorded path. Other people,
     // including the family before recruitment, are solid in both directions.
     for (int I=Index?0:Joined()+1;I<People.Num();++I)
@@ -296,6 +342,7 @@ FVector2D FStreet::ClearPlace(FVector2D Place) const
 
 void FStreet::Jump(FVector2D Place)
 {
+    Chat={};
     Focus=Player=Place;
     static constexpr int Hosts[]={0,5,7,9};
     for (int I=1;I<=3;++I)
@@ -318,41 +365,6 @@ void FStreet::Jump(FVector2D Place)
     for (int J=1;J<58;++J) Trail.Add(Player+Direction*(FMath::Min(Best,J)*9.));
     Step({},false,0);
 }
-void FStreet::MoveResidents(double Dt)
-{
-    for (int I=4;I<People.Num();++I)
-    {
-        auto& W=*People[I];
-        FVector2D At=W.Pos;
-        if (W.Roaming() && Dt>0)
-        {
-            if (W.Rest>0) W.Rest-=Dt;
-            else
-            {
-                const double End=W.Heading>0?W.EndY:W.StartY;
-                FVector2D Next=At;
-                Next.Y=FMath::FInterpConstantTo(At.Y,End,Dt,W.Pace);
-                // Yield to the party. Never push or step through a bystander.
-                bool Free=CanStand(Next,I);
-                if (Free)
-                {
-                    // The rest of the party may not have traversed this bit yet.
-                    for (int J=0;J<=Joined()*14;J+=3)
-                        if (FVector2D::DistSquared(Next,Trail[J])<76.*76.) {Free=false;break;}
-                }
-                if (Free) At=Next;
-                if (!Free || At.Y==End)
-                {
-                    W.Rest=Free?1.7+FMath::Frac(Clock*.37+W.Delay)*2.7:.68;
-                    W.Heading*=-1;
-                }
-            }
-        }
-        const bool Moving=At!=W.Pos;
-        W.Update(At,Moving?FaceMove(At-W.Pos):W.Facing,Moving,false,Clock+W.Delay);
-    }
-}
-
 void FStreet::Step(FVector2D Axis,bool Sprint,double Dt)
 {
     if (!Started || !Camera.IsValid()) return;
@@ -384,7 +396,14 @@ void FStreet::Step(FVector2D Axis,bool Sprint,double Dt)
         else if (I<=Party) At=FMath::Lerp(Trail[I*14],Trail[I*14-1],Fraction);
         const FVector2D Delta=At-W.Pos;
         const bool Moving=I<=Party && Prev!=Player && !Delta.IsNearlyZero() && Delta.SizeSquared()<6400.;
-        W.Update(At,Moving?FaceMove(Delta):W.Facing,Moving,Sprint,Clock+I*.69);
+        int Face=Moving?FaceMove(Delta):W.Facing;
+        if (I>Party && I>0 && !Dialog())
+        {
+            const int Beat=int((Clock+W.Delay)/2.1)%6;
+            static constexpr int Wait[][6]={{},{7,6,0,2,1,0},{4,7,0,1,2,1},{6,7,4,7,6,0}};
+            Face=Wait[I][Beat];
+        }
+        W.Update(At,Face,Moving,Sprint,Clock+I*.69);
     }
     MoveResidents(Dt);
     Focus+=(Player-Focus)*(1.-FMath::Exp(-9.*Dt));
@@ -553,12 +572,12 @@ void FStreet::Act(int Choice)
                 break;
             case 1:
                 Say(TEXT("House Adams"),TEXT("Three rewards. Payable separately. A man in a black wool cloak. A girl with a brass comb. A boy with a burn on his sleeve."));
-                Say(TEXT("Boy"),TEXT("You were supposed to be here before they lit the lamps."));
+                Say(TEXT("Joey"),TEXT("You were supposed to be here before they lit the lamps."));
                 Say(TEXT("The guide"),TEXT("How do you know who I am?"));
-                Say(TEXT("Boy"),TEXT("They put you in the middle."));
-                Say(TEXT("Girl"),TEXT("See the one in the captain’s coat? He came to our house. Don’t take us on that ship."));
+                Say(TEXT("Joey"),TEXT("They put you in the middle."));
+                Say(TEXT("Sandra"),TEXT("See the one in the captain’s coat? He came to our house. Don’t take us on that ship."));
                 Say(TEXT("The guide"),TEXT("Their mother wants them safe in Atlanta. There’s a train from Nashville. First we have to get past the watch."));
-                Say(TEXT("Girl"),TEXT("The sailmaker knows Mama. Or we can slip across in the empty cargo boat while you keep the watch busy."));
+                Say(TEXT("Sandra"),TEXT("The sailmaker knows Mama. Or we can slip across in the empty cargo boat while you keep the watch busy."));
                 Choosing=true;
                 break;
             case 2:
@@ -571,7 +590,7 @@ void FStreet::Act(int Choice)
                 else
                 {
                     Say(TEXT("Sailmaker"),TEXT("Up the stairs, quick. There’s a bolt of uncut sailcloth hanging over the far door. It opens onto Market Row."));
-                    Say(TEXT("Girl"),TEXT("There’s a man watching your shop now. Tell your son to come home the long way."));
+                    Say(TEXT("Sandra"),TEXT("There’s a man watching your shop now. Tell your son to come home the long way."));
                     Say(TEXT("Sailmaker"),TEXT("I will. Wait for the next bell, then ask for the innkeeper at the Crown and Anchor."));
                 }
                 break;
@@ -588,11 +607,11 @@ void FStreet::Act(int Choice)
                 break;
             case 5:
                 Say(TEXT("Coachman"),P.UsedOwnName?P.Name+TEXT(". Someone at that gate is going to remember you. Put the papers on the seat."):TEXT("The guild’s mark. That’ll get us through the gates. I’ll send the traders a warning."));
-                Say(TEXT("Girl"),TEXT("That fishmonger’s going back to the harbor. Can he tell Mama we made it?"));
+                Say(TEXT("Sandra"),TEXT("That fishmonger’s going back to the harbor. Can he tell Mama we made it?"));
                 Say(TEXT("The guide"),TEXT("Here. Write it on the back of this."));
-                Say(TEXT("Girl"),TEXT("She’ll believe him."));
+                Say(TEXT("Sandra"),TEXT("She’ll believe him."));
                 Say(TEXT("The guide"),TEXT("Let her see your handwriting anyway."));
-                Say(TEXT("Long Wharf"),TEXT("Her brother adds a crooked little boat below her name. She starts to straighten its mast, then folds the paper. The wagon is ready."));
+                Say(TEXT("Long Wharf"),TEXT("Joey adds a crooked little boat below Sandra’s name. She starts to straighten its mast, then folds the paper. The wagon is ready."));
                 break;
         }
         return;

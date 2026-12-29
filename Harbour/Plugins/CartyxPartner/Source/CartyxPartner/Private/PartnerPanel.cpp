@@ -127,6 +127,7 @@ FReply SPartnerPanel::OnKeyDown(const FGeometry&,const FKeyEvent& E)
         if (K==EKeys::E||K==EKeys::Enter||K==EKeys::SpaceBar) Street.Act();
         if (Street.Choosing && (K==EKeys::One||K==EKeys::Two)) Street.Act(K==EKeys::One?1:2);
         if (K==EKeys::F5&&Street.Save()) SavedAt=Street.Clock;
+        if (K==EKeys::V&&!Street.Dialog()&&!Street.Map) Street.ChangeOutfit();
         if (K==EKeys::R)
         {
             auto* Water=LoadObject<UMaterialParameterCollection>(nullptr,TEXT("/Game/Study/MPC_HarbourTide.MPC_HarbourTide"));
@@ -196,19 +197,21 @@ void SPartnerPanel::Draw(FPage& D)
     double Pace=Running?FGait::Run:FGait::Walk;
     double Phase=FMath::Frac(Time*Pace/FGait::Cycle(Running,Sheet.Kind().Scale*P.Look.Height*.01f));
     int Pose=Preview?FGait::Frame(Phase,Running):int64(Time*5.5)%8;
-    float U=Pose%8*.125f;
+    const float Span=P.Look.Boston?.25f:.125f;
+    float U=P.Look.Boston?(Preview?(int(Phase*4)&3)*Span:0.f):Pose%8*Span;
     float V=(Pose/8)/3.f;
     if (Tab==1 && CloseUp)
     {
-        V+=(1-Sheet.Kind().Shape[1])*.154f;
-        Art.Sprite.Brush.SetUVRegion(FBox2f({U+.03125f,V+.014f},{U+.09375f,V+.197f}));
+        if (!P.Look.Boston) V+=(1-Sheet.Kind().Shape[1])*.154f;
+        Art.Sprite.Brush.SetUVRegion(FBox2f({U+Span*.25f,V+.014f},{U+Span*.75f,V+.197f}));
         D.Box(105,139,430,470,Ink::White,&Art.Sprite.Brush);
     }
     else
     {
         float H=5.22f*Sheet.Kind().Scale*P.Look.Height;
+        if (P.Look.Boston&&!Preview) H*=1.f+FMath::RoundToInt(1.+FMath::Sin(Time*2.13))/178.f;
         float W=5.22f*Sheet.Kind().Scale*P.Look.Build;
-        Art.Sprite.Brush.SetUVRegion(FBox2f({U,V},{U+.125f,V+1.f/3.f}));
+        Art.Sprite.Brush.SetUVRegion(FBox2f({U,V},{U+Span,V+1.f/3.f}));
         D.Box(320-W*.5f,618-H*114.f/136,W,H,Ink::White,&Art.Sprite.Brush);
     }
     D.Button(104,647,48,42,TEXT("<"),[this]{Facing=(Facing+7)%8;Refresh();});
@@ -234,7 +237,7 @@ void SPartnerPanel::Draw(FPage& D)
         {
             D.Wrap(686,253,608,License,14);
             D.Wrap(686,491,602,TEXT("The character builder adapts the level 1 rules. Spells and class feature selections are still in development."),14,Grey);
-            D.Wrap(686,604,602,TEXT("Character sprites from Glimdrath. Cinzel by the Cinzel Project Authors, SIL Open Font License 1.1."),14,Grey);
+            D.Wrap(686,604,602,TEXT("Boston art made with OpenAI image generation. Classic sprites from Glimdrath. Cinzel by the Cinzel Project Authors, SIL Open Font License 1.1."),14,Grey);
         }
         else
         {
