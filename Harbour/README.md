@@ -38,6 +38,8 @@ Use **Edit.command** to open `/Game/Study/HarbourWater`. The older `Harbour` lev
 
 `Tools/shipyard.py` builds a two-masted customs ship, a single-masted cutter and a merchant vessel. The ship material reuses T_SaltOak. The hulls, cabin windows, anchor, rigging, sails and pennants are geometry. The lamp spill is painted in the shader and follows the vessel.
 
+The visible sprites span about 184–199 cm including headgear. The rails rise 102 cm from the deck and the cabin doors measure 102 × 216 cm regardless of hull scale. At the deck the customs ship is about 17.6 m long, the cutter 15.3 m and the trader 16.7 m, excluding bowsprits. The exploration view crops the masts and the outer vessels. The main ship carries the imperial insignia on a lower sail so it remains visible.
+
 `Tools/Mooring.hlsl` samples the same wave phases as the custom water, filtering waves by hull length. The ships rise, pitch and roll as rigid bodies. The topsails and pennants deform separately. This is visual motion for moored scenery, with no gameplay physics or collision. The plugin comparison uses the same gentle idle motion without sampling the plugin’s Gerstner surface.
 
 Set the ship positions, headings and sizes in `Tools/fleet.py` so both the mesh and the motion pivot move together. Run `./Tools/generate.sh fleet` and `./Tools/generate.sh fleet --plugin` to update the two levels independently of the water or dock. Both share the same ships and material.

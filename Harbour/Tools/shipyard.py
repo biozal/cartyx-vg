@@ -69,7 +69,15 @@ class Vessel(Joinery):
             x=s*(max(2.,breadth)*sqrt(max(.015,b*(2.-b)))+trim)
             y=-365+20*(1-a)+(725+54*a)*t
             sheer=48*(1-t)**3+62*t**5
-            return (x,y,z+sheer*(.45+.55*a))
+            # Flatten all aft strakes together so the top planks never fold
+            # over one another beneath the cabin. The rail is 102 cm above deck.
+            if t<.5:
+                sheer=min(sheer,19/(.45+.55*107/105))
+            deck=107+sheer*(.45+.55*107/105)
+            height=z+sheer*(.45+.55*a)
+            if z>=107:
+                height=deck+(z-107)*102/(45*self.size)
+            return (x,y,height)
         for s in [-1,1]:
             for i in range(24):
                 for j in range(-6,8):
@@ -131,11 +139,29 @@ class Vessel(Joinery):
             self.line(station(i,153,-1,2),station(i+3,153,-1,2),2.2,28,HEMP)
 
     def cabin(self):
-        self.box((0,-271,171),(145,157,87),OAK)
-        for z,w,d,h,kind in [(149,156,171,9,WALE),(155,157,171,4,BRASS),
-                             (208,157,171,6,BRASS),(216,170,180,12,WALE),(224,163,178,5,TEAK)]:
+        # Cabin posts, lintel and threshold have human dimensions independent of LOA.
+        floor=126.
+        opening=216/self.size
+        width=102/self.size
+        eave=floor+opening+8
+        centre=floor+opening*.5
+        window=floor+opening*.61
+        self.box((0,-271,(floor+eave)*.5),(145,157,eave-floor),OAK)
+        for z,w,d,h,kind in [(window-29,156,171,9,WALE),(window-23,157,171,4,BRASS),
+                             (eave-2,157,171,5,BRASS),(eave+6,170,180,11,WALE),(eave+14,163,178,5,TEAK)]:
             self.box((0,-271,z),(w,d,h),kind)
-        for normal,along,base in [(PORT,Y,(-74,-271,181)),(X,Y,(74,-271,181)),((0,-1,0),X,(0,-351,181))]:
+        # Companionway door in the forward bulkhead. Its face is visible from the bow.
+        self.box((0,-191,centre),(width,5,opening),WALE)
+        for i in range(5):
+            self.box(((i-2)*width/5,-188,centre),(width/5-.65,3,opening-2),TEAK)
+        for s in [-1,1]:
+            self.box((s*(width/2+3),-188,centre),(6,12,opening),WALE)
+            self.box((0,-186,centre+s*opening*.33),(width,3,4),TAR)
+        self.box((0,-188,floor+opening+3),(width+14,12,6),WALE)
+        self.spar((-width*.34,-187,centre),(-width*.34,-181,centre),3.6,BRASS)
+        self.spar((0,-187,centre+opening*.18),(0,-184,centre+opening*.18),9,BRASS,n=10)
+        self.spar((0,-184,centre+opening*.18),(0,-183,centre+opening*.18),6,GLASS,n=10)
+        for normal,along,base in [(PORT,Y,(-74,-271,window)),(X,Y,(74,-271,window)),((0,-1,0),X,(0,-351,window))]:
             for i in range(-2,3):
                 p=offset(base,along,27*i)
                 ps=[offset(offset(p,along,a*11),Z,b*19) for a,b in [(-1,-1),(1,-1),(1,1),(-1,1)]]
@@ -145,14 +171,16 @@ class Vessel(Joinery):
                     self.spar(offset(end,Z,-24),offset(end,Z,24),2.4,WALE)
                 self.line(offset(p,Z,-20),offset(p,Z,20),1.26)
             self.spar(offset(base,along,-72),offset(base,along,72),1.55,TAR)
+        roof=eave+14
+        rail=roof+102/self.size
         for s in [-1,1]:
             for i in range(6):
-                self.spar((s*77,-354+32*i,220),(s*77,-354+32*i,249),3,TAR)
-            self.spar((s*77,-355,249),(s*77,-194,249),3.5,BRASS)
-            self.lantern(s*74,-350,226)
-        self.spar((-77,-354,249),(77,-354,249),3.5,BRASS)
+                self.spar((s*77,-354+32*i,roof),(s*77,-354+32*i,rail),3,TAR)
+            self.spar((s*77,-355,rail),(s*77,-194,rail),3.5,BRASS)
+            self.lantern(s*74,-350,roof+2)
+        self.spar((-77,-354,rail),(77,-354,rail),3.5,BRASS)
         for i in range(-2,3):
-            self.spar((26*i,-354,222),(26*i,-354,249),3,TAR)
+            self.spar((26*i,-354,roof),(26*i,-354,rail),3,TAR)
         self.box((0,-29,114),(78,89,24),WALE)
         for i in range(-4,5):
             self.box((i*8,-29,128),(4,84,4),TEAK)
@@ -246,28 +274,30 @@ class Vessel(Joinery):
             self.line(apex,(0,y,top-8),1.58)
         self.flag(y,top,119 if peak else 77)
 
-def ship(style):
+def ship(style,size):
     m=Vessel(734+style)
+    m.size=size
     m.hull()
     m.cabin()
+    roof_stay=148+216/size
     if style==1:
         m.mast(30,655)
         m.jib()
         m.canvas(30,554,284,167,.28,False,0.)
         m.canvas(30,354,320,121,.28,True,0.)
-        m.line((0,-341,242),(0,30,645),2,12)
+        m.line((0,-341,roof_stay),(0,30,645),2,12)
         m.line((0,30,645),(0,547,266),2,6)
         m.line((0,30,443),(0,420,204),2,11)
     else:
         m.mast(-99,673)
         m.mast(181,562,False)
-        m.line((0,-345,243),(0,-99,662),2.4,6)
-        m.line((0,-345,243),(0,-99,465),1.7,14)
+        m.line((0,-345,roof_stay),(0,-99,662),2.4,6)
+        m.line((0,-345,roof_stay),(0,-99,465),1.7,14)
         m.line((0,-99,664),(0,181,557),1.95,22)
         m.line((0,-99,449),(0,181,557),1.7,25)
         m.line((0,181,557),(0,551,265),2,6)
         m.line((0,181,423),(0,450,224),1.7,11)
-        for y,z,w,h in [(-99,573,210,127),(-99,377,238,150),(181,475,176,119),(181,291,204,92)]:
-            furled=(z!=573) if style==0 else (z!=475)
-            m.canvas(y,z,w,h,-.17 if style==0 else -.54,furled,1. if style==0 else 0.)
+        for y,z,w,h in [(-99,573,210,127),(-99,377,238,150),(181,475,176,119),(181,280,186,79)]:
+            furled=(z not in (280,573)) if style==0 else (z!=475)
+            m.canvas(y,z,w,h,-.64 if style==0 else -.54,furled,1. if style==0 else 0.)
     return m

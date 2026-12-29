@@ -60,9 +60,9 @@ if(id<.5 || id==10. || id==1. || id==8.) {
 float2 d=(Vertex.xy-float2(BaseX,BaseY))/Size;
 float2 local=float2(dot(d,float2(cos(Heading),sin(Heading))),dot(d,float2(-sin(Heading),cos(Heading))));
 float3 onHull=float3(abs(local.x),local.y,(Vertex.z+100.)/Size);
-float aft=length(onHull-float3(74,-350,269));
+float aft=length(onHull-float3(74,-350,193.+216./Size));
 float fore=length(onHull-float3(0,367,218));
-float cabin=length(float3(abs(onHull.x-72.),max(0.,abs(onHull.y+271.)-64.),onHull.z-181.));
+float cabin=length(float3(abs(onHull.x-72.),max(0.,abs(onHull.y+271.)-64.),onHull.z-(126.+131.76/Size)));
 float glow=exp(-min(aft,fore)*.022)*3.8+exp(-cabin*.037)*1.28;
 Bounce=ember+c*(float3(.064,.062,.095)+float3(1.,.38,.076)*glow);
 // Broken edge at the intersection with the moving surface, on the hull only.

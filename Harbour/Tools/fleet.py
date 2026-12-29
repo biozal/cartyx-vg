@@ -10,7 +10,8 @@ from dock import E,M,props,root
 import harbour_fish,shipyard
 
 # Hull pivots are on the mean waterline. Angles in radians.
-berths=[('Customs',1340,-898,-.47,.904),('Cutter',1845,5,.57,.565),('Trader',1930,-1720,-.32,.54)]
+berths=[('Customs',1435,-840,-.714,2.26),('Cutter',1180,1090,-2.98,1.96),
+        ('Trader',1220,-2025,-1.570796,2.14)]
 
 def ship_material():
     path=root+'/M_MooredVessel'
@@ -52,7 +53,7 @@ def ship_material():
 
 def install_fleet(actors):
     mat=ship_material()
-    hulls=[shipyard.ship(i).build('SM_Vessel'+name) for i,(name,*_) in enumerate(berths)]
+    hulls=[shipyard.ship(i,size).build('SM_Vessel'+name) for i,(name,x,y,angle,size) in enumerate(berths)]
     scene=actors.get_all_level_actors()
     labels={'Fleet_'+v[0] for v in berths}
     old=[a for a in scene if a.get_actor_label() in labels]
