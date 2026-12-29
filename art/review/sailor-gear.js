@@ -37,5 +37,5 @@
   if(body.naturalWidth)c.drawImage(body,frame*272,0,272,272,0,0,272,272)
   c.restore()
  }
- globalThis.SailorGear={draw,names,sockets,frames}
+ globalThis.SailorGear={draw,names,sockets,frames,angles}
 })()

@@ -1,4 +1,5 @@
 #include "PartnerStreet.h"
+#include "PartnerMotion.inl"
 
 namespace Crew
 {
@@ -101,11 +102,21 @@ void FStreet::MoveResidents(double Dt)
         FVector2D Next=W.Pos;
         bool Finish=false;
         W.Pose=-1;
+        const auto& Art=Motion::Cast[CastShift][I-4];
         auto Face=[&](int J){return People[J]->Pos.Y<W.Pos.Y?6:2;};
-        if (Talking(I))
+        if (LineActor()==I)
+        {
+            Facing=Face(0);
+            const int Beat=int((Clock-LineStart)*8.);
+            W.Pose=Art.Social+Motion::Social[1][(I+Line+Beat/32)%4][FMath::Min(23,Beat%32)];
+        }
+        else if (Talking(I))
         {
             Facing=Face(Chat.A==I?Chat.B:Chat.A);
-            if (Speaker()==I && W.WorkRow>=0) W.Pose=W.WorkRow*4+1+(int(Clock*3)%3);
+            const bool Reply=Speaker()==Chat.B;
+            const double T=(Clock-Chat.Begin-(Reply?2.32:0.))/(Reply?2.43:2.32);
+            const int Beat=FMath::Clamp(int(T*24),0,23);
+            W.Pose=Art.Social+Motion::Social[int(Speaker()==I)][(Exchanges+I+int(Reply))%4][Beat];
         }
         else if (Cue.Act==EAct::Walk && Dt>0)
         {
@@ -163,10 +174,21 @@ void FStreet::MoveResidents(double Dt)
                 }
                 else Finish=W.Elapsed>1.35;
             }
-            else if (Cue.Act==EAct::Work && W.WorkRow>=0)
+            else if (Art.Guard&&GuardPreview&&!W.Carrying&&(Cue.Act==EAct::Work||Cue.Act==EAct::Look))
             {
-                static constexpr int Stages[]={0,1,2,3,3,2,1,0};
-                W.Pose=4*W.WorkRow+Stages[FMath::Min(7,int(T*8))];
+                W.Pose=Art.Guard+4*(GuardPreview-1)+Motion::Guard[int(W.Elapsed/.26)%12];
+            }
+            else if (Cue.Act==EAct::Work)
+            {
+                static constexpr int Sweep[]={0,0,0,1,2,3,4,4,4,5,6,7};
+                W.Pose=8+(Art.Lookout?Sweep[FMath::Min(11,int(T*12))]:FMath::Min(7,int(T*8)));
+            }
+            else if (Cue.Act==EAct::Look)
+            {
+                const int Beat=FMath::Min(3,int(T*4));
+                if (Art.Front) W.Pose=Art.Front+Beat;
+                else if (I==15) W.Pose=20+Beat;
+                else if (!Art.Lookout&&W.Visits%2) W.Pose=16+Beat;
             }
             else if (Cue.Act==EAct::Lift||Cue.Act==EAct::Lower)
             {

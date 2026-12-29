@@ -44,7 +44,7 @@ static FString Pick(const TArray<FString>& List){ return List[FMath::RandHelper(
 bool FSheet::Init()
 {
     if (!Read(Resource(TEXT("Catalog.json")),Data) || Data.Species.Num()!=9 || Data.Jobs.Num()!=12 || Data.Origins.Num()!=4 ||
-        !Read(Resource(TEXT("Quay/styles.json")),Harbor)||Harbor.Beards.Num()!=48 ||
+        !Read(Resource(TEXT("Quay/Boston/styles.json")),Harbor)||Harbor.Beards.Num()!=48||Harbor.Parts.Num()!=6 ||
         !Read(Resource(TEXT("People/male/heads.json")),Male) || !Read(Resource(TEXT("People/female/heads.json")),Female)) return false;
     New();
     return true;
@@ -64,6 +64,7 @@ TArray<FString> FSheet::Faces() const
     const FString Prefix=TEXT("faces/")+P.Species+TEXT("_");
     for (auto Part:Heads().Parts)
         if (Part.RemoveFromStart(Prefix)) Result.Add(Part);
+    if (P.Look.Boston) Result.Append(Harbor.Parts);
     return Result;
 }
 TArray<FString> FSheet::Styles() const
@@ -341,6 +342,12 @@ bool FSheet::Load()
     const auto Previous=P;
     FPartnerRecord Saved;
     if (!Read(SavePath(),Saved)) return false;
+    // Two dwarf drawings were replaced in their existing slots.
+    if (Saved.Look.Boston&&Saved.Species==TEXT("dwarf"))
+    {
+        if (Saved.Look.Beard==TEXT("Clasped waterfall")) Saved.Look.Beard=Harbor.Beards[45];
+        if (Saved.Look.Beard==TEXT("Kings chain")) Saved.Look.Beard=Harbor.Beards[47];
+    }
     P=Saved;
     if (Valid()) return true;
     P=Previous;

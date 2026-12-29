@@ -33,6 +33,31 @@ static void Colors(FPage& D,float Y,FString Text,TArray<FString> Codes,FString& 
     }
 }
 static FString Short(int I){return Abilities[I].Left(3).ToUpper();}
+void SPartnerPanel::SetArtStyle(bool Boston)
+{
+    auto& L=Sheet.P.Look;
+    if (Boston==L.Boston) return;
+    // Classic has fewer face and beard slots. Preserve the Boston selections
+    // unless the player deliberately picks something else while in Classic.
+    if (!Boston)
+    {
+        BostonFace=L.Face;
+        BostonBeard=L.Beard;
+    }
+    else
+    {
+        if (L.Face==ClassicFace&&!BostonFace.IsEmpty()) L.Face=BostonFace;
+        if (L.Beard==ClassicBeard&&!BostonBeard.IsEmpty()) L.Beard=BostonBeard;
+    }
+    L.Boston=Boston;
+    Sheet.Fit();
+    if (!Boston)
+    {
+        ClassicFace=L.Face;
+        ClassicBeard=L.Beard;
+    }
+    Refresh();
+}
 void SPartnerPanel::Creator(FPage& D)
 {
     auto& P=Sheet.P;
@@ -46,6 +71,10 @@ void SPartnerPanel::Creator(FPage& D)
     {
         D.Label(684,185,TEXT("NAME ON THE CONTRACT"),11,Grey,1);
         D.Frame(684,201,440,52,Black,NameBox->HasKeyboardFocus()?Gold:Bronze);
+        D.Hits.Add({FSlateRect(684,201,1124,253),[this]{
+            PadName=Sheet.P.Name;PadUpper=PadName.IsEmpty();PadNaming=true;
+            NameBox->SetVisibility(EVisibility::Collapsed);
+        }});
         D.Button(1137,201,179,52,TEXT("Suggest a name"),[this]{Sheet.Suggest();NameBox->SetText(FText::FromString(Sheet.P.Name));});
         if (!Section)
         {
@@ -108,8 +137,8 @@ void SPartnerPanel::Creator(FPage& D)
             Gauge(684,TEXT("HEIGHT"),L.Height,90);
             Gauge(1020,TEXT("BUILD"),L.Build,92);
             D.Label(684,515,TEXT("ART STYLE"),11,Grey,1);
-            D.Button(684,533,295,46,TEXT("Boston"),[this]{Sheet.P.Look.Boston=true;Sheet.Fit();Refresh();},L.Boston);
-            D.Button(1020,533,296,46,TEXT("Classic"),[this]{Sheet.P.Look.Boston=false;Sheet.Fit();Refresh();},!L.Boston);
+            D.Button(684,533,295,46,TEXT("Boston"),[this]{SetArtStyle(true);},L.Boston);
+            D.Button(1020,533,296,46,TEXT("Classic"),[this]{SetArtStyle(false);},!L.Boston);
             D.Label(684,605,L.Boston?TEXT("Match gear follows your armor choice in Origin. Other looks are cosmetic."):TEXT("Classic uses class outfits and individual hair and beard options."),13,Grey);
         }
         else if (Section==1&&L.Boston)
@@ -141,8 +170,10 @@ void SPartnerPanel::Creator(FPage& D)
             }
             for(int I=0;I<10;++I)
             {
-                const int Item=First+FeaturePage*10+I;
-                if(!Options.IsValidIndex(Item)) break;
+                const int Slot=First+FeaturePage*10+I;
+                if(!Options.IsValidIndex(Slot)) break;
+                // Show the six new profiles first without renumbering atlas or save IDs.
+                const int Item=Feature==0?(Slot+9)%FArt::FaceCount:Slot;
                 const float X=684+(I%5)*128,Y=294+(I/5)*119;
                 D.Button(X,Y,120,112,TEXT(""),[this,Value=Options[Item],Item,GroupIndex=Feature]
                 {
@@ -152,10 +183,10 @@ void SPartnerPanel::Creator(FPage& D)
                     else Look.Beard=Value;
                     Refresh();
                 },Active==Item);
-                const int Cell=(Feature==0?0:Feature==1?9:34)+Item;
+                const int Cell=(Feature==0?0:Feature==1?FArt::HairStart:FArt::BeardStart)+Item;
                 auto& B=Art.Portraits.Brush;
-                float U=(Cell%4)*.25f,V=(Cell/4)/21.f;
-                B.SetUVRegion(FBox2f({U,V},{U+.25f,V+1.f/21.f}));
+                float U=(Cell%4)*.25f,V=float(Cell/4)/FArt::IconRows;
+                B.SetUVRegion(FBox2f({U,V},{U+.25f,V+1.f/FArt::IconRows}));
                 D.Box(X+14,Y-2,92,92,Ink::White,&B);
                 D.Label(X+2,Y+96,Title(Options[Item]),11,Active==Item?Gold:Paper,1,116,113);
             }

@@ -13,6 +13,9 @@ void SPartnerPanel::Construct(const FArguments& Args)
 {
     World=GEngine->GameViewport->GetWorld();
     Test=FParse::Param(FCommandLine::Get(),TEXT("PartnerTest"));
+    PadAttached=FSlateApplication::Get().IsGamepadAttached();
+    PadActive=PadAttached&&!Test;
+    UE_LOG(LogTemp,Display,TEXT("Boston gamepad at startup: %s"),PadAttached?TEXT("connected"):TEXT("none"));
     Street.DockPreview=FParse::Param(FCommandLine::Get(),TEXT("DockFit"));
     if (Street.DockPreview&&!Test)
     {
@@ -22,7 +25,10 @@ void SPartnerPanel::Construct(const FArguments& Args)
         Street.InspectFit=FParse::Param(FCommandLine::Get(),TEXT("DockZoom"));
         UE_LOG(LogTemp,Display,TEXT("Dock study face %d, close view %d"),Street.ResidentFace+1,int(Street.InspectFit));
     }
-    if (!Sheet.Init() || !Art.Dock.Load(TEXT("LongWharf.png")) || !Art.Guide.Load(TEXT("Guide.png"))) return;
+    if (!Sheet.Init() || !Art.Dock.Load(TEXT("LongWharf.png")) ||
+        !Art.Companion[0].Load(TEXT("Quay/Boston/portrait-guide.png")) ||
+        !Art.Companion[1].Load(TEXT("Quay/Boston/portrait-joey.png")) ||
+        !Art.Companion[2].Load(TEXT("Quay/Boston/portrait-sandra.png"))) return;
     Existing=!Street.DockPreview&&!Test&&IFileManager::Get().FileExists(*SavePath());
     if (Existing && !Sheet.Load()) Warning=TEXT("Could not read your save. It will only be replaced if you confirm.");
     if (Test||Street.DockPreview) Sheet.P.Name=TEXT("Rowan");
@@ -55,6 +61,7 @@ void SPartnerPanel::Refresh()
 }
 void SPartnerPanel::Change(int To)
 {
+    PadFocus={-1,-1};
     Tab=FMath::Clamp(To,0,5); SwapIndex=-1; Section=0; CloseUp=false;
     Credits=Confirm=false;
     NameBox->SetVisibility(Tab==0?EVisibility::Visible:EVisibility::Collapsed);
@@ -83,7 +90,7 @@ bool SPartnerPanel::StartStreet(bool Save)
     Hits.Reset();
     NameBox->SetVisibility(EVisibility::Collapsed);
     GEngine->GameViewport->bDisableWorldRendering=false;
-    Keys.Empty();
+    ClearInput();
     UE_LOG(LogTemp,Display,TEXT("Boston entered at checkpoint %d"),P.ChapterStep);
     return true;
 }
@@ -108,6 +115,7 @@ void SPartnerPanel::ExitPreview()
 }
 FReply SPartnerPanel::OnMouseButtonDown(const FGeometry& G,const FPointerEvent& E)
 {
+    PadActive=false;
     auto At=Design(G).AbsoluteToLocal(E.GetScreenSpacePosition());
     if (NameBox->GetVisibility().IsVisible() && FSlateRect(684,201,1124,253).ContainsPoint(At))
         return FReply::Handled().SetUserFocus(NameBox.ToSharedRef());
@@ -121,8 +129,21 @@ FReply SPartnerPanel::OnMouseButtonDown(const FGeometry& G,const FPointerEvent& 
 FReply SPartnerPanel::OnKeyDown(const FGeometry&,const FKeyEvent& E)
 {
     const FKey K=E.GetKey();
-    Keys.Add(K);
-    if (E.IsRepeat()) return FReply::Handled();
+    if (!E.IsRepeat()&&!K.IsGamepadKey())
+    {
+        if (PadNaming)
+        {
+            if (K==EKeys::Enter||K==EKeys::Escape) FinishName(K==EKeys::Enter);
+            return FReply::Handled();
+        }
+        PadActive=false;
+        Keys.Add(K);
+        Command(K,E.IsShiftDown());
+    }
+    return FReply::Handled();
+}
+void SPartnerPanel::Command(FKey K,bool Shift)
+{
     if (Street.DockPreview)
     {
         if (K==EKeys::Escape) ExitPreview();
@@ -133,7 +154,7 @@ FReply SPartnerPanel::OnKeyDown(const FGeometry&,const FKeyEvent& E)
         if (K==EKeys::H) Street.ToggleHead();
         if (K==EKeys::B) Street.FitBuild=(Street.FitBuild+1)%4;
         if (K==EKeys::Z) Street.InspectFit=!Street.InspectFit;
-        return FReply::Handled();
+        return;
     }
     if (K==EKeys::Escape)
     {
@@ -152,6 +173,7 @@ FReply SPartnerPanel::OnKeyDown(const FGeometry&,const FKeyEvent& E)
         if (Street.Choosing && (K==EKeys::One||K==EKeys::Two)) Street.Act(K==EKeys::One?1:2);
         if (K==EKeys::F5&&Street.Save()) SavedAt=Street.Clock;
         if (K==EKeys::V&&!Street.Dialog()&&!Street.Map) Street.ChangeOutfit();
+        if (K==EKeys::G&&!Street.Dialog()&&!Street.Map) Street.GuardPreview=(Street.GuardPreview+1)%4;
         if (K==EKeys::R)
         {
             auto* Water=LoadObject<UMaterialParameterCollection>(nullptr,TEXT("/Game/Study/MPC_HarbourTide.MPC_HarbourTide"));
@@ -160,21 +182,20 @@ FReply SPartnerPanel::OnKeyDown(const FGeometry&,const FKeyEvent& E)
         }
     }
     else if (K==EKeys::Enter) Next();
-    else if (K==EKeys::Tab) Change((Tab+(E.IsShiftDown()?5:1))%6);
+    else if (K==EKeys::Tab) Change((Tab+(Shift?5:1))%6);
     else if (K==EKeys::Left||K==EKeys::Right) {Facing=(Facing+(K==EKeys::Left?7:1))%8;Refresh();}
-    return FReply::Handled();
 }
 FReply SPartnerPanel::OnKeyUp(const FGeometry&,const FKeyEvent& E){Keys.Remove(E.GetKey());return FReply::Handled();}
-void SPartnerPanel::OnFocusLost(const FFocusEvent& E){Keys.Reset();SCompoundWidget::OnFocusLost(E);}
+void SPartnerPanel::OnFocusLost(const FFocusEvent& E){ClearInput();SCompoundWidget::OnFocusLost(E);}
 void SPartnerPanel::Tick(const FGeometry& G,const double Time,const float Delta)
 {
     SCompoundWidget::Tick(G,Time,Delta);
+    PadTick(Delta);
     if (Street.Started)
     {
-        auto Held=[this](FKey K,FKey Alt){return int32(Keys.Contains(K)||Keys.Contains(Alt));};
-        Street.Step({double(Held(EKeys::W,EKeys::Up)-Held(EKeys::S,EKeys::Down)),
-                     double(Held(EKeys::D,EKeys::Right)-Held(EKeys::A,EKeys::Left))},
-                     Held(EKeys::LeftShift,EKeys::RightShift)!=0,Delta);
+        bool Run=Keys.Contains(EKeys::LeftShift)||Keys.Contains(EKeys::RightShift)||
+            Keys.Contains(EKeys::Gamepad_RightShoulder)||Keys.Contains(EKeys::Gamepad_RightTrigger);
+        Street.Step(MoveAxis(),Run,Delta);
     }
     Invalidate(EInvalidateWidgetReason::Paint);
 }
@@ -183,8 +204,9 @@ int32 SPartnerPanel::OnPaint(const FPaintArgs& Args,const FGeometry& G,const FSl
     auto* Self=const_cast<SPartnerPanel*>(this);
     Self->Hits.Reset();
     const FGeometry Layout=Design(G);
-    FPage D{Layout,Out,Layer,Self->Hits,Layout.AbsoluteToLocal(FSlateApplication::Get().GetCursorPos())};
+    FPage D{Layout,Out,Layer,Self->Hits,PadActive?FVector2D(-1,-1):FVector2D(Layout.AbsoluteToLocal(FSlateApplication::Get().GetCursorPos()))};
     Self->Draw(D);
+    if (PadActive&&(!Street.Started||Street.Map||Street.DockPreview)) Self->DrawFocus(D);
     return SCompoundWidget::OnPaint(Args,Layout,Clip,Out,D.Layer+1,Style,Enabled);
 }
 
@@ -252,10 +274,14 @@ void SPartnerPanel::Draw(FPage& D)
     D.Jewel(650,26,5,Gold);D.Jewel(650,824,5,Gold);
     const TCHAR* Titles[]={TEXT("Create your character"),TEXT("Appearance"),TEXT("Your background"),TEXT("Ability scores"),TEXT("Training"),TEXT("Freight hand wanted")};
     D.Label(684,31,TEXT("LONG WHARF     /     ")+Num(Tab+1)+TEXT("  OF  6"),11,Gold,1);
+    if (PadActive&&!PadNaming)
+        D.Label(900,31,TEXT("A  Select     B  Back     L / R  Pages     +  Next"),11,Teal,1,0,317);
+    if (PadNaming) {DrawNamePad(D);return;}
     D.Label(684,74,Titles[Tab],24,Paper,2,0,535);
     D.Button(1234,31,82,36,TEXT("Exit"),[this]{ExitPreview();},false,false,12);
     if (Credits||Confirm)
     {
+        Hits.Reset();
         D.Label(686,189,Credits?TEXT("Rules and artwork"):TEXT("Replace this journey?"),22,Gold,2);
         if (Credits)
         {

@@ -32,7 +32,7 @@ struct FWalker
     float Width=272;
     TArray<FCue> Script;
     double Elapsed=0,Blocked=0,Delay=0,Speed=0,HeightAtFeet=0;
-    int Cue=0,Pose=-1,WorkRow=-1,Visits=0;
+    int Cue=0,Pose=-1,Visits=0;
     bool OnDeck=false,Carrying=false,Flipped=false;
     bool Roaming() const {return Speed>0;}
     bool HasGaits() const {return Costume>=20;}
@@ -43,6 +43,7 @@ struct FWalker
 struct FLine
 {
     FString Speaker,Text;
+    int Actor=-1; // Distinguish narrators, the player and companions with the same name.
 };
 struct FStop
 {
@@ -67,7 +68,10 @@ struct FStreet
     void ToggleHead() {OriginalHead=!OriginalHead;RefreshDock();}
     void NextResidentFace() {OriginalResidents=false;ResidentFace=(ResidentFace+1)%4;RefreshDock();}
     void NextResidentDye() {OriginalResidents=false;ResidentDye=(ResidentDye+1)%4;RefreshDock();}
-    double Clock=0;
+    double Clock=0,LineStart=0;
+    int CastShift=0,GuardPreview=0;
+    int LineActor() const {return Dialog()?Lines[Line].Actor:-1;}
+    int DialogueTile(int Actor) const;
     FVector2D Player,Focus;
     FSheet* Sheet=nullptr;
     bool Start(UWorld* World,FSheet& Source);

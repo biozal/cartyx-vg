@@ -101,25 +101,30 @@ static void HeadLayers(FImage& Out,int Size,int Frame,const FArt& Art,FChoice C,
         const int X=256*(Index%6),Y=256*(Index/6);
         Layer(Out,Size,Frame,Sheet,{X,Y,X+256,Y+256},FVector2D(X,Y)+Pivot,Pin,Scale,Colors,true,Mirror,World);
     };
+    const int Raw=C.Face/3*6+C.Face%3+(C.Male?0:3);
+    const bool Hair=C.Hair<24&&!Dragon;
+    const bool Tiefling=C.Kind==7;
     if(BackView)
     {
-        if(C.Hair<24&&!Dragon) Part(Art.RearHair,C.Hair);
-        else Part(Art.Bare,C.Kind*2+int(!C.Male));
+        Part(Art.Bare,(Tiefling?0:C.Kind)*2+int(!C.Male));
+        if(Hair) {Part(Art.RearHair,C.Hair);Part(Art.RearFill,C.Hair);}
+        if(Tiefling) Part(Art.RearHorns,Raw);
         return;
     }
-    const int Raw=C.Face/3*6+C.Face%3+(C.Male?0:3);
+    if(Hair) Part(Art.Lining,C.Hair,{140,178});
     Part(Art.Heads,Raw);
-    if(C.Hair<24&&!Dragon) Part(Art.HairLayer,C.Hair,{140,178});
+    if(Hair) Part(Art.HairLayer,C.Hair,{140,178});
     if(C.Male&&!Dragon&&C.Beard>0)
     {
         // Each portrait owns a 6 x 8 block. These are cropped to the
         // lower face at (62,89) in the 256-square head. Keep (128,158)
         // as the jaw pivot, including mirrored views and face thumbnails.
         const int Index=C.Beard-1;
-        const int X=(C.Face%3*6+Index%6)*160,Y=(C.Face/3*8+Index/6)*168;
-        Layer(Out,Size,Frame,Art.Whiskers,{X,Y,X+160,Y+168},FVector2D(X+66,Y+69),
+        const int X=(C.Face%3*6+Index%6)*160,Y=(C.Face%9/3*8+Index/6)*168;
+        Layer(Out,Size,Frame,C.Face>=9?Art.ExtraWhiskers:Art.Whiskers,{X,Y,X+160,Y+168},FVector2D(X+66,Y+69),
             Pin,Scale,Colors,true,Mirror,World);
     }
+    if(Tiefling&&Hair) Part(Art.Horns,Raw);
 }
 
 static void Outfit(FImage& Out,int Size,int Frame,const FArt& Art,FChoice Choice,int Angle,
@@ -175,7 +180,7 @@ bool FArt::Tailor(const FSheet& Sheet,int Facing,bool World)
     const int Garb=Sheet.Outfit();
     const auto Faces=Sheet.Faces(),Styles=Sheet.Styles(),Beards=Sheet.Beards();
     FChoice Choice{Kind,Faces.Find(Look.Face),Sheet.P.Species==TEXT("dragonborn")?24:Styles.Find(Look.Hair),Beards.Find(Look.Beard),Male};
-    if(Faces.Num()!=9||Styles.Num()>25||Beards.Num()>49||Choice.Face<0||Choice.Hair<0||Choice.Beard<0)
+    if(Faces.Num()!=FaceCount||Styles.Num()>25||Beards.Num()>49||Choice.Face<0||Choice.Hair<0||Choice.Beard<0)
     {
         UE_LOG(LogTemp,Error,TEXT("Tailor selection %s %s %s %s %s"),*Sheet.P.Species,*Look.Sex,*Look.Face,*Look.Hair,*Look.Beard);
         return false;
@@ -187,13 +192,15 @@ bool FArt::Tailor(const FSheet& Sheet,int Facing,bool World)
     if(CachedHeads!=Kind)
     {
         CachedHeads=-1;
-        if(!Get(TEXT("base-")+Sheet.P.Species,Heads,6,3)) return false;
+        if(!Get(TEXT("Boston/base-")+Sheet.P.Species,Heads,6,5)) return false;
+        if(Kind==7&&(!Get(TEXT("Boston/horns"),Horns,6,5)||!Get(TEXT("Boston/reverse-horns"),RearHorns,6,5)))return false;
         CachedHeads=Kind;
     }
     if(CachedHair!=int(Male))
     {
         CachedHair=-1;
-        if(!Get(TEXT("hair-")+Look.Sex,HairLayer,6,4)||!Get(TEXT("back-")+Look.Sex,RearHair,6,4))return false;
+        if(!Get(TEXT("Boston/hair-")+Look.Sex,HairLayer,6,4)||!Get(TEXT("back-")+Look.Sex,RearHair,6,4)||
+            !Get(TEXT("Boston/lining-")+Look.Sex,Lining,6,4)||!Get(TEXT("Boston/rear-")+Look.Sex,RearFill,6,4))return false;
         CachedHair=int(Male);
     }
     if(!Accessories)
@@ -201,12 +208,23 @@ bool FArt::Tailor(const FSheet& Sheet,int Facing,bool World)
         if(!Get(TEXT("bare"),Bare,6,3))return false;
         Accessories=true;
     }
-    if(Male&&Kind!=8&&(!World||Choice.Beard>0)&&CachedWhiskers!=Kind)
+    // Only a bearded creator preview needs both banks for the face thumbnails.
+    const bool Jaws=Male&&Kind!=8&&(!World||Choice.Beard>0);
+    const bool AllFaces=!World&&Choice.Beard>0;
+    if(Jaws&&(Choice.Face<9||AllFaces)&&CachedWhiskers!=Kind)
     {
         CachedWhiskers=-1;
-        if(!Decode(TEXT("Quay/jaw-")+Sheet.P.Species+TEXT(".png"),Whiskers)||
+        const FString Prefix=Kind==2?TEXT("Quay/Boston/jaw-"):TEXT("Quay/jaw-");
+        if(!Decode(Prefix+Sheet.P.Species+TEXT(".png"),Whiskers)||
             Whiskers.SizeX!=18*160||Whiskers.SizeY!=24*168)return false;
         CachedWhiskers=Kind;
+    }
+    if(Jaws&&(Choice.Face>=9||AllFaces)&&CachedExtra!=Kind)
+    {
+        CachedExtra=-1;
+        if(!Decode(TEXT("Quay/Boston/extra-")+Sheet.P.Species+TEXT(".png"),ExtraWhiskers)||
+            ExtraWhiskers.SizeX!=18*160||ExtraWhiskers.SizeY!=16*168)return false;
+        CachedExtra=Kind;
     }
     if(CachedKit!=Garb+int(Male)*3)
     {
@@ -236,14 +254,14 @@ bool FArt::Tailor(const FSheet& Sheet,int Facing,bool World)
         // One draw call per thumbnail, with the actual selected skin, hair,
         // beard and face. Four columns match Layer's strip addressing.
         constexpr int Side=96;
-        FImage Icons(4*Side,21*Side,ERawImageFormat::BGRA8,EGammaSpace::sRGB);
+        FImage Icons(4*Side,IconRows*Side,ERawImageFormat::BGRA8,EGammaSpace::sRGB);
         FMemory::Memzero(Icons.RawData.GetData(),Icons.RawData.Num());
         auto Icon=[&](int Index,FChoice C){
             HeadLayers(Icons,Side,Index,*this,C,1,{272,272},Colors,false,false,true);
         };
         for(int I=0;I<Faces.Num();++I){auto C=Choice;C.Face=I;Icon(I,C);}
-        for(int I=0;I<Styles.Num();++I){auto C=Choice;C.Hair=I;Icon(9+I,C);}
-        for(int I=0;I<Beards.Num();++I){auto C=Choice;C.Beard=I;Icon(34+I,C);}
+        for(int I=0;I<Styles.Num();++I){auto C=Choice;C.Hair=I;Icon(HairStart+I,C);}
+        for(int I=0;I<Beards.Num();++I){auto C=Choice;C.Beard=I;Icon(BeardStart+I,C);}
         Portraits.Upload(Icons);
     }
     if (World&&FParse::Param(FCommandLine::Get(),TEXT("TailorTest"))&&FParse::Param(FCommandLine::Get(),TEXT("PartnerTest")))

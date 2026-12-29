@@ -17,11 +17,28 @@ Name the partner who answers a freight notice for a job from Boston to Nashville
 | M | Open or close the route map |
 | X | Leave a workroom |
 | V | Cycle through travel coat, steel armor and leather with the Boston art style |
+| G | Preview sailor poses with empty hands, cutlass or dagger. Press again to return to work. |
 | R | Switch between calm and rough water |
 | F5 | Save the journey |
 | Esc | Close a conversation or map, leave an interior, or save and quit from the street |
 
 The **Exit** button also saves and quits during play. One local character and checkpoint live in `Saved/SaveGames/Partner.json`. Story changes and entering or leaving buildings save automatically. **Continue save** restores that file. Signing a new contract asks before replacing it. Edits on the creation screen only apply to a new contract.
+
+### Gamepad
+
+The Mac build uses Unreal’s gamepad input. The button labels below match the Switch Pro Controller. Use the left stick or D-pad to move the turquoise outline, **A** to select and **B** to go back. **L / R** change creator pages and **+** advances. Select the name field to enter letters with **A**, change case with **Y**, delete with **X** and finish with **+**. You can also choose **Suggest a name** or **Continue save**.
+
+| Control | In Boston |
+| --- | --- |
+| Left stick or D-pad | Walk. Tilt the stick partway for smaller movements. |
+| R or ZR | Hold while moving to run |
+| A | Interact or continue. Move left or right to choose a reply, then press A. |
+| B | Close the map, cancel a conversation or leave an interior |
+| X or + | Open the map. Choose **Save and exit** here to quit. |
+| Y | Cycle Boston outfits |
+| Click right stick | Cycle sailor equipment poses, then resume work |
+| L | Toggle waves |
+| Minus | Save |
 
 The route runs from the landing and chandlery through the wharf, Market Row and King Street to the coach yard. Step toward the buildings to reach a shopkeeper. Inside the sail loft, Crown and Anchor or printing office, move left to investigate a clue or right to talk to the owner. A d20 roll, ability modifier and applicable proficiency or Expertise determine each optional clue. The roll persists in the save. Either escape route can reach the wagon.
 
@@ -31,7 +48,9 @@ This is a single-player opening prototype. The current chapter ends in Boston. T
 
 ### Boston character art
 
-**Look → Face & hair** has nine faces per body and species in Boston. Choose hair separately from 24 cuts plus Bald. Male characters have 40 facial hair options and a Clean shaven button. Dwarves have eight additional options on page five. Dragonborn retain their natural head shapes without hair or beards. **Colors** adjusts the palette. **Body** switches between Boston and Classic and sets proportions.
+**Look → Face & hair** has 15 faces per body and species in Boston. The first six are the new profiles. The other nine retain their original save IDs. Choose hair separately from 24 cuts plus Bald. Male characters have 40 facial hair options and a Clean shaven button. Dwarves have eight additional options on page five. Dragonborn retain their natural head shapes without hair or beards. **Colors** adjusts the palette. **Body** switches between Boston and Classic and sets proportions.
+
+The playable cast loads from `Plugins/CartyxPartner/Resources/Quay/Boston`. In conversation, Adam, Joey and Sandra use the same gestures on their world sprites and dialogue portraits. The traveler keeps their customized appearance. The sailor equipment preview is temporary and leaves walking, lifting and conversations uninterrupted. It has no effect on combat or inventory.
 
 Open the [Boston cast book](../art/review/harbor.html) to compare both shifts, inspect the guide and children, or try hair and beards over the raw faces. The character name selects a stable cast of 30 residents. For an explicit cast, use `./"Play Name We Carry.command" --laptop -HarborShift=0` or change the last digit to `1`.
 

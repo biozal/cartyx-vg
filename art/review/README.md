@@ -6,7 +6,7 @@ Open [Review Class Art.command](Review%20Class%20Art.command) in Finder. The lau
 
 ## Animated Boston cast
 
-Open [the cast book](http://127.0.0.1:4382/harbor) with the review server running. The default page previews candidate art in [harbor-v2](harbor-v2/). The [earlier cast](http://127.0.0.1:4382/harbor?review=0) uses the live chapter sheets. The gallery adds foreground Tiefling horns to both versions. The browser omits scene lighting. Children appear smaller in play.
+Open [the cast book](http://127.0.0.1:4382/harbor) with the review server running. The default page uses [harbor-v2](harbor-v2/), the source of the current Boston cast. The [earlier cast](http://127.0.0.1:4382/harbor?review=0) uses the original comparison sheets. The gallery adds foreground Tiefling horns to both versions. The browser omits scene lighting. Full figures use Boston’s relative heights by default.
 
 To regenerate only the review files, run these commands from `art/review`. Skip the last command when the server is already running.
 
@@ -26,9 +26,9 @@ REVIEW_PORT=4382 node server.mjs
 
 ### Companion conversations
 
-The approved one-on-one animation references are [Adam Paquette](http://127.0.0.1:4382/harbor?with=guide#talk), [Sandra](http://127.0.0.1:4382/harbor?with=sandra#talk) and [Joey](http://127.0.0.1:4382/harbor?with=joey#talk). Choose **Group** to switch partners, **Next speaker** to jump to a reply and **Neck close-up** to check expressions. Compare all three companions [speaking](http://127.0.0.1:4382/harbor?motion=talking#party) or [listening](http://127.0.0.1:4382/harbor?motion=listening#party) at the same drawing height. The Ranger represents the player for review. These previews leave Unreal and the story dialogue unchanged.
+The approved one-on-one animation references are [Adam Paquette](http://127.0.0.1:4382/harbor?with=guide#talk), [Sandra](http://127.0.0.1:4382/harbor?with=sandra#talk) and [Joey](http://127.0.0.1:4382/harbor?with=joey#talk). Choose **Group** to switch partners, **Next speaker** to jump to a reply and **Neck close-up** to check expressions. Compare all three companions [speaking](http://127.0.0.1:4382/harbor?motion=talking#party) or [listening](http://127.0.0.1:4382/harbor?motion=listening#party) using either relative or equal heights. The Ranger represents the player for review. These previews leave Unreal and the story dialogue unchanged.
 
-- The full scene uses the Boston height scales from `PartnerStreet.cpp`. Adam is 1.05, Sandra 0.77 and Joey 0.65 relative to the sample player. The Ranger has a separate lowered gaze for the children. Check both ends of a turn.
+- The full scene and the Companions tab use the Boston scales from `PartnerStreet.cpp`. Adam is 1.06, Sandra 0.77 and Joey 0.65 relative to the sample player. Choose **Equal height** on the Companions tab to compare drawings at the same size. The Ranger has a separate lowered gaze for the children. Check both ends of a turn.
 - Use the [source sheets and prompts](harbor-v2/) named `dialogue-*`. Each sheet holds 16 full figures in four rows. Keep the whole chin, collar and shoulders in each pose. Register the boots before measuring lip positions in `compileDialogue`. The seven additional mouth poses let held gestures continue through several syllables.
 - Match Adam's restrained glove movements, Sandra's satchel grip and pointing gesture, and Joey's two-handed explanation. [Conversation timing](conversation.js) gives each participant four speaking gestures and four silent reactions. Rebuild just these sheets with `node build-harbor.mjs --review dialogue`.
 
@@ -42,24 +42,25 @@ Open [Ready](http://127.0.0.1:4382/harbor?motion=ready#ship) and pause to compar
 
 ### Current Unreal chapter
 
-**Faces and facial hair** — Select a species and body under Faces. Choose Bald and None to see a raw head. Hair shows every cut. Facial hair shows the [36 chart styles](https://commons.wikimedia.org/wiki/File:Facial_hairstyles.svg) in their original order, with four more styles and a clean-shaven option. The chart supplied the categories. The drawings are original. Dwarf beards isolates the additional eight designs. Use **Show first fit** to compare the previous beard placement without changing the head. All 72 male heads that accept facial hair have their own upper lip, near ear, far cheek and slope measurements in [beard-fit.mjs](beard-fit.mjs).
+**Faces and facial hair** — The Boston creator offers 15 faces per species and body. The six additional profiles appear first in the menu and occupy slots 9–14 in the atlas. The [36 chart styles](https://commons.wikimedia.org/wiki/File:Facial_hairstyles.svg) appear in their original order, with four more styles and a clean-shaven option. Dwarves have another eight designs. The game remaps old Clasped waterfall and Kings chain saves to Swept point and Short twists. Each male face that supports facial hair has its own fitted jaw. See [beard-fit.mjs](beard-fit.mjs) and [portrait-review.mjs](portrait-review.mjs).
 
 **Residents** — [harbor-cast.mjs](harbor-cast.mjs) assigns roles to the existing route indices. Two shifts share 30 positions, with four people aboard, five sailors ashore and 21 townspeople. There are 18 sailor faces, nine sailor outfits, 40 town faces and 40 town outfits. Two town looks recur across shifts with different tints. The name on the save chooses a stable shift. Pass `-HarborShift=0` or `-HarborShift=1` to force it for inspection. Dress colors are baked per assignment using natural fabric or one of five tints. Tune the pigments in [build-harbor.mjs](build-harbor.mjs). Check hands against sleeves on every frame after changing skin tones.
 
-**Rebuild** — [harbor/](harbor/) holds the 66 original sheets and their matching generation prompts and references. Built-in OpenAI image generation produced the source drawings. The importer uses local PNGs and the existing creator catalog. Check in the regenerated [game atlases](../../Harbour/Plugins/CartyxPartner/Resources/Quay/) and `harbor-data.js` along with any changed sources.
+**Rebuild** — Keep [harbor/](harbor/), [harbor-v2/](harbor-v2/) and their prompts. Review candidates on the page before promotion. Once approved, [install-harbor.mjs](install-harbor.mjs) packs the reviewed PNGs into [the game atlases](../../Harbour/Plugins/CartyxPartner/Resources/Quay/Boston/) and generates `PartnerMotion.inl` from the browser timing and equipment data. Check in both outputs with the source changes. Running the importer without `--review` regenerates the earlier comparison set used as input. The game needs no running review server.
 
 ```sh
 cd art/review
 test -d node_modules/pngjs || npm ci --ignore-scripts --no-audit --no-fund
-node build-harbor.mjs
+node build-harbor.mjs --review
+node install-harbor.mjs
 node --test *.test.mjs
 cd ../../Harbour
 Tools/test_chapter.sh -RenderOffscreen -HarborShift=0
 Tools/test_chapter.sh -RenderOffscreen -HarborShift=1
 ```
 
-- **Residents** use four columns of 272 px cells. Rows show the resting pose, walk cycle and job. The porter has six rows for carrying sideways, walking empty-handed, carrying toward and away from the camera, lifting or lowering, and resting. Set the sole at y = 228. Use explicit neck landmarks when a raised prop extends above the collar.
-- **Party** sheets use four standing views followed by three walk and three run rows. For the player, each 384 px garment cell has its collar at (192,60) and boots at y = 320. The front and side body views share a three-quarter portrait. The rear uses separate artwork.
+- **Residents** use four columns of 272 px cells. The first five rows hold idle, walking, eight job poses and a second set of resting gestures. The porter keeps six cargo rows. Each resident has 12 speaking and listening combinations, with optional frontal views and sailor equipment rows. Use the generated layout for offsets. The sole is at y = 228. Use explicit neck landmarks when a raised prop extends above the collar.
+- **Party** sheets use four standing views followed by three walk and three run rows. Adam, Joey and Sandra each have six additional rows for conversations. The HUD samples the same pose in a separate portrait crop with ordinary transparency. Ranger conversation sheets are review stand-ins. In gameplay the player keeps their selected appearance and turns toward the speaker. For the player, each 384 px garment cell has its collar at (192,60) and boots at y = 320. The front and side body views share a three-quarter portrait. The rear uses separate artwork.
 - **Player heads** use 256 px cells with a chin pivot at (128,158). Front hair has an additional (12,20) inset. Each fitted beard uses a 160 × 168 crop beginning at (62,89) with its pivot at (66,69). Each face has six columns and eight rows in its species sheet. The browser and Unreal must sample the same cell. Preserve the original face and haircut IDs in saves.
 
 ## Fitting room

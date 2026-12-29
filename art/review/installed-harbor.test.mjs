@@ -1,0 +1,74 @@
+// Inspect the shipped atlases independently of any work in progress on /harbor.
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {PNG} from 'pngjs'
+
+const root=new URL('../../Harbour/Plugins/CartyxPartner/Resources/Quay/Boston/',import.meta.url)
+const load=path=>readFileSync(new URL(path,root))
+const sprite=name=>PNG.sync.read(load(name+'.png'))
+const cells=(src,count,name)=>{
+  assert.equal(src.width,1088,name)
+  assert.equal(src.height,count*68,name)
+}
+function tile(src,frame,size=272){
+  const dst=new PNG({width:size,height:size})
+  PNG.bitblt(src,dst,frame%4*size,Math.floor(frame/4)*size,size,size,0,0)
+  return dst.data
+}
+test('Boston creator ships two face banks, hair coverage, both horn views and the revised dwarf styles',()=>{
+  const styles=JSON.parse(load('styles.json'))
+  assert.equal(styles.parts.length,6)
+  assert.equal(styles.beards[45],'Swept point')
+  assert.equal(styles.beards[47],'Short twists')
+  const size=(key,w,h)=>{
+    const png=load(key+'.png')
+    assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],[w,h],key)
+  }
+  for(const {id} of JSON.parse(load('../../Catalog.json')).species){
+    size('base-'+id,1536,1280)
+    if(id!=='dragonborn')size('extra-'+id,2880,2688)
+  }
+  size('jaw-dwarf',2880,4032)
+  for(const name of ['horns','reverse-horns'])size(name,1536,1280)
+  for(const sex of ['male','female'])for(const layer of ['hair','lining','rear'])size(layer+'-'+sex,1536,1024)
+})
+test('The three dialogue portraits sample the corresponding full figure on every speech and reaction frame',()=>{
+  for(const id of ['guide','joey','sandra']){
+    const body=sprite(id),head=sprite('portrait-'+id)
+    cells(body,52,id)
+    for(let i=0;i<23;i++){
+      const dst=new PNG({width:112,height:112})
+      PNG.bitblt(body,dst,i%4*272+80,(7+Math.floor(i/4))*272+42,112,112,0,0)
+      assert.ok(dst.data.equals(tile(head,i,112)),id+' gesture '+i)
+      assert.ok(dst.data.some(value=>value!==0))
+    }
+  }
+})
+test('Both compiled shifts have separate gestures, planted boots, and independent sailor equipment',()=>{
+  let centers=0,sailors=0
+  for(const {shift,slot,type} of JSON.parse(load('../cast.json'))){
+    const key='cast-'+shift+'-'+slot,pic=sprite(key),first=slot===15?24:20
+    const crew=type.startsWith('sea')
+    const regular=first+12+(crew?12:0)
+    const front=pic.height===68*(regular+4)
+    cells(pic,regular+(front?4:0),key)
+    if(front)centers++
+    const neutral=tile(pic,first)
+    for(let i=1;i<12;i++){
+      const gesture=tile(pic,first+i)
+      assert.ok(!gesture.equals(neutral),key+' gesture '+i)
+      assert.ok(gesture.subarray(218*272*4).equals(neutral.subarray(218*272*4)),key+' planted boots '+i)
+    }
+    if(crew){
+      sailors++
+      const start=pic.height/68-12
+      for(let i=start;i<start+4;i++){
+        const hand=tile(pic,i),cutlass=tile(pic,i+4),dagger=tile(pic,i+8)
+        assert.ok(!cutlass.equals(dagger)&&!cutlass.equals(hand)&&!dagger.equals(hand),key+' weapon '+i)
+      }
+    }
+  }
+  assert.equal(centers,6)
+  assert.equal(sailors,18)
+})

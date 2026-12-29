@@ -1,4 +1,5 @@
 #include "PartnerPanel.h"
+#include "PartnerMotion.inl"
 #include "UnrealClient.h"
 #include "GameFramework/PlayerController.h"
 
@@ -46,7 +47,14 @@ void SPartnerPanel::Overlay(FPage& D)
         D.Frame(136,74,1088,703,Dark,Bronze);
         D.Label(186,135,TEXT("Boston"),31,Paper,2);
         D.Label(186,189,TEXT("LONG WHARF    /    THE ROAD INLAND"),11,Gold,1);
-        D.Button(1057,115,119,44,TEXT("Back   M"),[this]{Street.Map=false;});
+        D.Button(1057,115,119,44,PadActive?TEXT("Back   B"):TEXT("Back   M"),[this]{Street.Map=false;});
+        if (PadActive)
+        {
+            D.Button(713,115,137,44,TEXT("Save"),[this]{Command(EKeys::F5);});
+            D.Button(863,115,181,44,TEXT("Save and exit"),[this]{ExitPreview();});
+            if (Street.SaveFailed||Street.Clock-SavedAt<2.)
+                D.Label(1174,188,Street.SaveFailed?TEXT("Save failed"):TEXT("Journey saved"),13,Gold,1,-1);
+        }
         D.Frame(183,235,990,303,Slate,LineColor);
         D.Box(184,236,408,301,Hex(TEXT("163047")));
         auto X=[](float Y){return 216+(Y+4100)*.045f;};
@@ -71,8 +79,10 @@ void SPartnerPanel::Overlay(FPage& D)
         if (!Finished) D.Jewel(X(Inside?Here:Goal.Pos.Y),365,9,Gold);
         D.Jewel(192,594,6,Teal); D.Label(216,594,Sheet.P.Name+TEXT("   /   ")+Street.District(),15,Teal,1);
         D.Jewel(192,644,6,Gold);D.Label(216,644,Finished?TEXT("The wagon is ready. Explore at your own pace."):Goal.Label,15,Gold,1);
-        D.Label(186,715,TEXT("WASD   Walk       Shift   Run       E   Interact       R   Waves       F5   Save       Esc   Save and exit"),13,Grey);
-        if (P.Look.Boston) D.Label(186,676,TEXT("V    Change outfit    /    ")+FString(FSheet::OutfitName(Sheet.Outfit())),13,Teal);
+        D.Label(186,715,PadActive?TEXT("Stick / D-pad   Walk      R / ZR   Run      A   Interact      B   Back      L   Waves      −   Save      X / +   Map"):
+            TEXT("WASD   Walk       Shift   Run       E   Interact       R   Waves       F5   Save       Esc   Save and exit"),13,Grey);
+        if (P.Look.Boston) D.Label(186,676,FString(PadActive?TEXT("Y"):TEXT("V"))+TEXT("    Change outfit    /    ")+FSheet::OutfitName(Sheet.Outfit()),13,Teal);
+        D.Label(578,676,PadActive?TEXT("Right stick click    Sailor equipment"):TEXT("G    Sailor equipment"),13,Teal);
         return;
     }
     if (!Street.Dialog()&&!Street.Room()&&Street.Chat.A&&Street.Talking(Street.Chat.A))
@@ -103,31 +113,34 @@ void SPartnerPanel::Overlay(FPage& D)
     Hud(25,23,474,82);
     D.Label(46,49,Street.District(),16,Gold,2);
     float Depth=Goal.Pos.X-Street.Player.X;
-    FString Arrow=FMath::Abs(Depth)>FMath::Abs(Diff)?(Depth>0?TEXT("   W"):TEXT("   S")):
+    FString Arrow=FMath::Abs(Depth)>FMath::Abs(Diff)?(Depth>0?(PadActive?TEXT("   ↑"):TEXT("   W")):(PadActive?TEXT("   ↓"):TEXT("   S"))):
         Diff>=0?TEXT("  >"):TEXT("  <");
     FString Metric=Num(FMath::CeilToInt(FVector2D::Distance(Goal.Pos,Street.Player)/100.))+TEXT(" m");
     FString Nav=Finished?TEXT("The wagon is ready   ·   Explore Boston"):Goal.Label;
     D.Label(46,82,Nav,13,Paper,1,0,385);
-    if (!Finished) D.Label(482,82,Goal.Near(Street.Player)?TEXT("E"):Metric+Arrow,13,Teal,1,-1);
+    if (!Finished) D.Label(482,82,Goal.Near(Street.Player)?(PadActive?TEXT("A"):TEXT("E")):Metric+Arrow,13,Teal,1,-1);
     if (Street.Room()&&!Street.Dialog())
-        D.Button(900,25,208,40,TEXT("Return outside    X"),[this]{Street.Leave();},false,false,12);
-    D.Button(1117,25,115,40,TEXT("Map   M"),[this]{Street.Map=true;},false,false,12);
+        D.Button(900,25,208,40,PadActive?TEXT("Return outside    B"):TEXT("Return outside    X"),[this]{Street.Leave();},false,false,12);
+    D.Button(1117,25,115,40,PadActive?TEXT("Map   X"):TEXT("Map   M"),[this]{Street.Map=true;},false,false,12);
     D.Button(1241,25,92,40,TEXT("Exit"),[this]{ExitPreview();},false,false,12);
     if (!Street.Room() && Street.Clock-SavedAt<2.) D.Label(952,45,TEXT("Journey saved"),13,Gold,1,148);
     if (Street.SaveFailed)
     {
         Hud(304,108,752,42);
-        D.Label(304,130,TEXT("Save failed. F5 to retry. Esc again exits without saving."),13,Gold,1,752);
+        D.Label(304,130,PadActive?TEXT("Save failed. Press − to retry."):TEXT("Save failed. F5 to retry. Esc again exits without saving."),13,Gold,1,752);
     }
     if (Street.Dialog())
     {
         const auto& Talk=Street.Lines[Street.Line];
-        bool Portrait=Talk.Speaker==TEXT("The guide");
+        const bool Portrait=Talk.Actor>=1&&Talk.Actor<=3;
         Hud(148,137,1064,218);
         if (Portrait)
         {
-            Art.Guide.Brush.SetUVRegion(FBox2f({.038f,.008f},{.501f,.883f}));
-            D.Box(162,149,184,193,Ink::White,&Art.Guide.Brush);
+            const int Tile=Street.DialogueTile(Talk.Actor);
+            auto& Brush=Art.Companion[Talk.Actor-1].Brush;
+            const float U=(Tile%4)*.25f,V=(Tile/4)/6.f;
+            Brush.SetUVRegion(FBox2f({U,V},{U+.25f,V+1.f/6.f}));
+            D.Box(162,149,192,192,Ink::White,&Brush);
         }
         float Start=Portrait?374:185;
         D.Label(Start,178,Talk.Speaker,18,Gold,2,0,540);
@@ -135,19 +148,26 @@ void SPartnerPanel::Overlay(FPage& D)
         if (Street.Choosing&&Street.Line==Street.Lines.Num()-1)
         {
             bool First=Street.Pending==2;
-            D.Button(185,287,488,46,First?TEXT("1    Shelter in the sail loft"):TEXT("1    Sign my name"),[this]{Street.Act(1);});
-            D.Button(688,287,488,46,First?TEXT("2    Distract the watch"):TEXT("2    Use the guild’s mark"),[this]{Street.Act(2);});
+            auto Choice=[&](int I,const TCHAR* Label)
+            {
+                bool Selected=PadActive&&PadChoice==I;
+                FString Prefix=PadActive?(Selected?TEXT("A    "):TEXT("")):Num(I+1)+TEXT("    ");
+                D.Button(185+I*503,287,488,46,Prefix+Label,[this,I]{Street.Act(I+1);},Selected,Selected);
+            };
+            Choice(0,First?TEXT("Shelter in the sail loft"):TEXT("Sign my name"));
+            Choice(1,First?TEXT("Distract the watch"):TEXT("Use the guild’s mark"));
         }
-        else D.Button(997,288,180,44,TEXT("Continue   E"),[this]{Street.Act();},false,false,12);
+        else D.Button(997,288,180,44,PadActive?TEXT("Continue   A"):TEXT("Continue   E"),[this]{Street.Act();},false,false,12);
     }
     else if (!Near.Label.IsEmpty())
     {
-        D.Button(444,764,472,53,TEXT("E     ")+Near.Label,[this]{Street.Act();},false,true);
+        D.Button(444,764,472,53,(PadActive?TEXT("A     "):TEXT("E     "))+Near.Label,[this]{Street.Act();},false,true);
     }
     else
     {
-        Hud(25,773,498,50);
-        D.Label(44,799,TEXT("WASD   Walk      Shift   Run      E   Interact      M   Map"),12,Paper,1);
+        Hud(25,773,PadActive?584:498,50);
+        D.Label(44,799,PadActive?TEXT("Stick / D-pad   Walk      R / ZR   Run      A   Interact      X   Map"):
+            TEXT("WASD   Walk      Shift   Run      E   Interact      M   Map"),12,Paper,1);
     }
 }
 
@@ -280,6 +300,39 @@ void SPartnerPanel::TestStep()
         }
         return;
     }
+    auto PadTap=[&Key](FKey Button){Key(Button,true);Key(Button,false);};
+    auto Axis=[&App](FKey K,float Value)
+    {
+        App.ProcessAnalogInputEvent(FAnalogInputEvent(K,FModifierKeysState(),0u,false,0u,0u,Value));
+    };
+    if (TestFrame==5)
+    {
+        PadTap(EKeys::Gamepad_DPad_Left);
+        PadTap(EKeys::Gamepad_FaceButton_Bottom);
+        Verify(PadNaming,TEXT("controller opens name entry"));
+    }
+    if (TestFrame==7)
+    {
+        PadTap(EKeys::Gamepad_FaceButton_Bottom);
+        Verify(PadName==TEXT("Rowana"),TEXT("controller selects a letter"));
+    }
+    if (TestFrame==9)
+    {
+        PadTap(EKeys::Gamepad_FaceButton_Left);
+        PadTap(EKeys::Gamepad_Special_Right);
+        Verify(!PadNaming&&Sheet.P.Name==TEXT("Rowan"),TEXT("controller edits name"));
+    }
+    if (TestFrame==11)
+    {
+        PadTap(EKeys::Gamepad_RightShoulder);
+        Verify(Tab==1,TEXT("controller next creator page"));
+    }
+    if (TestFrame==13)
+    {
+        PadTap(EKeys::Gamepad_FaceButton_Right);
+        Verify(Tab==0,TEXT("controller back"));
+        Change(0);
+    }
     if (TestFrame==18) Click(884,228);
     if (TestFrame==20)
     {
@@ -312,7 +365,7 @@ void SPartnerPanel::TestStep()
     if (TestFrame==45) {Click(878,355);Click(1112,579);}
     if (TestFrame==46)
     {
-        Verify(Sheet.P.Look.Garb==1&&Sheet.P.Look.Style==1&&Sheet.P.Look.Sex==TEXT("male"),TEXT("outfit and face selection"));
+        Verify(Sheet.P.Look.Garb==1&&Sheet.P.Look.Face==Sheet.Faces()[10]&&Sheet.P.Look.Sex==TEXT("male"),TEXT("outfit and face selection"));
         Shot(TEXT("PartnerArmor"));
     }
     if (TestFrame==47) {Click(747,355);Click(892,579);}
@@ -331,7 +384,7 @@ void SPartnerPanel::TestStep()
     if (TestFrame==72)
     {
         Click(1255,460);
-        Verify(Ready&&Sheet.P.Look.Beard==Sheet.Beards().Last()&&Sheet.P.Look.Face==Sheet.Faces()[0]&&
+        Verify(Ready&&Sheet.P.Look.Beard==Sheet.Beards().Last()&&Sheet.P.Look.Face==Sheet.Faces()[9]&&
             Sheet.P.Look.Hair==Sheet.Styles()[21],TEXT("facial hair page preserves face and hair"));
         Shot(TEXT("PartnerWhiskers"));
     }
@@ -365,16 +418,24 @@ void SPartnerPanel::TestStep()
         Street.Jump({42,-2214});
         Verify(Street.CanStand(Street.Player),TEXT("restore occupied position"));
         Street.Jump({-119,-138});
-        TArray<int> Masks;
+        TArray<uint64> Masks;
         Masks.SetNumZeroed(Street.People.Num());
         int Walkers=0,Sailors=0;
+        bool Spoke=false,Reacted=false;
         for (int J=0;J<1400;++J)
         {
             Street.Step(FVector2D::ZeroVector,false,.05);
             for (int I=4;I<Street.People.Num();++I)
             {
                 const auto& Person=*Street.People[I];
-                Masks[I]|=1<<Person.LastFrame;
+                const auto& Layout=Motion::Cast[Street.CastShift][I-4];
+                if (Person.LastFrame>=Layout.Social&&Person.LastFrame<Layout.Social+12)
+                {
+                    if (I==Street.Speaker()) Spoke|=Person.LastFrame>Layout.Social;
+                    else Reacted|=Person.LastFrame>Layout.Social;
+                }
+                if (Person.LastFrame>=0&&Person.LastFrame<64) Masks[I]|=uint64(1)<<Person.LastFrame;
+                else Verify(false,TEXT("resident frame in range"));
                 if (Person.Roaming()&&!Person.OnDeck&&I!=15&&!Street.CanStand(Person.Pos,I))
                 {
                     UE_LOG(LogTemp,Error,TEXT("CHAPTER CHECK FAILED pedestrian %d obstructed at %.0f,%.0f"),I,Person.Pos.X,Person.Pos.Y);
@@ -395,11 +456,22 @@ void SPartnerPanel::TestStep()
             if (Person.OnDeck)
             {
                 ++Sailors;
-                Verify((Masks[I]&0xff0)==0xff0,TEXT("complete deck gesture"));
+                Verify((Masks[I]&0xfff0)==0xfff0,TEXT("complete deck gesture"));
             }
         }
         Verify(Walkers>=9&&Sailors==4,TEXT("street and deck actors"));
         Verify(Street.Transfers>=2&&Street.Exchanges>0,TEXT("crate round trip and street conversations"));
+        Verify(Spoke&&Reacted,TEXT("separate speaking and listening gestures"));
+        for (int Mode=1;Mode<=3;++Mode)
+        {
+            PadTap(EKeys::Gamepad_RightThumbstick);
+            Street.Step({},false,.05);
+            const int First=Motion::Cast[Street.CastShift][23-4].Guard+4*(Mode-1);
+            const int F=Street.People[23]->LastFrame;
+            Verify(Street.GuardPreview==Mode&&F>=First&&F<First+4,TEXT("sailor grip and weapon"));
+        }
+        Key(EKeys::G,true); Key(EKeys::G,false);
+        Verify(!Street.GuardPreview,TEXT("sailors resume work"));
         UE_LOG(LogTemp,Display,TEXT("CHAPTER traffic checks %d routes, %d sailors, %d transfers, %d conversations"),Walkers,Sailors,Street.Transfers,Street.Exchanges);
         Key(EKeys::V,true); Key(EKeys::V,false);
         Verify(Sheet.P.Look.Garb==1,TEXT("change outfit in town"));
@@ -438,7 +510,8 @@ void SPartnerPanel::TestStep()
                 Copy.SetSpecies(I);
                 Copy.SetSex((I?J:J/2)?TEXT("male"):TEXT("female"));
                 Copy.P.Look.Style=J%2;
-                Copy.P.Look.Face=Copy.Faces()[(I+J+3*Garb)%9];
+                Verify(Copy.Faces().Num()==FArt::FaceCount,TEXT("expanded Boston faces"));
+                Copy.P.Look.Face=Copy.Faces()[Garb==2?9+(I+J)%6:(I+J+3*Garb)%9];
                 Copy.P.Look.Garb=Garb;
                 Copy.P.Look.Skin=Copy.Kind().Skin[2];
                 if(Copy.Beards().Num()>1)
@@ -477,7 +550,39 @@ void SPartnerPanel::TestStep()
         if (!Street.Started){ExitPreview();return;}
     }
     if (TestFrame<159)return;
-    auto Complete=[this,&Verify](int Choice)
+    if (TestFrame==176)
+    {
+        Axis(EKeys::Gamepad_LeftX,.12f);
+        Verify(MoveAxis().IsNearlyZero(),TEXT("stick dead zone"));
+        Axis(EKeys::Gamepad_LeftX,.58f);
+        Verify(FMath::IsNearlyEqual(MoveAxis().Y,.5,.01),TEXT("analog walk"));
+        Axis(EKeys::Gamepad_LeftX,1.f);
+    }
+    if (TestFrame==182)
+    {
+        Verify(Street.Player.Y> -137&&Street.People[0]->LastFrame>=4&&Street.People[0]->LastFrame<16,TEXT("stick moves player"));
+        Key(EKeys::Gamepad_RightShoulder,true);
+    }
+    if (TestFrame==188)
+    {
+        Verify(Street.People[0]->LastFrame>=16,TEXT("controller run"));
+        Key(EKeys::Gamepad_RightShoulder,false);
+        Axis(EKeys::Gamepad_LeftX,0);
+        Verify(MoveAxis().IsNearlyZero(),TEXT("stick release"));
+        Street.Jump({-35,-138});
+        PadTap(EKeys::Gamepad_FaceButton_Left);
+        Verify(Street.Map,TEXT("controller opens map"));
+    }
+    if (TestFrame==193)
+    {
+        PadTap(EKeys::Gamepad_FaceButton_Right);
+        Verify(!Street.Map,TEXT("controller closes map"));
+        Key(EKeys::Gamepad_DPad_Up,true); Key(EKeys::Gamepad_DPad_Right,true);
+        Verify(MoveAxis().X>.7&&MoveAxis().Y>.7&&MoveAxis().Size()<=1.0001,TEXT("D-pad diagonal"));
+        Key(EKeys::Gamepad_DPad_Right,false); Key(EKeys::Gamepad_DPad_Up,false);
+        UE_LOG(LogTemp,Display,TEXT("CHAPTER controller movement and creator checks finished"));
+    }
+    auto Complete=[this,&Verify,&PadTap](int Choice)
     {
         int Before=Sheet.P.ChapterStep;
         Street.Act();
@@ -492,7 +597,12 @@ void SPartnerPanel::TestStep()
             Street.Act();
             Verify(Street.Room()==Room&&Street.Dialog(),TEXT("interior encounter"));
         }
-        for (int I=0;I<16&&Street.Dialog();++I) Street.Act(Choice);
+        for (int I=0;I<16&&Street.Dialog();++I)
+        {
+            if (Street.Choosing&&Street.Line==Street.Lines.Num()-1)
+                PadTap(Choice==2?EKeys::Gamepad_DPad_Right:EKeys::Gamepad_DPad_Left);
+            PadTap(EKeys::Gamepad_FaceButton_Bottom);
+        }
         if (Street.Room()) Street.Leave();
         FSheet ReadBack=Sheet;
         Verify(ReadBack.Load()&&ReadBack.P.ChapterStep==Before+1&&ReadBack.P.Name==Sheet.P.Name&&
@@ -506,11 +616,35 @@ void SPartnerPanel::TestStep()
     if (TestFrame==254) Shot(TEXT("BostonFamily"));
     if (TestFrame==255) Street.Jump({-109,-1150});
     if (TestFrame==261) Shot(TEXT("BostonFreight"));
-    if (TestFrame==262) {Street.Map=true;}
+    if (TestFrame==262) PadTap(EKeys::Gamepad_Special_Right);
     if (TestFrame==272) {Shot(TEXT("BostonMap"));}
-    if (TestFrame==282) {Street.Map=false;Street.Jump({-40,1233});Street.Act();}
-    if (TestFrame==329) Shot(TEXT("BostonGuide"));
-    if (TestFrame==340) {Street.Cancel();Complete(1);Street.Jump({-30,572});Complete(1);Street.Jump({-42,3337});}
+    if (TestFrame==282) {Street.Map=false;Street.Jump({-40,1233});PadTap(EKeys::Gamepad_FaceButton_Bottom); Verify(Street.Dialog(),TEXT("controller starts dialogue"));}
+    if (TestFrame==329)
+    {
+        Verify(Street.LineActor()==1&&Street.People[1]->LastFrame==28+Street.DialogueTile(1),TEXT("Adam's speaking pose"));
+        Shot(TEXT("BostonGuide"));
+    }
+    if (TestFrame==340)
+    {
+        Street.Cancel();Complete(1);Street.Jump({-30,572});
+        Street.Act();Street.Act();
+    }
+    if (TestFrame==361)
+    {
+        Verify(Street.People[2]->Pos.Y-Street.Player.Y>70&&Street.People[3]->Pos.Y-Street.People[2]->Pos.Y>70,
+            TEXT("both children visible at the warrant"));
+        Verify(Street.LineActor()==2&&Street.People[2]->LastFrame==28+Street.DialogueTile(2)&&
+            Street.People[3]->LastFrame==28+Street.DialogueTile(3),TEXT("Joey speaks and Sandra listens"));
+        Shot(TEXT("BostonJoey"));
+    }
+    if (TestFrame==362) {Street.Act();Street.Act();Street.Act();}
+    if (TestFrame==384)
+    {
+        Verify(Street.LineActor()==3&&Street.People[3]->LastFrame==28+Street.DialogueTile(3)&&
+            Street.People[2]->LastFrame==28+Street.DialogueTile(2),TEXT("Sandra speaks and Joey listens"));
+        Shot(TEXT("BostonSandra"));
+    }
+    if (TestFrame==385) {Street.Cancel();Complete(1);Street.Jump({-42,3337});}
     if (TestFrame==395) Shot(TEXT("BostonLoft"));
     if (TestFrame==406) {Complete(1);Street.Jump({-119,5305});}
     if (TestFrame==467) Shot(TEXT("BostonMarket"));

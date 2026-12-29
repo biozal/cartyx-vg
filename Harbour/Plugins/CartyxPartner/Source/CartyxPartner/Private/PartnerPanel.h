@@ -113,6 +113,8 @@ public:
     virtual FReply OnMouseButtonDown(const FGeometry& G,const FPointerEvent& E) override;
     virtual FReply OnTouchStarted(const FGeometry& G,const FPointerEvent& E) override {return OnMouseButtonDown(G,E);}
     virtual FReply OnKeyDown(const FGeometry& G,const FKeyEvent& E) override;
+    virtual FReply OnPreviewKeyDown(const FGeometry& G,const FKeyEvent& E) override;
+    virtual FReply OnAnalogValueChanged(const FGeometry& G,const FAnalogInputEvent& E) override;
     virtual FReply OnKeyUp(const FGeometry& G,const FKeyEvent& E) override;
     virtual void OnFocusLost(const FFocusEvent& E) override;
     virtual void Tick(const FGeometry& G,const double Time,const float Delta) override;
@@ -123,6 +125,8 @@ private:
     FArt Art;
     FStreet Street;
     int Feature=0,FeaturePage=0;
+    FString BostonFace,BostonBeard,ClassicFace,ClassicBeard;
+    void SetArtStyle(bool Boston);
     int Tab=0,Section=0,Preview=0,Facing=1,SwapIndex=-1,TestFrame=0;
     bool Credits=false,Confirm=false,Existing=false,Test=false,CloseUp=false,Rough=false;
     double SavedAt=-100.;
@@ -130,6 +134,23 @@ private:
     TArray<FHit> Hits;
     TSet<FKey> Keys;
     TSharedPtr<SEditableText> NameBox;
+    bool PadActive=false,PadAttached=false,PadNaming=false,PadUpper=false;
+    FString PadName;
+    FVector2D Stick=FVector2D::ZeroVector;
+    FVector2D PadFocus={-1,-1};
+    FIntPoint LastDirection=FIntPoint::ZeroValue;
+    double RepeatDelay=0;
+    int PadChoice=0;
+    void ClearInput();
+    void PadPress(FKey Key);
+    void PadTick(float Delta);
+    void NavigatePad(FIntPoint Direction);
+    FVector2D MoveAxis() const;
+    int FocusedHit() const;
+    void DrawFocus(FPage& D);
+    void DrawNamePad(FPage& D);
+    void FinishName(bool Accept);
+    void Command(FKey Key,bool Shift=false);
     // Keep the hit-test root at the size of the game viewport. The virtual
     // canvas is shared by painting, text layout, pointer input and UI tests.
     static FGeometry Design(const FGeometry& G)

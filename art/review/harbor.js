@@ -26,6 +26,7 @@ const imgs={},modes=['Sailors','Town','Companions','Faces','Hair','Facial hair',
 const tabs=['ship','town','party','faces','hair','beards','dwarves']
 let mode=0,sex='male',race=new URLSearchParams(location.search).get('species')==='tiefling'?'tiefling':'human',action=0,face=0,haircut=14,beard=0,paused=false,tick=0,cards=[]
 let originalFit=false,previous=false,viewBack=false
+let worldScale=candidate
 if(candidate){modes.push('Conversation');tabs.push('talk')}
 const chat=window.HarborTalk
 const params=new URLSearchParams(location.search)
@@ -201,13 +202,16 @@ function paint(){
     window.SailorGear.draw(c,body,img('review-sidearms'),person,weapon,tick)
   }else if(chatting()){
     const pose=singlePose(person)
-    if(person.who)chat.drawDialogue(c,dialogueImg(pose),pose,85,228)
+    if(person.who)chat.drawDialogue(c,dialogueImg(pose),pose,85,228,false,person.scale)
     else chat.draw(c,social(person),pose,85,228)
     const info=canvas.nextElementSibling.querySelector('span')
     info.textContent=pose.role+' · '+pose.name+(person.who?'':' · Shift '+(person.shift+1))
   }else if(person.who||person.slot){
     const sprite=person.who||'cast-'+person.shift+'-'+person.slot
-    tile(c,(previous||sprite==='guide'?'':prefix)+sprite,frame(person),4,272,-51,0,272)
+    // Scale about the soles, using the same anchor as the conversation poses.
+    const scale=person.scale??1
+    c.imageSmoothingEnabled=false
+    tile(c,(previous||sprite==='guide'?'':prefix)+sprite,frame(person),4,272,85-136*scale,228-228*scale,272*scale)
   }else head(c,person)
  }
 }
@@ -249,6 +253,7 @@ function render(){
  if(candidate)motion.push('Talking','Listening')
  if(candidate&&mode===0)motion.push('Ready')
  if(mode<3)filter('Motion',motion,action,v=>{action=v;variant=0;tick=0;previous=false})
+ if(candidate&&mode===2)filter('Scale',['In game','Equal height'],worldScale?0:1,v=>worldScale=v===0)
  if(ready())filter('Weapon',window.SailorGear.names,weapon,v=>weapon=v)
  if(mode===7)previewGroup()
  else if(chatting())filter('Gesture',['Varied',...(action===3?chat.speaking:mode===2?chat.reactions:chat.listening)],variant,v=>{variant=v;tick=0})
@@ -270,7 +275,7 @@ function render(){
    add(p,labels[p.type][p.index],'Shift '+(p.shift+1)+' · '+code+' · '+dyes[p.dye])
   }
  }else if(mode===2){
-  for(const {id,name} of chat.companions)add({who:id},name,'Long Wharf')
+  for(const {id,name,scale} of chat.companions)add({who:id,scale:worldScale?scale:1},name,'Long Wharf')
  }else if(mode<7){
   if(mode>=5)sex='male'
   if(mode===6)race='dwarf'
@@ -314,7 +319,7 @@ function render(){
  $('#summary').textContent=[
  '18 sailors • Two shifts share nine work outfits.'+(candidate?' Choose Ready under Motion to try a cutlass or dagger.':''),
  '40 faces and 40 outfits • 21 positions on each of two shifts. Some outfits return with a different dye.',
- 'Adam Paquette, Sandra and Joey • Side view at the same preview height. In play, the children are smaller.',
+ 'Adam Paquette, Sandra and Joey • '+(worldScale?'Shown at their relative heights in Boston.':'Shown at equal height to compare the artwork.'),
  (candidate?'Six new head shapes appear first, followed by the nine earlier faces.':'9 faces per body and species.')+' The game applies your own skin and hair colors.',
  '24 hairstyles and a bald option per body. The catalog uses a neutral tint.',
  '36 chart styles and four additional beards. Select Dwarf to see eight more styles.',

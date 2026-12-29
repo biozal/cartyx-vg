@@ -1,4 +1,5 @@
 #include "PartnerStreet.h"
+#include "PartnerMotion.inl"
 #include "Misc/Crc.h"
 #include "EngineUtils.h"
 #include "Engine/TargetPoint.h"
@@ -34,7 +35,7 @@ void FWalker::Update(FVector2D Where,int Direction,bool Moving,bool Running,doub
     {
         int Step=int(Phase*4)&3;
         bool Flip=Facing>=5;
-        if (ReviewPose()) Frame=Pose;
+        if (ReviewPose()||Pose>=0) Frame=Pose;
         else if (HasGaits())
         {
             int View=FMath::Min(Facing,8-Facing);
@@ -42,13 +43,12 @@ void FWalker::Update(FVector2D Where,int Direction,bool Moving,bool Running,doub
         }
         else if (Costume==12)
         {
-            if (Pose>=0) Frame=Pose;
-            else if (!Moving) Frame=Carrying?1:20;
+            if (!Moving) Frame=Carrying?1:20;
             else Frame=Step+(!Carrying?4:Facing==4?12:Facing==0?8:0);
         }
         else
         {
-            Frame=Moving?4+Step:Pose>=0?Pose:(int(Time*2.1)&3);
+            Frame=Moving?4+Step:(int(Time*2.1)&3);
         }
         if (Flipped!=Flip)
         {
@@ -160,6 +160,7 @@ bool FStreet::Start(UWorld* World,FSheet& Source)
     int Override;
     if(FParse::Value(FCommandLine::Get(),TEXT("HarborShift="),Override))
         Shift=FMath::Clamp(Override,0,1);
+    CastShift=Shift;
     UE_LOG(LogTemp,Display,TEXT("Long Wharf cast %d"),Shift);
     auto Add=[&](const FSheet& Look,FVector2D At,float Scale,int Facing,bool Mobile,int Costume=-1,float Deck=0,double Speed=0)
     {
@@ -203,7 +204,6 @@ bool FStreet::Start(UWorld* World,FSheet& Source)
             {
                 FPicture Low;
                 if(!FNeighbors::Cast(Art.Sprite,People.Num()-1,Shift,DockPreview?&Low:nullptr))return false;
-                W.WorkRow=Costume>=20?-1:Costume==12?5:2;
                 if(DockPreview) W.Strips[0].Reset(Low.Texture.Get());
             }
             W.Strips[DockPreview?1:0].Reset(Art.Sprite.Texture.Get());
@@ -246,8 +246,9 @@ bool FStreet::Start(UWorld* World,FSheet& Source)
             !Add(N,{35,56},1.f,7,false,FWalker::ReviewCooper)) return false;
     }
     else if (!Add(Source,Player,Source.Kind().Scale,0,true,Source.P.Look.Boston?22:-1) ||
-        !Add(N,{30,1327},1.05f,7,true,FWalker::Guide) ||
-        !Add(N,{43,584},.65f,1,false,20) || !Add(N,{63,725},.77f,7,false,21)) return false;
+        !Add(N,{30,1327},1.06f,7,true,FWalker::Guide) ||
+        // Leave room for the reader by the warrant at Y=562.
+        !Add(N,{43,656},.65f,1,false,20) || !Add(N,{38,747},.77f,7,false,21)) return false;
     // Host indices 5, 7 and 9 follow their doors into the interior sets.
     struct FTown {double X,Y; int Outfit; float Scale; double Speed=0;};
     static constexpr FTown Locals[]={
@@ -278,7 +279,7 @@ bool FStreet::Start(UWorld* World,FSheet& Source)
         if (!Add(N,{Spot.X,Spot.Y},1.f,0,false,16+I,Spot.Z,113+I*5)) return false;
         ++OnDeck;
     }
-    UE_LOG(LogTemp,Display,TEXT("Boston roster %d figures, %d sailors on deck"),People.Num(),OnDeck);
+    UE_LOG(LogTemp,Display,TEXT("Boston roster %d figures, %d sailors on deck, Quay/Boston shift %d"),People.Num(),OnDeck,CastShift);
     if (OnDeck!=4) return false;
     DirectResidents();
     Started=true;
@@ -424,13 +425,20 @@ void FStreet::Jump(FVector2D Place)
     for (int J=1;J<58;++J) Trail.Add(Player+Direction*(FMath::Min(Best,J)*9.));
     Step({},false,0);
 }
+int FStreet::DialogueTile(int Actor) const
+{
+    const int Beat=int((Clock-LineStart)*8.);
+    // Allow time to read a held line. Rest at the end of each phrase.
+    const int Variant=(Actor+Line+Sheet->P.ChapterStep+Beat/32)%4;
+    return Motion::Dialogue[Actor-1][int(LineActor()==Actor)][Variant][FMath::Min(23,Beat%32)];
+}
 void FStreet::Step(FVector2D Axis,bool Sprint,double Dt)
 {
     if (!Started || !Camera.IsValid()) return;
     Dt=FMath::Min(.066,Dt);
     Clock+=Dt;
     if (DockPreview||Dialog()||Map) Axis=FVector2D::ZeroVector;
-    FVector2D Move=Axis.GetSafeNormal()*Dt*(Sprint?FGait::Run:FGait::Walk);
+    FVector2D Move=Axis.GetClampedToMaxSize(1.)*Dt*(Sprint?FGait::Run:FGait::Walk);
     FVector2D Prev=Player;
     const int Count=FMath::Max(1,FMath::CeilToInt(Move.Size()/7));
     for (int I=0;I<Count;++I)
@@ -462,7 +470,17 @@ void FStreet::Step(FVector2D Axis,bool Sprint,double Dt)
         const FVector2D Delta=At-W.Pos;
         const bool Moving=I<=Party && Prev!=Player && !Delta.IsNearlyZero() && Delta.SizeSquared()<6400.;
         int Face=Moving?FaceMove(Delta):W.Facing;
-        if (I>Party && I>0 && !Dialog())
+        W.Pose=-1;
+        const int Speaking=LineActor();
+        if (Speaking>=0 && (I<=Party||I==Speaking||FVector2D::Distance(Player,At)<325.))
+        {
+            // The traveler keeps their created appearance. Companions use
+            // complete registered drawings, including the collar and hands.
+            const int Target=Speaking!=I?Speaking:I==0?1:0;
+            Face=People[Target]->Pos.Y<At.Y?6:2;
+            if (I>0) W.Pose=28+DialogueTile(I);
+        }
+        else if (I>Party && I>0 && !Dialog())
         {
             const int Beat=int((Clock+W.Delay)/2.1)%6;
             static constexpr int Wait[][6]={{},{7,6,0,2,1,0},{4,7,0,1,2,1},{6,7,4,7,6,0}};
@@ -595,7 +613,7 @@ void FStreet::Act(int Choice)
     if (Map) {Map=false; return;}
     if (Dialog())
     {
-        if (Line+1<Lines.Num()) {++Line;return;}
+        if (Line+1<Lines.Num()) {++Line;LineStart=Clock;return;}
         if (Choosing && Choice==0) return;
         if (Pending>=0)
         {
@@ -608,7 +626,8 @@ void FStreet::Act(int Choice)
         Cancel();
         return;
     }
-    auto Say=[this](FString Who,FString What){Lines.Add({Who,What});};
+    LineStart=Clock;
+    auto Say=[this](FString Who,FString What,int Actor=-1){Lines.Add({Who,What,Actor});};
     const auto Target=Nearby();
     if (Target.Label.IsEmpty()) return;
     if (Room())
@@ -620,7 +639,7 @@ void FStreet::Act(int Choice)
             const TCHAR* Aside[]={TEXT(""),TEXT("Check the seam on the folded sail to your left. They’ve been sewing their bills into the cloth."),
                 TEXT("I wouldn’t interrupt those two at the left table. You might learn something if you listen."),
                 TEXT("There’s a proof left on the press at the far left. Tell me if you recognize the seal.")};
-            Say(Host().Label,Aside[Room()]);return;
+            Say(Host().Label,Aside[Room()],3+2*Room());return;
         }
     }
     else
@@ -638,51 +657,51 @@ void FStreet::Act(int Choice)
         switch(P.ChapterStep)
         {
             case 0:
-                Say(TEXT("The guide"),TEXT("You answered the notice? Let me see your hands."));
-                Say(P.Name,TEXT("Good enough to carry a crate. Is that all you need?"));
-                Say(TEXT("The guide"),TEXT("I was hoping they’d be steady. There’s a man pasting up a warrant outside Customs. Read it before you decide to come with me."));
+                Say(TEXT("The guide"),TEXT("You answered the notice? Let me see your hands."),1);
+                Say(P.Name,TEXT("Good enough to carry a crate. Is that all you need?"),0);
+                Say(TEXT("The guide"),TEXT("I was hoping they’d be steady. There’s a man pasting up a warrant outside Customs. Read it before you decide to come with me."),1);
                 break;
             case 1:
                 Say(TEXT("House Adams"),TEXT("Three rewards. Payable separately. A man in a black wool cloak. A girl with a brass comb. A boy with a burn on his sleeve."));
-                Say(TEXT("Joey"),TEXT("You were supposed to be here before they lit the lamps."));
-                Say(TEXT("The guide"),TEXT("How do you know who I am?"));
-                Say(TEXT("Joey"),TEXT("They put you in the middle."));
-                Say(TEXT("Sandra"),TEXT("See the one in the captain’s coat? He came to our house. Don’t take us on that ship."));
-                Say(TEXT("The guide"),TEXT("Their mother wants them safe in Atlanta. There’s a train from Nashville. First we have to get past the watch."));
-                Say(TEXT("Sandra"),TEXT("The sailmaker knows Mama. Or we can slip across in the empty cargo boat while you keep the watch busy."));
+                Say(TEXT("Joey"),TEXT("You were supposed to be here before they lit the lamps."),2);
+                Say(TEXT("The guide"),TEXT("How do you know who I am?"),1);
+                Say(TEXT("Joey"),TEXT("They put you in the middle."),2);
+                Say(TEXT("Sandra"),TEXT("See the one in the captain’s coat? He came to our house. Don’t take us on that ship."),3);
+                Say(TEXT("The guide"),TEXT("Their mother wants them safe in Atlanta. There’s a train from Nashville. First we have to get past the watch."),1);
+                Say(TEXT("Sandra"),TEXT("The sailmaker knows Mama. Or we can slip across in the empty cargo boat while you keep the watch busy."),3);
                 Choosing=true;
                 break;
             case 2:
                 if (P.ByBoat)
                 {
-                    Say(P.Name,TEXT("You’ve charged the same cargo twice. Show me which line in that book is mine."));
-                    Say(TEXT("Wharf watch"),TEXT("Stand there. Keep your finger on the page. I’ll fetch the clerk."));
-                    Say(TEXT("The guide"),TEXT("That bought us a crossing. The boatman put us ashore by the fish stalls. Look for the Crown and Anchor."));
+                    Say(P.Name,TEXT("You’ve charged the same cargo twice. Show me which line in that book is mine."),0);
+                    Say(TEXT("Wharf watch"),TEXT("Stand there. Keep your finger on the page. I’ll fetch the clerk."),4);
+                    Say(TEXT("The guide"),TEXT("That bought us a crossing. The boatman put us ashore by the fish stalls. Look for the Crown and Anchor."),1);
                 }
                 else
                 {
-                    Say(TEXT("Sailmaker"),TEXT("Up the stairs, quick. There’s a bolt of uncut sailcloth hanging over the far door. It opens onto Market Row."));
-                    Say(TEXT("Sandra"),TEXT("There’s a man watching your shop now. Tell your son to come home the long way."));
-                    Say(TEXT("Sailmaker"),TEXT("I will. Wait for the next bell, then ask for the innkeeper at the Crown and Anchor."));
+                    Say(TEXT("Sailmaker"),TEXT("Up the stairs, quick. There’s a bolt of uncut sailcloth hanging over the far door. It opens onto Market Row."),5);
+                    Say(TEXT("Sandra"),TEXT("There’s a man watching your shop now. Tell your son to come home the long way."),3);
+                    Say(TEXT("Sailmaker"),TEXT("I will. Wait for the next bell, then ask for the innkeeper at the Crown and Anchor."),5);
                 }
                 break;
             case 3:
-                Say(TEXT("Innkeeper"),P.ByBoat?TEXT("The clerk is still adding up your bill. I’ve never seen him work so hard."):TEXT("The sailmaker’s boy came through the kitchen. His mother sends her thanks."));
-                Say(TEXT("Innkeeper"),TEXT("House Adams has closed the road to wagons without a freight pass. The printer beyond the Town House owes me a favor."));
-                Say(TEXT("The guide"),TEXT("I’ll keep the children close. Walk past the well and look for a red sign."));
+                Say(TEXT("Innkeeper"),P.ByBoat?TEXT("The clerk is still adding up your bill. I’ve never seen him work so hard."):TEXT("The sailmaker’s boy came through the kitchen. His mother sends her thanks."),7);
+                Say(TEXT("Innkeeper"),TEXT("House Adams has closed the road to wagons without a freight pass. The printer beyond the Town House owes me a favor."),7);
+                Say(TEXT("The guide"),TEXT("I’ll keep the children close. Walk past the well and look for a red sign."),1);
                 break;
             case 4:
-                Say(TEXT("Printer"),TEXT("Two bolts of cloth, one chest of nails. Good. That much is true. Whose name goes at the bottom?"));
-                Say(TEXT("The guide"),TEXT("If they trace the load, they’ll come looking for whoever signs."));
-                Say(TEXT("Printer"),TEXT("I can use the guild’s mark. Every trader in that book will have questions to answer. Or I can set your name in type."));
+                Say(TEXT("Printer"),TEXT("Two bolts of cloth, one chest of nails. Good. That much is true. Whose name goes at the bottom?"),9);
+                Say(TEXT("The guide"),TEXT("If they trace the load, they’ll come looking for whoever signs."),1);
+                Say(TEXT("Printer"),TEXT("I can use the guild’s mark. Every trader in that book will have questions to answer. Or I can set your name in type."),9);
                 Choosing=true;
                 break;
             case 5:
-                Say(TEXT("Coachman"),P.UsedOwnName?P.Name+TEXT(". Someone at that gate is going to remember you. Put the papers on the seat."):TEXT("The guild’s mark. That’ll get us through the gates. I’ll send the traders a warning."));
-                Say(TEXT("Sandra"),TEXT("That fishmonger’s going back to the harbor. Can he tell Mama we made it?"));
-                Say(TEXT("The guide"),TEXT("Here. Write it on the back of this."));
-                Say(TEXT("Sandra"),TEXT("She’ll believe him."));
-                Say(TEXT("The guide"),TEXT("Let her see your handwriting anyway."));
+                Say(TEXT("Coachman"),P.UsedOwnName?P.Name+TEXT(". Someone at that gate is going to remember you. Put the papers on the seat."):TEXT("The guild’s mark. That’ll get us through the gates. I’ll send the traders a warning."),10);
+                Say(TEXT("Sandra"),TEXT("That fishmonger’s going back to the harbor. Can he tell Mama we made it?"),3);
+                Say(TEXT("The guide"),TEXT("Here. Write it on the back of this."),1);
+                Say(TEXT("Sandra"),TEXT("She’ll believe him."),3);
+                Say(TEXT("The guide"),TEXT("Let her see your handwriting anyway."),1);
                 Say(TEXT("Long Wharf"),TEXT("Joey adds a crooked little boat below Sandra’s name. She starts to straighten its mast, then folds the paper. The wagon is ready."));
                 break;
         }
@@ -703,6 +722,7 @@ void FStreet::Act(int Choice)
         TEXT("They took our school register. Yesterday three mothers came to ask whether I’d put their children’s names in it."),
         TEXT("Southbound freight leaves after the next bell. The gate guards want a stamped pass for every wagon."),
         TEXT("The rope is wet. A fresh length of hemp runs down to a crate marked for Nashville.")};
-    for (int I=0;I<Stops.Num();++I) if (Stops[I].Label==Target.Label) Say(Target.Label,Local[I]);
+    static constexpr int Speakers[]={-1,11,4,-1,5,6,7,8,-1,9,12,13,10,-1};
+    for (int I=0;I<Stops.Num();++I) if (Stops[I].Label==Target.Label) Say(Target.Label,Local[I],Speakers[I]);
 }
 }

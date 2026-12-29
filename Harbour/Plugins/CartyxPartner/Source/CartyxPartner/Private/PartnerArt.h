@@ -36,11 +36,12 @@ struct FNeighbors
 };
 struct FArt
 {
-    FPicture Dock,Guide,Sprite;
+    static constexpr int FaceCount=15,HairStart=FaceCount,BeardStart=HairStart+25,IconRows=(BeardStart+49+3)/4;
+    FPicture Dock,Companion[3],Sprite;
     FAtlas Body,Head;
-    FImage Heads,Kit,HairLayer,RearHair,Bare,Whiskers;
+    FImage Heads,Kit,HairLayer,RearHair,Lining,RearFill,Horns,RearHorns,Bare,Whiskers,ExtraWhiskers;
     bool Accessories=false;
-    int CachedHair=-1,CachedWhiskers=-1;
+    int CachedHair=-1,CachedWhiskers=-1,CachedExtra=-1;
     FPicture Portraits;
     int CachedKit=-1,CachedHeads=-1;
     bool Tailor(const FSheet& Sheet,int Facing,bool World);

@@ -97,7 +97,7 @@ function draw(c,image,p,x,y,left=false){
 // Scale follows the Boston party slots in PartnerStreet.cpp. Keep the
 // player's gaze at the correct height through the entire reply.
 const companions=[
- {id:'guide',name:'Adam Paquette',scale:1.05},
+ {id:'guide',name:'Adam Paquette',scale:1.06},
  {id:'sandra',name:'Sandra',scale:.77},
  {id:'joey',name:'Joey',scale:.65}
 ]

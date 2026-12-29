@@ -1,4 +1,5 @@
 #include "PartnerArt.h"
+#include "PartnerMotion.inl"
 #include "ImageUtils.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
@@ -161,8 +162,9 @@ bool FNeighbors::Cast(FPicture& Picture,int Index,int Shift,FPicture* Low)
         default: Path=FString::Printf(TEXT("cast-%d-%d"),Shift,Index); break;
     }
     FImage Fine;
-    if (!Decode(TEXT("Quay/")+Path+TEXT(".png"),Fine)||Fine.SizeX!=1088||
-        Fine.SizeY!=272*(Index<4?7:Index==15?6:3))
+    const int Rows=Index<4?13:Motion::Cast[Shift][Index-4].Rows;
+    if (!Decode(TEXT("Quay/Boston/")+Path+TEXT(".png"),Fine)||Fine.SizeX!=1088||
+        Fine.SizeY!=272*Rows)
     {
         UE_LOG(LogTemp,Error,TEXT("Invalid Boston cast sheet %s"),*Path);
         return false;
