@@ -2,20 +2,20 @@ const $=id=>document.getElementById(id);
 const title=s=>s[0].toUpperCase()+s.slice(1);
 const designs={
  monk:['Training wraps','A cross-wrapped tunic, linen hand bindings, prayer beads and soft shoes leave Corin free to move.'],
- barbarian:['Fur mantle','A sheepskin mantle sits over a woven jerkin. Hide straps and tooth trophies break up the silhouette.'],
- druid:['Leaf mantle','Layered leaves, berries and a bundle of herbs give the druid a woodland silhouette.'],
- ranger:['Frontier scout','A hooded cloak, fringed buckskin and a bow distinguish the ranger from the other leather wearers.'],
- rogue:['Half cape','A short cape leaves the knife belt clear. Narrow boots and a fitted doublet reduce bulk.'],
+ barbarian:['Wool wrap coat','A cloth sash ties the red wool coat over loose linen trousers. The sheepskin mantle keeps the shoulders broad without armor.','Fur and harness'],
+ druid:['Forest tunic','Two shades of green follow the diagonal cut of the tunic. A single stone fastens it at the shoulder.','Leaf mantle'],
+ ranger:['Roadworn leather','A weathered longcoat, plain sword belt and muted travel cloak replace the buckskin and compass.','Frontier scout'],
+ rogue:['Black leather','Overlapping black leather panels catch a little light along the edges. Twin blades sit low on the belt.','Half cape'],
  sorcerer:['Ember silk','Flame embroidery and a glowing clasp echo the source of the sorcerer’s magic.'],
- warlock:['Raven mantle','Dark feathers frame a gold eye pendant. A chained book hangs at the warlock’s side.'],
- wizard:['Star robe','A long embroidered robe, scrolls and a brass astrolabe mark a traveling scholar.']
+ warlock:['Pact robes','Violet sigils run down the front of a floor-length robe and around the wide sleeves. A faceted crystal hangs at the throat.','Raven mantle'],
+ wizard:['Bound spellbook','A gilt spellbook takes the place of the scrolls. The blue starry robe and brass astrolabe stay.','Scrolls']
 };
 const names=['Corin · bun','Wavy bob','Swept hair','Full beard'];
 const statusLabel={pending:'Undecided',approved:'Approved',revise:'Revise'};
 const outfit=id=>['cleric','fighter','paladin'].includes(id)?'Steel armor':['monk','barbarian','sorcerer','wizard'].includes(id)?'Travel coat':'Leather';
-let state,current='monk',mode='proposal',head=0,body='female',close=false,scene='paper',all,queue=Promise.resolve();
+let state,current,mode='proposal',head=2,body='female',close=false,scene='paper',all,queue=Promise.resolve();
 const dirty=new Map(),timers=new Map();
-const url=(id,variant,h=head,b=body)=>'/art/'+id+'/'+variant+'/'+h+'/'+b+'.png';
+const url=(id,variant,h=head,b=body)=>'/art/'+id+'/'+variant+'/'+h+'/'+b+'.png?v=2';
 const blank=()=>({status:'pending',notes:'',head,body});
 function error(msg){$('error').hidden=!msg;$('error').textContent=msg}
 function buildList(){
@@ -58,41 +58,50 @@ function updateStatus(){
 }
 function drawArt(){
   const keep=!designs[current];
-  const variant=keep?'classic':mode;
-  const pair=variant==='classic'?['classic','current']:['current',variant];
-  $('leftTitle').textContent=pair[0]==='classic'?'Classic':'Current';
-  $('rightTitle').textContent=variant==='classic'?'Boston':variant==='fit'?'Shorter neck':'Proposed';
-  $('leftCap').textContent=variant==='classic'?title(current):outfit(current);
-  $('rightCap').textContent=variant==='proposal'?designs[current][0]:outfit(current);
+  const [label,description,prior]=designs[current]||[];
+  const variant=keep&&mode!=='classic'?'fit':mode==='boston'&&!prior?'proposal':mode;
+  const pairs={
+    proposal:[prior?'previous':'current','proposal'],
+    boston:['current','proposal'],
+    fit:keep?['current','fit']:['unfitted','proposal'],
+    classic:['classic','current']
+  };
+  const pair=pairs[variant];
+  const titles={classic:'Classic',current:'Boston',previous:'Previous',unfitted:'Previous fit',fit:'New fit',proposal:variant==='fit'?'New fit':'Proposed'};
+  const captions={classic:title(current),current:outfit(current),previous:prior,unfitted:label,fit:outfit(current),proposal:label};
   for(const [i,id] of ['before','after'].entries()){
-    const img=$(id);
-    img.src=url(current,pair[i]);img.alt=title(current)+' · '+$(i?'rightTitle':'leftTitle').textContent+' · '+names[head];
-    img.classList.toggle('classic',pair[i]==='classic');
+    const img=$(id),version=pair[i];
+    $(i?'rightTitle':'leftTitle').textContent=titles[version];
+    $(i?'rightCap':'leftCap').textContent=captions[version];
+    img.src=url(current,version);img.alt=title(current)+' · '+titles[version]+' · '+names[head];
+    img.classList.toggle('classic',version==='classic');
   }
   $('stage').className='stage '+scene+(close?' close':'');
-  $('stage').style.setProperty('--shape',body==='male'?1.09:94/90);
+  document.documentElement.style.setProperty('--shape',body==='male'?1.09:94/90);
   $('zoomButton').setAttribute('aria-pressed',close);$('zoomButton').querySelector('span').textContent=close?'Full body':'Close-up';
-  $('headName').textContent=names[head];$('scale').textContent=body==='male'?'110% build':'94% build';
+  $('headName').textContent=names[head];$('scale').textContent=body==='male'?'Male · 110%':'Female · 94%';
   for(const [key,value] of Object.entries({mode:variant,body,face:head,scene})){
     for(const button of document.querySelectorAll('[data-'+key+']'))button.setAttribute('aria-pressed',button.dataset[key]===String(value));
   }
-  $('modes').hidden=keep;
+  document.querySelector('[data-mode="proposal"]').hidden=keep;
+  document.querySelector('[data-mode="boston"]').hidden=!prior;
   $('context').textContent=variant==='classic'?'Classic uses separate body art. Boston shares a garment across both builds. These are standing previews without world lighting.':
-    variant==='fit'?'Same clothes on both sides. Compare the jaw and collar with different heads on the same frame.':
-    'Standing poses with Corin’s colors. Switch to Neck fit to compare the same outfit, or Classic to see the original sprites.';
-  $('description').textContent=keep?'You marked this class to keep. Its existing Boston and Classic designs are shown for reference.':
-    designs[current][1];
+    variant==='fit'?'Same clothes on both sides. Switch heads to check the jaw and collar on the same frame.':
+    variant==='proposal'&&prior?'Compare the last draft with the new one. Use Neck fit to isolate the change at the collar.':
+    'The current Boston outfit is on the left. The proposed outfit and neck fit are on the right.';
+  $('description').textContent=keep?'This outfit stays as it is. Use Neck fit to check the new join on the existing clothes.':description;
   $('decisions').hidden=keep;
   $('approve').title='Approve the proposed '+title(current)+' outfit and neck fit';
   $('revise').title='Request changes to the proposed '+title(current)+' design';
   if(!keep){
-    $('description').textContent+=variant==='proposal'?'':' Switch to Outfit to review the proposal.';
-    $('approve').disabled=variant!=='proposal';$('revise').disabled=variant==='classic';
+    const review=variant==='proposal'||variant==='boston';
+    $('description').textContent+=review?'':' Switch to Outfit to review the proposal.';
+    $('approve').disabled=!review;$('revise').disabled=variant==='classic';
   }
 }
 function choose(id){
   if(!all.includes(id))return;
-  if(current!==id)flush(current);
+  if(current&&current!==id)flush(current);
   current=id;
   $('mobile').value=id;
   for(const key of all)$('go-'+key).setAttribute('aria-current',String(key===id));
@@ -102,7 +111,7 @@ function choose(id){
   $('notes').value=state.decisions[id]?.notes||'';
   $('prev').disabled=all.indexOf(id)===0;
   $('nextClass').disabled=all.indexOf(id)===all.length-1;
-  if(i<0)mode='proposal';
+  if(i<0&&mode!=='fit'&&mode!=='classic'){mode='proposal';close=false}
   history.replaceState(null,'','#'+id);
   updateStatus();drawArt();
 }
@@ -156,7 +165,7 @@ async function start(){
       const card=document.createElement('button');
       const row=state.decisions[id];
       const subtitle=designs[id]?statusLabel[row?.status||'pending']:'Keep as is';
-      card.innerHTML='<img alt="" src="'+url(id,designs[id]?'proposal':'current')+'"><strong>'+title(id)+'</strong><small>'+subtitle+'</small>';
+      card.innerHTML='<img alt="" src="'+url(id,designs[id]?'proposal':'fit')+'"><strong>'+title(id)+'</strong><small>'+subtitle+'</small>';
       card.onclick=()=>{mode='proposal';close=false;choose(id);$('gallery').close()};
       collection.append(card);
     }
@@ -172,7 +181,7 @@ async function start(){
     const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['# Cartyx — Class art review\n\n'+rows.join('\n\n')],{type:'text/markdown'}));
     a.download='Cartyx-class-review.md';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
   };
-  choose(all.includes(location.hash.slice(1))?location.hash.slice(1):'monk');
+  choose(all.includes(location.hash.slice(1))?location.hash.slice(1):all[0]);
 }
 document.addEventListener('error',e=>{if(e.target.tagName==='IMG')error('A preview could not load. Reload the page to retry.')},true);
 start().catch(err=>{console.error(err);error('Could not load the review. Check the local server and reload.')});

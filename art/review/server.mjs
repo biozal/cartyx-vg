@@ -25,7 +25,7 @@ const server=http.createServer(async(req,res)=>{
     if(req.method==='GET'){
       if(Object.hasOwn(files,path)){const [type,file]=files[path];return send(200,readFileSync(file),type);}
       if(path==='/api/review')return send(200,JSON.stringify({decisions,revisions,reference:jobs.map(j=>j.id).filter(k=>!revisions.includes(k))}),'application/json');
-      const matches=path.match(/^\/art\/([a-z]+)\/(current|proposal|fit|classic)\/([0-3])\/(female|male)\.png$/);
+      const matches=path.match(/^\/art\/([a-z]+)\/(current|proposal|previous|unfitted|fit|classic)\/([0-3])\/(female|male)\.png$/);
       if(matches){
         const [,id,variant,head,body]=matches,job=jobs.find(j=>j.id===id);
         if(!job)return send(404,'Unknown class');
