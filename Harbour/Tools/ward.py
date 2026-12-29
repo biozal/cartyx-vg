@@ -8,38 +8,43 @@ from boston_mesh import (Wharf,BRICK,STONE,SLATE,WOOD,IVORY,OAK,GREEN,GLASS,IRON
 from timber_mesh import Z,X
 from boston_mesh import SKY
 from contextlib import contextmanager
+import signs
 
 PAVING,LINEN,RED,BLUE,SAGE,LEAF,BRASS,PAPER,BARK,FISH=range(12,22)
 lamps=[]
 leaves=Wharf(1811)
 smoke=Wharf(1895)
-# Five by seven brass shop lettering. Segments combine adjacent strokes.
-letters=dict(zip('ABCDEFGHIJKLMNOPQRSTUVWXYZ',[
-'0e11111f111111','1e11111e11111e','0f10101010100f','1e11111111111e','1f10101e10101f',
-'1f10101e101010','0f10101711110f','1111111f111111','0e04040404040e','0702020212120c',
-'11121418141211','1010101010101f','111b1515111111','11191915131311','0e11111111110e',
-'1e11111e101010','0e11111115120d','1e11111e141211','0f10100e01011e','1f040404040404',
-'1111111111110e','11111111110a04','11111115151b11','11110a040a1111','11110a04040404','1f01020408101f']))
+
 class Ward(Wharf):
-    def sign(self,x,y,z,name,k=3,paint=GREEN):
-        w=(len(name)*6+6)*k
-        self.box((x,y,z),(7,w,13*k),OAK)
-        self.panel(x-4,y,z-6*k,w-6,12*k,paint)
-        for s in (-1,1):
-            self.panel(x-5,y,z+s*5.3*k,w-10,1.4,GOLD)
-            self.spar((x-5,y+s*(w*.5-3*k),z),(x-7,y+s*(w*.5-3*k),z),k,GOLD,n=6)
-        for i,c in enumerate(name):
-            if c==' ': continue
-            for row,bits in enumerate(bytes.fromhex(letters[c])):
-                col=0
-                while col<5:
-                    if not bits&(16>>col):
-                        col+=1
-                        continue
-                    start=col
-                    while col<5 and bits&(16>>col): col+=1
-                    self.panel(x-5.5,y+(6*(i-(len(name)-1)*.5)+(start+col-5)*.5)*k,
-                               z+(2.5-row)*k,(col-start)*k,k*1.009,BRASS)
+    def shop_sign(self,x,y,w,name):
+        # Bespoke 1600s-1700s Colonial Boston signage: varied silhouettes, mountings,
+        # painted trade emblems, and period typography instead of uniform fascia boards.
+        if name=='CHANDLERY':
+            signs.mount_hanging_iron(self,x,y+285,310,x-86,242,134,116,'chandlery',yaw_deg=4.0)
+        elif name=='SAILMAKER':
+            signs.mount_hanging_yardarm(self,x,y+285,312,x-86,242,136,118,'sailmaker',yaw_deg=-4.0)
+        elif name=='FISH MARKET':
+            signs.mount_hanging_iron(self,x,y+245,312,x-88,244,138,120,'fish_market',yaw_deg=5.0)
+        elif name=='BAKER':
+            signs.mount_lintel(self,x-40,y,280,136,102,'baker',core_h_frac=0.52,core_w_frac=0.72)
+        elif name=='THE CROWN AND ANCHOR':
+            signs.mount_hanging_iron(self,x,y+280,324,x-94,248,156,136,'crown_anchor_hang',yaw_deg=-5.0,ornate=True,core_w=0.52,core_h=0.56)
+            signs.mount_lintel(self,x-44,y,274,166,94,'crown_anchor_lintel',core_h_frac=0.38,core_w_frac=0.80,corbels=False)
+        elif name=='DRY GOODS':
+            signs.mount_lintel(self,x-44,y,274,164,98,'dry_goods_lintel',core_h_frac=0.46,core_w_frac=0.78)
+            signs.mount_hanging_iron(self,x,y+240,292,x-86,238,98,86,'dry_goods_medallion',yaw_deg=6.0,core_w=0.40,core_h=0.50,chain_span=0.18)
+        elif name=='SILVER':
+            signs.mount_hanging_iron(self,x,y-170,302,x-82,238,124,108,'silver',yaw_deg=5.0,ornate=True,core_w=0.40,core_h=0.50,chain_span=0.18)
+        elif name=='PRINTING OFFICE':
+            signs.mount_hanging_iron(self,x,y+220,340,x-86,270,144,124,'printing_hang',yaw_deg=-4.0,ornate=True,core_w=0.56,core_h=0.54)
+        elif name=='BINDERY':
+            signs.mount_wall_plaque(self,x-20,y+156,258,122,106,'bindery')
+        elif name=='APOTHECARY':
+            signs.mount_hanging_iron(self,x,y-225,308,x-88,242,130,116,'apothecary',yaw_deg=5.0,ornate=True,core_w=0.44,core_h=0.46,chain_span=0.22)
+        elif name=='COACH OFFICE':
+            signs.mount_lintel(self,x-42,y,282,190,106,'coach_office',core_h_frac=0.48,core_w_frac=0.80)
+        elif name=='LIVERY':
+            signs.mount_hanging_iron(self,x,y-215,312,x-90,244,138,118,'livery',yaw_deg=4.0,core_w=0.58,core_h=0.50)
 
     def fixture(self,x,y,z=0,power=58):
         if z==0:
@@ -152,26 +157,8 @@ class Ward(Wharf):
                 self.window(x-2,cy,h*i+67,win,148,i<=1,lit=self.rand.uniform(.10,.91))
                 self.box((x-12,cy,h*i+141),(10,win+4,5),IVORY)
                 self.box((x-18,cy,h*i+60),(24,win+14,7),STONE)
-        if name and floors>=2 and len(name)%2:
-            # Painted bracket, a gilded trade token and the chain below it.
-            dy=y+w*.30
-            self.spar((x-2,dy,301),(x-148,dy,301),4,IRON)
-            self.spar((x-6,dy,347),(x-110,dy,301),3,IRON)
-            self.spar((x-133,dy,300),(x-133,dy,270),2,IRON)
-            self.spar((x-129,dy,229),(x-138,dy,229),44,GOLD,n=14)
-            self.spar((x-138,dy,229),(x-139,dy,229),39,trim,n=14)
-            if name=='SAILMAKER':
-                self.face([(x-140,dy-21,217),(x-140,dy+16,217),(x-140,dy-16,255)],[(0,0),(37,0),(5,38)],(37,38),PAPER,.66,FRONT)
-                self.panel(x-141,dy,210,48,4,BRASS)
-            elif name=='FISH MARKET':
-                self.spar((x-141,dy-17,229),(x-141,dy+18,231),12,PAPER,3,n=7)
-                self.spar((x-141,dy+17,231),(x-141,dy+26,230),2,PAPER,10,n=7)
-            else:
-                self.panel(x-141,dy,216,23,26,PAPER if name=='PRINTING OFFICE' else BRASS)
-                self.panel(x-142,dy,244,13,5,BRASS)
-                for dz in [221,228,235]: self.panel(x-143,dy,dz,17,2,trim)
         if name:
-            self.sign(x-55,y,264,name,3.42,trim)
+            self.shop_sign(x,y,w,name)
             self.fixture(x-50,y-128,173,17)
         else:
             self.lamp(x-28,y+82,164,.72)
@@ -236,7 +223,7 @@ class Ward(Wharf):
             self.box((x,y+dy,16),(24,24,32),IRON)
         self.box((x,y,131),(17,217,118),GREEN)
         self.box((x,y,184),(41,229,10),OAK)
-        self.sign(x-9,y,209,'NOTICES',3.1)
+        signs.mount_notice_header(self,x-16,y,207,156,80,'notices')
         for i in range(4):
             cy=y-76+i*51
             z=88+self.rand.random()*20
@@ -329,13 +316,13 @@ def square():
     # Reuse the silhouette visible from the water, at the scale of the player.
     hall=Ward(1774)
     state_house(hall,0,0)
-    hall.sign(-23,0,158,'TOWN HOUSE',2.42)
     for p in hall.pts:
         p.x=p.x*2.38+1330
         p.y=p.y*2.38+9610
         p.z=(p.z-8)*2.38
     for p in hall.uv+hall.dims: p.x*=2.38; p.y*=2.38
     for a in ('pts','normals','uv','dims','info','tri'): setattr(m,a,getattr(hall,a))
+    signs.mount_stone_tablet(m,1172,9610,430,224,80,'town_house')
     for side in [-1,1]:
         m.fixture(1150,9610+side*177,0,35)
         m.fixture(309,9610+side*686)

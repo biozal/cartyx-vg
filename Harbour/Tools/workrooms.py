@@ -2,6 +2,7 @@
 from math import sin,cos,pi
 from ward import Ward, lamps, OAK, IRON, BRICK, BARK, STONE, PAPER, RED, BLUE, GREEN, GOLD, LINEN, GLASS, FIRE, SAGE, BRASS
 from timber_mesh import Z
+import signs
 # Staged off the waterfront, beyond the edge of the water grid.
 CENTRES=(-15400,-19900,-24400)
 
@@ -30,7 +31,7 @@ class Room(Ward):
             self.spar((x,cy,19),(x,cy+7,self.rand.randint(41,84)),12,23,1,5)
         for dx,z in [(246,22),(263,41)]: self.spar((dx,y-81,z),(dx,y+80,z+6),14,BARK,n=8)
         for j in [-1,1]: self.candle(309,y+j*131,217,11)
-        self.sign(324,y,314,'ANCHOR',4.3,GREEN)
+        signs.mount_interior_wall(self,354,y,316,156,120,'tavern_hearth',backing_w=0.72,backing_h=0.58)
         lamps.append((178,y,92,28,497))
 
     def rack(self,y,books):
@@ -124,7 +125,7 @@ def interior(index):
     m=Room(1713+index)
     m.shell(y,[BLUE,RED,GREEN][index])
     if index==0:
-        m.sign(352,y,311,'SAIL LOFT',4.2,BLUE)
+        signs.mount_interior_rope(m,376,y,320,164,104,'sail_loft_interior',beam_z=430)
         for side in [-1,1]:
             for k in range(3):
                 cy=y+side*(71+93*k)
@@ -175,7 +176,7 @@ def interior(index):
         m.rack(y+706,True)
         m.press(246,y+506)
         m.press(229,y-532)
-        m.sign(342,y,306,'TYPE AND INK',4,RED)
+        signs.mount_interior_wall(m,376,y,316,162,108,'printer_interior',backing_w=0.78,backing_h=0.58,cord=True)
         m.bench(245,y,89,411,152)
         for j in range(-3,4):
             h=m.rand.randrange(4,37)

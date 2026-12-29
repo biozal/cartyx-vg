@@ -4,7 +4,7 @@ import sys
 import unreal as u
 tools=Path(u.Paths.convert_relative_path_to_full(u.Paths.project_content_dir())).parent/'Tools'
 sys.path.insert(0,str(tools))
-import boston, ward, workrooms, berth
+import boston, ward, workrooms, berth, signs, counting_house
 from dock import root, props, E, M
 
 actors=u.get_editor_subsystem(u.EditorActorSubsystem)
@@ -13,7 +13,7 @@ dest=root+'/BostonChapter'
 if not E.does_asset_exist(dest):
     assert E.duplicate_asset(root+'/BostonWharf',dest)
 assert levels.load_level(dest)
-old=('Chapter_','Fleet_','BootShadow_','Dock_knight_','Dock_paladin_','Dock_rogue_','Dock_mage_','Dock_Arcane_')
+old=('Chapter_','Boston_Customs','Fleet_','BootShadow_','Dock_knight_','Dock_paladin_','Dock_rogue_','Dock_mage_','Dock_Arcane_')
 scene=actors.get_all_level_actors()
 discard=[a for a in scene if a.get_actor_label().startswith(old) or
          a.get_actor_label().startswith('Dock_Lamp_') and abs(a.get_actor_location().x+107)<1]
@@ -98,12 +98,17 @@ def traveler(deck=False):
 
 traveler()
 traveler(True)
+signs.reset()
 mat=boston.material('M_ChapterStreet','Boston',lit=True,street=True)
+customs_geom=counting_house.office(with_sign=False)
+signs.mount_lintel(customs_geom,138,counting_house.Y0,264,186,70,'customs',core_h_frac=0.50,core_w_frac=0.88,corbels=False)
+place('Customs',customs_geom,scene['Boston_LongWharf'].static_mesh_component.get_material(0))
 for name,fn in [('Wharf',ward.harbour),('Streets',ward.street),('Market',ward.market),('Square',ward.square),
                 ('Common',ward.common),('Hillside',ward.hillside)]:
     place(name,fn(),mat)
 for i,name in enumerate(['Loft','Inn','Printer']):
     place(name,workrooms.interior(i),mat)
+place('Signs',signs.faces,signs.material(tools))
 place('Leaves',ward.leaves,foliage())
 place('Chimneys',ward.smoke,boston.material('M_ChapterVapour','Smoke',glass=True),lit=False)
 props(scene['Boston_Moon'].light_component,forward_shading_priority=1)
