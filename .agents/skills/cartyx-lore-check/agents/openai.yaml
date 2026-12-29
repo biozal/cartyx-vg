@@ -1,0 +1,4 @@
+interface:
+  display_name: "Cartyx Lore Check"
+  short_description: "Check Cartyx story claims against current lore sources"
+  default_prompt: "Use $cartyx-lore-check to verify the proposed story change, separate established facts from game choices, and flag conflicts or missing evidence."

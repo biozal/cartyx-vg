@@ -2,6 +2,8 @@
 
 *A single-player RPG set in Cartyx. Story notes below contain late-game spoilers. Specific scenes and dialogue are proposals.*
 
+For writers and agents, the [story skill](../.agents/skills/cartyx-story/SKILL.md) and [continuity notes](../.agents/skills/cartyx-story/references/story.md) distinguish the playable opening, game decisions and proposed scenes. Follow the [lore check](../.agents/skills/cartyx-lore-check/SKILL.md) before recommending or editing any story detail.
+
 ## The name on the page
 
 The first name the player writes is their own, on a public freight contract. On the road, a girl asks them to leave two names off a letter that could save a harvest. When Valecross offers up the names of everyone the Empire took, the player must decide whose hands can be trusted with the list.

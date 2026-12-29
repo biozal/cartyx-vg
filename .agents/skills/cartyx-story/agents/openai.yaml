@@ -1,0 +1,4 @@
+interface:
+  display_name: "Cartyx Story"
+  short_description: "Plan and review Name We Carry against Cartyx lore"
+  default_prompt: "Use $cartyx-story to check the current lore and recommend a scene for Name We Carry, citing the evidence and identifying any new material."

@@ -15,6 +15,8 @@ Match the high-resolution, hand-painted pixel miniatures at double detail. Use g
 
 ## Choose the asset
 
+If a design adds or changes a story fact, follow the [story skill](../cartyx-story/SKILL.md) and [lore check](../cartyx-lore-check/SKILL.md) first. Examples include a faction badge, rank, family relationship, public display of magic or the name of a business.
+
 - **Players and equipment** — Follow `art/review/fit-<class>.prompt.txt` and its matching atlas. Tailor eight cuts in a 4 × 2 grid. Keep heads, necks and equipped weapons off the garment sheet. Pair compatible portraits, scale uniformly at the jaw and preserve independent upper, pants, cloak and belt dyes.
 - **Residents and crew** — Give each person a job, destination, action and distinctive face. Choose civilian or maritime workwear. Keep their face, skin, clothing and dyes stable across poses. Separate work props when the action changes. See `art/review/trades-v1.prompt.txt` and `art/review/townspeople-v1.prompt.txt`.
 - **Named cast and new species** — Preserve identity cues and design their own silhouettes. Keep the guide's black cloak and the individual designs of Sandra and Joey. Establish age- and species-specific landmarks before adapting adult fits.
