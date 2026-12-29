@@ -10,6 +10,14 @@ Now he is helping two children born with magic escape Boston and reach Kentucky.
 
 What the authorities told her and whether he can forgive her remain open.
 
+### Proposed appearance
+
+![Dialogue portrait and full-length pixel art of the father on Long Wharf at dusk](../art/concepts/wharf-guide.png)
+
+At a distance, the silver streak at his temple and the short teal cape make him easy to pick out among the dockworkers. In the portrait, the gray in his beard and the fine lines around his eyes show his age. Two red threads tied around his glove could be keepsakes from his children.
+
+This is a suggested starting appearance for character creation. The player can still choose his class and customize his looks. [Art prompt](../art/concepts/wharf-guide.prompt.txt)
+
 ## Proposed story
 
 The children have never met their guide. Their mother has asked him to do the one thing he wishes someone had done for his own family.
