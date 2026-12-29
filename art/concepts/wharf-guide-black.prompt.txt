@@ -1,0 +1,6 @@
+Source: wharf-guide.png
+Tool: Built-in image generation
+
+Use case: precise-object-edit
+Input image: the provided Cartyx wharf guide concept, the edit target. Perform one strictly localized color edit in place. Recolor ONLY the short teal wool shoulder cloak, including its high folded collar, in BOTH depictions of the same man. In the large portrait at left AND the small full-body sprite at right, the entire cloak must read as rich, deep, true BLACK wool. Use near-black neutral midtones, ink-black shadows, subtle graphite cloth highlights and retain the same fine warm lantern rim light. Remove all teal tint from the garment. Preserve the exact stepped pixel-art folds, textured weave, silhouette, seams, and brass toggle. Retain detail in the black fabric.
+Everything outside the cloak stays exactly as in the source, including the man's two faces, expression, silver hair streak, beard, scars, pose, the brown leather coat, strap, gear, boots, wrist threads, lantern, dock, ship, sky, and water. Keep both figures in the exact same locations at the same scale. Keep the original wide framing, aspect ratio, sharp square pixel clusters, background colors, exposure, and lighting. No redesign, no cropping, no added elements or writing.
