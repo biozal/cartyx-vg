@@ -120,5 +120,7 @@ if __name__=='__main__':
     install_dock(actors)
     from gate import install_gate
     install_gate(actors)
+    from fleet import install_fleet
+    install_fleet(actors)
     assert levels.save_current_level()
     u.log('TIDE ready '+level)

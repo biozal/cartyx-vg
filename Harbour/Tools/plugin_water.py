@@ -84,5 +84,7 @@ from dock import install_dock
 install_dock(actors)
 from gate import install_gate
 install_gate(actors)
+from fleet import install_fleet
+install_fleet(actors)
 assert levels.save_current_level()
 u.log('BASIN ready '+level)

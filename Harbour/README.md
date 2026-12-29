@@ -30,6 +30,18 @@ HarbourPlugin shares the gate, dock, camera, boot shadows and fish with HarbourW
 
 The comparison checks the camera, graphics settings, output size and plugin mesh. It writes the full-resolution stills, frame timings and a local index.html comparison viewer under Results in a folder named for the timestamp and resolution. Drag the divider to compare the same features and use the menu to switch ray tracing modes. Use the two Play launchers to judge the motion.
 
+## Ships in the channel
+
+[Compare the ships at the gameplay camera distance](Results/Fleet/index.html). Both stills use calm water, full render scale and hardware ray tracing off.
+
+Use **Edit.command** to open `/Game/Study/HarbourWater`. The older `Harbour` level is the original blockout. In the editor use Play to see the gameplay camera and animation. The editor viewport can show light icons and a different aspect ratio.
+
+`Tools/shipyard.py` builds a two-masted customs ship, a single-masted cutter and a merchant vessel. The ship material reuses T_SaltOak. The hulls, cabin windows, anchor, rigging, sails and pennants are geometry. The lamp spill is painted in the shader and follows the vessel.
+
+`Tools/Mooring.hlsl` samples the same wave phases as the custom water, filtering waves by hull length. The ships rise, pitch and roll as rigid bodies. The topsails and pennants deform separately. This is visual motion for moored scenery, with no gameplay physics or collision. The plugin comparison uses the same gentle idle motion without sampling the plugin’s Gerstner surface.
+
+Set the ship positions, headings and sizes in `Tools/fleet.py` so both the mesh and the motion pivot move together. Run `./Tools/generate.sh fleet` and `./Tools/generate.sh fleet --plugin` to update the two levels independently of the water or dock. Both share the same ships and material.
+
 ## Greystone sea gate
 
 [Compare the gate before and after](Results/SeaGate/index.html) at the same camera distance. The divider starts over the arch. The gatehouse is scenery for the harbour study. The portcullis and rear doors are fixed and the gate has no collision. The rear dock pile under the threshold ends below the paving. The right dock lamp sits beyond the arch, and the loose crate joins the cargo at the opposite end of the quay. The lamp pedestals and custom water glints use the same positions in `Tools/quay_layout.py`.
@@ -69,14 +81,14 @@ Tools/framing.py sets the camera for both study maps. Tools/harbour_fish.py buil
 
 ## Rebuilding
 
-The level and materials live under /Game/Study. The project is content-only. Unreal runs Tools/build.py in its bundled Python interpreter to author the level. The animated materials run on the GPU without Python at play time. Close Unreal first and back up any manual edits to generated assets. The command below updates the water, fish, dock, gate, camera and boot shadows in HarbourWater. If the level is missing, the script makes a copy of Harbour. Run ./Tools/generate.sh without arguments to regenerate the original Harbour level and its Dock_ actors. Existing copies of the level retain their own geometry.
+The level and materials live under /Game/Study. The project is content-only. Unreal runs Tools/build.py in its bundled Python interpreter to author the level. The animated materials run on the GPU without Python at play time. Close Unreal first and back up any manual edits to generated assets. The command below updates the water, fish, dock, gate, ships, camera and boot shadows in HarbourWater. If the level is missing, the script makes a copy of Harbour. Run ./Tools/generate.sh without arguments to regenerate the original Harbour level and its Dock_ actors. Existing copies of the level retain their own geometry.
 
 ```sh
 cd ~/Developer/cartyx-rpg/Harbour
 ./Tools/generate.sh water
 ```
 
-To rebuild the plugin water, run `./Tools/generate.sh plugin_water`. This needs Metal rendering to build the plugin’s water info meshes. It copies HarbourWater only on first creation. Later rebuilds replace the plugin actors and refresh the shared gate, dock, camera, boot shadows and fish. Keep edits to the two levels in sync when comparing them.
+To rebuild the plugin water, run `./Tools/generate.sh plugin_water`. This needs Metal rendering to build the plugin’s water info meshes. It copies HarbourWater only on first creation. Later rebuilds replace the plugin actors and refresh the shared gate, dock, ships, camera, boot shadows and fish. Keep edits to the two levels in sync when comparing them.
 
 For another installation location set UE_ROOT to the folder containing Engine. The scripts default to /Users/Shared/Epic Games/UE_5.9.
 
