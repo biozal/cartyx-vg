@@ -1,5 +1,6 @@
 """Boston at dusk. Foreground in cm, diminishing scale across the channel for the fixed camera."""
 from math import sin,cos,pi
+from contextlib import contextmanager
 from shipyard import Vessel
 from timber_mesh import X,Z
 BRICK,STONE,SLATE,WOOD,IVORY,OAK,GREEN,GLASS,IRON,GOLD,FIRE,SKY=range(12)
@@ -50,6 +51,60 @@ class Wharf(Vessel):
             self.spar((x-24,end,low),(x-24,y,z+rise),5,IVORY,n=4)
         self.box((x-3,y,z),(9,w+5,8),IVORY)
 
+    @contextmanager
+    def fittings(self):
+        # Added joinery must not move the rest of the seeded street.
+        state=self.rand.getstate()
+        try:
+            yield
+        finally:
+            self.rand.setstate(state)
+
+    def entrance(self,x,y,z,w,h,shop):
+        width=min(w*.215,h*(.62 if shop else .51))
+        ht=h*.8
+        self.panel(x-1,y,z,width+14,ht+9,IVORY)
+        self.panel(x-2,y,z,width+5,ht+4,IRON)
+        self.panel(x-3,y,z,width,ht,GREEN)
+        self.panel(x-4,y,z+ht*.76,width*.92,ht*.21,GLASS)
+        with self.fittings():
+            self.box((x-6,y,z+ht+7),(19,width+21,6),IVORY)
+            self.box((x-10,y,z+2),(24,width+14,5),STONE)
+            for i in (-1,1):
+                for j in (.22,.55):
+                    self.panel(x-4,y+i*width*.223,z+ht*(j-.14),width*.38,ht*.28,IRON)
+                    self.panel(x-5,y+i*width*.223,z+ht*(j-.104),width*.31,ht*.209,GREEN)
+            self.box((x-7,y+width*.31,z+ht*.38),(5,4,5),GOLD)
+            if shop:
+                # Small shingled pentice and its timber brackets.
+                for side in (-1,1):
+                    sy=y+side*(width*.5+5)
+                    self.spar((x,sy,z+ht-20),(x-29,sy,z+ht+1),3,OAK,n=4)
+                self.sheet([(x-38,y-width*.78,z+ht),(x-38,y+width*.78,z+ht),
+                            (x,y+width*.78,z+ht+19),(x,y-width*.78,z+ht+19)],Z,SLATE)
+                self.box((x-38,y,z+ht),(5,width*1.56,5),IVORY)
+
+    def loading_bay(self,x,y,z,w,h):
+        # Only the gable-end warehouses have upper hoist doors.
+        wd=w*.235
+        self.panel(x-2,y,z,wd+12,h*.84,IVORY)
+        self.panel(x-3,y,z,wd,h*.80,IRON)
+        for side in (-1,1):
+            self.panel(x-4,y+side*wd*.74,z+3,wd*.42,h*.76,GREEN)
+        self.box((x-14,y,z),(34,wd+16,7),OAK)
+        with self.fittings():
+            for side in (-1,1):
+                sy=y+side*wd*.74
+                for dz in (.10,.67):
+                    self.box((x-6,sy,z+h*dz),(6,wd*.42,5),IVORY)
+                self.spar((x-8,sy-side*wd*.18,z+h*.12),(x-8,sy+side*wd*.18,z+h*.65),2.6,IVORY,n=4)
+                self.spar((x,y+side*wd*.44,z-26),(x-26,y+side*wd*.44,z),3,OAK,n=4)
+            for dy,dz in [(-.2,0),(.18,0),(.1,1)]:
+                cy=y+wd*dy
+                cz=z+wd*(.24+dz*.32)
+                self.box((x-11,cy,cz),(18,wd*.33,wd*.31),OAK)
+                self.spar((x-21,cy-wd*.15,cz-wd*.13),(x-21,cy+wd*.15,cz+wd*.13),1.8,IVORY,n=4)
+
     def store(self,x,y,z,w,h,stories,finish,loft=False):
         tint=self.rand.random()
         depth=w*.92
@@ -77,78 +132,101 @@ class Wharf(Vessel):
             self.chimney(x+depth*.57,y+w*.21,top,w*.103,w*.48)
         for i in range(stories):
             for a in (-1,0,1):
-                if not a and (loft or not i):
-                    yy=z+h*i
-                    wd=w*.235
-                    self.panel(x-2,y,yy,wd+6,h*.84,IVORY)
-                    self.panel(x-3,y,yy,wd,h*.81,GREEN)
-                    for sign in (-1,1):
-                        self.panel(x-4,y+sign*wd*.24,yy+6,wd*.43,h*.71,OAK)
-                    if i:
-                        self.box((x-11,y,yy),(29,wd+13,6),OAK)
+                if not a and not i:
+                    self.entrance(x,y,z,w,h,loft)
+                elif not a and loft and not longside:
+                    self.loading_bay(x,y,z+h*i,w,h)
                 else:
                     self.window(x,y+a*w*.31,z+h*(i+.24),w*.125,h*.55)
+                    if not a and loft:
+                        self.panel(x-2,y,z+h*(i+.79),w*.156,6,IVORY)
         if longside:
             return
         if loft:
-            self.box((x-32,y,top+16),(87,8,9),OAK)
-            self.spar((x-68,y,top+14),(x-68,y,top-62),1.5,IRON,n=4)
+            self.box((x-49,y,top+16),(121,10,10),OAK)
+            self.spar((x-96,y,top+14),(x-96,y,top-51),2.3,IRON,n=4)
+            with self.fittings():
+                self.spar((x-96,y,top+16),(x,y,top+67),2.7,IRON,n=4)
+                self.spar((x-105,y,top+10),(x-86,y,top+10),10,GOLD,n=10)
+                self.spar((x-102,y,top-56),(x-90,y,top-56),7,OAK,n=8)
+                self.spar((x-96,y,top-58),(x-96,y+5,top-69),2,IRON,n=4)
         else:
             self.window(x,y,top+11,w*.093,w*.13)
 
-def customs():
-    lights.clear()
-    m=Wharf(320)
-    # Brick counting house, gambrel roof and a deep green panelled entry.
-    x,y=194,824
-    m.box((409,y,-64),(456,764,128),STONE)
-    m.box((412,y,140),(436,744,280),BRICK)
-    m.box((410,y,14),(451,751,28),STONE)
-    for dz,width,h,k in [(255,751,9,IVORY),(266,769,15,IVORY),(279,778,11,OAK)]:
-        m.box((412,y,dz),(465,width,h),k)
-    for j,seed in [(-1,.86),(1,.47)]:
-        m.window(x,y+j*224,74,87,136,True,seed)
-        m.spar((x,y+j*104,191),(x-38,y+j*104,191),4,IRON)
-        m.lamp(x-38,y+j*104,141)
-    m.box((185,y,113),(23,152,220),IVORY)
-    m.box((171,y,116),(6,123,208),IRON)
-    m.box((166,y,113),(6,111,199),GREEN)
-    for side in [-1,1]:
-        for dz,h in [(59,60),(139,76),(194,22)]:
-            m.box((162,y+side*25,dz),(5,43,h),IRON)
-            m.box((158,y+side*25,dz),(5,37,h-6),GREEN)
-        m.box((164,y+side*69,111),(17,16,222),IVORY)
-        for a in (16,209):
-            m.box((161,y+side*69,a),(25,24,18),IVORY)
-    m.box((149,y+39,101),(12,8,11),GOLD)
-    m.box((133,y,6),(91,178,12),STONE)
-    m.box((156,y,221),(59,186,12),IVORY)
-    m.box((168,y,239),(17,181,30),GREEN)
-    # The sun over the sea from Echor's standard, on a painted customs board.
-    for i in range(8):
-        a=pi*i/4
-        m.spar((155,y,240),(155,y+12*cos(a),240+12*sin(a)),2.7,GOLD,.55,n=4)
-    for s in [-1,1]:
-        for z in (235,242):
-            m.box((156,y+s*48,z),(3,53,2),GOLD)
-    for a,b,c,d in [(165,283,240,420),(240,420,412,490),(645,283,584,420),(584,420,412,490)]:
-        m.sheet([(a,y-396,b),(a,y+396,b),(c,y+396,d),(c,y-396,d)],Z,SLATE,.29)
-        m.box((a,y,b),(13,799,10),OAK)
-        for j in [-1,1]:
-            m.spar((a,y+j*396,b),(c,y+j*396,d),7,IVORY,n=4)
-            m.sheet([(a,y+j*374,275),(c,y+j*374,275),(c,y+j*374,d),(a,y+j*374,b)],
-                    (0,j,0),BRICK)
-    for j in [-1,0,1]:
-        cy=y+j*223
-        m.box((237,cy,361),(121,99,97),WOOD)
-        m.gable(176,cy,409,104,131,39,WOOD,.75)
-        m.window(176,cy,320,61,77,lit=[.76,.07,.51][j+1])
-    m.chimney(392,y-296,385,62,219)
-    # The office stands on the back of the pier with its own foundation piles.
-    for cy in (y-356,y+356):
-        for xx in (238,590):
-            m.spar((xx,cy,-211),(xx,cy,-65),21,OAK)
-    return m
+def narrow_house(m,x,y,w,height):
+    # Tall, plain brick front, deeply inset paired sashes and high party walls.
+    m.box((x+188,y,8+height*.5),(376,w,height),BRICK)
+    m.box((x+180,y,25),(404,w+10,37),STONE)
+    for sign in [-1,1]:
+        m.sheet([(x-17,y+sign*(w*.5+9),height+9),(x+400,y+sign*(w*.5+9),height+9),
+                 (x+400,y,height+89),(x-17,y,height+89)],Z,SLATE,.35)
+        m.spar((x-18,y+sign*(w*.5+9),height+9),(x-18,y,height+89),6,OAK,n=4)
+        m.box((x-3,y+sign*(w*.5-6),height*.5+8),(9,10,height),OAK)
+    m.face([(x,y-w*.5,height+8),(x,y+w*.5,height+8),(x,y,height+89)],
+           [(0,0),(w,0),(w*.5,81)],(w,81),BRICK,.26,FRONT)
+    m.chimney(x+204,y+w*.24,height,37,162)
+    m.entrance(x-16,y-w*.22,22,w,139,False)
+    m.box((x-42,y-w*.22,12),(53,92,9),STONE)
+    m.window(x,y+w*.22,54,w*.25,75)
+    for row in (1,2):
+        for sign in (-1,1):
+            m.window(x,y+sign*w*.224,21+row*height*.318,w*.227,height*.21)
+    m.box((x-5,y,height+6),(26,w+27,10),OAK)
+
+def state_house(m,x,y):
+    # Echor's civic hall, with the stepped gable and balcony of the Old State House.
+    m.box((x+240,y,189),(480,368,362),BRICK)
+    m.box((x+229,y,35),(476,378,54),STONE)
+    m.box((x+160,y,411),(320,232,82),BRICK)
+    for j in (-1,1):
+        m.box((x+241,y+j*148,371),(488,75,7),SLATE)
+    m.face([(x,y-116,452),(x,y+116,452),(x,y,501)],[(0,0),(232,0),(116,49)],
+           (232,49),BRICK,.38,FRONT)
+    for side in (-1,1):
+        m.sheet([(x-7,y+side*118,452),(x+470,y+side*118,452),
+                 (x+470,y,501),(x-7,y,501)],Z,SLATE)
+        m.spar((x-12,y+side*118,452),(x-12,y,501),5,IVORY,n=4)
+        m.box((x-3,y+side*152,370),(18,78,9),IVORY)
+        # The stepped gable carries gilded scrolls around the clock.
+        for i in range(12):
+            def scroll(a):
+                return (x-13,y+side*(114+2.9*a),400-22*sin(a*.129))
+            m.spar(scroll(i),scroll(i+1),3,GOLD,n=4)
+        m.spar((x-12,y+side*149,377),(x-12,y+side*149,398),5,GOLD,n=6)
+        m.spar((x-12,y+side*149,398),(x-12,y+side*149,420),8,GOLD,1,n=8)
+        for off,r,k in [(6,23,STONE),(11,19,IVORY),(16,15,IRON)]:
+            m.spar((x-off,y+side*103,338),(x-off-5,y+side*103,338),r,k,n=20)
+        m.window(x,y+side*113,72,53,92)
+        m.window(x,y+side*113,207,53,90)
+    for z,w in [(63,382),(181,387),(310,382),(451,245)]:
+        m.box((x-6,y,z),(21,w,8),STONE if z<200 else IVORY)
+    # The plinth sits forward of the wall, with steps up to the landing.
+    m.entrance(x-16,y,46,376,147,False)
+    for i in range(5):
+        m.box((x-39-i*15,y,41-i*7),(36 if not i else 15,119+i*4,8),STONE)
+    for side in (-1,1):
+        sy=y+side*65
+        m.spar((x-47,sy,40),(x-47,sy,107),3,IRON)
+        m.spar((x-98,sy,11),(x-98,sy,68),3,IRON)
+        m.spar((x-98,sy,68),(x-47,sy,94),3,IRON)
+        m.lamp(x-47,sy,104,.55)
+        # The side streets climb to the second line of houses.
+        for j in range(10):
+            m.box((x+35+68*j,y+side*232,10+4.7*j),(69,92,10),STONE)
+    m.window(x,y,204,66,100,lit=.86)
+    m.window(x,y,335,41,72,lit=.13)
+    m.box((x-17,y,305),(36,88,8),IVORY)
+    m.box((x-30,y,188),(69,129,11),IVORY)
+    for i in range(-6,7):
+        m.spar((x-61,y+i*10,187),(x-61,y+i*10,221),2.4,IRON,n=4)
+    m.box((x-61,y,220),(8,132,5),GOLD)
+    for dx,r,k in [(5,49,STONE),(11,45,GOLD),(17,39,IRON)]:
+        m.spar((x-dx,y,438),(x-dx-6,y,438),r,k,n=32)
+    for i in range(12):
+        t=pi*i/6
+        m.spar((x-25,y+29*sin(t),438+29*cos(t)),(x-25,y+36*sin(t),438+36*cos(t)),2,GOLD,n=4)
+    for dy,dz in [(19,17),(-16,10)]:
+        m.spar((x-26,y,438),(x-26,y+dy,438+dz),2.8,IVORY,n=5)
 
 def wharf():
     m=Wharf(1750)
@@ -174,14 +252,18 @@ def wharf():
     m.spar((2197,331,145),(2204,331,145),8,OAK)
     for i in range(3):
         m.box((2300+i*58,496,35),(56,58,55),OAK)
-    y=-3550
-    for i in range(17):
-        w=m.rand.randrange(285,492)
-        x=2890+m.rand.randrange(142)
-        m.store(x,y+w/2,8,w,m.rand.randint(108,142),m.rand.choice([1,2,2,3]),BRICK if i%4 else WOOD,True)
-        for j in range(m.rand.randint(2,6)):
-            m.box((x-85-m.rand.randrange(0,48),y+40+j*45,34),(53,42,50),OAK)
-        y+=w+m.rand.randint(28,115)
+    # Fixed lots keep sight lines between the bows independent of detailing.
+    for i,(x,y,w,h,n) in enumerate([
+        (2992,-3362,377,141,3),(3022,-2854,427,108,2),(3029,-2380,459,110,3),
+        (2939,-1926,318,125,2),(2959,-1519,410,111,1),(2898,-1002,438,129,2),
+        (2910,378,317,138,2),(2893,836,388,139,2),(2946,1295,326,109,3),
+        (2919,1715,329,111,1),(2904,2200,418,125,1),(3014,2671,379,121,3),
+        (3001,3080,384,128,2),(2998,3447,290,132,2)]):
+        m.store(x,y,8,w,h,n,WOOD if i in (0,4,6,10) else BRICK,True)
+        for j in range(m.rand.randint(1,3)):
+            m.box((x-85-m.rand.randrange(0,48),y-w*.5+38+j*45,34),(53,42,50),OAK)
+    narrow_house(m,2916,-498,253,379)
+    state_house(m,2935,-85)
     # Coopers' casks awaiting loading. Keep the quay lamps clear.
     for xx,yy in ((2790,-242),(2760,-205),(2818,-205),(2790,362),(2828,332)):
         m.spar((xx,yy,10),(xx,yy,68),19,OAK,19,n=10)
@@ -189,9 +271,14 @@ def wharf():
             m.spar((xx,yy,z),(xx,yy,z+5),20,IRON,n=10)
     return m
 
+def sky():
+    m=Wharf(105)
+    m.panel(7400,0,-210,15300,4220,SKY)
+    return m
+
 def town():
     m=Wharf(1768)
-    m.panel(7400,0,-210,15300,4220,SKY)
+    m.rand.random()  # Preserve the original town sequence after detaching the sky.
     for x,z,n in [(3650,54,20),(4500,95,25),(5730,138,30)]:
         m.box((x+465,0,z/2-87),(993,9700,z+174),STONE)
         y=-n*181
@@ -223,12 +310,9 @@ def town():
             m.box((x,y,z+dz*k),(w*k,w*k,7*k),GOLD)
         for i in [-1,1]:
             m.box((x-49*k,y+i*23*k,z+504*k),(4*k,19*k,46*k),IRON)
-        m.spar((x-92*k,y,z+242*k),(x-100*k,y,z+242*k),56*k,IVORY,n=24)
-        m.spar((x-101*k,y,z+242*k),(x-104*k,y,z+242*k),49*k,IRON,n=24)
-        for i in range(12):
-            t=pi*i/6
-            m.spar((x-106*k,y+38*k*sin(t),z+(242+38*cos(t))*k),
-                   (x-106*k,y+45*k*sin(t),z+(242+45*cos(t))*k),2.2*k,IVORY,n=4)
-        for dy,dz in [(29,23),(-22,13)]:
-            m.spar((x-106*k,y,z+242*k),(x-106*k,y+dy*k,z+(dz+242)*k),4*k,GOLD)
+        # Belfry behind the civic clock.
+        for j in (-1,0,1):
+            m.panel(x-91*k,y+j*41*k,z+185*k,28*k,110*k,IRON)
+            for dz in range(194,295,16):
+                m.box((x-94*k,y+j*41*k,z+dz*k),(6*k,29*k,5*k),OAK)
     return m

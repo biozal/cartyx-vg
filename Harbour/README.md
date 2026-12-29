@@ -20,13 +20,19 @@ Compare the lamp reflections, shadow contact at the boots, the silhouettes again
 
 Open **Play Boston.command** for the separate BostonWharf level in full screen with hardware ray tracing off. Press **R** to change the sea state and **Esc** to quit. Use `./Play.command --boston --editor` to open this map in Unreal. **Play.command** still opens Greystone.
 
-[Compare the two Boston lighting and skyline passes](Results/Boston/index.html) or [view the approved naval gate](Results/Windows/After.png). The camera angle and ship positions differ between the two shots.
+[Compare the façades, interiors and sky](Results/Boston/interiors.html) from the same camera.
+
+[Compare the two earlier Boston lighting and skyline passes](Results/Boston/index.html) or [view the approved naval gate](Results/Windows/After.png). The camera angle and ship positions differ between the two shots.
 
 The imperial customs office overlooks a working wharf. Castle Greystone remains the naval seat of House Adams in the other scene. The visual references are the brick stores and steeples in [James Turner's 1745 view](https://web.csulb.edu/colleges/cla/projects/EM/turner.html) and the waterfront in [Paul Revere's depiction of the 1768 landing](https://www.sec.state.ma.us/divisions/commonwealth-museum/exhibits/online/occupation/occupation-of-boston.pdf#page=1). The arrangement is fictional. The distant buildings use forced perspective and have no interiors or gameplay collision.
 
-Run `./Tools/generate.sh boston` to rebuild the Boston scenery. On first run it duplicates HarbourWater. Later runs replace the generated Boston actors in that copy. `Tools/boston_mesh.py` builds three meshes using the ship and dock geometry helpers. `Tools/Boston.hlsl` uses the existing stone and oak textures. The maps share the party, custom tide, fish, pier and ship assets.
+Run `./Tools/generate.sh boston` to rebuild the Boston scenery. On first run it duplicates HarbourWater. Later runs replace the generated Boston actors in that copy. `Tools/boston_mesh.py` builds the town, waterfront and sky using the ship and dock geometry helpers. `Tools/Boston.hlsl` uses the existing stone and oak textures. The maps share the party, custom tide, fish, pier and ship assets.
 
-Boston uses lighting channel 1 for the buildings and their low directional light. The customs lamps cast shadows on both channels. Directional shadows cover the wharf and town with four cascades. The brick material varies the firing colour, mortar depth, stains and chipped edges. Distant hills and clouds are a static shader on the town backdrop.
+Boston uses lighting channel 1 for the buildings and their low directional light. The customs lamps cast shadows on both channels. Directional shadows cover the wharf and town with four cascades. The brick material varies the firing colour, mortar depth, stains and chipped edges. The hills stay fixed as the cloud layers drift in `Tools/BostonSky.hlsl`.
+
+The [Old State House](https://historyofmassachusetts.org/wp-content/uploads/2017/04/Old-State-House-Boston-Mass-circa-1900.jpg) informed the gable, clock and balcony. The [Moses Pierce House](https://historyofmassachusetts.org/wp-content/uploads/2021/03/Moses-Pierce-House-Boston-HABS.jpg) informed the narrow brick frontage. The paired sashes, light stone piers and balustrade on the customs office take cues from [Fydell House in Boston, Lincolnshire](https://c8.alamy.com/comp/2DDHYDM/fydell-house-originally-built-in-the-1700s-boston-lincolnshire-uk-2DDHYDM.jpg). These photographs guided the original meshes. The scene uses no embedded photographs.
+
+`Tools/counting_house.py` builds the customs office, ten shallow furnished sets and a separate transparent glass mesh. The sets are composed for the dock camera. They cannot be entered. `Tools/Room.hlsl` shades the contents around the candles, and `Tools/Window.hlsl` adds faint reflections. Smaller windows across the water use a simplified interior in `Tools/Boston.hlsl`. Hoist openings with pulleys and stacked freight remain on the gabled warehouses.
 
 ## Comparing the two water implementations
 

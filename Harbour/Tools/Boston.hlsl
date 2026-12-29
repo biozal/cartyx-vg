@@ -52,7 +52,7 @@ if(id==0. || id==1. || id==2.) {
         float streak=1.-smoothstep(.126,.338,runoff+grain*.52);
         float soot=(1.-smoothstep(0.,48.,size.y-p.y))*(.3+.7*streak);
         if(Pos.x<900. && Pos.z<280.) {
-            float sill=abs(abs(Pos.y-824.)-224.);
+            float sill=min(abs(abs(Pos.y-824.)-174.),abs(abs(Pos.y-824.)-289.));
             float drip=exp(-abs(sill-43.)*.135)*(1.-smoothstep(54.,76.,Pos.z));
             soot+=.83*drip+.53*smoothstep(209.,253.,Pos.z);
         }
@@ -82,19 +82,46 @@ if(id==0. || id==1. || id==2.) {
 } else if(id==6.) {
     col=float3(.014,.049,.049)*(.76+oak.r)*trim;
 } else if(id==7.) {
-    // Sash windows with a meeting rail, small divided lights and worn putty.
+    // A tiny room for the distant windows. Hold light and curtain placement
+    // continuous across all twelve panes, with a separate glint on each pane.
     float2 q=t*2.-1.;
-    float2 v=abs(q);
-    float2 mullion=abs(frac(t*float2(3.,4.)+.5)-.5);
-    float grille=min(mullion.x,mullion.y);
-    float sash=min(smoothstep(.025,.065,grille),smoothstep(.027,.068,v.y));
-    float inset=smoothstep(.6,2.1,lip);
-    float2 lamp=q-float2(.43*sin(seed*53.),-.35);
-    float fire=smoothstep(.19,.45,seed)*(.16+seed*.84)*exp(-1.52*dot(lamp,lamp));
-    fire*=(1.-.72*smoothstep(.39,.87,q.x*sign(seed-.56)+.4*q.y))*(1.-.74*smoothstep(.51,.98,v.x));
-    float3 warm=lerp(float3(.91,.226,.036),float3(1.,.56,.157),seed);
-    col=lerp(float3(.24,.191,.127),float3(.008,.012,.03),sash*inset);
-    glow=warm*fire*(.14+1.15*sash)*inset+float3(.009,.028,.066)*(.35+.65*t.y)*sash;
+    float2 panes=float2(3.,4.);
+    if(size.x>size.y*1.25) panes=float2(4.,1.);
+    float2 uv=t*panes;
+    float2 bars=abs(frac(uv+.5)-.5);
+    float2 aa=max(fwidth(uv)*.59,.015);
+    float2 openPane=smoothstep(.022-aa,.036+aa,bars);
+    float openGlass=openPane.x*openPane.y;
+    if(panes.y>1.) openGlass*=smoothstep(.008,.046,abs(q.y));
+    float room=frac(seed*43.09);
+    float signedX=q.x*sign(.45-room);
+    float curtainWidth=lerp(.82,.14,frac(13.7*seed));
+    float drape=signedX-.24*cos(3.0*q.y+.94);
+    float linen=smoothstep(curtainWidth-.058,curtainWidth+.014,drape);
+    float fold=.63+.19*sin(drape*23.)+.085*cos(drape*40.);
+    float shelf=step(.29,q.y)*step(.55,-signedX);
+    float sill=1.-smoothstep(-.72,-.66,q.y);
+    float row=frac(seed*24.72);
+    float book=step(signedX,-.06)*step(q.y,-.42+.11*floor(row*2.3))*step(-.65,q.y);
+    float upright=step(abs(signedX+.24),.117)*step(q.y,.37)*step(-.65,q.y);
+    float bottle=(1.-smoothstep(.107,.165,abs(signedX-.36)))*step(q.y,-.24);
+    float wick=.33*sin(42.*seed)-.29;
+    float detail=lerp(book,bottle,step(.5,row))+upright*step(.72,row);
+    if(panes.y==1.) detail=0.;
+    float2 delta=float2(signedX-wick,q.y+.28);
+    float fire=saturate(1.15*seed+.04)*smoothstep(.14,.43,seed);
+    float flicker=1.+.026*sin(Clock*3.1+seed*22.)+.014*cos(Clock*7.21+seed*24.);
+    float falloff=.068+.93*exp(-dot(delta,delta)*2.6);
+    float scene=falloff*(1.-.88*saturate(max(shelf,sill)+detail));
+    float through=lerp(scene,(.24+falloff*.66)*fold,linen);
+    float tip=exp(-dot(delta*float2(12.,7.),delta*float2(12.,7.)));
+    float3 lamp=float3(1.,.405,.106)*(through+tip*(1.-linen)*1.25)*fire*flicker;
+    float paneSeed=frac(dot(floor(uv),float2(.371,.162))+seed);
+    float3 reflection=float3(.013,.027,.066)*(.28+.63*t.y+.5*paneSeed);
+    float aperture=smoothstep(.0,.95,lip)*openGlass;
+    col=lerp(float3(.29,.245,.184),float3(.006,.011,.019),aperture);
+    glow=(lamp+reflection)*aperture;
+    Relief=float3(0.,0.,1.);
 } else if(id==8.) {
     col=float3(.009,.009,.013);
 } else if(id==9.) {
@@ -103,64 +130,16 @@ if(id==0. || id==1. || id==2.) {
 } else if(id==10.) {
     col=float3(.54,.17,.027);
     glow=float3(3.3,1.12,.18)*(.7+.42*sin(t.y*3.14));
-} else if(id==11.) {
-    // A vertical strip of the evening sky above the Charles. Large billows
-    // and finer cloud edges share the same field, stretched along the horizon.
-    struct Clouds {
-        float noise(float2 uv) {
-            float2 cell=floor(uv), f=frac(uv);
-            f=f*f*(3.-2.*f);
-            float4 a=dot(cell,float2(1.,113.))+float4(0.,1.,113.,114.);
-            float4 n=frac(sin(a)*43758.545);
-            return lerp(lerp(n.x,n.y,f.x),lerp(n.z,n.w,f.x),f.y);
-        }
-        float bank(float2 uv) {
-            float sum=0.,w=.51;
-            [unroll] for(int k=0;k<5;k++) {
-                sum+=w*noise(uv);
-                uv=mul(float2x2(1.61,-1.26,1.26,1.61),uv)+7.93;
-                w*=.5;
-            }
-            return sum;
-        }
-    };
-    Clouds c;
-    float y=Pos.y,z=Pos.z;
-    float altitude=saturate((z-480.)/865.);
-    float dusk=exp(-abs(y-730.)*.00057);
-    float3 low=lerp(float3(.32,.125,.09),float3(.984,.365,.135),dusk);
-    float3 blue=float3(.017,.039,.121);
-    glow=lerp(low,blue,smoothstep(.06,.97,altitude));
-    float2 v=float2(y*.00131,z*.00367);
-    float billow=c.bank(v+float2(8.34,13.71));
-    float body=c.bank(v+billow*.82);
-    float bank=body+.097*billow;
-    float rim=smoothstep(.468,.565,bank)*(1.-smoothstep(.552,.62,bank));
-    float3 cloud=lerp(float3(.126,.071,.112),float3(.023,.026,.079),altitude);
-    glow=lerp(glow,cloud,smoothstep(.473,.680,bank)*.88);
-    glow+=rim*float3(.39,.128,.044)*(.33+.84*dusk)*(1.-.77*altitude);
-    // Two wooded ridges in the haze, peaking beyond the ship masts.
-    float range=c.bank(float2(y*.00124,27.));
-    float ridge=451.+257.*range+54.*c.bank(float2(.0078*y,15.))+17.*c.noise(float2(y*.15,13.));
-    float haze=1.-smoothstep(0.,171.,ridge-z);
-    float3 granite=lerp(float3(.112,.082,.145),float3(.205,.117,.142),haze);
-    granite+=dusk*float3(.162,.069,.024)+.065*(billow-.48);
-    glow=lerp(glow,granite,1.-smoothstep(-18.,10.,z-ridge));
-    float hill=303.+271.*c.bank(float2(y*.0019,9.))+51.*c.bank(float2(y*.013,2.))+14.*c.noise(float2(y*.115,7.));
-    float3 foothill=lerp(float3(.057,.054,.133),float3(.144,.097,.139),smoothstep(0.,156.,hill-z));
-    glow=lerp(glow,foothill+.051*(body-.43),1.-smoothstep(-9.,7.,z-hill));
-    col=0.;
 }
-if(id!=11.) {
-    float farBank=smoothstep(1600.,3100.,Pos.x);
-    if(id==4. && Pos.z<530.) col*=lerp(1.,.42,farBank);
-    if(id==7.) glow*=lerp(1.,.72,farBank);
-    // Keep a little skylight in shadow, with deeper occlusion at the eaves.
-    float cavity=id<=3. ? .34+.66*smoothstep(0.,min(83.,size.y*.33),size.y-p.y) : 1.;
-    glow+=col*float3(.038,.052,.082)*cavity;
-    if(id==0.) glow+=float3(.012,.005,.003)*cavity*farBank;
-    glow=lerp(glow,float3(.043,.057,.135),.81*distanceFade);
-    col*=1.-.88*distanceFade;
-}
+// The sky has a dedicated unlit material and does not enter the shadow passes.
+float farBank=smoothstep(1600.,3100.,Pos.x);
+if(id==4. && Pos.z<530.) col*=lerp(1.,.42,farBank);
+if(id==7.) glow*=lerp(1.,.72,farBank);
+// Keep a little skylight in shadow, with deeper occlusion at the eaves.
+float cavity=id<=3. ? .34+.66*smoothstep(0.,min(83.,size.y*.33),size.y-p.y) : 1.;
+glow+=col*float3(.038,.052,.082)*cavity;
+if(id==0.) glow+=float3(.012,.005,.003)*cavity*farBank;
+glow=lerp(glow,float3(.043,.057,.135),.81*distanceFade);
+col*=1.-.88*distanceFade;
 Light=glow;
 return col;
