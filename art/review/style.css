@@ -190,3 +190,32 @@ button:disabled{opacity:.4;cursor:default}
  .actions{margin:9px 0 5px}
  .notice{padding-top:10px}
 }
+#slots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+#slots button{display:flex;gap:5px;padding:6px 0;flex-direction:column;min-height:0;font-size:12px;line-height:1.15;color:#c4d2de}
+#slots button[aria-pressed=true]{border-color:#ce9e5e;color:#ffdaa0;background:#354652}
+#slots i{width:16px;height:16px;border-radius:50%;border:1px solid #ffffff50;background:linear-gradient(135deg,#293845 45%,#9daab4 46% 54%,#293845 55%)}
+#resetDyes{background:transparent;color:var(--gold);padding:0;min-height:0;font-size:12px;border:0}
+.label.dyeCaption{margin:9px 0}.dyeCaption #slotName{color:var(--cream)}
+#controls{padding-block:18px;gap:16px}
+#controls .label{margin:11px 0 8px}
+#controls .feedback{padding-top:14px}
+#controls #description{margin-top:7px}
+#controls .actions{margin:10px 0 5px}
+#controls .notice{padding-top:10px}
+#controls #notes{height:70px}
+@media(max-width:1150px){
+ #modes button{padding-inline:8px}
+}
+@media(max-width:720px){
+ #modes{width:100%}#modes button{padding:0 2px;flex:auto}
+ .swatches{margin-left:3px}
+ .progress{min-width:0}
+}
+@media(max-height:825px) and (min-width:721px){
+ #controls{padding-block:12px;gap:12px}
+ #controls .label{margin:9px 0 6px}
+ #slots button{flex-direction:row;gap:4px;font-size:11px;padding-block:9px}
+ #slots i{width:11px;height:11px}
+ #controls #notes{height:54px}
+ #controls .feedback{padding-top:10px}
+}

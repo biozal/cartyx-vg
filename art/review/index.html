@@ -52,7 +52,7 @@
     </div>
     <div class="toolbar">
       <div class="segments" id="modes" aria-label="Compare artwork" role="group">
-        <button data-mode="proposal">Outfit</button><button data-mode="fit">Neck fit</button><button data-mode="boston">Boston</button><button data-mode="classic">Classic</button>
+        <button data-mode="npc">NPC scale</button><button data-mode="proposal">Faces</button><button data-mode="fit">Neck fit</button><button data-mode="boston">Boston</button><button data-mode="classic">Classic</button>
       </div>
       <div class="swatches" role="group" aria-label="Backdrop">
         <button title="Parchment" aria-label="Parchment" data-scene="paper"></button>
@@ -73,14 +73,16 @@
       <div class="segments" id="builds" role="group" aria-label="Choose build"></div>
       <div class="label">Head <span id="headName">Corin</span></div>
       <div id="heads" role="group" aria-label="Choose head"></div>
-      <div class="label">Outfit dye <span id="dyeName"></span></div>
+      <div class="label">Outfit dye <button id="resetDyes">Reset all</button></div>
+      <div id="slots" role="group" aria-label="Choose garment part"></div>
+      <div class="label dyeCaption"><span id="slotName"></span><span id="dyeName"></span></div>
       <div id="dyes" role="group" aria-label="Outfit dye">
-        <button data-dye="natural" title="Original colors" aria-label="Original colors">↺</button>
+        <button data-dye="natural" title="Restore selected part" aria-label="Restore selected part">↺</button>
         <input type="color" id="customDye" value="#bf8438" title="Custom color" aria-label="Custom color">
       </div>
     </div>
     <div class="feedback">
-      <div class="decisionTitle"><h3>Review</h3><span id="status" aria-live="polite"></span></div>
+      <div class="decisionTitle"><h3>Fit review</h3><span id="status" aria-live="polite"></span></div>
       <p id="description"></p>
       <div id="decisions">
         <label for="notes" class="label">Notes</label>

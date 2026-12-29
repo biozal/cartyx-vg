@@ -2,7 +2,6 @@
 export const builds = ['slim','average','muscular','heavy'];
 const garment = id => ['cleric','paladin'].includes(id) ? 'fighter' : id;
 const measurements = new Map();
-export const validDye = s => typeof s === 'string' && /^(natural|[0-9a-f]{6})$/.test(s);
 
 // A few sheets have a faint near-white matte. Ignore that and the registration
 // marks when measuring the collar and the soles, then use the same cutout to draw.
@@ -36,55 +35,6 @@ export function measure(id,body,build,image){
   const part=[sheet,x0,x1,top,foot,anchor,top,foot,depth,0];
   measurements.set(key,part);
   return part;
-}
-
-// Cool teal marks the trim on the original Boston garments. The other sheets
-// have their own base hues. Preserve value, weave and the original skin colors.
-const clamp = n=>Math.max(0,Math.min(1,n));
-const byte = n=>Math.round(Math.max(0,Math.min(255,n)));
-function mask(id,r,g,b){
-  const teal=clamp((g-r-1)/7)*clamp((b-r)/6);
-  switch(id){
-    case 'barbarian':
-      // Red weave has much less green than even the deepest skin shadows.
-      return clamp((r-1.84*g-3)/13)*clamp((r-g-4*Math.max(g-b,0)-8)/15);
-    case 'warlock':
-      return clamp((r-g-9)/25)*clamp((r-g-2.2*Math.abs(g-b)-3)/14);
-    case 'druid':
-      return clamp((g-b-3)/12)*clamp((g-r+12)/14);
-    case 'ranger':
-      return Math.max(.38*leather(r,g,b),clamp((g-b-2)/12)*clamp((g-r*.82)/10));
-    case 'rogue':
-      return clamp((b-g+14)/12)*clamp((190-r)/55);
-    case 'bard':
-      return Math.max(.48*leather(r,g,b),teal);
-    case 'paladin':
-    case 'cleric':
-    case 'fighter':
-      // The steel takes a quieter tint than the scarf and tabard.
-      return Math.max(teal,.46*clamp((36-Math.abs(r-b))/20)*clamp((r-22)/24));
-    default:
-      return teal;
-  }
-}
-function leather(r,g,b){
-  return clamp((r-g-5)/16)*clamp((g-b-3)/9)*clamp((195-r)/50);
-}
-const midtones={rogue:65,ranger:114,druid:89,barbarian:82,warlock:73};
-export function pigment(id,custom,original){
-  const color=custom==='natural'?null:custom.match(/../g).map(n=>parseInt(n,16));
-  const mid=midtones[id]||98;
-  return (r,g,b)=>{
-    if(!color)return original(r,g,b);
-    const a=mask(id,r,g,b);
-    if(!a)return [r,g,b];
-    const value=.3*r+.58*g+.12*b;
-    const shade=clamp((value-9)/(mid-9)), shine=clamp((value-mid)/(232-mid));
-    return [r,g,b].map((c,i)=>{
-      const dyed=((1-shade)*[13,10,18][i]+shade*color[i])*(1-shine)+shine*249;
-      return byte(c+(dyed-c)*a);
-    });
-  };
 }
 
 // Broader heads need extra room under the jaw. Ease into the collar of the

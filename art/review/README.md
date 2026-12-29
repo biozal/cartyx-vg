@@ -4,20 +4,25 @@ Open [Review Class Art.command](Review%20Class%20Art.command) in Finder. The lau
 
 ## Fitting room
 
-Start with [all eight Barbarian builds](http://127.0.0.1:4381/?view=builds#barbarian). Select any figure to inspect it. **All builds** compares the eight fits of the selected outfit. **All designs** compares the twelve classes using the selected head, body, build and dye.
+The body artwork from commit `1cfef6a` is approved. This pass reviews the faces, proportions and independent dyes. Start with the [NPC comparison](http://127.0.0.1:4381/#ranger) or [all eight Ranger builds](http://127.0.0.1:4381/?view=builds#ranger). Select a figure to inspect it. **All designs** compares the twelve classes using the selected head, body, build and colors.
 
-- **Outfit** keeps the last artwork on the left and the new cut on the right. Only the original Ranger and Rogue references show weapons. Every new garment leaves both hands and the weapon slot free.
+- **NPC scale** places a Boston resident alongside the player at equal standing height. This compares proportions independently of the game camera.
+- **[Faces](http://127.0.0.1:4381/?view=faces#ranger)** shows the previous head on the left and the revised portrait on the right, with identical clothes and dyes.
 - **Neck fit** compares both joins on the same drawing. The new neck follows the underside of the jaw and tapers into the selected collar. Body selection picks a matching head by default. Select another head to test mixed combinations.
 - **Boston** compares the in-game outfit with the fitted version. **Classic** compares the original pixel sprites with Boston.
-- **Outfit dye** offers seven swatches and a custom color picker. The circular arrow restores the original colors. Dye uses color ranges and brightness from the source garment, so related materials may pick up a little of the dye. The separate face layer is untouched.
+- **Outfit dye** has separate Upper, Pants, Cloak and Belt controls. Pick a part and a swatch or custom color. The circular arrow restores one part and **Reset all** clears all four. Each control names the corresponding garment, including substitutes like a waist sash, pelt or robe skirt. Monk has no cloak, so that control is disabled. The renderer assigns each pixel to at most one color using seam positions and source colors. Small details near the seams can fall into an adjacent region.
 
-Use **Approve** or **Revise** on the four new designs. Local notes and decisions include the head, body, build and dye. They live in `decisions.json`, excluded from Git. **Undo decision** returns a class to undecided and keeps notes. **Export review** downloads Markdown. The eight retained designs remain references and have no approval buttons.
+Use **Approve** or **Revise** for each class’s fit. Local notes and decisions include the head, body, build and four dyes. They live in `decisions.json`, excluded from Git. **Undo decision** returns a fit to undecided and keeps notes. **Export review** downloads Markdown.
 
 These are standing three-quarter previews with an approximation of the game palette. They do not include walking, combat, equipment overlays or Unreal lighting. The review app has no route to apply changes to the game.
 
+## Portrait reference
+
+The [new portrait sheet](assets/faces-v4.png) was generated with the built-in OpenAI image tool using [this prompt](faces-v4.prompt.txt), the creator faces, Boston neighbors and approved Barbarian sheet. The original assets remain intact. The four adults measured without hats on `BostonNeighbors.png` have crown-to-chin heights of 84–88 pixels and standing heights of 346–350 pixels. The revised faces use 24.2% of total height on Slim, 24.8% on Average and 25.4% on Muscular and Heavy. Both axes scale together. See `portraits.mjs` for jaw landmarks and NPC crops.
+
 ## Artwork
 
-Built-in OpenAI image generation supplied ten new outfit sheets and their prompts. Each has a female row and a male row. The four columns are Slim, Average, Muscular and Heavy. The renderer measures each cell independently using the magenta collar marker and the soles, then draws it at a uniform aspect ratio. Female garments are 250 preview units tall and male garments are 264, with a shared baseline. Faces keep their native proportions across builds.
+Built-in OpenAI image generation supplied ten outfit sheets. Each has a female row and a male row. The four columns are Slim, Average, Muscular and Heavy. The renderer measures each cell independently using the magenta collar marker and the soles, then draws it at a uniform aspect ratio. Female garments are 250 preview units tall and male garments are 264, with a shared baseline. Faces keep their native proportions across builds.
 
 | Class | Fitted artwork | Prompt |
 | --- | --- | --- |

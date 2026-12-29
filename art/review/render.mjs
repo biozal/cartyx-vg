@@ -1,7 +1,9 @@
 // A read-only sprite previewer for the review site. Nothing here writes to Unreal.
 import { PNG } from 'pngjs';
 import { readFileSync } from 'node:fs';
-import {measure, visible, neckWidth, pigment} from './tailoring.mjs';
+import {measure, visible, neckWidth, builds} from './tailoring.mjs';
+import {pigment} from './regions.mjs';
+import {neighbors,portrait} from './portraits.mjs';
 export const root = new URL('../../Harbour/Plugins/CartyxPartner/Resources/', import.meta.url);
 const local = new URL('./assets/',import.meta.url);
 function read(name) { return JSON.parse(readFileSync(new URL(name+'.json',root))); }
@@ -30,9 +32,9 @@ const originals = {
   warlock:['@wardrobe-v2',512,1024,538,1024,768,538,1014,10,0],
   wizard:['@wardrobe-v2',1024,1536,539,1024,1220,539,1015,11,0]
 };
-export const revisions = ['barbarian','ranger','rogue','warlock'];
+export const revisions = jobs.map(j=>j.id);
 // These garments were drawn in their final colors, without teal dye masks.
-const fullColor = new Set([...revisions,'druid']);
+const fullColor = new Set(['barbarian','ranger','rogue','warlock','druid']);
 const garments=[
   ['Kit0',313,627,29,313,473,29,299,9,0],
   ['Kit1',313,627,23,313,471,23,298,12,0],
@@ -105,7 +107,8 @@ function tint(r,g,b,head,cloth) {
 // proposed join is anchored to the underside of the jaw, independently of hair.
 function boston(job,head,body,variant,build,color) {
   const fit=variant!=='current';
-  const tailored=variant==='proposal'||variant==='unfitted';
+  const tailored=['proposal','unfitted','before'].includes(variant);
+  const face=tailored&&variant!=='before'?portrait(head,body,build):null;
   const candidate=tailored?measure(job.id,body,build,image):
     variant==='previous'&&originals[job.id];
   const [sheet,x0,x1,y0,y1,nx,ny,foot,depth,dx]=candidate||garments[equipment(job)];
@@ -114,9 +117,9 @@ function boston(job,head,body,variant,build,color) {
   const out=new PNG({width,height}),d=out.data;
   const cloth=dyeColor(job),ox=146,oy=tailored&&body==='female'?142:128;
   const naturalColor=(tailored||variant==='previous')&&fullColor.has(job.id);
-  const dress=pigment(job.id,tailored?color:'natural',
+  const dress=pigment(job.id,builds.indexOf(build)+(body==='male'?4:0),tailored?color:'natural',
     (r,g,b)=>naturalColor?[r,g,b]:tint(r,g,b,false,cloth));
-  const join=joins[head];
+  const join=face?face.join:joins[head];
   function point(x,y,rgb){
     const i=(y*width+x)*4;
     d[i]=rgb[0]; d[i+1]=rgb[1]; d[i+2]=rgb[2]; d[i+3]=255;
@@ -134,10 +137,14 @@ function boston(job,head,body,variant,build,color) {
         const k=(v*img.width+u)*4;
         if(raw[k+3]<160)continue;
         const red=raw[k],green=raw[k+1],blue=raw[k+2];
+        if(isHead&&face){
+          if(!belowJaw(face.edge,u,v))point(x,y,[red,green,blue]);
+          continue;
+        }
         if(fit&&isHead&&belowJaw(join.jaw,(x+.5)/scale-atX,(y+.5)/scale-atY))continue;
         if(isHead)point(x,y,tint(red,green,blue,true,cloth));
         else if(tailored?visible(job.id,red,green,blue,raw[k+3]):!(red>148&&green<100&&blue>115))
-          point(x,y,dress(red,green,blue));
+          point(x,y,dress(red,green,blue,u,v));
       }
     }
   }
@@ -145,7 +152,7 @@ function boston(job,head,body,variant,build,color) {
   const radius=head<2?13:15;
   const oldWidth=body==='female'?10:10.5;
   if(fit)fittedNeck(point,scale,ox+dx,oy,depth,join,
-    variant==='proposal'?neckWidth(head,body,build):{upper:oldWidth,base:oldWidth});
+    tailored&&variant!=='unfitted'?neckWidth(head,body,build):{upper:oldWidth,base:oldWidth});
   else for(let y=-30*scale;y<=depth*scale;y++)for(let x=-24*scale;x<=24*scale;x++){
     const yy=y/scale;
     const side=(x/scale-dx-(2-yy)*.1)/(radius+Math.max(0,yy-2)*.25);
@@ -157,8 +164,28 @@ function boston(job,head,body,variant,build,color) {
       [byte(skin[0]*v+7),byte(skin[1]*v*.87+3),byte(skin[2]*v*.89+6)];
     point(ox*scale+x,oy*scale+y,color);
   }
-  layer(image('Faces'),316,633,top,bottom,px,bottom,h/(bottom-top),
+  if(face)layer(image('@faces-v4'),face.left,face.left+627,face.top,face.row+627,
+    face.pivot,face.chin,face.scale,ox,oy+face.drop,true);
+  else layer(image('Faces'),316,633,top,bottom,px,bottom,h/(bottom-top),
     ox+(fit?dx+join.x:0),oy+(fit?join.y:oldY),true);
+  return out;
+}
+// Give both figures the same crown and ground lines for proportional comparison.
+function neighbor(head,body,build){
+  const {height,drop}=portrait(head,body,build);
+  const ref=neighbors[(body==='male'?2:0)+Number(build==='heavy'||build==='muscular')];
+  const factor=((body==='male'?264:250)+height-drop)/(ref.foot-ref.top);
+  const atlas=image('BostonNeighbors'), out=new PNG({width:584,height:816});
+  for(let y=0;y<784;y++){
+    const v=Math.floor(ref.foot+(y+.5-784)/(2*factor));
+    if(v<ref.top)continue;
+    for(let x=0;x<584;x++){
+      const u=Math.floor(ref.center+(x+.5-292)/(2*factor));
+      if(u<ref.left||u>=ref.right)continue;
+      const k=(v*atlas.width+u)*4;
+      if(atlas.data[k+3]>=160)out.data.set(atlas.data.subarray(k,k+4),4*(y*584+x));
+    }
+  }
   return out;
 }
 const linear=n=>n<=10?n/3294.6:((n/255+.055)/1.055)**2.4;
@@ -211,6 +238,6 @@ function classic(job,head,body){
   return out;
 }
 export function render(job,head,body,variant,build='average',color='natural'){
-  const img=variant==='classic'?classic(job,head,body):boston(job,head,body,variant,build,color);
+  const img=variant==='npc'?neighbor(head,body,build):variant==='classic'?classic(job,head,body):boston(job,head,body,variant,build,color);
   return PNG.sync.write(img,{deflateLevel:3});
 }

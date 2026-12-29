@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {PNG} from 'pngjs';
 import {jobs,render} from './render.mjs';
-import {builds,neckWidth,validDye,pigment} from './tailoring.mjs';
+import {builds,neckWidth} from './tailoring.mjs';
+import {neighbors,portrait} from './portraits.mjs';
+import {paletteFor,validPalette,slots} from './regions.mjs';
 
 test('male necks widen with the build and fit a smaller collar',()=>{
   for(const build of builds){
@@ -14,32 +16,42 @@ test('male necks widen with the build and fit a smaller collar',()=>{
   assert(neckWidth(2,'male','muscular').base>neckWidth(2,'male','average').base);
 });
 
-test('Barbarian dye changes red cloth and preserves skin tones',()=>{
-  const apply=pigment('barbarian','405cac',()=>assert.fail());
-  for(const skin of [[223,153,107],[188,123,89],[142,87,62],[245,180,131]]){
-    assert.deepEqual(apply(...skin),skin);
-  }
-  const [r,,b]=apply(180,68,59);
-  assert(b>r);
-  assert(validDye('natural')&&validDye('7742af'));
-  assert(!validDye('abcd')&&!validDye('ccffaa00')&&!validDye({}));
+test('palettes validate each channel and accept a single legacy dye',()=>{
+  assert.deepEqual(paletteFor('7742af'),{upper:'7742af',pants:'natural',cloak:'natural',belt:'natural'});
+  assert(validPalette({upper:'natural',belt:'7742af'}));
+  for(const value of [null,[],{belt:'abcd'},{upper:'ccffaa00'},{cloak:{}},{extra:'7742af'}])
+    assert(!validPalette(value));
 });
 
-const preview=(job,head,body,build,dye)=>PNG.sync.read(render(job,head,body,'proposal',build,dye));
-for(const job of jobs)test(job.id+' fits, head registration and dye',()=>{
+const preview=(job,head,body,build,dyes,variant='proposal')=>PNG.sync.read(render(job,head,body,variant,build,dyes));
+function bounds({data,width}){
+  let start=Infinity,end=0;
+  for(let k=3;k<data.length;k+=4)if(data[k]){
+    const y=Math.floor(k/(4*width));
+    start=Math.min(start,y);end=Math.max(end,y);
+  }
+  return [start,end+1];
+}
+test('head heights match adult Boston residents at the same standing height',()=>{
+  const ratios=neighbors.map(n=>(n.chin-n.top)/(n.foot-n.top));
+  for(const body of ['female','male'])for(const build of builds)for(const head of [0,1,2,3]){
+    const [top,end]=bounds(preview(jobs[0],head,body,build));
+    const [crown,sole]=bounds(preview(jobs[0],head,body,build,{},'npc'));
+    const chin=(body==='female'?284:256)+portrait(head,body,build).drop*2;
+    const ratio=(chin-top)/(end-top);
+    assert(ratio>=Math.min(...ratios)-.004 && ratio<=Math.max(...ratios)+.004);
+    assert(Math.abs(crown-top)<=2 && Math.abs(sole-end)<=2);
+  }
+});
+
+const dyes={upper:'405cac',pants:'497748',cloak:'a73332',belt:'b5752b'};
+for(const job of jobs)test(job.id+' head attachment, body cuts and independent dyes',()=>{
   for(const body of ['female','male']){
-    const collar=body==='male'?256:284;
-    const faces=[];
-    const fits=[];
+    const collar=body==='male'?256:284, fits=[];
     for(const size of builds){
       for(const head of [0,1,2,3]){
         const {data,width,height}=preview(job,head,body,size);
         const label=[job.id,body,size,head].join(' ');
-        // Keep the upper face identical between drawings. The neck and its
-        // connection to the head may vary underneath the chin.
-        const portrait=data.subarray(0,(collar-55)*width*4);
-        if(faces[head])assert(portrait.equals(faces[head]),label+' changed face');
-        else faces[head]=portrait;
         for(let y=collar-54;y<collar+23;y++){
           for(let x=width/2-5;x<=width/2+5;x++)
             assert.equal(data[4*(width*y+x)+3],255,label+' gap at neck');
@@ -51,16 +63,24 @@ for(const job of jobs)test(job.id+' fits, head registration and dye',()=>{
         const torso=data.subarray((collar+44)*width*4);
         assert(!fits.some(t=>t.equals(torso)),label+' duplicate clothing');
         fits.push(torso);
-        const dyed=preview(job,head,body,size,'405cac').data;
-        let changed=0;
-        for(let k=0;k<data.length;k+=4){
-          if(data[k+3]!==dyed[k+3])assert.fail(label+' dye changed silhouette');
-          if(data[k+3] && data[k]>208 && data[k+1]<36 && data[k+2]>189)
-            assert.fail(label+' leaked registration mark');
-          if(Math.abs(data[k]-dyed[k])+Math.abs(data[k+2]-dyed[k+2])>20)changed++;
+        const combined=preview(job,head,body,size,dyes).data;
+        const changed=new Uint8Array(width*height);
+        for(const slot of slots){
+          const part=preview(job,head,body,size,{[slot]:dyes[slot]}).data;
+          let count=0;
+          for(let i=0;i<changed.length;i++){
+            const k=i*4;
+            if(part[k+3]!==data[k+3])assert.fail(label+' changed silhouette');
+            if(part[k]===data[k]&&part[k+1]===data[k+1]&&part[k+2]===data[k+2])continue;
+            if(changed[i])assert.fail(label+' overlapping materials');
+            if(part[k]!==combined[k]||part[k+1]!==combined[k+1]||part[k+2]!==combined[k+2])
+              assert.fail(label+' palette interactions');
+            changed[i]=1;count++;
+          }
+          assert(part.subarray(0,collar*width*4).equals(data.subarray(0,collar*width*4)),label+' touched portrait');
+          if(slot==='cloak'&&job.id==='monk')assert.equal(count,0);
+          else assert(count>120,label+' '+slot+' only changed '+count+' pixels');
         }
-        assert(changed>500,label+' dye did not visibly change outfit');
-        assert(dyed.subarray(0,portrait.length).equals(portrait),label+' dye touched face');
       }
     }
   }
