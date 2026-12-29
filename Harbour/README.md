@@ -1,4 +1,4 @@
-# Cartyx • Echor harbour
+# Cartyx - Name We Carry
 
 An isolated graphics study for Unreal Engine 5.9 on Apple Silicon. The scene is a staged shot. The camera is fixed so comparisons use identical framing. There is no combat or exploration yet.
 

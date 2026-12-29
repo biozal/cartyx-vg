@@ -1,24 +1,44 @@
-# South of the Ohio
+# Cartyx - Name We Carry
 
-*Working story treatment for Cartyx. The premise and the father’s history are established. The scenes and dialogue that follow are proposals.*
+*A single-player RPG set in Cartyx. Story notes below contain late-game spoilers. Specific scenes and dialogue are proposals.*
+
+## The name on the page
+
+The first name the player writes is their own, on a public freight contract. On the road, a girl asks them to leave two names off a letter that could save a harvest. When Valecross offers up the names of everyone the Empire took, the player must decide whose hands can be trusted with the list.
+
+## The two contracts
+
+The player creates the partner who answers a freight notice in Boston. The black-cloaked father is the guide who posted it. He and the player take two of the four party slots. The children travel under their protection.
+
+The first contract pays for the transport of trade goods to Nashville, Tennessee. The guide’s private mission is to get two children born with magic all the way to Atlanta. In Kentucky the party discovers how the Empire is turning towns against the families who help them. In Nashville the freight contract ends. The party takes the train to Atlanta with the children.
+
+After the children are safe in Atlanta, the party is hired again. This time they must return to Echor and find out what the authorities do with the people they take. The investigation leads to Aethryn Valecross. After he accidentally kills his wife in an experiment, he offers information and his research in exchange for passage out of the Empire for himself and his children. The party agrees to take them south and deliver his work to Grand Wizard Maravar Arroway at the Arcanum Spire in Cumming, Georgia.
 
 ## The father
 
 The man lost custody of his children in a divorce. His former wife let the Echor authorities take their children because she genuinely believed they would help them. The Empire killed them.
 
-Now he is helping two children born with magic escape Boston and reach Kentucky. Bounty hunters are looking for all three of them.
+Bounty hunters are looking for the guide and both children. When the player takes the job, the hunters have never seen the partner’s face.
 
 What the authorities told her and whether he can forgive her remain open.
 
-### Starting appearance
+### The guide’s appearance
 
 ![Dialogue portrait and full-length pixel art of the father in his black cloak on Long Wharf at dusk](../art/concepts/wharf-guide-black.png)
 
 At a distance, the silver streak at his temple and the high collar of his short black wool cloak make him easy to pick out among the dockworkers. In the portrait, the gray in his beard and the fine lines around his eyes show his age. Two red threads tied around his glove could be keepsakes from his children.
 
-The player can still choose his class and customize his looks. [Original art prompt](../art/concepts/wharf-guide.prompt.txt) · [Black cloak edit](../art/concepts/wharf-guide-black.prompt.txt)
+The guide keeps this design regardless of the player’s appearance or class. [Original art prompt](../art/concepts/wharf-guide.prompt.txt) · [Black cloak edit](../art/concepts/wharf-guide-black.prompt.txt)
 
-## Proposed story
+## The job board
+
+> **Freight hand wanted**
+>
+> Boston to Nashville, Tennessee
+>
+> One partner needed to help load, guard and deliver trade goods. Meet the man in the black cloak at Long Wharf before the lamps are lit.
+
+The public notice says nothing about children. The player chooses a name, appearance, species, class, background and ability scores, then signs on. The cargo is real. The player’s first task is to find the employer on the wharf.
 
 The children have never met their guide. Their mother has asked him to do the one thing he wishes someone had done for his own family.
 
@@ -26,7 +46,7 @@ The children have never met their guide. Their mother has asked him to do the on
 
 Long Wharf, Boston. The lamps are being lit. A man from House Adams’ Sorcery Suppressors pays the wharf watch to put up a fresh notice. We see the paste brush, the coins and the bottom of the paper. Three rewards for three people, payable separately.
 
-The player takes control of the man arriving for the handoff. His contact’s stall is shuttered. A child beside him has been studying the notice.
+The player finds the guide outside a shuttered stall. The two have barely begun discussing the cargo when a boy studying the notice interrupts them.
 
 > **Boy** — You were supposed to be here before they lit the lamps.
 >
@@ -34,7 +54,7 @@ The player takes control of the man arriving for the handoff. His contact’s st
 >
 > **Boy** — They put you in the middle.
 
-Now we see the whole sheet. The boy on one side, his older sister on the other, the player’s own character between them. The girl is watching from the steps of the customs office. She shakes her head when he looks toward their boat.
+Now we see the whole sheet. The boy on one side, his older sister on the other, the guide in the middle. The girl is watching from the steps of the customs office. She shakes her head when he looks toward their boat.
 
 > **Girl** — That’s the man who came to our house. He’s wearing the captain’s coat.
 
@@ -46,14 +66,14 @@ The children’s mother arranged their passage through a chain of families, dock
 
 The children know a sailmaker whose loft connects to the street behind the wharf. The man knows a crew getting ready to take an empty lighter across the harbor.
 
-- **Ask the sailmaker for shelter.** The family agrees to hide all three until the watch changes. In the morning, a hunter takes a seat outside the shop. The family needs a warning before the next children come through.
+- **Ask the sailmaker for shelter.** The family agrees to hide all four until the watch changes. In the morning, a hunter takes a seat outside the shop. The family needs a warning before the next children come through.
 - **Take the lighter.** Its crew will risk the crossing if someone gets the watch away from the mooring. The player can stage a dispute over the harbor fee or confront the hunter. A public fight leaves witnesses who can identify the crew.
 
-Either path gets the three to a wagon outside Boston. The first chapter ends there. The children stay together as companions outside the four combat slots. The man’s class, species, appearance and abilities remain player choices.
+Either path gets all four to a wagon outside Boston. The children stay together as companions outside the four combat slots. The partner’s class, species, appearance and abilities remain player choices.
 
 ### A message home
 
-Before the wagon leaves, the girl spots a fishmonger heading back into Boston. He knows her mother. She asks him to tell her they made it out.
+Before the wagon leaves, the girl spots a fishmonger heading back into Boston. He knows her mother. She asks him to tell her mother they made it out.
 
 The guide tears a blank strip off the bottom of the wanted notice and offers her a pencil.
 
@@ -81,7 +101,7 @@ Here the player learns about the divorce and what Echor did to the children. Let
 
 The route west passes through House Brown’s territory into Ohio, where House Smith rules for the crown. In Cincinnati, the children see a prisoner convoy arriving from the South. One of the prisoners recognizes their guide. The party has been traveling against the flow of a road that carries captured mages back into Echor.
 
-The children cross the Ohio River into Kentucky and reach relatives. Give them a quiet stretch of ordinary life. The boy writes home after his first week at school.
+The children cross the Ohio River into Kentucky. Relatives offer shelter while the party sorts out the missing cargo. Give the children a few days of ordinary life. The boy attends a lesson with his cousins and writes home.
 
 > Mama, I made the little lights again. I did it in front of everybody. The teacher asked me to do it again.
 
@@ -99,13 +119,41 @@ Kentucky is a full member of the United Southern Regions. Its towns make decisio
 
 **What happened to the grain?** A merchant under contract to House Smith diverted the shipments. The replacement seed is Kentucky’s own grain. The River Traders’ Guild can prove it, but opening its books to an imperial audit would expose the crews who brought the children south.
 
-The party can recover the grain, persuade captains to testify, or win time by convincing neighboring towns to share their seed. The vote changes which crossings remain open. Even a victory in Louisville leaves the party with a promise to keep. Two more children are waiting in Boston.
+The party can recover the grain, persuade captains to testify, or win time by convincing neighboring towns to share their seed. The vote changes which crossings remain open. Even a victory leaves the party with a promise to keep. The children still have to reach Atlanta.
+
+## Nashville to Atlanta
+
+The player unloads the goods in Nashville and presents the signed receipt. The last line of the contract reads “Paid in full.” The guide counts out the player’s wages and buys three train tickets. He expects to finish this alone.
+
+Let the player buy the fourth ticket. On the train the children see their first sunrise without having to hide from a passing patrol. In Atlanta, let the player see them safely received before the second offer arrives.
+
+## The second contract
+
+A southern patron pays the party to follow the prisoner route north. The guide wants an answer to the question that imperial clerk never answered. The player can investigate through witnesses, missing prisoner records and the Crown’s purchases of crystals from Ohio. Each lead points to a place where the public accounts say nobody works.
+
+Inside, the party discovers that Echor’s lead architect, Aethryn Valecross, has been experimenting with crystals that drain magic from living people. His wife Seressa dies in an accident during one of his experiments. The Empire threatens to cut off his work. Valecross wants out with Vaelin and Ilyan. He knows the guide has already taken two children across the border.
+
+> **Valecross** — I can give you the names. Every transfer. Every room. You’ll have my work, too.
+>
+> **Guide** — The children can leave with us tonight.
+>
+> **Valecross** — And me?
+>
+> *The guide looks to the player.*
+
+The party takes the bargain. The player decides how to secure the records, whom to trust with copies, and how much of the truth to share with the guide along the way. The children’s safety never depends on their father’s cooperation. Maravar receives the research at the Arcanum Spire, also known as the Grand Academy of Marawarts. The player keeps the receipt, signed in the Grand Wizard’s own hand.
+
+### Continuity for the writers
+
+This story can dramatize the flight south that precedes the tabletop campaign. Valecross later uses the name Maelor Caldris. Let the party meet Ilyan and Vaelin as his children. Ilyan’s origins, the crystal illusion of Seressa and the extent of Valecross’s culpability are separate revelations. His grief gives him a reason to run. The guide has no obligation to forgive him. Leave the details of who ordered the deaths of the guide’s children and the identity of the second employer open until decided.
 
 ## First playable test
 
-Use a separate copy of the approved Boston wharf. Start with the notice, the first meeting and the warning about the coat. End with the three reaching the sailmaker’s door. Test whether the player can keep sight of both children, understand the danger and choose whom to trust without a tutorial explaining the Empire.
+Use a separate copy of the approved Boston wharf. Start with the notice, the first meeting and the warning about the coat. End with the player, guide and both children reaching the sailmaker’s door. Test whether the player can keep sight of both children, understand the danger and choose whom to trust without a tutorial explaining the Empire.
 
 ## Reference notes
+
+- [Cumming and the Arcanum Spire](../../cartyx-lore/dm/regions/south/cities/cumming.md) and [Echor’s campaign hooks](../../cartyx-lore/regions/north-east/factions/echor-empire.md) establish Maravar, the Caldris identities and Valecross’s work.
 
 - [House Adams](../../cartyx-lore/dm/regions/north-east/factions/echor-empire/house-adams.md) and [House Smith](../../cartyx-lore/dm/regions/north-east/factions/echor-empire/house-smith.md) establish the hunters and the crown’s Ohio stewards.
 - [The Contested Border](../../cartyx-lore/regions/region-map.md) and [Louisville](../../cartyx-lore/dm/regions/south/cities/louisville.md) establish Kentucky’s status, the Assembly, the river trade and the prisoner route.

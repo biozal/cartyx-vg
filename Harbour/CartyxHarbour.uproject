@@ -2,7 +2,7 @@
  "FileVersion": 3,
  "EngineAssociation": "5.9",
  "Category": "Graphics test",
- "Description": "Cartyx | Echor harbour lighting study",
+ "Description": "Cartyx - Name We Carry",
  "Plugins": [
   { "Name": "Water", "Enabled": true },
   { "Name": "PythonScriptPlugin", "Enabled": true },
