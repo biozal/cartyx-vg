@@ -19,6 +19,7 @@ original=false
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --boston) map=/Game/Study/BostonWharf ;;
+    --chapter) map=/Game/Study/BostonChapter ;;
     --plugin) map=/Game/Study/HarbourPlugin ;;
     --editor) edit=true ;;
     --software) software=true ;;
@@ -33,7 +34,10 @@ fi
 if [[ "$map" == /Game/Study/BostonWharf && ! -f Content/Study/BostonWharf.umap ]]; then
   Tools/generate.sh boston
 fi
-if [[ "$map" == /Game/Study/BostonWharf && "$original" == false ]]; then
+if [[ "$map" == /Game/Study/BostonChapter && ! -f Content/Study/BostonChapter.umap ]]; then
+  Tools/generate.sh chapter
+fi
+if [[ "$map" == /Game/Study/Boston* && "$original" == false ]]; then
   echo "Using Boston Performance lighting"
   set -- -SystemSettings=Performance "$@"
 fi
@@ -42,6 +46,8 @@ if "$edit"; then exec "$editor" "$PWD/CartyxHarbour.uproject" "$map" -sm6 "$@"; 
 size=$(Tools/display.sh)
 [[ "$size" =~ ^[1-9][0-9]*x[1-9][0-9]*$ ]] || { echo "Cannot determine display resolution." >&2; exit 1; }
 echo "Launching $map fullscreen at $size"
-if [[ "$map" != /Game/Study/HarbourPlugin ]]; then echo "Press R to switch between calm and rough water."; fi
+if [[ "$map" == /Game/Study/BostonChapter ]]; then
+  echo "Cartyx - Name We Carry. Use WASD to walk, Shift to run, E to interact and M for the map."
+elif [[ "$map" != /Game/Study/HarbourPlugin ]]; then echo "Press R to switch between calm and rough water."; fi
 echo "Press Esc to quit the preview and return to the desktop."
 exec "$editor" "$PWD/CartyxHarbour.uproject" "$map" -game -fullscreen -ResX="${size%x*}" -ResY="${size#*x}" -enablehighdpi -sm6 -NoSplash -NoSound -NoP4 "-ini:EditorPerProjectUserSettings:[/Script/ModelContextProtocol.ModelContextProtocolSettings]:bAutoStartServer=False" "$@"

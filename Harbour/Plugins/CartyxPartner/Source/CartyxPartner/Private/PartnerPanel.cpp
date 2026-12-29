@@ -1,0 +1,242 @@
+#include "PartnerPanel.h"
+#include "Widgets/Layout/SConstraintCanvas.h"
+#include "Engine/Engine.h"
+#include "Engine/GameViewportClient.h"
+#include "Misc/FileHelper.h"
+#include "UnrealClient.h"
+
+namespace Crew
+{
+void SPartnerPanel::Construct(const FArguments& Args)
+{
+    World=GEngine->GameViewport->GetWorld();
+    Test=FParse::Param(FCommandLine::Get(),TEXT("PartnerTest"));
+    if (!Sheet.Init() || !Art.Dock.Load(TEXT("LongWharf.png")) || !Art.Guide.Load(TEXT("Guide.png"))) return;
+    Existing=IFileManager::Get().FileExists(*SavePath())&&!Test;
+    if (Existing && !Sheet.Load()) Warning=TEXT("Could not read your save. It will only be replaced if you confirm.");
+    if (Test) Sheet.P.Name=TEXT("Rowan");
+    Ready=Art.Compose(Sheet,Facing);
+    FFileHelper::LoadFileToString(License,*Resource(TEXT("SRD.txt")));
+    ChildSlot[SNew(SConstraintCanvas)
+        +SConstraintCanvas::Slot().Anchors(FAnchors(0,0)).Alignment(FVector2D(0,0)).Offset(FMargin(698,212,410,39))
+        [
+            SAssignNew(NameBox,SEditableText)
+            .Font(FCoreStyle::GetDefaultFontStyle("Regular",17))
+            .ColorAndOpacity(Paper).HintText(FText::FromString(TEXT("Enter your name")))
+            .Text(FText::FromString(Sheet.P.Name))
+            .SelectAllTextWhenFocused(true)
+            .OnTextChanged_Lambda([this](const FText& Text)
+            {
+                Sheet.P.Name=Text.ToString();
+                Warning=Sheet.P.Name.Len()>24?TEXT("Use a name of up to 24 characters."):TEXT("");
+            })
+            .OnTextCommitted_Lambda([this](const FText&,ETextCommit::Type Why)
+            {
+                if (Why==ETextCommit::OnEnter) FSlateApplication::Get().SetKeyboardFocus(SharedThis(this));
+            })
+        ]];
+    Change(0);
+}
+void SPartnerPanel::Refresh()
+{
+    Ready=Art.Compose(Sheet,Facing);
+    if (!Ready) Warning=TEXT("Could not load that outfit.");
+}
+void SPartnerPanel::Change(int To)
+{
+    Tab=FMath::Clamp(To,0,5); SwapIndex=-1;
+    Credits=Confirm=false;
+    NameBox->SetVisibility(Tab==0?EVisibility::Visible:EVisibility::Collapsed);
+    if (!Street.Started) FSlateApplication::Get().SetKeyboardFocus(SharedThis(this));
+}
+bool SPartnerPanel::StartStreet(bool Save)
+{
+    auto& P=Sheet.P;
+    P.Name.TrimStartAndEndInline();
+    if (!Sheet.Valid())
+    {
+        Warning=TEXT("Check your name, ability scores and training.");
+        return false;
+    }
+    if (Save)
+    {
+        P.ChapterStep=0; P.ByBoat=false; P.UsedOwnName=false; P.North=-35; P.East=-138;
+        if (!Sheet.Save()){Warning=TEXT("Unable to write a character save.");return false;}
+    }
+    if (!Street.Start(World.Get(),Sheet))
+    {
+        Warning=TEXT("Boston could not start. Rebuild the chapter assets.");
+        return false;
+    }
+    NameBox->SetVisibility(EVisibility::Collapsed);
+    GEngine->GameViewport->bDisableWorldRendering=false;
+    Keys.Empty();
+    UE_LOG(LogTemp,Display,TEXT("Boston entered at checkpoint %d"),P.ChapterStep);
+    return true;
+}
+void SPartnerPanel::Next()
+{
+    if (Credits||Confirm) {Change(Tab);return;}
+    if (Sheet.P.Name.TrimStartAndEnd().IsEmpty() || Sheet.P.Name.Len()>24)
+    {
+        Change(0);Warning=TEXT("Enter a name from 1 to 24 characters, or choose Suggest.");return;
+    }
+    Warning.Empty();
+    if (Tab<5) Change(Tab+1);
+    else if (Existing) Confirm=true;
+    else StartStreet(true);
+}
+void SPartnerPanel::ExitPreview()
+{
+    if (Street.Started&&!Test&&!Street.Save()){Street.SaveFailed=true;return;}
+    FPlatformMisc::RequestExit(false);
+}
+FReply SPartnerPanel::OnMouseButtonDown(const FGeometry& G,const FPointerEvent& E)
+{
+    auto At=G.AbsoluteToLocal(E.GetScreenSpacePosition());
+    auto Result=FReply::Handled().SetUserFocus(SharedThis(this));
+    for (int I=Hits.Num()-1;I>=0;--I) if (Hits[I].Area.ContainsPoint(At))
+    {
+        Action Invoke=Hits[I].Invoke; Invoke();break;
+    }
+    return Result;
+}
+FReply SPartnerPanel::OnKeyDown(const FGeometry&,const FKeyEvent& E)
+{
+    const FKey K=E.GetKey();
+    Keys.Add(K);
+    if (E.IsRepeat()) return FReply::Handled();
+    if (K==EKeys::Escape)
+    {
+        if (Street.Map||Street.Dialog()) Street.Cancel();
+        else if (Credits||Confirm) Change(Tab);
+        else if (Street.SaveFailed) FPlatformMisc::RequestExit(false);
+        else ExitPreview();
+    }
+    else if (Street.Started)
+    {
+        if (K==EKeys::M&&!Street.Dialog()) Street.Map=!Street.Map;
+        if (K==EKeys::E||K==EKeys::Enter||K==EKeys::SpaceBar) Street.Act();
+        if (Street.Choosing && (K==EKeys::One||K==EKeys::Two)) Street.Act(K==EKeys::One?1:2);
+        if (K==EKeys::F5) Street.Save();
+    }
+    else if (K==EKeys::Enter) Next();
+    else if (K==EKeys::Tab) Change((Tab+(E.IsShiftDown()?5:1))%6);
+    else if (K==EKeys::Left||K==EKeys::Right) {Facing=(Facing+(K==EKeys::Left?7:1))%8;Refresh();}
+    return FReply::Handled();
+}
+FReply SPartnerPanel::OnKeyUp(const FGeometry&,const FKeyEvent& E){Keys.Remove(E.GetKey());return FReply::Handled();}
+void SPartnerPanel::OnFocusLost(const FFocusEvent& E){Keys.Reset();SCompoundWidget::OnFocusLost(E);}
+void SPartnerPanel::Tick(const FGeometry& G,const double Time,const float Delta)
+{
+    SCompoundWidget::Tick(G,Time,Delta);
+    if (Street.Started)
+    {
+        auto Held=[this](FKey K,FKey Alt){return int32(Keys.Contains(K)||Keys.Contains(Alt));};
+        Street.Step({double(Held(EKeys::W,EKeys::Up)-Held(EKeys::S,EKeys::Down)),
+                     double(Held(EKeys::D,EKeys::Right)-Held(EKeys::A,EKeys::Left))},
+                     Held(EKeys::LeftShift,EKeys::RightShift)!=0,Delta);
+    }
+    if (Test) TestStep();
+    Invalidate(EInvalidateWidgetReason::Paint);
+}
+int32 SPartnerPanel::OnPaint(const FPaintArgs& Args,const FGeometry& G,const FSlateRect& Clip,FSlateWindowElementList& Out,int32 Layer,const FWidgetStyle& Style,bool Enabled) const
+{
+    auto* Self=const_cast<SPartnerPanel*>(this);
+    Self->Hits.Reset();
+    FPage D{G,Out,Layer,Self->Hits,G.AbsoluteToLocal(FSlateApplication::Get().GetCursorPos())};
+    Self->Draw(D);
+    return SCompoundWidget::OnPaint(Args,G,Clip,Out,D.Layer+1,Style,Enabled);
+}
+
+void SPartnerPanel::Draw(FPage& D)
+{
+    if (Street.Started) {Overlay(D);return;}
+    auto& P=Sheet.P;
+    D.Box(-1600,-900,4560,2650,Black);
+    D.Box(0,0,640,850,Ink::White,&Art.Dock.Brush);
+    for (int I=0;I<48;++I)
+    {
+        float T=I/48.f;
+        D.Box(0,I*4,640,4,Fade(Black,.84f*(1-T)));
+        D.Box(0,850-(I+1)*4,640,4,Fade(Black,.98f*(1-T*T)));
+    }
+    D.Label(0,54,TEXT("Cartyx - Name We Carry"),25,Paper,2,640);
+    D.Box(157,94,98,1,Bronze);D.Box(385,94,98,1,Bronze);
+    D.Jewel(266,94,4,Gold);D.Jewel(374,94,4,Gold);
+    D.Label(0,94,TEXT("B O S T O N"),10,Gold,1,640);
+    if (Tab==1 && CloseUp)
+    {
+        D.Frame(103,137,434,474,Fade(Dark,.85),Bronze);
+    }
+    else
+    {
+        for (int I=1;I<=23;++I)
+        {
+            float W=FMath::Sqrt(1-I*I/576.f)*112;
+            D.Box(320-W,618-I,2*W,2*I,Fade(Black,.072f));
+        }
+    }
+    double Time=FPlatformTime::Seconds();
+    float U=(int64(Time*(Walking?10.:5.5))%8)*.125f;
+    float V=Walking?.5f:0;
+    if (Tab==1 && CloseUp)
+    {
+        V+=(1-Sheet.Kind().Shape[1])*.23f;
+        Art.Sprite.Brush.SetUVRegion(FBox2f({U+.03125f,V+.021f},{U+.09375f,V+.296f}));
+        D.Box(105,139,430,470,Ink::White,&Art.Sprite.Brush);
+    }
+    else
+    {
+        float H=5.22f*Sheet.Kind().Scale*P.Look.Height;
+        float W=5.22f*Sheet.Kind().Scale*P.Look.Build;
+        Art.Sprite.Brush.SetUVRegion(FBox2f({U,V},{U+.125f,V+.5f}));
+        D.Box(320-W*.5f,618-H*114.f/136,W,H,Ink::White,&Art.Sprite.Brush);
+    }
+    D.Button(151,647,50,38,TEXT("<"),[this]{Facing=(Facing+7)%8;Refresh();});
+    D.Button(211,647,103,38,Walking?TEXT("Stand"):TEXT("Walk"),[this]{Walking=!Walking;},false,false,12);
+    D.Button(324,647,93,38,TEXT("Turn"),[this]{Facing=(Facing+4)%8;Refresh();},false,false,12);
+    D.Button(427,647,50,38,TEXT(">"),[this]{Facing=(Facing+1)%8;Refresh();});
+    D.Label(0,728,P.Name.IsEmpty()?TEXT("The new hire"):P.Name,24,Paper,2,640,562);
+    D.Label(0,763,TEXT("Level 1   ·   ")+Title(P.Species)+TEXT(" ")+Title(P.CharacterClass)+TEXT("   ·   ")+P.Background,14,Gold,1,640);
+    const FString Stats[]={TEXT("HP   ")+Num(Sheet.HP()),TEXT("AC   ")+Num(Sheet.AC()),TEXT("Speed   ")+Num(Sheet.Speed())+TEXT(" ft"),TEXT("Initiative   ")+Signed(Sheet.Initiative())};
+    for (int I=0;I<4;++I) D.Label(28+I*146,809,Stats[I],13,Paper,1,146);
+    D.Box(640,0,720,850,Dark);D.Box(639,0,2,850,Bronze);
+    D.Box(650,12,1,826,LineColor);
+    D.Jewel(650,26,5,Gold);D.Jewel(650,824,5,Gold);
+    D.Label(684,34,TEXT("LONG WHARF     /     BOSTON, MASSACHUSETTS"),10,Gold,1);
+    D.Label(684,75,Tab==5?TEXT("Freight hand wanted"):TEXT("Create your character"),25,Paper,2);
+    D.Button(1234,31,82,36,TEXT("Exit"),[this]{ExitPreview();},false,false,12);
+    if (Credits||Confirm)
+    {
+        D.Label(686,189,Credits?TEXT("Rules and artwork"):TEXT("Replace this journey?"),22,Gold,2);
+        if (Credits)
+        {
+            D.Wrap(686,253,608,License,14);
+            D.Wrap(686,491,602,TEXT("The character builder adapts the level 1 rules. Spells and class feature selections are still in development."),14,Grey);
+            D.Wrap(686,604,602,TEXT("Character sprites from Glimdrath. Cinzel by the Cinzel Project Authors, SIL Open Font License 1.1."),14,Grey);
+        }
+        else
+        {
+            D.Wrap(686,260,606,TEXT("Signing a new contract replaces the saved character and their Boston checkpoint on this Mac."),15);
+            D.Button(1086,760,226,52,TEXT("Replace and sign"),[this]{StartStreet(true);},false,true);
+        }
+        D.Button(684,760,123,52,TEXT("Back"),[this]{Change(Tab);});
+        return;
+    }
+    static const TCHAR* Tabs[]={TEXT("Identity"),TEXT("Look"),TEXT("Origin"),TEXT("Scores"),TEXT("Skills"),TEXT("Sign")};
+    for (int I=0;I<6;I++)
+    {
+        float X=684+I*106;
+        D.Label(X,131,Tabs[I],13,I==Tab?Gold:Grey,1,102);
+        D.Box(X,153,102,I==Tab?3:1,I==Tab?Gold:LineColor);
+        Hits.Add({FSlateRect(X,110,X+104,157),[this,I]{Change(I);}});
+    }
+    Creator(D);
+    D.Box(683,741,633,1,LineColor);
+    if (!Warning.IsEmpty()) D.Label(684,721,Warning,12,Gold,1,0,630);
+    D.Button(684,763,122,51,Tab?TEXT("Back"):TEXT("Credits"),[this]{if(Tab) Change(Tab-1);else{Credits=true;NameBox->SetVisibility(EVisibility::Collapsed);}});
+    if (Existing&&Tab==0) D.Button(820,763,155,51,TEXT("Continue save"),[this]{if(Sheet.Load())StartStreet(false);else Warning=TEXT("Unable to load the save.");},false,false,12);
+    D.Button(1093,763,223,51,Tab==5?TEXT("Sign and enter"):TEXT("Next    >"),[this]{Next();},false,true,14);
+}
+}

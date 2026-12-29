@@ -1,0 +1,748 @@
+{
+  "species": [
+    {
+      "id": "human",
+      "skin": [
+        "ffe0c8",
+        "fbd0ac",
+        "f3bd92",
+        "e3a577",
+        "cf8c5e",
+        "b87548",
+        "9c5f3a",
+        "80492d",
+        "653724",
+        "4b291d"
+      ],
+      "shape": [
+        1,
+        1
+      ],
+      "scale": 1.0,
+      "traits": [
+        "Resourceful",
+        "Skillful",
+        "Versatile"
+      ],
+      "lineages": []
+    },
+    {
+      "id": "elf",
+      "skin": [
+        "ffe8d6",
+        "fbd0ac",
+        "e3a577",
+        "b87548",
+        "80492d",
+        "4b291d",
+        "cfe0b4",
+        "c9d6ee",
+        "8f8db4",
+        "5d5a80"
+      ],
+      "shape": [
+        0.94,
+        1.0
+      ],
+      "scale": 1.0,
+      "traits": [
+        "Darkvision",
+        "Elven Lineage",
+        "Fey Ancestry",
+        "Keen Senses",
+        "Trance"
+      ],
+      "lineages": [
+        "High Elf",
+        "Wood Elf",
+        "Drow"
+      ]
+    },
+    {
+      "id": "dwarf",
+      "skin": [
+        "ffe0c8",
+        "fbd0ac",
+        "f3bd92",
+        "e3a577",
+        "cf8c5e",
+        "b87548",
+        "9c5f3a",
+        "80492d",
+        "653724",
+        "4b291d"
+      ],
+      "shape": [
+        1.04,
+        0.74
+      ],
+      "scale": 1.0,
+      "traits": [
+        "Darkvision",
+        "Dwarven Resilience",
+        "Dwarven Toughness",
+        "Stonecunning"
+      ],
+      "lineages": []
+    },
+    {
+      "id": "halfling",
+      "skin": [
+        "ffe0c8",
+        "fbd0ac",
+        "f3bd92",
+        "e3a577",
+        "cf8c5e",
+        "b87548",
+        "9c5f3a",
+        "80492d",
+        "653724",
+        "4b291d"
+      ],
+      "shape": [
+        0.95,
+        0.72
+      ],
+      "scale": 0.86,
+      "traits": [
+        "Brave",
+        "Halfling Nimbleness",
+        "Luck",
+        "Naturally Stealthy"
+      ],
+      "lineages": []
+    },
+    {
+      "id": "gnome",
+      "skin": [
+        "ffe0c8",
+        "fbd0ac",
+        "f3bd92",
+        "e3a577",
+        "cf8c5e",
+        "b87548",
+        "9c5f3a",
+        "80492d",
+        "653724",
+        "4b291d"
+      ],
+      "shape": [
+        0.9,
+        0.72
+      ],
+      "scale": 0.92,
+      "traits": [
+        "Darkvision",
+        "Gnomish Cunning",
+        "Gnomish Lineage"
+      ],
+      "lineages": [
+        "Forest",
+        "Rock"
+      ]
+    },
+    {
+      "id": "orc",
+      "skin": [
+        "a9c07a",
+        "86a860",
+        "66894e",
+        "4c6b41",
+        "92a08c",
+        "6f7f78",
+        "a08a62",
+        "76604a"
+      ],
+      "shape": [
+        1.06,
+        1.0
+      ],
+      "scale": 1.05,
+      "traits": [
+        "Adrenaline Rush",
+        "Darkvision",
+        "Relentless Endurance"
+      ],
+      "lineages": []
+    },
+    {
+      "id": "goliath",
+      "skin": [
+        "d6d2cc",
+        "b4b4b8",
+        "9096a2",
+        "6f7686",
+        "a8a08c",
+        "8a7a6c",
+        "a3b6c6",
+        "c08a6c"
+      ],
+      "shape": [
+        1.08,
+        1.06
+      ],
+      "scale": 1.12,
+      "traits": [
+        "Giant Ancestry",
+        "Large Form",
+        "Powerful Build"
+      ],
+      "lineages": [
+        "Cloud",
+        "Fire",
+        "Frost",
+        "Hill",
+        "Stone",
+        "Storm"
+      ]
+    },
+    {
+      "id": "tiefling",
+      "skin": [
+        "e4574e",
+        "b8353e",
+        "862a3c",
+        "d9789a",
+        "a45cb0",
+        "6f4aa4",
+        "5468b8",
+        "8fa0d8",
+        "f3bd92",
+        "9c5f3a"
+      ],
+      "shape": [
+        1,
+        1
+      ],
+      "scale": 1.0,
+      "traits": [
+        "Darkvision",
+        "Fiendish Legacy",
+        "Otherworldly Presence"
+      ],
+      "lineages": [
+        "Abyssal",
+        "Chthonic",
+        "Infernal"
+      ]
+    },
+    {
+      "id": "dragonborn",
+      "skin": [
+        "56546a",
+        "4a7fdc",
+        "d9b04a",
+        "b57a3e",
+        "cf7448",
+        "f2c53d",
+        "4fae58",
+        "dc453c",
+        "b9c4d4",
+        "f2f3f7"
+      ],
+      "shape": [
+        1.04,
+        1.0
+      ],
+      "scale": 1.05,
+      "traits": [
+        "Draconic Ancestry",
+        "Breath Weapon",
+        "Damage Resistance",
+        "Darkvision",
+        "Draconic Flight"
+      ],
+      "lineages": [
+        "Black",
+        "Blue",
+        "Brass",
+        "Bronze",
+        "Copper",
+        "Gold",
+        "Green",
+        "Red",
+        "Silver",
+        "White"
+      ]
+    }
+  ],
+  "jobs": [
+    {
+      "id": "barbarian",
+      "dye": "8c2f2a",
+      "die": 12,
+      "role": "Rages up close and shrugs off hits",
+      "scores": [
+        15,
+        13,
+        14,
+        10,
+        12,
+        8
+      ],
+      "saves": "Strength and Constitution",
+      "picks": 2,
+      "skills": [
+        "Animal Handling",
+        "Athletics",
+        "Intimidation",
+        "Nature",
+        "Perception",
+        "Survival"
+      ],
+      "gear": [
+        "Greataxe, 4 Handaxes, Explorer's Pack, and 15 GP",
+        "75 GP"
+      ]
+    },
+    {
+      "id": "bard",
+      "dye": "2f8086",
+      "die": 8,
+      "role": "Lifts allies and rattles enemies with magic",
+      "scores": [
+        8,
+        14,
+        12,
+        13,
+        10,
+        15
+      ],
+      "saves": "Dexterity and Charisma",
+      "picks": 3,
+      "skills": [
+        "Acrobatics",
+        "Animal Handling",
+        "Arcana",
+        "Athletics",
+        "Deception",
+        "History",
+        "Insight",
+        "Intimidation",
+        "Investigation",
+        "Medicine",
+        "Nature",
+        "Perception",
+        "Performance",
+        "Persuasion",
+        "Religion",
+        "Sleight of Hand",
+        "Stealth",
+        "Survival"
+      ],
+      "gear": [
+        "Leather Armor, 2 Daggers, Musical Instrument of your choice, Entertainer's Pack, and 19 GP",
+        "90 GP"
+      ]
+    },
+    {
+      "id": "cleric",
+      "dye": "3a62b4",
+      "die": 8,
+      "role": "Heals the party and calls down holy light",
+      "scores": [
+        14,
+        8,
+        13,
+        10,
+        15,
+        12
+      ],
+      "saves": "Wisdom and Charisma",
+      "picks": 2,
+      "skills": [
+        "History",
+        "Insight",
+        "Medicine",
+        "Persuasion",
+        "Religion"
+      ],
+      "gear": [
+        "Chain Shirt, Shield, Mace, Holy Symbol, Priest's Pack, and 7 GP",
+        "110 GP"
+      ]
+    },
+    {
+      "id": "druid",
+      "dye": "5c7a3c",
+      "die": 8,
+      "role": "Turns into beasts and commands nature",
+      "scores": [
+        8,
+        12,
+        14,
+        13,
+        15,
+        10
+      ],
+      "saves": "Intelligence and Wisdom",
+      "picks": 2,
+      "skills": [
+        "Animal Handling",
+        "Arcana",
+        "Insight",
+        "Medicine",
+        "Nature",
+        "Perception",
+        "Religion",
+        "Survival"
+      ],
+      "gear": [
+        "Leather Armor, Shield, Sickle, Druidic Focus (Quarterstaff), Explorer's Pack, Herbalism Kit, and 9 GP",
+        "50 GP"
+      ]
+    },
+    {
+      "id": "fighter",
+      "dye": "a83a3c",
+      "die": 10,
+      "role": "Masters every weapon and all armor",
+      "scores": [
+        15,
+        14,
+        13,
+        8,
+        10,
+        12
+      ],
+      "saves": "Strength and Constitution",
+      "picks": 2,
+      "skills": [
+        "Acrobatics",
+        "Animal Handling",
+        "Athletics",
+        "History",
+        "Insight",
+        "Intimidation",
+        "Perception",
+        "Persuasion",
+        "Survival"
+      ],
+      "gear": [
+        "Chain Mail, Greatsword, Flail, 8 Javelins, Dungeoneer's Pack, and 4 GP",
+        "Studded Leather Armor, Scimitar, Shortsword, Longbow, 20 Arrows, Quiver, Dungeoneer's Pack, and 11 GP",
+        "155 GP"
+      ]
+    },
+    {
+      "id": "monk",
+      "dye": "d2782e",
+      "die": 8,
+      "role": "Strikes fast and never stands still",
+      "scores": [
+        12,
+        15,
+        13,
+        10,
+        14,
+        8
+      ],
+      "saves": "Strength and Dexterity",
+      "picks": 2,
+      "skills": [
+        "Acrobatics",
+        "Athletics",
+        "History",
+        "Insight",
+        "Religion",
+        "Stealth"
+      ],
+      "gear": [
+        "Spear, 5 Daggers, Artisan's Tools or Musical Instrument chosen for the tool proficiency above, Explorer's Pack, and 11 GP",
+        "50 GP"
+      ]
+    },
+    {
+      "id": "paladin",
+      "dye": "3a62b4",
+      "die": 10,
+      "role": "Smites enemies and shields friends",
+      "scores": [
+        15,
+        10,
+        13,
+        8,
+        12,
+        14
+      ],
+      "saves": "Wisdom and Charisma",
+      "picks": 2,
+      "skills": [
+        "Athletics",
+        "Insight",
+        "Intimidation",
+        "Medicine",
+        "Persuasion",
+        "Religion"
+      ],
+      "gear": [
+        "Chain Mail, Shield, Longsword, 6 Javelins, Holy Symbol, Priest's Pack, and 9 GP",
+        "150 GP"
+      ]
+    },
+    {
+      "id": "ranger",
+      "dye": "3f6b3c",
+      "die": 10,
+      "role": "Tracks marked prey from a distance",
+      "scores": [
+        12,
+        15,
+        13,
+        8,
+        14,
+        10
+      ],
+      "saves": "Strength and Dexterity",
+      "picks": 3,
+      "skills": [
+        "Animal Handling",
+        "Athletics",
+        "Insight",
+        "Investigation",
+        "Nature",
+        "Perception",
+        "Stealth",
+        "Survival"
+      ],
+      "gear": [
+        "Studded Leather Armor, Scimitar, Shortsword, Longbow, 20 Arrows, Quiver, Druidic Focus (sprig of mistletoe), Explorer's Pack, and 7 GP",
+        "150 GP"
+      ]
+    },
+    {
+      "id": "rogue",
+      "dye": "6a2436",
+      "die": 8,
+      "role": "Strikes hard from the dark",
+      "scores": [
+        12,
+        15,
+        13,
+        14,
+        10,
+        8
+      ],
+      "saves": "Dexterity and Intelligence",
+      "picks": 4,
+      "skills": [
+        "Acrobatics",
+        "Athletics",
+        "Deception",
+        "Insight",
+        "Intimidation",
+        "Investigation",
+        "Perception",
+        "Persuasion",
+        "Sleight of Hand",
+        "Stealth"
+      ],
+      "gear": [
+        "Leather Armor, 2 Daggers, Shortsword, Shortbow, 20 Arrows, Quiver, Thieves' Tools, Burglar's Pack, and 8 GP",
+        "100 GP"
+      ]
+    },
+    {
+      "id": "sorcerer",
+      "dye": "9c2738",
+      "die": 6,
+      "role": "Bends raw inborn magic",
+      "scores": [
+        10,
+        13,
+        14,
+        8,
+        12,
+        15
+      ],
+      "saves": "Constitution and Charisma",
+      "picks": 2,
+      "skills": [
+        "Arcana",
+        "Deception",
+        "Insight",
+        "Intimidation",
+        "Persuasion",
+        "Religion"
+      ],
+      "gear": [
+        "Spear, 2 Daggers, Arcane Focus (crystal), Dungeoneer's Pack, and 28 GP",
+        "50 GP"
+      ]
+    },
+    {
+      "id": "warlock",
+      "dye": "563a7c",
+      "die": 8,
+      "role": "Wields power from a dark pact",
+      "scores": [
+        8,
+        14,
+        13,
+        12,
+        10,
+        15
+      ],
+      "saves": "Wisdom and Charisma",
+      "picks": 2,
+      "skills": [
+        "Arcana",
+        "Deception",
+        "History",
+        "Intimidation",
+        "Investigation",
+        "Nature",
+        "Religion"
+      ],
+      "gear": [
+        "Leather Armor, Sickle, 2 Daggers, Arcane Focus (orb), Book (occult lore), Scholar's Pack, and 15 GP",
+        "100 GP"
+      ]
+    },
+    {
+      "id": "wizard",
+      "dye": "34489c",
+      "die": 6,
+      "role": "Fragile, with the widest range of spells",
+      "scores": [
+        8,
+        12,
+        13,
+        15,
+        14,
+        10
+      ],
+      "saves": "Intelligence and Wisdom",
+      "picks": 2,
+      "skills": [
+        "Arcana",
+        "History",
+        "Insight",
+        "Investigation",
+        "Medicine",
+        "Nature",
+        "Religion"
+      ],
+      "gear": [
+        "2 Daggers, Arcane Focus (Quarterstaff), Robe, Spellbook, Scholar's Pack, and 5 GP",
+        "55 GP"
+      ]
+    }
+  ],
+  "origins": [
+    {
+      "id": "Acolyte",
+      "stats": [
+        3,
+        4,
+        5
+      ],
+      "feat": "Magic Initiate (Cleric)",
+      "skills": [
+        "Insight",
+        "Religion"
+      ],
+      "tool": "Calligrapher's Supplies",
+      "gear": [
+        "Calligrapher's Supplies, Book (prayers), Holy Symbol, Parchment (10 sheets), Robe, 8 GP",
+        "50 GP"
+      ]
+    },
+    {
+      "id": "Criminal",
+      "stats": [
+        1,
+        2,
+        3
+      ],
+      "feat": "Alert",
+      "skills": [
+        "Sleight of Hand",
+        "Stealth"
+      ],
+      "tool": "Thieves' Tools",
+      "gear": [
+        "2 Daggers, Thieves' Tools, Crowbar, 2 Pouches, Traveler's Clothes, 16 GP",
+        "50 GP"
+      ]
+    },
+    {
+      "id": "Sage",
+      "stats": [
+        2,
+        3,
+        4
+      ],
+      "feat": "Magic Initiate (Wizard)",
+      "skills": [
+        "Arcana",
+        "History"
+      ],
+      "tool": "Calligrapher's Supplies",
+      "gear": [
+        "Quarterstaff, Calligrapher's Supplies, Book (history), Parchment (8 sheets), Robe, 8 GP",
+        "50 GP"
+      ]
+    },
+    {
+      "id": "Soldier",
+      "stats": [
+        0,
+        1,
+        2
+      ],
+      "feat": "Savage Attacker",
+      "skills": [
+        "Athletics",
+        "Intimidation"
+      ],
+      "tool": "Gaming Set",
+      "gear": [
+        "Spear, Shortbow, 20 Arrows, Gaming Set (same as above), Healer's Kit, Quiver, Traveler's Clothes, 14 GP",
+        "50 GP"
+      ]
+    }
+  ],
+  "hair": [
+    "f4f1ea",
+    "b9bcc6",
+    "f6dd90",
+    "d9a441",
+    "a8683a",
+    "6e4128",
+    "40281f",
+    "2a2630",
+    "d8542c",
+    "9c2738",
+    "4a6fd6",
+    "8a56c8",
+    "35a08a",
+    "ec86b4"
+  ],
+  "eye": [
+    "3d8fe8",
+    "6cc6ee",
+    "3fae68",
+    "8fae3c",
+    "c88a34",
+    "8a5a32",
+    "6a6f80",
+    "9a62dc",
+    "e0484a",
+    "f0c440"
+  ],
+  "cloth": [
+    "efe0b8",
+    "e8e8ec",
+    "a83a3c",
+    "d2782e",
+    "d8b23c",
+    "4e8a4c",
+    "2f8086",
+    "3a62b4",
+    "6a4a9c",
+    "8a5a36",
+    "5a4a44",
+    "33323e"
+  ]
+}

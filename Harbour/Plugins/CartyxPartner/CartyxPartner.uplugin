@@ -1,0 +1,13 @@
+{
+  "FileVersion": 3,
+  "Version": 1,
+  "VersionName": "0.1",
+  "FriendlyName": "Cartyx Partner",
+  "Description": "Create and save the player who answers the Long Wharf freight notice.",
+  "Category": "Gameplay",
+  "EnabledByDefault": false,
+  "CanContainContent": false,
+  "Modules": [
+    { "Name": "CartyxPartner", "Type": "Runtime", "LoadingPhase": "PostEngineInit" }
+  ]
+}

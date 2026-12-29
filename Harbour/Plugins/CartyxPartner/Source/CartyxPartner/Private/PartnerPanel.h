@@ -1,0 +1,141 @@
+#pragma once
+#include "PartnerStreet.h"
+#include "Widgets/SCompoundWidget.h"
+#include "Widgets/Input/SEditableText.h"
+#include "Framework/Application/SlateApplication.h"
+#include "Fonts/FontMeasure.h"
+#include "Rendering/DrawElements.h"
+#include "Styling/CoreStyle.h"
+
+namespace Crew
+{
+using Action=TFunction<void()>;
+struct FHit
+{
+    FSlateRect Area;
+    Action Invoke;
+};
+using Ink=FLinearColor;
+inline Ink Hex(const TCHAR* H){return Ink::FromSRGBColor(FColor::FromHex(H));}
+inline Ink Fade(Ink C,float A){C.A=A;return C;}
+inline const Ink Paper=Hex(TEXT("f6ecd6")),Gold=Hex(TEXT("efc077")),Grey=Hex(TEXT("a3b6c6")),
+    Bronze=Hex(TEXT("95724a")),LineColor=Hex(TEXT("384a56")),Pine=Hex(TEXT("214449")),
+    Teal=Hex(TEXT("91d5c6")),Dark=Hex(TEXT("0b1321")),Slate=Hex(TEXT("152332")),Black=Hex(TEXT("070d18"));
+inline FString Num(int X){return FString::FromInt(X);}
+struct FPage
+{
+    const FGeometry& G;
+    FSlateWindowElementList& Out;
+    int Layer;
+    TArray<FHit>& Hits;
+    FVector2D Mouse;
+    FPaintGeometry Rect(float X,float Y,float W,float H) const
+    {
+        return G.ToPaintGeometry(FVector2f(W,H),FSlateLayoutTransform(FVector2f(X,Y)));
+    }
+    void Box(float X,float Y,float W,float H,Ink Color,const FSlateBrush* Brush=nullptr)
+    {
+        FSlateDrawElement::MakeBox(Out,Layer++,Rect(X,Y,W,H),Brush?Brush:FCoreStyle::Get().GetBrush(TEXT("WhiteBrush")),ESlateDrawEffect::None,Color);
+    }
+    void Frame(float X,float Y,float W,float H,Ink Fill,Ink Border)
+    {
+        Box(X,Y,W,H,Border); Box(X+1,Y+1,W-2,H-2,Fill);
+    }
+    FSlateFontInfo Font(float Size,int Weight=0) const
+    {
+        static const FSlateFontInfo Heading(MakeShared<FCompositeFont>(FName(TEXT("Bold")),Resource(TEXT("Cinzel.ttf")),EFontHinting::Default,EFontLoadingPolicy::LazyLoad),26);
+        auto F=Weight==2?Heading:FCoreStyle::GetDefaultFontStyle(Weight?TEXT("Bold"):TEXT("Regular"),12);
+        F.Size=Size;
+        return F;
+    }
+    FVector2D SizeOf(const FString& Text,const FSlateFontInfo& F) const
+    {
+        return FSlateApplication::Get().GetRenderer()->GetFontMeasureService()->Measure(Text,F);
+    }
+    // Y is the optical centre of a line. A negative width denotes right alignment.
+    void Label(float X,float Y,const FString& Str,float Size,Ink Color,int Weight=0,float Width=0,float Max=0)
+    {
+        if (Str.IsEmpty()) return;
+        auto F=Font(Size,Weight);
+        auto Ext=SizeOf(Str,F);
+        if (Max>0 && Ext.X>Max)
+        {
+            F.Size=Size*Max/Ext.X;
+            Ext=SizeOf(Str,F);
+        }
+        if (Width>0) X+=(Width-Ext.X)*.5f;
+        if (Width<0) X-=Ext.X;
+        FSlateDrawElement::MakeText(Out,Layer++,Rect(X,Y-Ext.Y*.5f,Ext.X+5,Ext.Y+3),Str,F,ESlateDrawEffect::None,Color);
+    }
+    float Wrap(float X,float Y,float Width,const FString& Str,float Size=14,Ink Color=Paper)
+    {
+        TArray<FString> Words;
+        Str.ParseIntoArrayWS(Words);
+        auto F=Font(Size);
+        FString Row;
+        for (const auto& Word:Words)
+        {
+            if (!Row.IsEmpty()&&SizeOf(Row+TEXT(" ")+Word,F).X>Width)
+            {
+                Label(X,Y,Row,Size,Color);Row.Empty();Y+=Size*1.84f;
+            }
+            if (!Row.IsEmpty()) Row+=TEXT(" ");
+            Row+=Word;
+        }
+        Label(X,Y,Row,Size,Color);
+        return Y+Size*1.84f;
+    }
+    void Jewel(float X,float Y,float R,Ink Color)
+    {
+        for (int I=0;I<R;++I) Box(X-R+I,Y-I-1,2*(R-I),2*I+2,Color);
+    }
+    void Button(float X,float Y,float W,float H,const FString& Text,Action Do,bool Selected=false,bool Bright=false,float Size=13)
+    {
+        const FSlateRect B(X,Y,X+W,Y+H);
+        bool Hot=B.ContainsPoint(Mouse);
+        Hits.Add({B,MoveTemp(Do)});
+        Ink Fill=Bright?(Hot?Paper:Gold):Selected?Pine:Hot?Hex(TEXT("284058")):Slate;
+        Frame(X,Y,W,H,Fill,Hot?Paper:Selected||Bright?Gold:LineColor);
+        if (Selected&&!Bright&&W>74) {Box(X+1,Y+1,3,H-2,Gold);Jewel(X+13,Y+H/2,3,Gold);}
+        Label(X,Y+H*.5f,Text,Size,Bright?Dark:Selected?Gold:Paper,1,W,W-(Selected?29:14));
+    }
+};
+class SPartnerPanel : public SCompoundWidget
+{
+public:
+    SLATE_BEGIN_ARGS(SPartnerPanel){}
+    SLATE_END_ARGS()
+    void Construct(const FArguments& Args);
+    bool Ready=false;
+    bool StartStreet(bool Save);
+    virtual bool SupportsKeyboardFocus() const override {return true;}
+    virtual FReply OnMouseButtonDown(const FGeometry& G,const FPointerEvent& E) override;
+    virtual FReply OnTouchStarted(const FGeometry& G,const FPointerEvent& E) override {return OnMouseButtonDown(G,E);}
+    virtual FReply OnKeyDown(const FGeometry& G,const FKeyEvent& E) override;
+    virtual FReply OnKeyUp(const FGeometry& G,const FKeyEvent& E) override;
+    virtual void OnFocusLost(const FFocusEvent& E) override;
+    virtual void Tick(const FGeometry& G,const double Time,const float Delta) override;
+    virtual int32 OnPaint(const FPaintArgs& Args,const FGeometry& G,const FSlateRect& Clip,FSlateWindowElementList& Out,int32 Layer,const FWidgetStyle& Style,bool Enabled) const override;
+private:
+    TWeakObjectPtr<UWorld> World;
+    FSheet Sheet;
+    FArt Art;
+    FStreet Street;
+    int Tab=0,Facing=1,SwapIndex=-1,TestFrame=0;
+    bool Walking=false,Credits=false,Confirm=false,Existing=false,Test=false,CloseUp=false;
+    FString Warning,License;
+    TArray<FHit> Hits;
+    TSet<FKey> Keys;
+    TSharedPtr<SEditableText> NameBox;
+    void Change(int To);
+    void Refresh();
+    void Draw(FPage& D);
+    void Creator(FPage& D);
+    void Scores(FPage& D);
+    void Proficiencies(FPage& D);
+    void Overlay(FPage& D);
+    void Next();
+    void TestStep();
+    void ExitPreview();
+};
+}
