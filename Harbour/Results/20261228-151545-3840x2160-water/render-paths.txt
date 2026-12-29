@@ -1,0 +1,40 @@
+20261228-151545-3840x2160-HarbourWater-hardware
+LogInit: OS: macOS 27.3 (26C62), CPU: Apple M5 Max, GPU: Apple M5 Max
+[2026.12.28-21.15.47:755][  0]LogRendererCore: Ray tracing is enabled.
+[2026.12.28-21.15.55:282][  0]r.Lumen.HardwareRayTracing = "1"      LastSetBy: ProjectSetting
+[2026.12.28-21.15.55:282][  0]r.ScreenPercentage = "100"      LastSetBy: SystemSettingsIni
+[2026.12.28-21.15.55:282][  0]r.SecondaryScreenPercentage.GameViewport = "100"      LastSetBy: SystemSettingsIni
+[2026.12.28-21.15.55:282][  0]r.DynamicRes.OperationMode = "0"      LastSetBy: SystemSettingsIni
+[2026.12.28-21.15.55:282][  0]r.FullScreenMode = "1"      LastSetBy: SystemSettingsIni
+[2026.12.28-21.16.09:689][585]LogAgentCapture: Display: Agent perf 20261228-151545-3840x2160-HarbourWater-hardware: 459 frames
+20261228-151545-3840x2160-HarbourPlugin-hardware
+LogInit: OS: macOS 27.3 (26C62), CPU: Apple M5 Max, GPU: Apple M5 Max
+[2026.12.28-21.16.12:246][  0]LogRendererCore: Ray tracing is enabled.
+[2026.12.28-21.16.19:617][  0]r.Lumen.HardwareRayTracing = "1"      LastSetBy: ProjectSetting
+[2026.12.28-21.16.19:617][  0]r.ScreenPercentage = "100"      LastSetBy: SystemSettingsIni
+[2026.12.28-21.16.19:617][  0]r.SecondaryScreenPercentage.GameViewport = "100"      LastSetBy: SystemSettingsIni
+[2026.12.28-21.16.19:617][  0]r.DynamicRes.OperationMode = "0"      LastSetBy: SystemSettingsIni
+[2026.12.28-21.16.19:617][  0]r.FullScreenMode = "1"      LastSetBy: SystemSettingsIni
+[2026.12.28-21.16.19:618][  0]0) WaterBodyInfoMeshComponent /Game/Study/HarbourPlugin.HarbourPlugin:PersistentLevel.WaterBodyLake_0.WaterInfoMeshComponent.StaticMesh = /Script/Engine.StaticMesh'/Game/Study/HarbourPlugin.HarbourPlugin:PersistentLevel.WaterBodyLake_0.WaterInfoMesh_5'
+[2026.12.28-21.16.19:618][  0]1) WaterBodyInfoMeshComponent /Game/Study/HarbourPlugin.HarbourPlugin:PersistentLevel.WaterBodyLake_0.DilatedWaterInfoMeshComponent.StaticMesh = /Script/Engine.StaticMesh'/Game/Study/HarbourPlugin.HarbourPlugin:PersistentLevel.WaterBodyLake_0.WaterInfoDilatedMesh_5'
+[2026.12.28-21.16.34:075][555]LogAgentCapture: Display: Agent perf 20261228-151545-3840x2160-HarbourPlugin-hardware: 429 frames
+20261228-151545-3840x2160-HarbourWater-software
+LogInit: OS: macOS 27.3 (26C62), CPU: Apple M5 Max, GPU: Apple M5 Max
+[2026.12.28-21.16.36:785][  0]LogRendererCore: Ray tracing is disabled. Reason: not supported by current RHI.
+[2026.12.28-21.16.44:631][  0]r.Lumen.HardwareRayTracing = "1"      LastSetBy: ProjectSetting
+[2026.12.28-21.16.44:631][  0]r.ScreenPercentage = "100"      LastSetBy: SystemSettingsIni
+[2026.12.28-21.16.44:631][  0]r.SecondaryScreenPercentage.GameViewport = "100"      LastSetBy: SystemSettingsIni
+[2026.12.28-21.16.44:631][  0]r.DynamicRes.OperationMode = "0"      LastSetBy: SystemSettingsIni
+[2026.12.28-21.16.44:631][  0]r.FullScreenMode = "1"      LastSetBy: SystemSettingsIni
+[2026.12.28-21.16.58:911][594]LogAgentCapture: Display: Agent perf 20261228-151545-3840x2160-HarbourWater-software: 468 frames
+20261228-151545-3840x2160-HarbourPlugin-software
+LogInit: OS: macOS 27.3 (26C62), CPU: Apple M5 Max, GPU: Apple M5 Max
+[2026.12.28-21.17.01:534][  0]LogRendererCore: Ray tracing is disabled. Reason: not supported by current RHI.
+[2026.12.28-21.17.09:632][  0]r.Lumen.HardwareRayTracing = "1"      LastSetBy: ProjectSetting
+[2026.12.28-21.17.09:632][  0]r.ScreenPercentage = "100"      LastSetBy: SystemSettingsIni
+[2026.12.28-21.17.09:632][  0]r.SecondaryScreenPercentage.GameViewport = "100"      LastSetBy: SystemSettingsIni
+[2026.12.28-21.17.09:632][  0]r.DynamicRes.OperationMode = "0"      LastSetBy: SystemSettingsIni
+[2026.12.28-21.17.09:632][  0]r.FullScreenMode = "1"      LastSetBy: SystemSettingsIni
+[2026.12.28-21.17.09:634][  0]0) WaterBodyInfoMeshComponent /Game/Study/HarbourPlugin.HarbourPlugin:PersistentLevel.WaterBodyLake_0.WaterInfoMeshComponent.StaticMesh = /Script/Engine.StaticMesh'/Game/Study/HarbourPlugin.HarbourPlugin:PersistentLevel.WaterBodyLake_0.WaterInfoMesh_5'
+[2026.12.28-21.17.09:634][  0]1) WaterBodyInfoMeshComponent /Game/Study/HarbourPlugin.HarbourPlugin:PersistentLevel.WaterBodyLake_0.DilatedWaterInfoMeshComponent.StaticMesh = /Script/Engine.StaticMesh'/Game/Study/HarbourPlugin.HarbourPlugin:PersistentLevel.WaterBodyLake_0.WaterInfoDilatedMesh_5'
+[2026.12.28-21.17.24:000][563]LogAgentCapture: Display: Agent perf 20261228-151545-3840x2160-HarbourPlugin-software: 437 frames

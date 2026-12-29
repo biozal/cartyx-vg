@@ -1,0 +1,1 @@
+These early windowed captures of the original Harbour level document the initial prototype. Exclude these timings from gameplay performance comparisons. The current scene and display settings have both changed.

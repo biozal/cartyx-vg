@@ -1,0 +1,10 @@
+Saved/software.log:LogInit: OS: macOS 27.3 (26C62), CPU: Apple M5 Max, GPU: Apple M5 Max
+Saved/software.log:[2026.12.28-20.48.27:336][  0]LogRendererCore: Ray tracing is disabled. Reason: not supported by current RHI.
+Saved/software.log:[2026.12.28-20.48.35:347][  0]r.RayTracing = "1"      LastSetBy: ProjectSetting
+Saved/software.log:[2026.12.28-20.48.35:347][  0]r.Lumen.HardwareRayTracing = "1"      LastSetBy: ProjectSetting
+Saved/software.log:[2026.12.28-20.48.47:630][129]LogAgentCapture: Display: Agent perf software: 1033 frames
+Saved/hardware.log:LogInit: OS: macOS 27.3 (26C62), CPU: Apple M5 Max, GPU: Apple M5 Max
+Saved/hardware.log:[2026.12.28-20.48.03:257][  0]LogRendererCore: Ray tracing is enabled.
+Saved/hardware.log:[2026.12.28-20.48.11:015][  0]r.RayTracing = "1"      LastSetBy: ProjectSetting
+Saved/hardware.log:[2026.12.28-20.48.11:015][  0]r.Lumen.HardwareRayTracing = "1"      LastSetBy: ProjectSetting
+Saved/hardware.log:[2026.12.28-20.48.24:402][698]LogAgentCapture: Display: Agent perf hardware: 601 frames

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cartyx · Harbour water</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#090f19;color:#f0f5fc;font:15px/1.5 system-ui,sans-serif}
+main{max-width:min(96vw,calc((100vh - 190px)*1.7778));min-width:min(880px,96vw);margin:18px auto}
+header,footer,.name{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+h1{font:normal 28px Georgia,serif;margin:0}p{margin:4px 0;color:#a1b4c9;font-size:13px}
+button,select,a{background:#18263a;border:1px solid #384864;color:inherit;padding:7px 12px;border-radius:6px;font:inherit;cursor:pointer;text-decoration:none}
+button:hover,a:hover{background:#284464}a{padding:3px 8px;font-size:13px}
+figure{margin:14px 0;position:relative;--split:50%}
+img{width:100%;display:block}#left{position:absolute;inset:0;clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+#rule{position:absolute;left:var(--split);height:100%;top:0;border-left:2px solid #f6d497;box-shadow:0 0 6px #000}
+#rule:after{content:"‹  ›";white-space:pre;position:absolute;left:-18px;top:47%;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#f6d497;color:#092031;font:bold 18px system-ui}
+input{position:absolute;inset:0;width:100%;height:100%;margin:0;cursor:ew-resize;opacity:0}
+figure:focus-within{outline:2px solid #f6d497}
+section{font-variant-numeric:tabular-nums}.name{justify-content:flex-start}strong{color:#f6d497}
+@media(max-width:750px){main{width:96vw}h1{font-size:22px}button,select{font-size:13px}}
+</style>
+<main>
+<header><div><h1>Cartyx · Echor harbour</h1><p>3840 × 2160 · 100% scale · 10 seconds per run</p></div>
+<select id="mode" aria-label="Rendering mode"><option value="hardware">Hardware ray tracing on</option><option value="software">Hardware ray tracing off</option></select></header>
+<figure><img id="right" alt="Unreal Water plugin"><img id="left" alt="Custom water"><div id="rule"></div>
+<input type="range" min="0" max="100" value="50" aria-label="Percentage showing custom water"></figure>
+<footer>
+<section><div class="name"><strong>Custom water</strong><a id="custom" target="_blank">Full size ↗</a></div><p id="customStats"></p></section>
+<div><button data-n="100">Custom</button> <button data-n="50">Split</button> <button data-n="0">Plugin</button></div>
+<section><div class="name"><strong>Unreal Water plugin</strong><a id="plugin" target="_blank">Full size ↗</a></div><p id="pluginStats"></p></section>
+</footer>
+<p>Drag the divider or focus the image and use the arrow keys. P95 is the frame time that 95% of frames met or beat.</p>
+</main>
+<script>
+const data = {"hardware": {"custom": {"fps": 45.9, "gpu": 21.31, "p95": 23.5}, "plugin": {"fps": 42.9, "gpu": 22.85, "p95": 24.77}}, "software": {"custom": {"fps": 46.8, "gpu": 21.28, "p95": 23.5}, "plugin": {"fps": 43.7, "gpu": 22.72, "p95": 24.46}}};
+const slider = document.querySelector('input'), mode = document.querySelector('select');
+function resize(){document.querySelector('figure').style.setProperty('--split',slider.value+'%')}
+function refresh(){
+  for(const [key,id] of [['custom','left'],['plugin','right']]){
+    const v=data[mode.value][key], path=key+'-'+mode.value+'.png';
+    document.getElementById(id).src=path;
+    document.getElementById(key).href=path;
+    document.getElementById(key+'Stats').textContent=v.fps.toFixed(1)+' FPS  ·  GPU '+v.gpu.toFixed(2)+' ms  ·  P95 '+v.p95.toFixed(2)+' ms';
+  }
+}
+slider.oninput=resize;
+mode.onchange=refresh;
+document.querySelectorAll('button').forEach(b=>b.onclick=()=>{slider.value=b.dataset.n;resize()});
+refresh();resize();
+</script>
+</html>

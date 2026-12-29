@@ -1,0 +1,89 @@
+# Cartyx • Echor harbour
+
+An isolated graphics study for Unreal Engine 5.9 on Apple Silicon. The scene is a staged shot. The camera is fixed so comparisons use identical framing. There is no combat or exploration yet.
+
+Open **Play.command** in Finder to launch the HarbourWater level fullscreen through Unreal Editor at the main display’s current pixel resolution. Use **Software.command** for a fresh process with hardware ray tracing disabled. **Edit.command** opens the level in the editor. The first run may take several minutes to compile shaders. Press **Esc** in the game to quit the preview and leave the editor open.
+
+| Key | Test |
+| --- | --- |
+| R | Toggle calm and rough water in the custom water preview |
+| Esc | Quit the standalone preview |
+| 1 / 2 | Request software / hardware Lumen in the regular launch. Hardware depends on engine and device support |
+| 3 | Toggle frame rate |
+| 4 | Toggle frame time breakdown |
+| 5 | Save a screenshot under Saved/Screenshots |
+| 6 / 7 | Preview 70% or 100% internal resolution during manual testing only |
+
+Compare the lamp reflections, shadow contact at the boots, the silhouettes against the water and the clarity of the idle animations. Wait for shader compilation and lighting to settle. At 60 fps the total budget is 16.67 ms per frame. A switch requesting hardware tracing alone cannot verify that the GPU executed that path.
+
+## Comparing the two water implementations
+
+| Finder launcher | Action |
+| --- | --- |
+| Play.command | Run the custom water in HarbourWater |
+| Play Plugin Water.command | Run the Water plugin in HarbourPlugin |
+| Compare Water.command | Run both scenes fullscreen with hardware ray tracing on, then both with it off |
+
+Press **Esc** to quit a preview. You can also open the plugin map with `./Play.command --editor --plugin` or try it with `./Play.command --plugin --software`.
+
+HarbourPlugin shares the gate, dock, camera, boot shadows and fish with HarbourWater. The fish swim 5 cm deeper in the plugin version to clear the Gerstner crests. Its Water Zone generates a tiled mesh for a Water Body Lake. The bounded water body represents a sheltered basin. Ten Gerstner waves share a wind direction with varying angles and wavelengths. MI_HarbourLake inherits the plugin’s Water_Material_Lake and adjusts its exposed ripple scale, roughness, specular, scattering and absorption controls. No changes were made to engine assets. The plugin is marked experimental in the installed Unreal 5.9 build.
+
+The comparison checks the camera, graphics settings, output size and plugin mesh. It writes the full-resolution stills, frame timings and a local index.html comparison viewer under Results in a folder named for the timestamp and resolution. Drag the divider to compare the same features and use the menu to switch ray tracing modes. Use the two Play launchers to judge the motion.
+
+## Greystone sea gate
+
+[Compare the gate before and after](Results/SeaGate/index.html) at the same camera distance. The divider starts over the arch. The gatehouse is scenery for the harbour study. The portcullis and rear doors are fixed and the gate has no collision. The rear dock pile under the threshold ends below the paving. The right dock lamp sits beyond the arch, and the loose crate joins the cargo at the opposite end of the quay. The lamp pedestals and custom water glints use the same positions in `Tools/quay_layout.py`.
+
+Run `./Tools/generate.sh gate` to refresh only the gatehouse in HarbourWater. Run `./Tools/generate.sh gate --plugin` to place the same gate and lights in HarbourPlugin. Both levels share the meshes, texture and material. The original Harbour retains its blockout.
+
+`Tools/gate_mesh.py` builds the limestone courses, arch, paved passage, aged copper roofs, windows, hanging lanterns and cloth. `Tools/gate.py` imports the generated slab texture from `SourceArt/T_Greystone.png` on first build. Reimport T_Greystone in Unreal to change the source texture. `Tools/Gate.hlsl` shades the surfaces and draws Echor’s sunray over the sea on the standard. The wind moves the lower folds and fringe through the material’s World Position Offset.
+
+## Dock timber
+
+Both water previews share the same oak deck and pilings. The original Harbour level keeps its blockout. Open [the before and after comparison](Results/Timber/index.html) to compare the dock at the exploration camera distance.
+
+Run `./Tools/generate.sh dock` to rebuild just the dock in HarbourWater. The two static meshes and M_SaltOak material are shared with HarbourPlugin once both maps have been built. `Tools/timber_mesh.py` lays out the planks, staggered joints, ironwork and rope from fixed seeds. The backing block remains under the boards. This is scenery for the fixed camera, with collision disabled on the decorative meshes.
+
+`Tools/dock.py` imports the generated oak colour texture from `SourceArt/T_SaltOak.png` on first build. Reimport T_SaltOak in Unreal after replacing the PNG. `Tools/Timber.hlsl` uses the grain to vary roughness and tangent normals. Lantern highlights respond to the lights. The cool sky tint and wet patches are painted into the shader and stay fixed when the waves change.
+
+## Water and character contact
+
+The original Harbour map remains in Content/Study for reference. HarbourWater uses a custom subdivided mesh with Unreal’s Single Layer Water shading model. Unreal loads the Water plugin, but this scene does not use its Water Body actors or wave assets. The controls on M_HarbourTide adjust fine ripples, foam and lantern shimmer. The amber accents are stylized. The castle and ship reflections come from the scene. The boot shadows use the fixed dock camera and the sole positions in these five idle sprites. Moving the camera or changing animations will require updating the projection.
+
+### Custom water controls
+
+Press **R** during the custom water preview to alternate between calm and a 65 cm swell without reloading. The change lasts for this run. The BP_WaveControl actor updates the shared material parameter for the water and fish.
+
+Open **Content → Study → MPC_HarbourTide** in Unreal. Both the custom surface and the fish read this material parameter collection.
+
+| Parameter | Default | Effect |
+| --- | --- | --- |
+| Water density | 0.82 | Absorption and scattering relative to the earlier custom shader. Lower values reveal fish deeper down. |
+| Long swell cm | 0 | Peak displacement of the long waves. Try 65 for rougher water. The shader limits this contribution to 70 cm in the channel and 28 cm under the dock. |
+| Swell height | 0.58 | Multiplier for the four short waves. Leave this at its default when testing long swells. |
+| Current speed | 0.54 | Rate of the wave animation |
+
+The two longer waves have 8 m and 12 m wavelengths. Their amplitude increases smoothly from 3.6 to 11.2 m away from the dock centerline. The short waves can add up to another 2.9 cm at the default setting. This is a visual simulation. The boats are stationary and there is no breaking surf, flooding or buoyancy simulation.
+
+Tools/framing.py sets the camera for both study maps. Tools/harbour_fish.py builds a 3D fish and places fifteen instances on staggered loops so just a few are visible at once. Swim.hlsl controls the path, tail flick and diving. In HarbourWater it samples the same Swell.hlsl as the surface. The fish are for visual testing and their GPU animation has no collision or gameplay behavior.
+
+## Rebuilding
+
+The level and materials live under /Game/Study. The project is content-only. Unreal runs Tools/build.py in its bundled Python interpreter to author the level. The animated materials run on the GPU without Python at play time. Close Unreal first and back up any manual edits to generated assets. The command below updates the water, fish, dock, gate, camera and boot shadows in HarbourWater. If the level is missing, the script makes a copy of Harbour. Run ./Tools/generate.sh without arguments to regenerate the original Harbour level and its Dock_ actors. Existing copies of the level retain their own geometry.
+
+```sh
+cd ~/Developer/cartyx-rpg/Harbour
+./Tools/generate.sh water
+```
+
+To rebuild the plugin water, run `./Tools/generate.sh plugin_water`. This needs Metal rendering to build the plugin’s water info meshes. It copies HarbourWater only on first creation. Later rebuilds replace the plugin actors and refresh the shared gate, dock, camera, boot shadows and fish. Keep edits to the two levels in sync when comparing them.
+
+For another installation location set UE_ROOT to the folder containing Engine. The scripts default to /Users/Shared/Epic Games/UE_5.9.
+
+The four temporary character strips in SourceArt are eight-frame southeast idle animations from the owner's existing Glimdrath PixelLab archives (knight, paladin, mage and rogue). The sentry reuses the knight. The geometry, lighting and procedural materials are specific to this test. The concept study in ../art/concepts/greystone.png is a visual reference only.
+
+## Measuring the Mac render paths
+
+Run **Benchmark.command** with other previews closed. It launches Play.command twice. Both use the main display’s current backing pixels, 100% screen percentage and no dynamic resolution. The first requests hardware ray tracing on Metal SM6. The second passes `-noraytracing`. Each run waits for shaders, warms up for 120 frames, captures a still and records ten seconds of frame timings. Leave the application in front without changing settings during a run.
+
+Saved/Agent contains the timestamped PNGs, JSON reports and logs. Tools/check_benchmark.py checks the reported back buffer, resolution settings, scene and ray tracing state before printing results. Compare frame rate and 95th percentile frame time against the target, along with GPU time. These measurements apply to this staged Mac scene. Each target device needs a separate run using its actual gameplay settings.

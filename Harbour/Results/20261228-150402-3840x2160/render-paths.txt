@@ -1,0 +1,16 @@
+Saved/Agent/20261228-150402-3840x2160-hardware.log:LogInit: OS: macOS 27.3 (26C62), CPU: Apple M5 Max, GPU: Apple M5 Max
+Saved/Agent/20261228-150402-3840x2160-hardware.log:[2026.12.28-21.04.05:849][  0]LogRendererCore: Ray tracing is enabled.
+Saved/Agent/20261228-150402-3840x2160-hardware.log:[2026.12.28-21.04.14:934][  0]r.Lumen.HardwareRayTracing = "1"      LastSetBy: ProjectSetting
+Saved/Agent/20261228-150402-3840x2160-hardware.log:[2026.12.28-21.04.14:934][  0]r.ScreenPercentage = "100"      LastSetBy: SystemSettingsIni
+Saved/Agent/20261228-150402-3840x2160-hardware.log:[2026.12.28-21.04.14:934][  0]r.SecondaryScreenPercentage.GameViewport = "100"      LastSetBy: SystemSettingsIni
+Saved/Agent/20261228-150402-3840x2160-hardware.log:[2026.12.28-21.04.14:934][  0]r.DynamicRes.OperationMode = "0"      LastSetBy: SystemSettingsIni
+Saved/Agent/20261228-150402-3840x2160-hardware.log:[2026.12.28-21.04.14:934][  1]r.FullScreenMode = "1"      LastSetBy: SystemSettingsIni
+Saved/Agent/20261228-150402-3840x2160-hardware.log:[2026.12.28-21.04.32:458][591]LogAgentCapture: Display: Agent perf 20261228-150402-3840x2160-hardware: 465 frames
+Saved/Agent/20261228-150402-3840x2160-software.log:LogInit: OS: macOS 27.3 (26C62), CPU: Apple M5 Max, GPU: Apple M5 Max
+Saved/Agent/20261228-150402-3840x2160-software.log:[2026.12.28-21.04.36:348][  0]LogRendererCore: Ray tracing is disabled. Reason: not supported by current RHI.
+Saved/Agent/20261228-150402-3840x2160-software.log:[2026.12.28-21.04.45:470][  0]r.Lumen.HardwareRayTracing = "1"      LastSetBy: ProjectSetting
+Saved/Agent/20261228-150402-3840x2160-software.log:[2026.12.28-21.04.45:470][  0]r.ScreenPercentage = "100"      LastSetBy: SystemSettingsIni
+Saved/Agent/20261228-150402-3840x2160-software.log:[2026.12.28-21.04.45:470][  0]r.SecondaryScreenPercentage.GameViewport = "100"      LastSetBy: SystemSettingsIni
+Saved/Agent/20261228-150402-3840x2160-software.log:[2026.12.28-21.04.45:470][  0]r.DynamicRes.OperationMode = "0"      LastSetBy: SystemSettingsIni
+Saved/Agent/20261228-150402-3840x2160-software.log:[2026.12.28-21.04.45:470][  0]r.FullScreenMode = "1"      LastSetBy: SystemSettingsIni
+Saved/Agent/20261228-150402-3840x2160-software.log:[2026.12.28-21.04.59:845][603]LogAgentCapture: Display: Agent perf 20261228-150402-3840x2160-software: 477 frames

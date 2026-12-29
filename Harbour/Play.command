@@ -1,0 +1,37 @@
+#!/bin/bash
+set -eu
+cd "$(dirname "$0")"
+editor="${UE_ROOT:-/Users/Shared/Epic Games/UE_5.9}/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+if ! test -x "$editor"; then echo "Waiting for Unreal Engine 5.9 to finish installing is required before launching."; exit 1; fi
+if ! test -f Content/Study/Harbour.umap; then
+  echo "Generating the harbour..."
+  Tools/generate.sh
+fi
+
+if ! test -f Content/Study/HarbourWater.umap; then
+  Tools/generate.sh water
+fi
+
+map=/Game/Study/HarbourWater
+edit=false
+software=false
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --plugin) map=/Game/Study/HarbourPlugin ;;
+    --editor) edit=true ;;
+    --software) software=true ;;
+    *) break ;;
+  esac
+  shift
+done
+if [[ "$map" == /Game/Study/HarbourPlugin && ! -f Content/Study/HarbourPlugin.umap ]]; then
+  Tools/generate.sh plugin_water
+fi
+if "$edit"; then exec "$editor" "$PWD/CartyxHarbour.uproject" "$map" -sm6; fi
+if "$software"; then set -- -noraytracing "$@"; fi
+size=$(Tools/display.sh)
+[[ "$size" =~ ^[1-9][0-9]*x[1-9][0-9]*$ ]] || { echo "Cannot determine display resolution." >&2; exit 1; }
+echo "Launching $map fullscreen at $size"
+if [[ "$map" == /Game/Study/HarbourWater ]]; then echo "Press R to switch between calm and rough water."; fi
+echo "Press Esc to quit the preview and return to the desktop."
+exec "$editor" "$PWD/CartyxHarbour.uproject" "$map" -game -fullscreen -ResX="${size%x*}" -ResY="${size#*x}" -enablehighdpi -sm6 -NoSplash -NoSound -NoP4 "-ini:EditorPerProjectUserSettings:[/Script/ModelContextProtocol.ModelContextProtocolSettings]:bAutoStartServer=False" "$@"
