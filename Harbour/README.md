@@ -16,6 +16,16 @@ Open **Play.command** in Finder to launch the HarbourWater level fullscreen thro
 
 Compare the lamp reflections, shadow contact at the boots, the silhouettes against the water and the clarity of the idle animations. Wait for shader compilation and lighting to settle. At 60 fps the total budget is 16.67 ms per frame. A switch requesting hardware tracing alone cannot verify that the GPU executed that path.
 
+## Boston wharf preview
+
+Open **Play Boston.command** for the separate BostonWharf level in full screen with hardware ray tracing off. Press **R** to change the sea state and **Esc** to quit. Use `./Play.command --boston --editor` to open this map in Unreal. **Play.command** still opens Greystone.
+
+[View Boston](Results/Boston/Wharf.png) or [view the approved naval gate](Results/Windows/After.png). The camera angle and ship positions differ between the two shots.
+
+The imperial customs office overlooks a working wharf. Castle Greystone remains the naval seat of House Adams in the other scene. The visual references are the brick stores and steeples in [James Turner's 1745 view](https://web.csulb.edu/colleges/cla/projects/EM/turner.html) and the waterfront in [Paul Revere's depiction of the 1768 landing](https://www.sec.state.ma.us/divisions/commonwealth-museum/exhibits/online/occupation/occupation-of-boston.pdf#page=1). The arrangement is fictional. The distant buildings use forced perspective and have no interiors or gameplay collision.
+
+Run `./Tools/generate.sh boston` to rebuild the Boston scenery. On first run it duplicates HarbourWater. Later runs replace the generated Boston actors in that copy. `Tools/boston_mesh.py` builds three meshes using the ship and dock geometry helpers. `Tools/Boston.hlsl` uses the existing stone and oak textures. The maps share the party, custom tide, fish, pier and ship assets.
+
 ## Comparing the two water implementations
 
 | Finder launcher | Action |

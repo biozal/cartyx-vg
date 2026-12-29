@@ -1,0 +1,94 @@
+"""Build a separate Boston waterfront preview from the approved custom water study."""
+import sys
+from pathlib import Path
+import unreal as u
+
+tools=Path(u.Paths.convert_relative_path_to_full(u.Paths.project_content_dir())).parent/'Tools'
+sys.path.insert(0,str(tools))
+from dock import root, props, E, M
+import boston_mesh
+
+def waterfront():
+    name='M_Boston'
+    if E.does_asset_exist(root+'/'+name):
+        m=E.load_asset(root+'/'+name)
+        M.delete_all_material_expressions(m)
+    else:
+        m=u.AssetToolsHelpers.get_asset_tools().create_asset(name,root,u.Material,u.MaterialFactoryNew())
+    props(m,two_sided=True)
+    def node(kind,x,y,**args):
+        return props(M.create_material_expression(m,getattr(u,'MaterialExpression'+kind),x,y),**args)
+    args={k:node('TextureCoordinate',-1020,i*145,coordinate_index=i)
+          for i,k in enumerate(['Tile','Dimensions','Finish'])}
+    args.update(Pos=node('WorldPosition',-1020,450),Stone=node('TextureObject',-1020,-240,texture=E.load_asset(root+'/T_Greystone')),
+                Oak=node('TextureObject',-1020,-490,texture=E.load_asset(root+'/T_SaltOak')))
+    vec=u.CustomMaterialOutputType.CMOT_FLOAT3
+    hlsl=(tools/'Boston.hlsl').read_text()
+    n=node('Custom',-550,0,code=hlsl,description='Boston wharf',output_type=vec,
+           inputs=[props(u.CustomInput(),input_name=k) for k in args],
+           additional_outputs=[props(u.CustomOutput(),output_name='Light',output_type=vec)])
+    for key,value in args.items():
+        assert M.connect_material_expressions(value,'',n,key)
+    assert M.connect_material_property(n,'',u.MaterialProperty.MP_BASE_COLOR)
+    assert M.connect_material_property(n,'Light',u.MaterialProperty.MP_EMISSIVE_COLOR)
+    for y,v,k in [(480,.73,'ROUGHNESS'),(640,.24,'SPECULAR')]:
+        assert M.connect_material_property(node('Constant',-250,y,r=v),'',getattr(u.MaterialProperty,'MP_'+k))
+    assert E.save_loaded_asset(m,False)
+    return m
+
+levels=u.get_editor_subsystem(u.LevelEditorSubsystem)
+actors=u.get_editor_subsystem(u.EditorActorSubsystem)
+dest=root+'/BostonWharf'
+if not E.does_asset_exist(dest):
+    assert E.duplicate_asset(root+'/HarbourWater',dest)
+assert levels.load_level(dest)
+scene=actors.get_all_level_actors()
+def old(a):
+    label=a.get_actor_label()
+    if label.startswith(('SeaGate_','Boston_')):
+        return True
+    # Only the generated backdrop and Greystone city run in build.py.
+    number=label.rsplit('_',1)[-1]
+    return label.startswith('Dock_') and number.isdigit() and 2300<a.get_actor_location().x<4000 and 394<=int(number)<=764
+old_set=[a for a in scene if old(a)]
+assert old_set and actors.destroy_actors(old_set)
+for a in actors.get_all_level_actors():
+    label=a.get_actor_label()
+    if label.startswith('Dock_View_'):
+        a.set_actor_location_and_rotation(u.Vector(-2940,0,1230),u.Rotator(0,-14.7,0),False,True)
+        props(a.camera_component,field_of_view=47.5)
+        levels.set_level_viewport_camera_info(a.get_actor_location(),a.get_actor_rotation(),'None')
+    elif label.startswith('Dock_SeaMist_'):
+        c=a.get_component_by_class(u.ExponentialHeightFogComponent)
+        c.set_start_distance(4000)
+        c.set_fog_density(.046)
+        c.set_fog_inscattering_color(u.LinearColor(.067,.102,.225,1))
+    elif label.startswith('Fleet_'):
+        y={'Fleet_Customs':-1460,'Fleet_Cutter':1850,'Fleet_Trader':-2650}[label]
+        p=a.get_actor_location()
+        p.y=y
+        a.set_actor_location(p,False,True)
+        a.static_mesh_component.set_default_custom_primitive_data_float(1,float(y))
+mat=waterfront()
+for name,fn in [('Customs',boston_mesh.customs),('LongWharf',boston_mesh.wharf),('Town',boston_mesh.town)]:
+    mesh=fn().build('SM_Boston'+name)
+    actor=actors.spawn_actor_from_class(u.StaticMeshActor,u.Vector(0,0,0))
+    actor.set_actor_label('Boston_'+name)
+    c=actor.static_mesh_component
+    c.set_static_mesh(mesh)
+    c.set_material(0,mat)
+    c.set_collision_enabled(u.CollisionEnabled.NO_COLLISION)
+    c.set_cast_shadow(name=='Customs')
+for i,(x,y,z,power,r) in enumerate(boston_mesh.lights):
+    a=actors.spawn_actor_from_class(u.PointLight,u.Vector(x,y,z))
+    a.set_actor_label('Boston_Lamp'+str(i))
+    c=a.light_component
+    c.set_mobility(u.ComponentMobility.MOVABLE)
+    c.set_intensity_units(u.LightUnits.CANDELAS)
+    c.set_intensity(power)
+    c.set_light_color(u.LinearColor(1,.46,.158,1))
+    c.set_attenuation_radius(r)
+    c.set_source_radius(12)
+    c.set_cast_shadows(False)
+assert levels.save_current_level()
+u.log('BOSTON ready '+dest)

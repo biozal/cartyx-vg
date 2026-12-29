@@ -17,6 +17,7 @@ edit=false
 software=false
 while [[ $# -gt 0 ]]; do
   case "$1" in
+    --boston) map=/Game/Study/BostonWharf ;;
     --plugin) map=/Game/Study/HarbourPlugin ;;
     --editor) edit=true ;;
     --software) software=true ;;
@@ -27,11 +28,14 @@ done
 if [[ "$map" == /Game/Study/HarbourPlugin && ! -f Content/Study/HarbourPlugin.umap ]]; then
   Tools/generate.sh plugin_water
 fi
+if [[ "$map" == /Game/Study/BostonWharf && ! -f Content/Study/BostonWharf.umap ]]; then
+  Tools/generate.sh boston
+fi
 if "$edit"; then exec "$editor" "$PWD/CartyxHarbour.uproject" "$map" -sm6; fi
 if "$software"; then set -- -noraytracing "$@"; fi
 size=$(Tools/display.sh)
 [[ "$size" =~ ^[1-9][0-9]*x[1-9][0-9]*$ ]] || { echo "Cannot determine display resolution." >&2; exit 1; }
 echo "Launching $map fullscreen at $size"
-if [[ "$map" == /Game/Study/HarbourWater ]]; then echo "Press R to switch between calm and rough water."; fi
+if [[ "$map" != /Game/Study/HarbourPlugin ]]; then echo "Press R to switch between calm and rough water."; fi
 echo "Press Esc to quit the preview and return to the desktop."
 exec "$editor" "$PWD/CartyxHarbour.uproject" "$map" -game -fullscreen -ResX="${size%x*}" -ResY="${size#*x}" -enablehighdpi -sm6 -NoSplash -NoSound -NoP4 "-ini:EditorPerProjectUserSettings:[/Script/ModelContextProtocol.ModelContextProtocolSettings]:bAutoStartServer=False" "$@"
