@@ -42,7 +42,7 @@ def sash(m,x,y,z,w,h):
     for i in range(5):
         m.box((x+2,y,z+i*h/4),(6,w,4.5 if i==2 else 2.1),IVORY)
 
-def portico(m):
+def portico(m,with_pediment=True):
     y=Y0
     m.box((185,y,108),(23,152,194),STONE)
     m.box((171,y,102),(6,120,185),IRON)
@@ -65,34 +65,36 @@ def portico(m):
         m.sheet([polar(i,55,151),polar(i+1,55,151),polar(i+1,72,151),polar(i,72,151)],FRONT,IVORY)
     for i in range(0,19,3):
         m.spar((150,y,200),polar(i,55,150),1.65,GOLD,n=5)
-    for s in (-1,1):
-        m.spar((136,y+s*97,219),(136,y+s*19,261),7,IVORY,n=6)
+    if with_pediment:
+        for s in (-1,1):
+            m.spar((136,y+s*97,219),(136,y+s*19,261),7,IVORY,n=6)
     m.spar((163,y,528),(151,y,528),21,GREEN,n=16)
     for i in range(8):
         t=i*pi/4
         m.spar((147,y,528),(147,y+17*cos(t),528+17*sin(t)),3,GOLD,.45,n=4)
 
-def customs_board(m):
-    # Raised brass lettering on a painted sign, legible at the exploration distance.
-    y,z=Y0,253
-    m.box((132,y,z),(9,219,41),OAK)
-    m.box((126,y,z),(6,212,36),GREEN)
-    for s in (-1,1):
-        m.box((122,y,z+s*17),(3,212,2),GOLD)
-        m.box((122,y+s*105,z),(3,2,35),GOLD)
-        m.spar((121,y+s*95,z),(118,y+s*95,z),3,GOLD,n=6)
-    glyphs={
-        'C':[[(8,6),(8,10),(3,12),(-4,12),(-8,8),(-8,-8),(-4,-12),(4,-12),(8,-8)]],
-        'U':[[(-8,12),(-8,-8),(-4,-12),(4,-12),(8,-8),(8,12)],[(-11,12),(-5,12)],[(5,12),(11,12)]],
-        'S':[[(7,8),(4,12),(-5,12),(-8,8),(-8,4),(-4,1),(5,-2),(8,-6),(8,-9),(4,-12),(-5,-12),(-8,-8)]],
-        'T':[[(-8,8),(-8,12),(8,12),(8,8)],[(0,12),(0,-12)],[(-5,-12),(5,-12)]],
-        'O':[[(-4,12),(-8,8),(-8,-8),(-4,-12),(4,-12),(8,-8),(8,8),(4,12),(-4,12)]],
-        'M':[[(-9,-12),(-9,12),(0,-5),(9,12),(9,-12)],[(-11,-12),(-6,-12)],[(6,-12),(11,-12)]]}
-    for i,char in enumerate('CUSTOMS'):
-        cy=y+(i-3)*25
-        for stroke in glyphs[char]:
-            for (a,b),(c,d) in zip(stroke,stroke[1:]):
-                m.spar((120,cy+a,z+b),(120,cy+c,z+d),1.95,GOLD,n=5)
+def customs_board(m,with_sign=True):
+    if with_sign:
+        # Raised brass lettering on a painted sign, legible at the exploration distance.
+        y,z=Y0,253
+        m.box((132,y,z),(9,219,41),OAK)
+        m.box((126,y,z),(6,212,36),GREEN)
+        for s in (-1,1):
+            m.box((122,y,z+s*17),(3,212,2),GOLD)
+            m.box((122,y+s*105,z),(3,2,35),GOLD)
+            m.spar((121,y+s*95,z),(118,y+s*95,z),3,GOLD,n=6)
+        glyphs={
+            'C':[[(8,6),(8,10),(3,12),(-4,12),(-8,8),(-8,-8),(-4,-12),(4,-12),(8,-8)]],
+            'U':[[(-8,12),(-8,-8),(-4,-12),(4,-12),(8,-8),(8,12)],[(-11,12),(-5,12)],[(5,12),(11,12)]],
+            'S':[[(7,8),(4,12),(-5,12),(-8,8),(-8,4),(-4,1),(5,-2),(8,-6),(8,-9),(4,-12),(-5,-12),(-8,-8)]],
+            'T':[[(-8,8),(-8,12),(8,12),(8,8)],[(0,12),(0,-12)],[(-5,-12),(5,-12)]],
+            'O':[[(-4,12),(-8,8),(-8,-8),(-4,-12),(4,-12),(8,-8),(8,8),(4,12),(-4,12)]],
+            'M':[[(-9,-12),(-9,12),(0,-5),(9,12),(9,-12)],[(-11,-12),(-6,-12)],[(6,-12),(11,-12)]]}
+        for i,char in enumerate('CUSTOMS'):
+            cy=y+(i-3)*25
+            for stroke in glyphs[char]:
+                for (a,b),(c,d) in zip(stroke,stroke[1:]):
+                    m.spar((120,cy+a,z+b),(120,cy+c,z+d),1.95,GOLD,n=5)
     # Crown seal on a posted order, mounted to the left of the queue.
     cy=523
     for s in (-1,1):
@@ -107,7 +109,7 @@ def customs_board(m):
     m.spar((99,cy,65),(96,cy,65),6,BRICK,n=9)
 
 
-def office():
+def office(with_sign=True):
     lights.clear()
     m=Wharf(320)
     shell(m)
@@ -138,8 +140,8 @@ def office():
         for j in [-1,1]:
             m.spar((426,Y0+side*278+17*j,604 if side<0 else 576),
                    (426,Y0+side*278+17*j,638 if side<0 else 610),11,BRICK,9,n=8)
-    portico(m)
-    customs_board(m)
+    portico(m,with_pediment=with_sign)
+    customs_board(m,with_sign=with_sign)
     return m
 
 # The furnishings occupy two shallow sets behind the openings. Cull unseen
