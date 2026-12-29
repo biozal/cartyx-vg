@@ -18,7 +18,19 @@ Compare the lamp reflections, shadow contact at the boots, the silhouettes again
 
 ## Boston wharf preview
 
-Open **Play Boston.command** for the separate BostonWharf level in full screen with hardware ray tracing off. Press **R** to change the sea state and **Esc** to quit. Use `./Play.command --boston --editor` to open this map in Unreal. **Play.command** still opens Greystone.
+**Play Boston.command** starts BostonWharf in Performance mode at 100% render scale with hardware Lumen requested on supported Macs. This is the starting point for new wharf work. Press **R** to change the sea state and **Esc** to quit. **Play.command** still opens Greystone.
+
+| From the Harbour directory | Result |
+| --- | --- |
+| `./Play.command --boston` | Same as the Boston shortcut |
+| `./Play.command --boston --editor` | Start a new Unreal Editor session with the same lighting profile |
+| `./Play.command --boston --original` | Original lighting with hardware ray tracing requested |
+| `./Play.command --boston --software` | Performance lighting with hardware ray tracing disabled |
+| `./Benchmark.command --boston` | Measure Performance mode with hardware ray tracing on and off |
+
+The Boston launchers select `[SystemSettingsPerformance]` in `Config/DefaultEngine.ini`. The profile uses fewer indirect lighting samples and updates the Lumen scene less often. It keeps full-resolution water reflections and the existing shadow settings. The window glass and boot shadows use unlit materials. Recheck translucent lighting when adding lit glass or spell effects. Switching maps inside an existing editor session keeps that session’s lighting settings.
+
+The approved Performance preview on an Apple M5 Max at 3456 × 2168 with hardware ray tracing averaged 63.9 FPS in calm water over 30 seconds and 62.9 FPS in rough water over 60 seconds. The 95th percentile frame times were 16.63 ms and 17.04 ms respectively. The rough-water run occasionally exceeded the 16.67 ms frame budget for 60 FPS.
 
 [Compare the façades, interiors and sky](Results/Boston/interiors.html) from the same camera.
 

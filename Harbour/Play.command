@@ -15,12 +15,14 @@ fi
 map=/Game/Study/HarbourWater
 edit=false
 software=false
+original=false
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --boston) map=/Game/Study/BostonWharf ;;
     --plugin) map=/Game/Study/HarbourPlugin ;;
     --editor) edit=true ;;
     --software) software=true ;;
+    --original) original=true ;;
     *) break ;;
   esac
   shift
@@ -31,8 +33,12 @@ fi
 if [[ "$map" == /Game/Study/BostonWharf && ! -f Content/Study/BostonWharf.umap ]]; then
   Tools/generate.sh boston
 fi
-if "$edit"; then exec "$editor" "$PWD/CartyxHarbour.uproject" "$map" -sm6; fi
+if [[ "$map" == /Game/Study/BostonWharf && "$original" == false ]]; then
+  echo "Using Boston Performance lighting"
+  set -- -SystemSettings=Performance "$@"
+fi
 if "$software"; then set -- -noraytracing "$@"; fi
+if "$edit"; then exec "$editor" "$PWD/CartyxHarbour.uproject" "$map" -sm6 "$@"; fi
 size=$(Tools/display.sh)
 [[ "$size" =~ ^[1-9][0-9]*x[1-9][0-9]*$ ]] || { echo "Cannot determine display resolution." >&2; exit 1; }
 echo "Launching $map fullscreen at $size"

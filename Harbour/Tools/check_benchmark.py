@@ -21,6 +21,16 @@ require('Failed to compile Material' not in log, 'material compilation failed')
 if level == 'HarbourPlugin':
     require(any('.WaterInfoMeshComponent.StaticMesh = ' in line and not line.rstrip().endswith('None')
                 for line in log.splitlines()), 'missing plugin surface mesh')
+if '--performance' in sys.argv[5:]:
+    require(' -SystemSettings=Performance ' in log, 'missing Boston Performance profile')
+    for setting in ('r.Lumen.ScreenProbeGather.DownsampleFactor = "32"',
+                    'r.Lumen.ScreenProbeGather.TracingOctahedronResolution = "4"',
+                    'r.Lumen.TranslucencyVolume.Enable = "0"',
+                    'r.Water.SingleLayer.Reflection = "1"',
+                    'r.Water.SingleLayer.Reflection.DownsampleFactor = "1"'):
+        require(setting in log, f'unverified Performance setting {setting}')
+    if mode == 'hardware':
+        require('r.Lumen.HardwareRayTracing = "1"' in log, 'hardware Lumen disabled')
 require(float(context['cvars']['r.ScreenPercentage']) == 100, 'render scale changed')
 for setting in ('r.SecondaryScreenPercentage.GameViewport = "100"',
                 'r.DynamicRes.OperationMode = "0"', 'r.FullScreenMode = "1"', ' -fullscreen '):
