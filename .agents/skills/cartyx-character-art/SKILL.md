@@ -22,9 +22,14 @@ If a design adds or changes a story fact, follow the [story skill](../cartyx-sto
 - **Players and equipment** — Follow `art/review/fit-<class>.prompt.txt` and its matching atlas. Tailor eight cuts in a 4 × 2 grid. Keep heads, necks and equipped weapons off the garment sheet. Pair compatible portraits, scale uniformly at the jaw and preserve independent upper, pants, cloak and belt dyes.
 - **Residents and crew** — Give each person a job, destination, action and distinctive face. Choose civilian or maritime workwear. Keep their face, skin, clothing and dyes stable across poses. Separate work props when the action changes. See `art/review/trades-v1.prompt.txt` and `art/review/townspeople-v1.prompt.txt`.
 - **Named cast and new species** — Preserve identity cues and design their own silhouettes. Keep the guide's black cloak and the individual designs of Sandra and Joey. Establish age- and species-specific landmarks before adapting adult fits.
+- **Companion conversations** — Use the [approved conversation references](../../../art/review/README.md#companion-conversations) for Adam Paquette, Sandra and Joey. Preserve each companion's distinct gestures, register the boots and keep the head and collar together. Hold gestures across syllables. Check the listening reaction and the player's eye line at both adult and child height.
 - **Motion** — Match a reviewed standing pose. Register every planted foot, check the jaw on each view and draw separate walk, run and task poses. Check a complete loop at play speed.
 
 ## Review the result
+
+For modular NPCs, use the [cast book neck fitting procedure](../../../art/review/README.md#animated-boston-cast) and [neck rig](../../../art/review/neck-rig.mjs). Measure the peg on each body pose and the anatomical attachment point on each head angle. Keep the joint fixed while changing direction, mouth or hairstyle. Check narrow and broad heads, the front-facing canvas worker and both mirrored views in [Neck close-up](http://127.0.0.1:4382/harbor?view=neck#talk). Pixel overlap alone cannot establish that a join looks natural.
+
+Sample one [skin palette](../../../art/review/skin-palette.mjs) per identity from the resting face. Continue it across exposed skin and preserve the painted chin shadow. Blend away the throat edge only over fully covered pixels in every pose. Check that cloth and hair stay outside the skin mask.
 
 1. Keep new candidates and their prompts alongside the existing sources. Record reference roles, layout, landmarks, dye regions and the intended action. Preserve the approved examples while testing.
 2. Follow [the review workflow](../../../docs/character-art.md#review-and-handoff). Check the actual new asset on the web page next to a player and a resident. Look for oversized heads, collar gaps, dye spill and duplicated faces. Test relevant builds, angles and palettes.

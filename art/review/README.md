@@ -6,7 +6,41 @@ Open [Review Class Art.command](Review%20Class%20Art.command) in Finder. The lau
 
 ## Animated Boston cast
 
-Open [harbor.html](harbor.html) directly in a browser or visit [the cast book](http://127.0.0.1:4381/harbor) with the review server running. Select a card to enlarge it. Check Working, Walking and Resting for the crew and town, then compare the guide, Sandra and Joey in Idle, Walk and Run. The browser shows the same sprite sheets as Unreal. It uses a neutral hair color and omits scene lighting. Children appear smaller in play.
+Open [the cast book](http://127.0.0.1:4382/harbor) with the review server running. The default page previews candidate art in [harbor-v2](harbor-v2/). The [earlier cast](http://127.0.0.1:4382/harbor?review=0) uses the live chapter sheets. The gallery adds foreground Tiefling horns to both versions. The browser omits scene lighting. Children appear smaller in play.
+
+To regenerate only the review files, run these commands from `art/review`. Skip the last command when the server is already running.
+
+```sh
+node build-harbor.mjs --review
+node --test *.test.mjs
+REVIEW_PORT=4382 node server.mjs
+```
+
+**Head fit**. Open [Neck close-up](http://127.0.0.1:4382/harbor?view=neck#talk). Check the canvas worker turning to both partners, the baker at the market, and the innkeeper. Step through a reply with Next frame. Look for any slip along the collar, a second neck under the ear or a change in head width when the mouth opens. Compare Talking and Listening on both Sailors and Town. Review work separately with each tool in hand.
+
+1. Use a single exposed neck on the body. Keep the upper three rows clear. Measure the collar position and width on each pose with [neck-rig.mjs](neck-rig.mjs). Mark a neck obscured by a prop explicitly in `raisedTools`. Keep the feet planted during gestures.
+2. Mark the axis below the skull between the ears for each drawing in `napes` on its 64 px tile. Check the closed mouth, speaking, frontal, nod and profile views independently. A hat, plait, beard or fuller jaw can change the outer bounds. A costume change should preserve the face proportions. Keep the peg inside the jaw by at least three pixels across its width.
+3. Mirror each head at the socket. Register gestures in [build-harbor.mjs](build-harbor.mjs) before drawing. To move a head, choose another registered drawing or move the torso and attachment together. Use the front-facing torso for the middle participant. Check the color and shadow under the jaw at full size as well as the overlap tests.
+4. Use [one skin palette](skin-palette.mjs) from the closed-mouth cheek for the neck, chest and hands throughout the shift. Keep the painted shadow below the chin. Blend only the lower edge of the exposed throat, only where every pose and its mirror have a fully opaque body underneath. Preserve beard tips and the jaw silhouette.
+5. The importer follows [Unreal's per-frame sprite socket approach](https://dev.epicgames.com/documentation/en-us/unreal-engine/paper-2d-sprite-sockets-in-unreal-engine) and [Spine's use of skin-specific constraints](https://esotericsoftware.com/spine-skins). It requires neither tool at build time.
+
+### Companion conversations
+
+The approved one-on-one animation references are [Adam Paquette](http://127.0.0.1:4382/harbor?with=guide#talk), [Sandra](http://127.0.0.1:4382/harbor?with=sandra#talk) and [Joey](http://127.0.0.1:4382/harbor?with=joey#talk). Choose **Group** to switch partners, **Next speaker** to jump to a reply and **Neck close-up** to check expressions. Compare all three companions [speaking](http://127.0.0.1:4382/harbor?motion=talking#party) or [listening](http://127.0.0.1:4382/harbor?motion=listening#party) at the same drawing height. The Ranger represents the player for review. These previews leave Unreal and the story dialogue unchanged.
+
+- The full scene uses the Boston height scales from `PartnerStreet.cpp`. Adam is 1.05, Sandra 0.77 and Joey 0.65 relative to the sample player. The Ranger has a separate lowered gaze for the children. Check both ends of a turn.
+- Use the [source sheets and prompts](harbor-v2/) named `dialogue-*`. Each sheet holds 16 full figures in four rows. Keep the whole chin, collar and shoulders in each pose. Register the boots before measuring lip positions in `compileDialogue`. The seven additional mouth poses let held gestures continue through several syllables.
+- Match Adam's restrained glove movements, Sandra's satchel grip and pointing gesture, and Joey's two-handed explanation. [Conversation timing](conversation.js) gives each participant four speaking gestures and four silent reactions. Rebuild just these sheets with `node build-harbor.mjs --review dialogue`.
+
+### Sailor equipment
+
+Open [Ready](http://127.0.0.1:4382/harbor?motion=ready#ship) and pause to compare Unarmed, Cutlass and Dagger on the same pose. Keep weapons separate from the nine costumes. Register the grip under the fingers for each pose in [sailor-gear.js](sailor-gear.js) and check both shifts. Rebuild with `node build-harbor.mjs --review guard`. This is an equipment art check only.
+
+### Town and crew
+
+**Group behavior**. [Conversation](http://127.0.0.1:4382/harbor#talk) uses six trios and three patterns of replies. In [conversation.js](conversation.js), the speaker includes both partners and looks to the next speaker at the end of a turn. The third participant can follow that gaze before the next reply. The two listeners react at different times. This staging draws on [Auer's work on three-party gaze](https://www.benjamins.com/catalog/ais.10.09aue) and [a study of timing in unstructured conversation](https://journals.plos.org/plosone/article?id=10.1371%2Fjournal.pone.0309831). The timing, roles and poses are artistic choices. They add no story dialogue.
+
+### Current Unreal chapter
 
 **Faces and facial hair** — Select a species and body under Faces. Choose Bald and None to see a raw head. Hair shows every cut. Facial hair shows the [36 chart styles](https://commons.wikimedia.org/wiki/File:Facial_hairstyles.svg) in their original order, with four more styles and a clean-shaven option. The chart supplied the categories. The drawings are original. Dwarf beards isolates the additional eight designs. Use **Show first fit** to compare the previous beard placement without changing the head. All 72 male heads that accept facial hair have their own upper lip, near ear, far cheek and slope measurements in [beard-fit.mjs](beard-fit.mjs).
 

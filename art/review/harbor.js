@@ -1,5 +1,14 @@
 const $=q=>document.querySelector(q)
 const {styles,cast,species,hair,faces}=window.Boston
+const candidate=new URLSearchParams(location.search).get('review')!=='0'
+const prefix=candidate?'review-':''
+if(candidate){
+ styles[45]='Swept point';styles[47]='Short twists'
+ for(const s of species){
+  faces.male[s].push('Profile I','Profile II','Profile III','Profile IV','Profile V','Profile VI')
+  faces.female[s].push('Profile I','Profile II','Profile III','Profile IV','Profile V','Profile VI')
+ }
+}
 const resource=location.pathname==='/harbor'?'/quay/':'../../Harbour/Plugins/CartyxPartner/Resources/Quay/'
 // Rebuilding the PNGs while the review server is running should show
 // fresh art on reload. Each sheet is loaded once during a review.
@@ -15,15 +24,116 @@ const labels={
 const dyes=['Natural','Indigo','Wine','Ochre','Moss','Teal']
 const imgs={},modes=['Sailors','Town','Companions','Faces','Hair','Facial hair','Dwarf beards']
 const tabs=['ship','town','party','faces','hair','beards','dwarves']
-let mode=0,sex='male',race='human',action=0,face=0,haircut=14,beard=0,paused=false,tick=0,cards=[]
-let originalFit=false
+let mode=0,sex='male',race=new URLSearchParams(location.search).get('species')==='tiefling'?'tiefling':'human',action=0,face=0,haircut=14,beard=0,paused=false,tick=0,cards=[]
+let originalFit=false,previous=false,viewBack=false
+if(candidate){modes.push('Conversation');tabs.push('talk')}
+const chat=window.HarborTalk
+const params=new URLSearchParams(location.search)
+let exchange=0,story=0,variant=0,slow=0,closeup=Number(new URLSearchParams(location.search).get('view')==='neck')
+const circles=[
+ ['On deck',0,30,33,32],['On the quay',1,15,22,31],['Market sellers',0,6,28,17],
+ ['At the inn',1,8,7,6],['Town square',0,19,9,8],['At the print shop',1,9,4,27]
+]
+const requested=chat.companions.findIndex(p=>p.id===params.get('with'))
+if(requested>=0)exchange=circles.length+requested
+const partner=()=>chat.companions[exchange-circles.length]
+const exchangeFrame=()=>partner()?chat.pair(tick,story,partner()):chat.group(tick,story)
+const inMotion=()=>mode<3||mode===7
+const chatting=()=>mode===7||mode<3&&(action===3||action===4)
+const ready=()=>candidate&&mode===0&&action===5
+let weapon=1
+const role=p=>labels[p.type][p.index]
+const social=(p,center=false)=>img((center?'review-center-':'review-social-')+p.shift+'-'+p.slot)
+function singlePose(p){
+ const n=p.who?chat.companions.findIndex(a=>a.id===p.who):p.slot+p.shift*3
+ const speaking=action===3
+ const duration=24+n%5
+ const local=tick+(variant===0?n*5:0)
+ const v=variant?variant-1:(Math.floor(local/duration)+n)%4
+ if(p.who)return chat.dialoguePose(p.who,speaking,v,local%duration,duration)
+ return chat.pose(speaking,v,local%duration,duration)
+}
+const dialogueImg=p=>img('review-dialogue-'+p.id)
+function shadow(c,x,y,w){
+ c.fillStyle='#111f2566';c.beginPath();c.ellipse(x,y-1,w,6,0,0,2*Math.PI);c.fill()
+}
+function drawPair(c,frame){
+ for(const [i,p] of frame.people.entries()){
+  if(closeup){
+   c.save()
+   c.beginPath();c.rect(150*i,0,150,112);c.clip()
+   chat.drawDialogue(c,dialogueImg(p),p,75+150*i,192,i===1)
+   c.restore()
+  }else{
+   const x=i?290:150
+   shadow(c,x,222,34*p.scale)
+   chat.drawDialogue(c,dialogueImg(p),p,x,222,i===1,p.scale)
+  }
+ }
+}
+function drawGroup(){
+ const scene=$('#exchange canvas')
+ if(!scene)return
+ const frame=exchangeFrame()
+ const c=scene.getContext('2d')
+ c.clearRect(0,0,scene.width,scene.height)
+ c.imageSmoothingEnabled=false
+ const labels=$('#roles').children
+ if(partner())drawPair(c,frame)
+ else for(const i of [1,0,2]){
+  const [,shift,...slots]=circles[exchange]
+  const person=cast.find(p=>p.slot===slots[i]&&p.shift===shift)
+  const p=frame.people[i],x=[103,220,337][i],y=i===1?211:226
+  p.label=role(person)
+  if(closeup){
+   c.save()
+   c.beginPath();c.rect(i*100,0,100,112);c.clip()
+   chat.draw(c,social(person,i===1),p,i*100+50,197,i===2)
+   c.restore()
+  }else{
+   shadow(c,x,y,38)
+   chat.draw(c,social(person,i===1),p,x,y,i===2)
+  }
+ }
+ for(const [i,p] of frame.people.entries()){
+  const label=labels[i]
+  if(label.dataset.current!==p.name){
+   label.className=p.talk?'active':''
+   label.querySelector('strong').textContent=p.label
+   label.querySelector('span').textContent=p.role+' · '+p.name
+   label.dataset.current=p.name
+  }
+ }
+}
+function previewGroup(){
+ const count=partner()?2:3
+ filter('Group',[...circles.map(a=>a[0]),...chat.companions.map(p=>'With '+p.name)],exchange,v=>{exchange=v;tick=0})
+ filter('Exchange',[partner()?'Back and forth':'Round table','Quick questions','Longer replies'],story,v=>{story=v;tick=0})
+ filter('View',[partner()?'Full figures':'Full group','Neck close-up'],closeup,v=>closeup=v)
+ const skip=document.createElement('button')
+ skip.textContent='Next speaker'
+ skip.onclick=()=>{tick+=exchangeFrame().remaining;paint()}
+ $('#filters').append(skip)
+ const scene=document.createElement('div')
+ scene.id='exchange'
+ scene.innerHTML='<canvas width="440" height="248"></canvas><div id="roles">'+
+   '<div><strong></strong><span></span></div>'.repeat(count)+'</div>'
+ scene.firstChild.setAttribute('aria-label',partner()?'Player talking with '+partner().name:'Three people taking turns talking')
+ scene.lastChild.style.gridTemplateColumns='repeat('+count+',1fr)'
+ $('section').append(scene)
+ if(closeup){
+  scene.firstChild.width=300
+  scene.firstChild.height=112
+ }
+}
 function img(key){
  if(!imgs[key]){
   const el=new Image()
   imgs[key]=el
   el.onload=paint
   el.onerror=()=>{$('#summary').textContent='Missing atlas '+key}
-  el.src=resource+key+'.png'+revision
+  const localReview=resource!=='/quay/'&&key.startsWith('review-')
+  el.src=(localReview?'harbor-v2/preview/':resource)+key+'.png'+revision
  }
  return imgs[key]
 }
@@ -34,41 +144,76 @@ function tile(c,key,n,cols,size,dx=0,dy=0,dim=size){
 function head(c,person){
  const f=person.face??face, h=person.hair??haircut, b=person.beard??beard
  const index=Math.floor(f/3)*6+f%3+(sex==='male'?0:3)
- tile(c,'base-'+race,index,6,256)
+ const tint='grayscale(1) sepia(1) brightness(.83)'
+ if(viewBack&&mode===4){
+  const horns=race==='tiefling'&&candidate&&!previous
+  const base=species.indexOf(horns?'human':race)*2+(sex==='male'?0:1)
+  if(!previous&&candidate||h===24)tile(c,'bare',base,6,256)
+  if(h<24)tile(c,'back-'+sex,h,6,256)
+  if(h<24&&candidate&&!previous){
+   c.filter=tint
+   tile(c,'review-rear-'+sex,h,6,256)
+   c.filter='none'
+  }
+  if(horns)tile(c,'review-reverse-horns',index,6,256)
+  return
+ }
+ if(candidate&&!previous&&h<24&&race!=='dragonborn'){
+  c.filter=tint;tile(c,'review-lining-'+sex,h,6,256,-12,-20);c.filter='none'
+ }
+ tile(c,prefix+'base-'+race,index,6,256)
  if(race!=='dragonborn'){
-  c.filter='grayscale(1) sepia(1) brightness(.83)'
-  if(h<24)tile(c,'hair-'+sex,h,6,256,-12,-20)
+  c.filter=tint
+  if(h<24)tile(c,(previous?'':prefix)+'hair-'+sex,h,6,256,-12,-20)
   if(sex==='male'&&b>0){
-   if(originalFit)tile(c,'beards',b-1,6,256)
+   if(originalFit)tile(c,prefix+'beards',b-1,6,256)
    else{
-    const jaw=img('jaw-'+race)
-    const x=(f%3*6+(b-1)%6)*160,y=(Math.floor(f/3)*8+Math.floor((b-1)/6))*168
+    const jaw=img(f>=9?'review-extra-'+race:(race==='dwarf'?prefix:'')+'jaw-'+race)
+    const x=(f%3*6+(b-1)%6)*160,y=(Math.floor(f%9/3)*8+Math.floor((b-1)/6))*168
     if(jaw.naturalWidth)c.drawImage(jaw,x,y,160,168,62,89,160,168)
    }
   }
   c.filter='none'
+  // Hair belongs behind the horns. The original and revised galleries
+  // share the same first 18 portraits, including their horn silhouettes.
+  if(race==='tiefling'&&h<24)tile(c,'review-horns',index,6,256)
  }
 }
 function frame(person){
+ if(candidate&&!previous&&action===0&&(person.slot===32||person.type==='men'&&person.index===17)){
+  // Pause at the two ends of the sweep. Turn through center at normal speed.
+  return 8+[0,0,0,1,2,3,4,4,4,5,6,7][tick%12]
+ }
  const i=tick%4,move=[0,1,2,3,3,2,1,0][tick%8]
  if(person.who)return action===0?1:(action===1?8:20)+i
- if(person.slot!==15)return action===0?8+move:action===1?4+i:i
+ if(person.slot!==15)return action===0?8+(candidate&&!previous?tick%8:move):action===1?4+i:i
  if(action!==0)return action===1?4+i:20+i
  const t=tick%20
  return t<4?16+t:t<8?i:t<12?12+i:t<16?19-i:4+i
 }
 function paint(){
+ if(mode===7)return drawGroup()
  for(const {canvas,person} of cards){
   const c=canvas.getContext('2d')
   c.clearRect(0,0,canvas.width,canvas.height)
-  if(person.who||person.slot){
-    tile(c,person.who||'cast-'+person.shift+'-'+person.slot,frame(person),4,272,-51,0,272)
+  if(ready()){
+    const body=img('review-guard-'+person.shift+'-'+person.slot)
+    window.SailorGear.draw(c,body,img('review-sidearms'),person,weapon,tick)
+  }else if(chatting()){
+    const pose=singlePose(person)
+    if(person.who)chat.drawDialogue(c,dialogueImg(pose),pose,85,228)
+    else chat.draw(c,social(person),pose,85,228)
+    const info=canvas.nextElementSibling.querySelector('span')
+    info.textContent=pose.role+' · '+pose.name+(person.who?'':' · Shift '+(person.shift+1))
+  }else if(person.who||person.slot){
+    const sprite=person.who||'cast-'+person.shift+'-'+person.slot
+    tile(c,(previous||sprite==='guide'?'':prefix)+sprite,frame(person),4,272,-51,0,272)
   }else head(c,person)
  }
 }
 function add(person,title,detail){
  const figure=document.createElement('figure'),canvas=document.createElement('canvas')
- canvas.width=mode<3?170:256
+ canvas.width=ready()?194:mode<3?170:256
  canvas.height=mode<3?246:256
  const cap=document.createElement('figcaption'),info=document.createElement('span')
  cap.textContent=title;info.textContent=detail;cap.append(info);figure.append(canvas,cap);figure.tabIndex=0;figure.role='button'
@@ -89,7 +234,7 @@ function add(person,title,detail){
 }
 function filter(title,options,current,change){
  const holder=document.createElement('label'),box=document.createElement('select')
- holder.append(title,box)
+ box.setAttribute("aria-label",title);holder.append(title,box)
  options.forEach((s,i)=>box.add(new Option(s,i,false,i===current)))
  box.onchange=()=>{change(box.selectedIndex);render()}
  $('#filters').append(holder)
@@ -97,10 +242,27 @@ function filter(title,options,current,change){
 function render(){
  cards=[]
  $('section').replaceChildren();$('#filters').replaceChildren()
- $('#pause').hidden=mode>=3
- document.querySelectorAll('nav button').forEach((b,i)=>b.setAttribute('aria-pressed',i===mode))
+ $('#pause').hidden=!inMotion()
+ document.querySelectorAll('nav button').forEach((b,i)=>b.setAttribute('aria-pressed',b.textContent===modes[mode]))
  const castMode=mode<2
- if(mode<3) filter('Motion',castMode?['Working','Walking','Resting']:['Idle','Walk','Run'],action,v=>action=v)
+ const motion=castMode?['Working','Walking','Resting']:['Idle','Walk','Run']
+ if(candidate)motion.push('Talking','Listening')
+ if(candidate&&mode===0)motion.push('Ready')
+ if(mode<3)filter('Motion',motion,action,v=>{action=v;variant=0;tick=0;previous=false})
+ if(ready())filter('Weapon',window.SailorGear.names,weapon,v=>weapon=v)
+ if(mode===7)previewGroup()
+ else if(chatting())filter('Gesture',['Varied',...(action===3?chat.speaking:mode===2?chat.reactions:chat.listening)],variant,v=>{variant=v;tick=0})
+ if(chatting())filter('Speed',['Normal','Half speed'],slow,v=>slow=v)
+ if(candidate&&!chatting()&&!ready()&&(mode<3||mode===4)){
+  filter('Artwork',['Revised','Previous'],+previous,v=>previous=!!v)
+ }
+ if(mode===4)filter('View',['Three-quarter','Back'],+viewBack,v=>viewBack=!!v)
+ if(inMotion()){
+  const step=document.createElement('button')
+  step.textContent='Next frame'
+  step.onclick=()=>{paused=true;$('#pause').textContent='Resume motion';tick++;paint()}
+  $('#filters').append(step)
+ }
  if(castMode){
   for(const p of cast.filter(p=>p.type.startsWith('sea')===(mode===0))){
    const id=p.head+1-(p.type==='seawomen'?12:0)
@@ -108,8 +270,8 @@ function render(){
    add(p,labels[p.type][p.index],'Shift '+(p.shift+1)+' · '+code+' · '+dyes[p.dye])
   }
  }else if(mode===2){
-  for(const who of ['guide','sandra','joey'])add({who},who,'Long Wharf')
- }else{
+  for(const {id,name} of chat.companions)add({who:id},name,'Long Wharf')
+ }else if(mode<7){
   if(mode>=5)sex='male'
   if(mode===6)race='dwarf'
   if(mode>3&&race==='dragonborn')race='human'
@@ -127,30 +289,56 @@ function render(){
    $('#filters').append(compare)
   }
   const choice=mode===3?names:mode===4?cuts:beards
-  choice.forEach((title,i)=>{
+  const order=choice.map((_,i)=>i)
+  if(mode===3&&candidate)order.unshift(...order.splice(9))
+  order.forEach(i=>{
+   const title=choice[i]
    if(mode===6&&i<=40)return
-   const label=mode>=5?(i>40?'Dwarf · '+(i-40):i===0?'Bare face':i<=36?'Chart · '+i:'Extra · '+(i-36)):race+' · '+(i+1)
+   const label=mode>=5?(i>40?'Dwarf · '+(i-40):i===0?'Bare face':i<=36?'Chart · '+i:'Extra · '+(i-36)):(mode===3&&i>=9?'New · ':'')+race+' · '+(i+1)
    add({[mode===3?'face':mode===4?'hair':'beard']:i},title,label)
   })
  }
+ if(ready()){
+  $('#summary').textContent='Select Unarmed, Cutlass or Dagger. Pause to swap equipment on the same pose, or select a sailor for a closer look.'
+  paint()
+  return
+ }
+ if(chatting()){
+  $('#summary').textContent=mode===7?(partner()?
+   'The Ranger stands in for your character. The gold label follows the speaker. Choose Neck close-up to compare expressions.':
+   'The gold label follows the speaker. Choose a companion under Group for a one-on-one conversation.'):
+   'Four gestures per role. Choose a gesture to compare it across the cast, or open Conversation to watch the exchange.'
+  paint()
+  return
+ }
  $('#summary').textContent=[
- '18 sailors • Two shifts share nine work outfits. Watch the first porter handle the cargo.',
+ '18 sailors • Two shifts share nine work outfits.'+(candidate?' Choose Ready under Motion to try a cutlass or dagger.':''),
  '40 faces and 40 outfits • 21 positions on each of two shifts. Some outfits return with a different dye.',
- 'The guide, Sandra and Joey • Side view at the same preview height. In play, the children are smaller.',
- '9 faces per body and species • The game applies your own skin and hair colors.',
+ 'Adam Paquette, Sandra and Joey • Side view at the same preview height. In play, the children are smaller.',
+ (candidate?'Six new head shapes appear first, followed by the nine earlier faces.':'9 faces per body and species.')+' The game applies your own skin and hair colors.',
  '24 hairstyles and a bald option per body. The catalog uses a neutral tint.',
  '36 chart styles and four additional beards. Select Dwarf to see eight more styles.',
- 'Eight additional dwarf styles • Change the face and hair to compare the fit. Find them on page five of Facial hair in the game.'
+ 'Eight additional dwarf styles • Change the face and hair to compare the fit. Compare Swept point and Short twists.'
  ][mode]+'   Select a portrait to enlarge it.'+(mode>=5?(originalFit?'   Showing first fit.':'   Showing revised fit.'):'')
  paint()
 }
 modes.forEach((label,i)=>{const b=document.createElement('button');b.textContent=label;b.onclick=()=>{location.hash=tabs[i]};$('nav').append(b)})
+if(candidate)$('nav').insertBefore($('nav').lastElementChild,$('nav').children[2])
 $('dialog button').onclick=()=>$('dialog').close()
 $('#pause').onclick=e=>{paused=!paused;e.target.textContent=paused?'Resume motion':'Pause motion'}
 function view(){
  mode=Math.max(0,tabs.indexOf(location.hash.slice(1)))
- action=0;render()
+ action=0;previous=false;viewBack=false;tick=0;variant=0
+ if(candidate&&mode===0&&new URLSearchParams(location.search).get('motion')==='ready')action=5
+ if(candidate&&mode<3&&params.get('motion')==='talking')action=3
+ if(candidate&&mode<3&&params.get('motion')==='listening')action=4
+ if(mode===6&&race!=='dwarf')beard=0
+ render()
 }
 window.addEventListener('hashchange',view)
 view()
-setInterval(()=>{if(!paused&&mode<3){tick++;paint()}},155)
+function play(){
+ if(!paused&&inMotion()&&!document.hidden){tick++;paint()}
+ setTimeout(play,chatting()?125*(1+slow):ready()?260:mode<2&&action===0?265:action===2&&mode===2?96:155)
+}
+play()

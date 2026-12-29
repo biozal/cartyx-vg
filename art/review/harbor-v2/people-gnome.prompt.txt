@@ -1,0 +1,11 @@
+Create a new set of 12 utterly distinct, mature fantasy adult gnomes, very large triangular flared ears, extraordinary characteristic big prominent noses. This is original high resolution pixel art for a fantasy game, exactly like the warm hand painted pixel miniature references. Only use input for rendering and light, do not reproduce any reference characters. Dramatic differences in age, facial anatomy, distinctive bone silhouettes, nose structure, eye shapes, chin and proportions. Natural human proportions, compact richly expressive eyes, tiny pixel clusters, dark contour, warm upper left light. Standard warm medium bronze skin for color adjustments. Head ONLY. Every individual clean shaven and smooth completely BALD, no hair, no beard or mustache, no clothing. Include the entire skull, jaw and whole ears. Cut cleanly after the jaw, no neck or shoulders. Expression grounded and neutral, all looking to the right, same upright three-quarter angle toward SCREEN RIGHT with far eye still visible.
+Transparent, perfectly aligned atlas EXACT FOUR columns x THREE rows. Fairly wide clear transparent gutters around EVERY image, no touching or overlaps, same size all 12. In each row, 2 male heads on the left and 2 female heads on the right. Specific face silhouettes per row LEFT to RIGHT:
+Row 1 male / male / female / female: face like a mushroom wide at top, huge bulbous round nose, thin kind smile | narrow frail old with very long thin beak nose | broad rectangular cheeks and tall narrow bridge, no-nonsense expression | mature, expressive eyes, huge broad freckles and broad nose
+Row 2 male / male / female / female: thick-necked wide cheeks, no chin, flat wide nostrils, furrowed | slanted brows, large hooked tip and cleft chin | elderly pointed bone thin face, upturned nose | short rounded face, bulb nose, cheeks covered with freckles and dimples
+Row 3 male / male / female / female: gaunt strict face, short forehead, long projecting pointed chin | youthful smooth, snub nose, tiny eyes, double chin | long oval, sweet eyes and an aquiline nose | elder with hooked nose, heavy lids, criss-cross wrinkles, strong square jaw
+No text or outlines around the tiles, no numbers.
+
+References
+docs/character-art/print-seller.png
+docs/character-art/ranger.png
+docs/character-art/cooper-mustache.png

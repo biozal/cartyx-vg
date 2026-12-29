@@ -4,22 +4,29 @@ import {readFileSync,writeFileSync,mkdirSync} from 'node:fs'
 import {PNG} from 'pngjs'
 import {townSlots,crewSlots,styles,wardrobe} from './harbor-cast.mjs'
 import {fitBeards,landmarks} from './beard-fit.mjs'
+import {gesture,workPose} from './work-poses.mjs'
+import {buildPortraits} from './portrait-review.mjs'
+import {measureNeck,placeHead,featherThroat,socket} from './neck-rig.mjs'
+import {facePalette,skinColor} from './skin-palette.mjs'
+const review=process.argv.includes('--review')
 const resources=new URL('../../Harbour/Plugins/CartyxPartner/Resources/',import.meta.url)
 const dir=new URL('Quay/',resources)
-mkdirSync(dir,{recursive:true})
+const output=review?new URL('harbor-v2/preview/',import.meta.url):dir
+mkdirSync(output,{recursive:true})
 const clamp=(n,a=0,b=255)=>Math.min(b,Math.max(a,n))
 const byte=n=>clamp(Math.round(n))
 const blank=(w,h)=>new PNG({width:w,height:h})
 const cache=new Map()
 function read(name){
   if(!cache.has(name)){
-    const pic=PNG.sync.read(readFileSync(new URL('./harbor/'+name+'.png',import.meta.url)))
+    const file=name.startsWith('v2/')?'./harbor-v2/'+name.slice(3):'./harbor/'+name
+    const pic=PNG.sync.read(readFileSync(new URL(file+'.png',import.meta.url)))
     cache.set(name,pic)
   }
   return cache.get(name)
 }
 function save(name,art){
-  writeFileSync(new URL(name+'.png',dir),PNG.sync.write(art,{deflateLevel:6}))
+  writeFileSync(new URL((review?'review-':'')+name+'.png',output),PNG.sync.write(art,{deflateLevel:6}))
 }
 const rect=(x,y,w,h)=>({x,y,w,h})
 const pixels=(p,x,y)=>(y*p.width+x)*4
@@ -116,13 +123,17 @@ const complexions={
 // Index zero keeps the natural fabric. Then indigo, wine, ochre, moss, teal.
 const pigments=[null,[.33,.47,.61],[.63,.34,.37],[.62,.51,.29],[.39,.51,.38],[.30,.51,.52]]
 function ramp(x,a,b){return clamp((x-a)/(b-a),0,1)}
-function material(tone,dye){
+function material(tone,dye,cx,width,height,top,gesture,frontal){
   return (r,g,b,x,y)=>{
     const peak=Math.max(r,g,b),sat=peak-Math.min(r,g,b)
+    if(review){
+      const skin=skinColor(tone,r,g,b,x*width-cx,y*height-top,y,gesture,frontal)
+      if(skin)return skin
+    }
     // A hand can cross the entire torso while hauling a line. Use the
     // warm orange range of exposed skin and taper into adjacent linen.
     const exposed=ramp(r-g,32,52)*ramp(g-b,15,33)*ramp(r,72,144)*ramp(y,.59,.49)
-    if(exposed>0){
+    if(!review&&exposed>0){
       const value=1+(tone-1)*exposed
       return [r*value,g*value**1.15,b*value**1.18]
     }
@@ -144,7 +155,7 @@ const raisedTools={
   'men-17':[,,,[-4,0]],
   'women-4':[,,,[-1,0]]
 }
-function drawBody(out,frame,body,face,fit,tone,dye,{lift=1,front=false,step=0,offset=0,peg}={}){
+function drawBody(out,frame,body,face,fit,tone,dye,{lift=1,front=false,step=0,offset=0,peg,rig,gesture}={}){
   const tile=square(frame,4,272)
   const {x,y,w,h,pic}=body
   const scale=(140*lift+step+(peg?.[1]??0))/h
@@ -153,10 +164,32 @@ function drawBody(out,frame,body,face,fit,tone,dye,{lift=1,front=false,step=0,of
   const px=peg?w/2+peg[0]*h/140:neck.x+neck.w*.5-x
   const at=tile.x+136+offset
   const top=tile.y+228-h*scale
-  draw(out,body,at-px*scale,top,scale,material(tone,dye),tile)
+  draw(out,body,at-px*scale,top,scale,material(tone,dye,px*scale,w*scale,h*scale,peg?.[1]??0,gesture,front),tile)
+  if(!face)return
   const [cx,cy,size]=fit
   const hs=Math.min(size/face.h,53/face.w)
-  draw(out,face,at-cx*face.w*hs+(front?0:2),top+(peg?.[1]??0)+5-cy*face.h*hs,hs,null,tile,3)
+  const headX=at+(front?0:2)
+  const headY=top+(peg?.[1]??0)+5
+  if(rig){
+    let row=Math.round(headY-5)
+    const {group,head,view}=rig
+    // Raised props have an explicit body socket above. Measuring the
+    // silhouette there would include a mallet or the top of a line.
+    const known=peg||lift!==1||rig.crate
+    if(!known)for(let padding=0;padding<3&&!out.data[pixels(out,at,row)+3];padding++)row++
+    const contact=known?{center:at,width:group==='women'?11:13}:measureNeck(out,at,row)
+    const part=registeredHead(face,group,head,view,contact.width,false)
+    const dx=contact.center-socket.headX,dy=row-socket.headY
+    featherThroat(part,group,head,view,contact.width,(x,y)=>out.data[pixels(out,dx+x,dy+y)+3]===255)
+    for(let y=0;y<64;y++)for(let x=0;x<64;x++){
+      const k=pixels(part,x,y)
+      const o=pixels(out,dx+x,dy+y),a=part.data[k+3]/255
+      if(a===1)out.data.writeUInt32BE(part.data.readUInt32BE(k),o)
+      else if(a>0)for(let c=0;c<3;c++)out.data[o+c]=byte(a*part.data[k+c]+(1-a)*out.data[o+c])
+    }
+    return
+  }
+  draw(out,face,headX-cx*face.w*hs,headY-cy*face.h*hs,hs,null,tile,3)
 }
 function outfit(type,index){
   const count=type.startsWith('sea')?3:4,key=type+'-'+Math.floor(index/count)
@@ -165,22 +198,54 @@ function outfit(type,index){
   const job=cells(key+'-job',4,count).slice(4*row,4*row+4)
   return {walk,job}
 }
+const skinCache=new Map()
+function skinFor(group,head){
+  const id=group+'-'+head
+  if(!skinCache.has(id)){
+    const crew=group==='crew'
+    const portrait=cells(group+'-heads',crew?6:5,crew?3:4)[head]
+    skinCache.set(id,facePalette(registeredHead(portrait,group,head,0,12,false)))
+  }
+  return skinCache.get(id)
+}
 function resident(type,index,head,dye){
   const {walk,job}=outfit(type,index)
   const group=type.startsWith('sea')?'crew':type, porter=type==='seamen'&&index===0
   const face=cells(group+'-heads',group==='crew'?6:5,group==='crew'?3:4)[head]
-  const fit=headFit[group][head],tone=complexions[group][head]
-  const art=blank(272*4,272*(porter?6:3))
+  const fit=headFit[group][head],tone=review?skinFor(group,head):complexions[group][head]
+  const art=blank(272*4,272*(porter?6:review?5:3))
+  const views={N:face}
+  if(review){
+    for(const [code,key] of [['G','glance'],['D','bend'],['F','front']])
+      views[code]=cells('v2/'+group+'-'+key,group==='crew'?6:5,group==='crew'?3:4)[head]
+    if((type==='seamen'&&index===3)||(type==='men'&&index===17)){
+      const row=type==='men'?2:head===3?0:1
+      for(const [i,code] of [...'LCRP'].entries())views[code]=cells('v2/horizon',4,3)[4*row+i]
+    }
+  }
   const pegs=raisedTools[type+'-'+index]
   const paint=(frame,body,props={},angle=-1)=>{
-    if(angle<0)return drawBody(art,frame,body,face,fit,tone,dye,props)
+    const anchor={F:.50,L:.57,C:.50,R:.47,P:.43}[props.key]
+    const fitForView=anchor?[anchor,group==='crew'&&head===5?.82:.96,fit[2]]:fit
+    const viewId={N:0,F:2,G:3,D:'D'}[props.key??'N']
+    if(review&&angle<0&&viewId!==undefined)props={...props,rig:{group,head,view:viewId,crate:porter&&(frame<4||frame>=16)}}
+    if(angle<0)return drawBody(art,frame,body,views[props.key??'N'],fitForView,tone,dye,props)
     const view=cells('porters',3,2)[(head===0?0:3)+angle]
     drawBody(art,frame,body,view,[angle===1?.53:.5,angle===2?.94:1,head===0?45:42],tone,dye,props)
   }
   for(let i=0;i<4;i++){
     paint(i,job[0],{step:[0,1,1,0][i],peg:pegs?.[0]})
     paint(4+i,walk[i],{step:i%2?1:-3})
-    paint(8+i,job[i],{peg:pegs?.[i]})
+    if(!review)paint(8+i,job[i],{peg:pegs?.[i]})
+  }
+  if(review&&!porter){
+    const cycle=type==='seamen'&&index===3?[0,0,0,1,2,2,1,0]:gesture
+    cycle.forEach((body,beat)=>{
+      const pose=workPose(type,index,beat)
+      paint(8+beat,job[body],{peg:pegs?.[body],...pose})
+    })
+    // Eyes up while working. Conversation uses the separate empty-handed set.
+    for(let i=0;i<4;i++)paint(16+i,job[i],{peg:pegs?.[i],step:[0,1,0,-1][i]})
   }
   if(porter){
     const haul=cells('freight',4,4)
@@ -188,13 +253,14 @@ function resident(type,index,head,dye){
       paint(i,haul[i],{step:i%2?1:-3})
       paint(8+i,haul[i+8],{front:true,step:i%2?1:-3},0)
       paint(12+i,haul[i+4],{front:true,step:i%2?1:-3},2)
-      paint(16+i,haul[i+12],{lift:[.69,.83,.94,1][i],offset:[18,14,9,0][i]},i<3?1:-1)
-      paint(20+i,job[i])
+      const look=review?workPose(type,index,i*2):{}
+      paint(16+i,haul[i+12],{lift:[.69,.83,.94,1][i],offset:[18,14,9,0][i],...look},!review&&i<3?1:-1)
+      paint(20+i,job[i],review&&i===1?{key:'G'}:{})
     }
   }
   return art
 }
-function compilePeople(){
+function collectCast(){
   const cast=[]
   for(let shift=0;shift<=1;shift++){
     for(let [slot,a,b] of townSlots){
@@ -208,6 +274,10 @@ function compilePeople(){
       cast.push({shift,slot,type,index,head,dye:shift?1+(i%5):0})
     })
   }
+  return cast
+}
+function compilePeople(){
+  const cast=collectCast()
   const hair={},faces={}
   for(const sex of ['male','female']){
     const catalog=JSON.parse(readFileSync(new URL('People/'+sex+'/heads.json',resources)))
@@ -215,16 +285,18 @@ function compilePeople(){
     faces[sex]=Object.fromEntries(kinds.map(s=>[s,catalog.parts.filter(p=>p.startsWith('faces/'+s+'_')).map(p=>p.split('_')[1])]))
   }
   const data={hair,faces,wardrobe,styles,cast,species:kinds}
-  writeFileSync(new URL('harbor-data.js',import.meta.url),'// Generated by build-harbor.mjs for offline review.\nwindow.Boston='+JSON.stringify(data,null,2)+'\n')
+  if(!review)writeFileSync(new URL('harbor-data.js',import.meta.url),'// Generated by build-harbor.mjs for offline review.\nwindow.Boston='+JSON.stringify(data,null,2)+'\n')
   for(let {shift,slot,type,index,head,dye} of cast){
     const image=resident(type,index,head,dye)
     save('cast-'+shift+'-'+slot,image)
   }
-  writeFileSync(new URL('cast.json',dir),JSON.stringify(cast,null,2)+'\n')
+  if(!review)writeFileSync(new URL('cast.json',dir),JSON.stringify(cast,null,2)+'\n')
 }
 function compileParty(){
   for(const who of ['joey','sandra','guide']){
-    const poses=[...cells(who,4,4),...cells(who+'-run',4,3)]
+    if(review&&who==='guide')continue
+    const source=(review?'v2/':'')+who
+    const poses=[...cells(source,4,4),...cells(source+'-run',4,3)]
     const atlas=blank(1088,1904)
     poses.forEach((p,i)=>{
       const tile=square(i,4,272),run=i>=16
@@ -372,9 +444,164 @@ function compileClothes(){
     save(key,kit)
   }
 }
-const actions={heads:compileHeads,back:compileBack,party:compileParty,people:compilePeople,clothes:compileClothes}
+// Independent, hand-drawn upper-body and head poses. The six gestures
+// share the same planted stance so the feet cannot slide during a reply.
+// Three columns of two rows of 192x240, followed by five 64px heads.
+function compileSocial(){
+  const middle=['0-33','1-22','0-28','1-7','0-9','1-4']
+  for(const {type,index,head,shift,slot,dye} of collectCast()){
+    const sea=type.startsWith('sea'),rows=sea?3:4
+    const key=type+'-'+Math.floor(index/rows)
+    const group=sea?'crew':type
+    const id=shift+'-'+slot
+    const actor={group,head,dye}
+    save('social-'+id,registerPoses(actor,cells('v2/talk-'+key,6,rows).slice(index%rows*6,index%rows*6+6)))
+    // The person at the apex faces both partners. Never rotate a head
+    // through 120 degrees on top of a sideways collar.
+    const center=middle.indexOf(id)
+    if(center>=0){
+      const row=center%3*6
+      const front=cells(center<3?'v2/straight-deck':'v2/straight-town',6,3)
+      save('center-'+id,registerPoses(actor,front.slice(row,row+6),true))
+    }
+  }
+}
+function registerPoses({group,head,dye},poses,front=false){
+  const sea=group==='crew'
+  const out=blank(576,544)
+  const bodies=blank(1088,544)
+  let neck=0,stance=0
+  for(const [i,pose] of poses.entries()){
+    drawBody(bodies,i,pose,null,null,skinFor(group,head),dye,{gesture:i,front})
+    const src=square(i,4,272),dx=i%3*192,dy=Math.floor(i/3)*240
+    const peg=measureNeck(bodies,src.x+136,src.y+socket.y)
+    neck=Math.max(neck,peg.width)
+    const left=peg.center-socket.x
+    if(i===0)stance=left
+    PNG.bitblt(bodies,out,left,src.y,192,168,dx,dy)
+    PNG.bitblt(bodies,out,stance,168,192,72,dx,dy+168)
+  }
+  const heads=[group+'-heads',...['speak','front','glance','profile'].map(v=>'v2/'+group+'-'+v)]
+  for(const [i,key] of heads.entries()){
+    const part=cells(key,sea?6:5,sea?3:4)[head]
+    const tile=registeredHead(part,group,head,i,neck,front)
+    featherThroat(tile,group,head,i,neck,(x,y)=>{
+      // Every gesture must cover the joint, even after a mirrored turn.
+      for(let j=0;j<6;j++)for(const col of [x,63-x]){
+        const px=j%3*192+socket.x+col-socket.headX
+        const py=Math.floor(j/3)*240+socket.y+y-socket.headY
+        if(out.data[pixels(out,px,py)+3]!==255)return false
+      }
+      return true
+    })
+    PNG.bitblt(tile,out,0,0,64,64,i*64,480)
+  }
+  return out
+}
+function registeredHead(part,group,head,i,neck,front){
+  const [cx,cy,height]=headFit[group][head]
+  const scale=Math.min(height/part.h,53/part.w)
+  const center=i===2?.5:i===4?cx-.045:cx
+  const source=blank(64,64),out=blank(64,64)
+  draw(source,part,32+(i===2?0:2)-part.w*scale*center,
+    50-part.h*scale*cy,scale,null,rect(0,0,64,64),3)
+  const {dx,dy}=placeHead(source,group,head,i,neck,front)
+  PNG.bitblt(source,out,Math.max(0,-dx),Math.max(0,-dy),64-Math.abs(dx),64-Math.abs(dy),
+    Math.max(dx,0),Math.max(dy,0))
+  return out
+}
+
+// Keep the grip empty. The cast book draws a separate item at the
+// knuckles for each pose, so both shifts can share the same equipment.
+function compileGuard(){
+  const steel=blank(256,128)
+  const parts=cells('v2/sidearms',2,1)
+  for(const [id,part] of parts.entries()){
+    const scale=(id===0?96:48)/part.h
+    const grip=id===0?[.47,.883]:[.51,.76]
+    draw(steel,part,id*128+64-grip[0]*part.w*scale,96-grip[1]*part.h*scale,
+        scale,null,square(id,2,128),4)
+  }
+  save('sidearms',steel)
+  for(const {type,index,head,shift,slot,dye} of collectCast()){
+    if(!type.startsWith('sea'))continue
+    const kit=cells('v2/guard-'+type+'-'+Math.floor(index/3),4,3)
+    const sheet=blank(1088,272)
+    const face=cells('crew-heads',6,3)[head]
+    const rig={group:'crew',head,view:0}
+    for(let i=0;i<4;i++){
+      const body=kit[(index%3)*4+i]
+      drawBody(sheet,i,{...body,...largestComponent(body)},face,headFit.crew[head],skinFor('crew',head),dye,{rig})
+    }
+    save('guard-'+shift+'-'+slot,sheet)
+  }
+}
+// Lip centers in the registered 272px tiles, starting at the closed and
+// open references, then the seven active hand poses. Adam's first two
+// gestures and his lowered palm were drawn shut under his moustache.
+const lips={
+  guide:       [[146,75],[145,75],[147,75],[148,75],[146,75],[145,75],[144,75],[145,75],[143,75]],
+  sandra:      [[147,82],[147,82],[148,83],[147,82],[146,82],[146,82],[145,82],[146,82],[145,82]],
+  joey:        [[139,82],[139,81],[140,81],[139,81],[138,81],[139,80],[138,81],[138,81],[139,81]],
+  ranger:      [[146,75],[146,76],[146,76],[146,76],[146,76],[146,75],[145,76],[144,75],[144,75]],
+  'ranger-low':[[147,83],[148,84],[147,84],[148,84],[148,84],[147,84],[148,84],[147,84],[146,84]]
+}
+function speechFrames(sheet,who){
+  const [closed,open,...marks]=lips[who]
+  // Hold a pose for several syllables. Only the lip pixels may change
+  // within a hold, never the whole face, chin or body.
+  for(const [index,i] of [1,2,4,5,6,7,14].entries()){
+    const a=square(i,4,272),b=square(16+index,4,272)
+    PNG.bitblt(sheet,sheet,a.x,a.y,272,272,b.x,b.y)
+    const shut=who==='guide'&&[1,2,14].includes(i)
+    const dest=shut?a:b
+    const ref=square(shut?5:0,4,272)
+    const [x,y]=marks[index],[u,v]=shut?open:closed
+    for(let j=-2;j<=2;j++)for(let k=-4;k<=3;k++){
+      const from=pixels(sheet,ref.x+u+k,ref.y+v+j),to=pixels(sheet,dest.x+x+k,dest.y+y+j)
+      if(!sheet.data[from+3]||!sheet.data[to+3])continue
+      const weight=(Math.abs(j)===2||k===-4||k===3) ? .4 : 1
+      for(let c=0;c<3;c++)sheet.data[to+c]=byte(sheet.data[to+c]*(1-weight)+sheet.data[from+c]*weight)
+    }
+  }
+}
+
+// Companion dialogue uses whole drawings for the chin, collar and shoulders.
+// Measure the stance below the hem so that an extended hand or a head tilt
+// does not change the anchor. Use the same ground plane as the walking sets.
+function compileDialogue(){
+  for(const who of ['guide','sandra','joey','ranger','ranger-low']){
+    const key='dialogue-'+who
+    const sheet=blank(1088,1632)
+    const frames=cells('v2/'+key,4,4)
+    for(const [i,pose] of frames.entries()){
+      const p={...pose,...largestComponent(pose)}
+      const tile=square(i,4,272)
+      const leg=Math.floor(p.h*.88)
+      const boots=box(p.pic,rect(p.x,p.y+leg,p.w,p.h-leg))
+      const anchor=boots.x+boots.w/2-p.x
+      const height=i===10||i===13?174:i===9?177:178
+      const scale=height/p.h
+      // Joey leans away as he opens his hands. Register the scarf over
+      // the coat buttons to keep it from sliding sideways during a word.
+      const dx=who==='joey'&&i>=14?3:0
+      draw(sheet,p,tile.x+136+dx-anchor*scale,tile.y+228-height,scale,null,tile,3)
+      if(i)PNG.bitblt(sheet,sheet,0,184,272,88,tile.x,tile.y+184)
+    }
+    speechFrames(sheet,who)
+    save(key,sheet)
+  }
+}
+const actions=review?{
+  dialogue:compileDialogue,
+  guard:compileGuard,
+  social:compileSocial,
+  party:compileParty,people:compilePeople,
+  heads:()=>buildPortraits({dir,output,blank,cells,draw,box,rect,square,save,kinds,styles,ink,peach})
+}:{heads:compileHeads,back:compileBack,party:compileParty,people:compilePeople,clothes:compileClothes}
+const tasks=process.argv.slice(2).filter(t=>t!=='--review')
 for(const [task,action] of Object.entries(actions)){
-  if(process.argv.length>2&&!process.argv.includes(task))continue
+  if(tasks.length&&!tasks.includes(task))continue
   cache.clear()
   action()
   console.log('Built',task)

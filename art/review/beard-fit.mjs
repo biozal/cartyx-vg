@@ -55,14 +55,14 @@ const ease=n=>{const t=limit(n);return t*t*(3-2*t)}
 // A turned face shows a longer near cheek, a short far cheek and a lip
 // which rises toward the far side. The braid part follows the chin. Its
 // loose length falls vertically, so the tips do not shear with the jaw.
-export function fitBeards(source,kind,blank){
+export function fitBeards(source,kind,blank,portraits=landmarks[kind],review=false){
  const width=160,height=168
- const atlas=blank(width*18,height*24)
- for(const [face,[lip,yLip,ear,far,rise]] of landmarks[kind].entries()){
+ const atlas=blank(width*18,height*8*Math.ceil(portraits.length/3))
+ for(const [face,[lip,yLip,ear,far,rise]] of portraits.entries()){
   const pageX=face%3*6,pageY=Math.floor(face/3)*8
   const n=kind==='dwarf'?48:40
   for(let id=0;id<n;id++){
-   const [center,mouth,part=center]=sockets[id]
+   const [center,mouth,part=center]=review&&id===45?[97,90,94]:review&&id===47?[97,90,91]:sockets[id]
    const a=source.data,d=atlas.data
    const srcX=id%6*256+62,srcY=Math.floor(id/6)*256+38
    const dstX=(pageX+id%6)*width,dstY=(pageY+Math.floor(id/6))*height

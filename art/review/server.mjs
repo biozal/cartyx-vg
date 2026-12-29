@@ -13,6 +13,8 @@ const decisions=existsSync(store)?JSON.parse(readFileSync(store)):{};
 const files={
   '/harbor':['text/html',local('harbor.html')],
   '/harbor.js':['text/javascript',local('harbor.js')],
+  '/conversation.js':['text/javascript',local('conversation.js')],
+  '/sailor-gear.js':['text/javascript',local('sailor-gear.js')],
   '/harbor-data.js':['text/javascript',local('harbor-data.js')],
   '/residents':['text/html',local('residents.html')],
   '/residents.js':['text/javascript',local('residents.js')],
@@ -36,7 +38,7 @@ const server=http.createServer(async(req,res)=>{
       if(Object.hasOwn(files,path)){const [type,file]=files[path];return send(200,readFileSync(file),type);}
       const cast=path.match(/^\/quay\/([a-z0-9-]+\.png)$/);
       if(cast){
-        const file=new URL('Quay/'+cast[1],root);
+        const file=cast[1].startsWith('review-')?local('harbor-v2/preview/'+cast[1]):new URL('Quay/'+cast[1],root);
         return existsSync(file)?send(200,readFileSync(file),'image/png'):send(404,'Unknown atlas');
       }
       if(path==='/api/residents')return send(200,JSON.stringify(workDyes),'application/json');

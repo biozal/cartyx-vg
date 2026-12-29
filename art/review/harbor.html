@@ -23,7 +23,15 @@ canvas{width:100%;image-rendering:pixelated}
 dialog{background:#142a30;border:1px solid #876745;padding:6px;max-width:min(94vw,640px);width:100%}
 dialog::backdrop{background:#061017e0}dialog button{position:absolute;right:20px;top:20px}
 dialog figure{background:radial-gradient(ellipse at center,#718585,#31474e);cursor:zoom-out}
+#exchange{grid-column:1/-1;margin:4px auto;width:min(950px,100%);border:1px solid #466064;border-radius:6px;background:radial-gradient(ellipse at 50% 57%,#536669,#21363c 73%);overflow:hidden}
+#exchange canvas{max-height:51vh;object-fit:contain;display:block}
+#roles{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;background:#14292f}
+#roles div{border-top:2px solid transparent;padding:13px 4px;color:#b8ceca;font-size:clamp(11px,1.5vw,15px)}
+#roles .active{color:#f0ce94;background:#273b3b;border-color:#e7bc7a}
+#roles strong{display:block;font:normal clamp(15px,1.8vw,22px) Georgia;margin-bottom:4px}
+#summary{max-width:95ch}
+@media(max-width:640px){label{max-width:100%}select{min-width:0}nav{gap:5px}button,select{padding:8px 9px}}
 </style>
 <header><div><small>Cartyx &nbsp; / &nbsp; Name We Carry</small><h1>Boston cast book</h1></div><button id="pause">Pause motion</button></header>
 <nav></nav><div id="filters"></div><div id="summary"></div><section></section><dialog><button>Close</button></dialog>
-<script src="harbor-data.js"></script><script src="harbor.js"></script></html>
+<script src="harbor-data.js"></script><script src="sailor-gear.js"></script><script src="conversation.js"></script><script src="harbor.js"></script></html>
