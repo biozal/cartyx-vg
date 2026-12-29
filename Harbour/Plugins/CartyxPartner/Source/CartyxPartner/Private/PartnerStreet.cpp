@@ -367,10 +367,19 @@ bool FStreet::Walkable(FVector2D P)
     for (int At:{12962,13315,14190,14563}) if (FMath::Abs(Y-At)<69&&FMath::Abs(X-511)<69) return false;
     return true;
 }
-bool FStreet::CanStand(FVector2D P,int Index) const
+double FStreet::PersonalSpace(const FWalker& A,const FWalker& B)
+{
+    return FMath::Clamp((A.Width+B.Width)*.133,56.,82.);
+}
+bool FStreet::ClearGround(FVector2D P,int Index) const
 {
     if (!Walkable(P)) return false;
     if (FreightSide==0 && Index!=15 && FMath::Abs(P.X-45)<70 && FMath::Abs(P.Y+1010)<72) return false;
+    return true;
+}
+bool FStreet::CanStand(FVector2D P,int Index) const
+{
+    if (!ClearGround(P,Index)) return false;
     // The player's followers reuse the leader's recorded path. Other people,
     // including the family before recruitment, are solid in both directions.
     for (int I=Index?0:Joined()+1;I<People.Num();++I)
@@ -379,7 +388,7 @@ bool FStreet::CanStand(FVector2D P,int Index) const
         if (I==Index || Other.OnDeck) continue;
         FVector2D D=P-Other.Pos;
         if (FMath::Abs(D.Y)>90.) continue;
-        double Radius=FMath::Clamp((Other.Width+People[Index]->Width)*.133,56.,82.);
+        double Radius=PersonalSpace(Other,*People[Index]);
         if (FMath::Square(D.X*1.12)+FMath::Square(D.Y)<Radius*Radius) return false;
     }
     return true;

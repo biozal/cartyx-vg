@@ -120,39 +120,7 @@ void FStreet::MoveResidents(double Dt)
         }
         else if (Cue.Act==EAct::Walk && Dt>0)
         {
-            FVector2D Goal(Cue.Destination.X,Cue.Destination.Y);
-            FVector2D Delta=Goal-W.Pos;
-            const double D=Delta.Size(),T=FMath::Min(1.,Dt*W.Speed/FMath::Max(.001,D));
-            auto Target=W.Pos+Delta*T;
-            const bool Porter=I==15;
-            const bool Ramp=Porter && Target.X>125;
-            bool Free=Ramp||W.OnDeck||CanStand(Target,I);
-            if (!Ramp&&!W.OnDeck)
-                for (int J=0;Free&&J<=Joined()*14;J+=2)
-                    if (FVector2D::DistSquared(Target,Trail[J])<74.*74.) Free=false;
-            if (Free)
-            {
-                W.Blocked=0;
-                Next=Target;
-                if (D>.05) Facing=Porter&&FMath::Abs(Delta.X)>FMath::Abs(Delta.Y)*1.5?(Delta.X>0?4:0):Delta.Y<0?6:2;
-                W.HeightAtFeet=FMath::Lerp(W.HeightAtFeet,Cue.Destination.Z,T);
-                Finish=T>=1.;
-            }
-            else
-            {
-                W.Blocked+=Dt;
-                // A short sidestep around foot traffic. The porter waits for a
-                // clear landing rather than cutting across a gunwale.
-                if (!Porter && W.Blocked>.5)
-                {
-                    for (int S:{-1,1})
-                    {
-                        FVector2D Slip=W.Pos+FVector2D(S*W.Speed*Dt,0.);
-                        if (FMath::Abs(Slip.X-Goal.X)<230 && CanStand(Slip,I))
-                        {Next=Slip;break;}
-                    }
-                }
-            }
+            Finish=WalkResident(I,Dt,Next,Facing);
         }
         else if (Dt>0)
         {
@@ -202,7 +170,13 @@ void FStreet::MoveResidents(double Dt)
                 }
             }
         }
-        if (Finish) {W.Elapsed=0;W.Cue=(W.Cue+1)%W.Script.Num();++W.Visits;}
+        if (Finish)
+        {
+            W.Elapsed=W.Blocked=W.NextSearch=0;
+            W.Detour.Reset();
+            W.Cue=(W.Cue+1)%W.Script.Num();
+            ++W.Visits;
+        }
         W.Update(Next,Facing,Next!=W.Pos,false,Clock+W.Delay);
     }
 }

@@ -31,6 +31,8 @@ struct FWalker
     bool ReviewResident() const {return Costume==ReviewSeller||Costume==ReviewCooper;}
     float Width=272;
     TArray<FCue> Script;
+    TArray<FVector2D> Detour;
+    double NextSearch=0;
     double Elapsed=0,Blocked=0,Delay=0,Speed=0,HeightAtFeet=0;
     int Cue=0,Pose=-1,Visits=0;
     bool OnDeck=false,Carrying=false,Flipped=false;
@@ -91,6 +93,9 @@ struct FStreet
     FString District() const;
     int Joined() const {return Sheet->P.ChapterStep>=2?3:Sheet->P.ChapterStep==1?1:0;}
     static bool Walkable(FVector2D P);
+    static double PersonalSpace(const FWalker& A,const FWalker& B);
+    bool ClearGround(FVector2D P,int Index) const;
+    bool WalkResident(int Index,double Dt,FVector2D& Next,int& Facing);
     bool CanStand(FVector2D P,int Index=0) const;
     FVector2D ClearPlace(FVector2D Place) const;
     void DirectResidents();

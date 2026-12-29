@@ -405,6 +405,45 @@ void SPartnerPanel::TestStep()
     }
     if (TestFrame==173)
     {
+        // Two shoppers meet head-on on Market Row. Repeat at short and
+        // long frame times, then put a stationary third shopper in their way.
+        for (double Dt:{1./60.,.05,.066})
+        for (bool Queue:{false,true})
+        {
+            FStreet Lane;
+            Lane.Sheet=&Sheet;
+            Lane.Trail.Init({-320,6500},58);
+            for (int I=0;I<(Queue?7:6);++I)
+            {
+                auto& W=*Lane.People.Add_GetRef(MakeUnique<FWalker>());
+                W.Pos={-320.,6500.+100*I};
+                if (I==6) W.Pos={0.,7210.};
+                if (I==4||I==5)
+                {
+                    W.Pos={0.,I==4?6920.:7500.};
+                    W.Speed=I==4?119.:141.;
+                    W.Script.Add({EAct::Walk,{0.,I==4?7500.:6920.,0.},0});
+                }
+            }
+            bool Arrived[2]={};
+            double Gap=1000.,LongestWait=0.;
+            for (;Lane.Clock<10.&&!(Arrived[0]&&Arrived[1]);Lane.Clock+=Dt)
+            {
+                for (int I=4;I<6;++I)
+                {
+                    auto& W=*Lane.People[I];
+                    auto At=W.Pos;
+                    if (!Arrived[I-4]) Arrived[I-4]=Lane.WalkResident(I,Dt,At,W.Facing);
+                    LongestWait=FMath::Max(LongestWait,W.Blocked);
+                    W.Pos=At;
+                    for (int J=4;J<Lane.People.Num();++J)
+                        if (J!=I) Gap=FMath::Min(Gap,FVector2D::Distance(At,Lane.People[J]->Pos));
+                }
+            }
+            UE_LOG(LogTemp,Display,TEXT("CHAPTER pass dt %.3f queue %d spacing %.1f cm wait %.2f s travel %.2f s"),Dt,int(Queue),Gap,LongestWait,Lane.Clock);
+            Verify(Gap>=78.&&LongestWait<.7&&Arrived[0]&&Arrived[1]&&Lane.People[4]->Pos.Y==7500&&
+                   Lane.People[5]->Pos.Y==6920,TEXT("walkers find separate paths and reach their opposite destinations"));
+        }
         for (auto P:{FVector2D(62,-893),FVector2D(80,-784),FVector2D(78,-685),
                      FVector2D(118,259),FVector2D(114,-1320),FVector2D(8,4211)})
             Verify(!Street.Walkable(P),TEXT("cargo footprint"));
@@ -473,6 +512,16 @@ void SPartnerPanel::TestStep()
         Key(EKeys::G,true); Key(EKeys::G,false);
         Verify(!Street.GuardPreview,TEXT("sailors resume work"));
         UE_LOG(LogTemp,Display,TEXT("CHAPTER traffic checks %d routes, %d sailors, %d transfers, %d conversations"),Walkers,Sailors,Street.Transfers,Street.Exchanges);
+        Street.Jump({-295,7224});
+        const int BeforeVisits=Street.People[14]->Visits;
+        double Closest=2000;
+        for (int J=0;J<1800;++J)
+        {
+            Street.Step({},false,.05);
+            for (int Other:{28,29}) Closest=FMath::Min(Closest,FVector2D::Distance(Street.People[14]->Pos,Street.People[Other]->Pos));
+        }
+        UE_LOG(LogTemp,Display,TEXT("CHAPTER Market Row closest pass %.1f cm, %d stops"),Closest,Street.People[14]->Visits-BeforeVisits);
+        Verify(Closest>=72.&&Street.People[14]->Visits-BeforeVisits>=Street.People[14]->Script.Num(),TEXT("market traffic circulates past shopper"));
         Key(EKeys::V,true); Key(EKeys::V,false);
         Verify(Sheet.P.Look.Garb==1,TEXT("change outfit in town"));
         Street.Jump({-35,-138});
