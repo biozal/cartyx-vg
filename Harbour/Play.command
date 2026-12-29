@@ -46,6 +46,10 @@ if "$edit"; then exec "$editor" "$PWD/CartyxHarbour.uproject" "$map" -sm6 "$@"; 
 size=$(Tools/display.sh)
 # A headless render has no macOS title or notch inset. Match the game drawable.
 if [[ " $* " == *" -RenderOffscreen "* ]]; then size=$(Tools/display.sh drawable); fi
+if [[ " $* " == *" -CartyxLaptop "* ]]; then
+  read -r size left top <<< "$(Tools/display.sh laptop)"
+  set -- "-WinX=$left" "-WinY=$top" -ForceRes "$@"
+fi
 [[ "$size" =~ ^[1-9][0-9]*x[1-9][0-9]*$ ]] || { echo "Cannot determine display resolution." >&2; exit 1; }
 echo "Launching $map fullscreen at $size"
 if [[ "$map" == /Game/Study/BostonChapter ]]; then

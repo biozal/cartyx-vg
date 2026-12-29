@@ -39,7 +39,9 @@ class FCartyxPartner : public IModuleInterface
         PC->bShowMouseCursor=true;
         PC->SetInputMode(FInputModeUIOnly().SetWidgetToFocus(Panel).SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock));
         FSlateApplication::Get().SetKeyboardFocus(Panel);
-        UE_LOG(LogTemp,Display,TEXT("Cartyx - Name We Carry | Long Wharf ready"));
+        int32 Width=0,Height=0;
+        PC->GetViewportSize(Width,Height);
+        UE_LOG(LogTemp,Display,TEXT("Cartyx - Name We Carry | Long Wharf ready, viewport %dx%d"),Width,Height);
         return false;
     }
     void StartupModule() override

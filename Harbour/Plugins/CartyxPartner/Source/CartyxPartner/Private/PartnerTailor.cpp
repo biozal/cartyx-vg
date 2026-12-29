@@ -13,7 +13,7 @@ struct FHead
     float Height,Overlap;
 };
 static constexpr FHead Portrait[][4]={
-    {{157,5,309,113,12},{158,314,595,97,12},{160,598,901,99,12},{158,906,1220,103,19}},
+    {{157,5,309,113,17},{158,314,595,97,12},{160,598,901,99,12},{158,906,1220,103,19}},
     {{159,2,316,121,30},{158,316,601,102,11},{157,601,904,103,15},{159,904,1243,117,28}},
     {{155,0,303,103,12},{158,303,601,101,12},{158,601,900,102,12},{158,900,1243,113,18}},
     {{159,0,316,113,13},{157,316,611,101,11},{159,611,946,112,18},{158,946,1243,95,10}},
@@ -108,7 +108,9 @@ static void Face(FImage& Out,int Size,int Frame,const FImage& Heads,int Page,int
         if (N>10){T=FMath::Min(T,Y);B=Y+1;}
     }
     float Height=Icon?411.f:R.Height;
-    float Overlap=Icon?Height*.5f:(Angle==3?14.f:R.Overlap);
+    // The portrait bounds include hair and beards below the chin.
+    // Keep those offsets, but leave the throat visible above the collar.
+    float Overlap=Icon?Height*.5f:(Angle==3?5.f:R.Overlap-15.f);
     Layer(Out,Size,Frame,Heads,Crop,{double(L+R.Center),double(B)},Neck+FVector2D(0,Overlap),
           Height/FMath::Max(1,B-T),Colors,true,Mirror,World);
 }
@@ -147,28 +149,41 @@ static void Outfit(FImage& Out,int Size,int Frame,const FImage& Body,int Row,int
     float Height=Run?(Contact?249:263):Row==0?264:Contact?259:266;
     float Sole=Run&&Contact?446:456;
     FVector2D Collar(272+(Run&&Angle==2?20:0),Sole-Height);
-    // The collar is open. A short shaded neck sits behind the jaw and
-    // fabric. Anchor it to the collar so the sprint lean stays connected.
-    const int Unit=544/Size;
-    for (int Y=-24;Y<=17;Y+=Unit)
-    {
-        const int Radius=15+FMath::Max(0,Y-5)/2;
-        for (int X=-Radius;X<=Radius;X+=Unit)
-        {
-            int U=(int(Collar.X)+X)/Unit,V=(int(Collar.Y)+Y)/Unit;
-            float Value=FMath::Clamp(.57f+.008f*Y-.012f*X,.34f,.85f);
-            FColor C=FMath::Abs(X)>Radius-3?FColor(45,24,30):
-                FColor(Byte(Colors.Skin.R*Value),Byte(Colors.Skin.G*Value*.89f),Byte(Colors.Skin.B*Value*.95f));
-            if (World) C.A=134;
-            Out.AsBGRA8()[(V+Frame/4*Size)*Out.SizeX+(Mirror?Size-1-U:U)+Frame%4*Size]=C;
-        }
-    }
     // Front and rear strides in the leather set were drawn leading
     // with the same boot. Reverse the lead leg for the opposite half-cycle.
     const bool OtherFoot=Run&&Row!=1&&Col>=2&&Garb==2;
     Layer(Out,Size,Frame,Body,{L,NeckY,R,B},{double(NeckX),double(NeckY)},Collar,
         Height/FMath::Max(Foot-NeckY,1),Colors,false,Mirror!=OtherFoot,World);
-    Face(Out,Size,Frame,Heads,Page,Style,Angle,Collar+FVector2D(Angle==2?4:0,5),Colors,Mirror,World);
+    // Fill the opening over the rear collar and stop at the curved front
+    // seam. The jaw casts a cool shadow onto the same skin as the face.
+    // Lean the neck towards the face with the running pose.
+    int Unit=544/Size;
+    float Lean=Angle==2?(Run?.31f:.17f):Angle==1?.10f:0.f;
+    int Depth=Angle==3?3:Angle==2?6:Angle==1?9:10;
+    if (Garb==1) Depth+=3;
+    if (Garb==2&&Angle<2) Depth+=2;
+    int Radius=Page==0&&Style<2?13:15;
+    auto Dest=Out.AsBGRA8();
+    for (int Y=-34;Y<=Depth;Y+=Unit)
+    {
+        int Center=FMath::RoundToInt((2-Y)*Lean);
+        int Half=Radius+FMath::Max(0,Y-2)/4;
+        for (int X=-Half;X<=Half;X+=Unit)
+        {
+            float Side=float(X)/Half;
+            float Edge=Depth-5.f*Side*Side+(Angle==1||Angle==2?Side*3.f:0.f);
+            if (Y>Edge) continue;
+            int U=(int(Collar.X)+Center+X)/Unit,V=(int(Collar.Y)+Y)/Unit;
+            bool Outline=FMath::Abs(X)>=Half-2||Y>Edge-1.5f;
+            bool Shade=Y< -7+Side*4.f;
+            float Light=Shade?.52f:Side>.53f?.62f:Side<-.42f?.93f:.79f;
+            FColor C=Outline?FColor(58,30,32):
+                FColor(Byte(Colors.Skin.R*Light+7),Byte(Colors.Skin.G*Light*.87f+3),Byte(Colors.Skin.B*Light*.89f+6));
+            if (World) C.A=134+FMath::RoundToInt(Side*3)*16;
+            Dest[(V+Frame/4*Size)*Out.SizeX+(Mirror?Size-1-U:U)+Frame%4*Size]=C;
+        }
+    }
+    Face(Out,Size,Frame,Heads,Page,Style,Angle,Collar+FVector2D(Angle==2?(Run?9:3):0,0),Colors,Mirror,World);
 }
 }
 
@@ -219,6 +234,20 @@ bool FArt::Tailor(const FSheet& Sheet,int Facing,bool World)
     }
     if (World&&FParse::Param(FCommandLine::Get(),TEXT("TailorTest"))&&FParse::Param(FCommandLine::Get(),TEXT("PartnerTest")))
     {
+        // On the bun portrait, check the actual throat tone between the
+        // chin and coat. Hair and an empty collar also have opaque pixels.
+        if (Page==0&&Style==0)
+        {
+            int Visible=0;
+            for (int Y=87;Y<101;++Y)
+            for (int X=132;X<=140;++X)
+            {
+                auto Pixel=Atlas.AsBGRA8()[Y*Atlas.SizeX+Size+X];
+                if (Pixel.A%16==6&&Pixel.R>Pixel.G&&Pixel.G>Pixel.B&&Pixel.R>=Colors.Skin.R*.54f)
+                    ++Visible;
+            }
+            if (Visible<10) return false;
+        }
         FImage Sample=Atlas;
         for (auto& C:Sample.AsBGRA8()) if (C.A) C.A=255;
         // Guard against missing necks, untrimmed registration marks and
