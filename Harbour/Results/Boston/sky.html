@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Boston · Looking inland from the wharf</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0b1019;color:#f0f5fc;font:15px/1.5 system-ui,sans-serif}
+main{max-width:min(96vw,calc((100vh - 190px)*1.594));min-width:min(880px,96vw);margin:18px auto}
+header,footer,nav{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+h1{font:normal 28px Georgia,serif;margin:0}p{margin:4px 0;color:#b6c7dd;font-size:14px}
+button,a{border:1px solid #455368;color:inherit;padding:7px 12px;border-radius:6px;font:inherit;cursor:pointer;text-decoration:none;background:#18263a}
+button:hover,a:hover{background:#284464}button[aria-pressed=true]{background:#f6d497;color:#092031}
+figure{margin:14px 0}img{width:100%;aspect-ratio:3456/2168;object-fit:contain;display:block}
+[hidden]{display:none}
+footer p{flex:1 1 460px}p a{padding:0;color:#ecc992;border:0;background:none;text-decoration:underline}
+@media(max-width:750px){main{width:96vw}h1{font-size:22px}button{font-size:13px}img.map{aspect-ratio:1292/1681}}
+</style>
+<main>
+<header><div><h1>Boston · Looking inland</h1><p>Long Wharf and King Street</p></div>
+<nav aria-label="Compare scenes and reference">
+<button data-shot="Counting.png" aria-pressed="false">Earlier sky</button>
+<button data-shot="Sky.png" aria-pressed="true">Blue hour</button>
+<button data-shot="Boston1775.jpg" aria-pressed="false">1775 plan</button>
+</nav></header>
+<figure><img src="Sky.png" alt="Blue hour over the Boston customs office"></figure>
+<footer>
+<p id="game">Both scenes use the same camera at 3456 × 2168 with hardware ray tracing off. Use the arrow keys to switch views. Launch Play Boston.command to see the cloud drift.</p>
+<p id="map" hidden>Trace Long Wharf from the right towards King Street and the Town House, then inland to Beacon Hill. The plan guides the view in this fictional harbour. <a href="https://www.loc.gov/item/2018590109/">Library of Congress, Geography and Map Division</a></p>
+<a id="full" href="Sky.png" target="_blank" rel="noopener">Full size ↗</a>
+</footer>
+<p>The roofline also draws on <a href="https://web.csulb.edu/colleges/cla/projects/EM/turner.html">James Turner’s 1745 view from the harbour</a>.</p>
+</main>
+<script>
+const buttons=[...document.querySelectorAll('button')], img=document.querySelector('img');
+let current=1;
+function show(i){
+  current=i;
+  img.src=document.getElementById('full').href=buttons[i].dataset.shot;
+  img.alt=buttons[i].textContent;
+  img.classList.toggle('map',i===2);
+  document.getElementById('game').hidden=i===2;
+  document.getElementById('map').hidden=i!==2;
+  buttons.forEach((b,k)=>b.setAttribute('aria-pressed',k===i));
+}
+buttons.forEach((b,i)=>b.onclick=()=>show(i));
+document.addEventListener('keydown',e=>{
+  if(e.key==='ArrowLeft') show((current+2)%3);
+  if(e.key==='ArrowRight') show((current+1)%3);
+});
+</script>
+</html>
