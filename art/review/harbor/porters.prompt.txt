@@ -1,4 +1,0 @@
-Transparent 3 column by 2 row atlas of six head portraits. For the first and seventh men in the reference image, draw THREE angles of each one. Top row the old first sailor with weathered black tricorn cocked hat and grey sideburns, row two the first sailor in the second row with blond ponytail tied by a black ribbon. All three angles of the SAME sailor in each row. Column 1 facing the viewer head on, column 2 looking down at the crate to lower right in three-quarter view, column 3 entirely from BEHIND, showing the back of each head, no faces in column 3. No neck or collar. Match exactly the original miniature pixel style. Only the heads. Wide transparent margins, no text.
-
-References
-art/review/harbor/crew-heads.png

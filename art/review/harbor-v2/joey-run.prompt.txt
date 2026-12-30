@@ -1,5 +1,0 @@
-Create an original production game animation sheet matching the first reference, same boy Joey, identical face, lighting, clothing, age and hand painted miniature style. Create his twelve new RUNNING frames. EXACTLY FOUR columns by THREE rows on TRANSPARENT with wide empty margins around each figure. First row SPRINTING TOWARD camera, four poses. Second row SPRINTING screen RIGHT in profile, four poses. Third row SPRINTING AWAY seen from the back. Every figure one of four phases of each gait left foot reaches, passing pose, right foot reaches, passing pose. Opposing arm swing, elbows bent, realistic strong forward lean and trailing coat, flight phase, full feet, crisp natural children's proportions, small anatomically realistic eyes like reference 1. No text, lines, background, cast shadows or props. Preserve his ochre neckerchief, dark blue coat with singe mark at cuff, light knee stockings and buckled brown shoes. No extra rows.
-
-References
-art/review/harbor-v2/joey.png
-docs/character-art/ranger.png

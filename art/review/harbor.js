@@ -15,7 +15,7 @@ if(candidate){
   for(const body of ['male','female'])faces[body][id]=roster.faces(id)
  }
 }
-const resource=location.pathname==='/harbor'?'/quay/':'../../Harbour/Plugins/CartyxPartner/Resources/Quay/'
+const resource=location.pathname==='/harbor'?'/quay/':'harbor-v2/preview/'
 // Rebuilding the PNGs while the review server is running should show
 // fresh art on reload. Each sheet is loaded once during a review.
 const revision=resource==='/quay/'?'?review='+Date.now():''
@@ -179,12 +179,11 @@ function img(key){
   imgs[key]=el
   el.onload=paint
   el.onerror=()=>{$('#summary').textContent=/^review-(anchored|pinned)-/.test(key)?
-   'Run node build-harbor.mjs --anchors from art/review to generate the NPC study.':/^HeadFit-(anchors|points)/.test(key)?
+   'Run npm run study from art/review to generate the NPC study.':/^HeadFit-(anchors|points)/.test(key)?
    'Run node anchor-review.mjs from art/review to generate the socket study.':key.startsWith('HeadFit-')?
-   'Generate the Unreal sheets first. From Harbour, run Tools/test_chapter.sh -RenderOffscreen -LookResume -HeadFit, then reload.':'Missing atlas '+key}
-  const localReview=resource!=='/quay/'&&key.startsWith('review-')
+   'From Harbour, run Tools/test_chapter.sh -RenderOffscreen -LookResume -HeadFit -CastStudy, then reload.':'Missing atlas '+key}
   const localFit=resource!=='/quay/'&&key.startsWith('HeadFit-')
-  el.src=(localFit?'../../Harbour/Saved/Agent/':localReview?'harbor-v2/preview/':resource)+key+'.png'+revision
+  el.src=(localFit?'../../Harbour/Saved/Agent/':resource)+key+'.png'+revision
  }
  return imgs[key]
 }

@@ -1,12 +1,22 @@
 // Inspect the shipped atlases independently of any work in progress on /harbor.
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
+import {readFileSync,readdirSync} from 'node:fs'
+import {crewSlots} from './harbor-cast.mjs'
 import {PNG} from 'pngjs'
 
 const root=new URL('../../Harbour/Plugins/CartyxPartner/Resources/Quay/Boston/',import.meta.url)
 const load=path=>readFileSync(new URL(path,root))
 const sprite=name=>PNG.sync.read(load(name+'.png'))
+test('Only the shared player layers and Boston runtime art ship in Quay',()=>{
+  const layers=['bare',...['male','female'].flatMap(sex=>['back-'+sex,sex+'-0',sex+'-1',sex+'-2'])]
+  for(const {id} of JSON.parse(load('../../Catalog.json')).species){
+    if(!['dwarf','dragonborn'].includes(id))layers.push('jaw-'+id)
+  }
+  const entries=readdirSync(new URL('../',root)).filter(name=>!name.startsWith('.'))
+  assert.deepEqual(entries.sort(),['Boston',...layers.map(name=>name+'.png')].sort())
+  for(const name of layers)assert.ok(load('../'+name+'.png').length>0,name)
+})
 const cells=(src,count,name)=>{
   assert.equal(src.width,1088,name)
   assert.equal(src.height,count*68,name)
@@ -65,9 +75,9 @@ test('The three dialogue portraits sample the corresponding full figure on every
 })
 test('Both compiled shifts have separate gestures, planted boots, and independent sailor equipment',()=>{
   let centers=0,sailors=0
-  for(const {shift,slot,type} of JSON.parse(load('../cast.json'))){
+  for(const shift of [0,1])for(let slot=4;slot<34;slot++){
     const key='cast-'+shift+'-'+slot,pic=sprite(key),first=slot===15?24:20
-    const crew=type.startsWith('sea')
+    const crew=crewSlots.includes(slot)
     const regular=first+12+(crew?12:0)
     const front=pic.height===68*(regular+4)
     cells(pic,regular+(front?4:0),key)

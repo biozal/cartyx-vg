@@ -1,7 +1,0 @@
-Transparent production RPG sprite animation atlas. Match images 1 and 2 for the finish, crisp ink, warm upper left lighting and highly detailed hand painted pixel miniature style. Subject is ONLY the person in reference 3, which supplies identity and clothing. Redraw in this mature grounded style with natural eyes and detailed cloth. An experienced man in his early forties with a gray-streaked temple in his wavy black hair and short salt and pepper beard, high-collared soft BLACK wool cloak trailing behind him, brass clasp, worn brown coat, dark trousers, gloves and high boots. No weapons. Keep every feature consistent across all frames. Transparent gutters on all sides no cropping, center full bodies individually in equally spaced cells with the soles on the same baseline in each row. No labels, no ground, no shadows, no props, no scenery. EXACTLY FOUR columns by THREE rows, 12 full little figures total. ALL running fast with a strong forward lean, high knees, bent elbows, heels kicked up, clear flight poses.
-The final THREE rows each a complete 4 pose RUN cycle. First row all 4 facing FORWARD toward camera. Second row all 4 in profile facing SCREEN RIGHT. Third row all 4 seen from BEHIND, moving away. Each moving row different phases: left foot forward, passing step, right foot forward, passing other step, opposing arms. Varied strides. Same height and clothing, from hair to toes inside each tile. No chibi.
-
-References
-docs/character-art/ranger.png
-docs/character-art/print-seller.png
-Harbour/Plugins/CartyxPartner/Resources/Guide.png

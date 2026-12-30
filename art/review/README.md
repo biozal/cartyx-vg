@@ -15,11 +15,17 @@ Use a linked worktree with Node.js and npm. From the repository root, run
 ```sh
 cd art/review
 npm ci --ignore-scripts --no-audit --no-fund
-node build-harbor.mjs --anchors
-node install-harbor.mjs --study
+npm run study
 ```
 
-`build-harbor.mjs --anchors` generates the mixed cast, six additional species and fitted short beards from the tracked art. The installer assembles the study residents in `Harbour/Saved/Agent/CastStudy`. Keep `--study` on the installer. Omitting it [replaces the chapter resources](#current-unreal-chapter). Repeat both Node commands after changing sources or switching revisions. The generated study files are local to this worktree.
+`npm run study` builds both comparison sets, generates the mixed shifts, six additional species and short beards, then runs `node install-harbor.mjs --study`. After editing sources or switching revisions, repeat `npm run study`. Each worktree has its own generated files.
+
+| Files | Purpose |
+| --- | --- |
+| [harbor](harbor/) and [harbor-v2](harbor-v2/) | Source sheets for building the test fixtures, cast and additional species. Keep working prompts local. |
+| `harbor-v2/preview/` and `harbor-data.js` | Generated browser images, comparison data and test fixtures. Rebuild them with `npm run build:review`, or run `npm test` to rebuild and check them. |
+| `Harbour/Saved/Agent/CastStudy/` | Generated species, mixed shifts and separate preview saves. Keep `--study` on the installer to write here. |
+| `Harbour/Plugins/CartyxPartner/Resources/Quay/` | Shared player layers and the installed Boston chapter. Unreal packages everything under Resources. Only [install approved artwork](#current-unreal-chapter) here. |
 
 To play the preview from `art/review`, run
 
@@ -52,7 +58,7 @@ The [NPC library](http://127.0.0.1:4383/harbor?view=anchors#library) keeps Catfo
 
 The [Hair tab](http://127.0.0.1:4383/harbor?species=goblin#hair) pairs three-quarter and rear views for the six species. The Goblins have 30 painted hairstyles tied to their portraits. Check the low ties, plait and bald crown against the matching faces. Catfolk use 15 rear patterns for house cats and another 15 for wild cats, shared between bodies. Try a dye and check the ear tips and nape. Crowfolk, Lionfolk, Turtlefolk and Robots share one rear per group of three portraits on each body. The view shows the painted features available in the study. Independent human hairstyles remain on the original hair-compatible species.
 
-Use `robot-panel-motion.png` and `robot-panel-talk.png` for the [Robot bodies](http://127.0.0.1:4383/harbor?species=robot#library). The original `robot-motion.png` and `robot-talk.png` are source references for the edits. Check that the grille or enamel panel stays in place as the pincers cross it.
+Use `robot-panel-motion.png` and `robot-panel-talk.png` for the [Robot bodies](http://127.0.0.1:4383/harbor?species=robot#library). Check that the grille or enamel panel stays in place as the pincers cross it.
 
 The six species are visual previews. Species abilities are undecided. Gear choices affect character data for all six. Catfolk wear the class garment for portraits and their equipped armor or custom outfit for travel. Their paws, tail and hocks come from the underlying coat sheet. The neck takes its fur from the selected jaw or nape and follows the garment opening. Crowfolk keep a feathered travel outfit. Turtlefolk and Robots use separate body designs instead of removable clothing. The species bodies share a stride cycle between walk and run previews.
 
@@ -86,8 +92,7 @@ After changing the head or hair landmarks, run the following from `art/review` i
 
 ```sh
 node export-anchors.mjs
-node build-harbor.mjs --anchors
-node install-harbor.mjs --study
+npm run study
 node anchor-review.mjs
 (cd ../../Harbour && Tools/build_partner.sh && Tools/test_chapter.sh -RenderOffscreen -LookResume -HeadFit -CastStudy)
 UNREAL_HEAD_FIT=1 ANCHOR_CAST=1 node --test *.test.mjs
@@ -118,7 +123,7 @@ Record horizontal and vertical head landmarks together in `napes` and `napeRows`
 The approved one-on-one animation references are [Adam Paquette](http://127.0.0.1:4383/harbor?with=guide#talk), [Sandra](http://127.0.0.1:4383/harbor?with=sandra#talk) and [Joey](http://127.0.0.1:4383/harbor?with=joey#talk). Choose **Group** to switch partners, **Next speaker** to jump to a reply and **Neck close-up** to check expressions. Compare all three companions [speaking](http://127.0.0.1:4383/harbor?motion=talking#party) or [listening](http://127.0.0.1:4383/harbor?motion=listening#party) using either relative or equal heights. The Ranger represents the player for review. These previews leave Unreal and the story dialogue unchanged.
 
 - The full scene and the Companions tab use the Boston scales from `PartnerStreet.cpp`. Adam is 1.06, Sandra 0.77 and Joey 0.65 relative to the sample player. Choose **Equal height** on the Companions tab to compare drawings at the same size. The Ranger has a separate lowered gaze for the children. Check both ends of a turn.
-- Use the [source sheets and prompts](harbor-v2/) named `dialogue-*`. Each sheet holds 16 full figures in four rows. Keep the whole chin, collar and shoulders in each pose. Register the boots before measuring lip positions in `compileDialogue`. The seven additional mouth poses let held gestures continue through several syllables.
+- Use the [source sheets](harbor-v2/) named `dialogue-*`. Each sheet holds 16 full figures in four rows. Keep the whole chin, collar and shoulders in each pose. Register the boots before measuring lip positions in `compileDialogue`. The seven additional mouth poses let held gestures continue through several syllables.
 - Match Adam's restrained glove movements, Sandra's satchel grip and pointing gesture, and Joey's two-handed explanation. [Conversation timing](conversation.js) gives each participant four speaking gestures and four silent reactions. Rebuild just these sheets with `node build-harbor.mjs --review dialogue`.
 
 ### Sailor equipment
@@ -135,12 +140,12 @@ Open [Ready](http://127.0.0.1:4383/harbor?motion=ready#ship) and pause to compar
 
 **Residents** — [harbor-cast.mjs](harbor-cast.mjs) assigns roles to the existing route indices. Two shifts share 30 positions, with four people aboard, five sailors ashore and 21 townspeople. There are 18 sailor faces, nine sailor outfits, 40 town faces and 40 town outfits. Two town looks recur across shifts with different tints. The name on the save chooses a stable shift. Pass `-HarborShift=0` or `-HarborShift=1` to force it for inspection. Dress colors are baked per assignment using natural fabric or one of five tints. Tune the pigments in [build-harbor.mjs](build-harbor.mjs). Check hands against sleeves on every frame after changing skin tones.
 
-**Rebuild** — Keep [harbor/](harbor/), [harbor-v2/](harbor-v2/) and their prompts. Review candidates on the page before promotion. Once approved, [install-harbor.mjs](install-harbor.mjs) packs the reviewed PNGs into [the game atlases](../../Harbour/Plugins/CartyxPartner/Resources/Quay/Boston/) and generates `PartnerMotion.inl` from the browser timing and equipment data. Check in both outputs with the source changes. Running the importer without `--review` regenerates the earlier comparison set used as input. The game needs no running review server.
+**Rebuild** — Keep the source sheets in [harbor/](harbor/) and [harbor-v2/](harbor-v2/). Review candidates on the page before promotion. Once approved, [install-harbor.mjs](install-harbor.mjs) packs the reviewed PNGs into [the game atlases](../../Harbour/Plugins/CartyxPartner/Resources/Quay/Boston/) and generates `PartnerMotion.inl` from the browser timing and equipment data. Check in both outputs with the source changes. The installer also copies the 16 shared player layers directly under `Quay/`. Leave the older comparison sheets in the ignored preview folder. The game needs no running review server.
 
 ```sh
 cd art/review
 test -d node_modules/pngjs || npm ci --ignore-scripts --no-audit --no-fund
-node build-harbor.mjs --review
+npm run build:review
 node install-harbor.mjs
 node --test *.test.mjs
 cd ../../Harbour
@@ -219,4 +224,4 @@ Cleric, Fighter and Paladin share the steel garment and class dye defaults from 
 
 The previous [second wardrobe](assets/wardrobe-v2.png), [Monk](assets/monk.png), [first wardrobe](assets/wardrobe.png) and [early Ranger](assets/ranger.png) remain intact. The renderer reads existing Boston heads and legacy equipment from the game resources.
 
-Run `node --test *.test.mjs` from this folder to check face registration, neck continuity, distinct fits, resident silhouettes and dye behavior.
+Run `npm test` from this folder to generate the local fixtures and check face registration, neck continuity, distinct fits, resident silhouettes and dye behavior.

@@ -1,1 +1,12 @@
-{"name":"cartyx-wardrobe-review","private":true,"type":"module","scripts":{"start":"node server.mjs"},"dependencies":{"pngjs":"7.0.0"}}
+{
+  "name": "cartyx-wardrobe-review",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "build:review": "node build-harbor.mjs && node build-harbor.mjs --review",
+    "study": "npm run build:review && node build-harbor.mjs --anchors && node install-harbor.mjs --study",
+    "test": "npm run build:review && node --test *.test.mjs"
+  },
+  "dependencies": {"pngjs": "7.0.0"}
+}

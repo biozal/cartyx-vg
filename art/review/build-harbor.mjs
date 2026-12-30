@@ -14,8 +14,9 @@ const {identity,samples,species,faces,scale:worldScale,anatomy}=globalThis.CastS
 const anchors=process.argv.includes('--anchors')
 const review=anchors||process.argv.includes('--review')
 const resources=new URL('../../Harbour/Plugins/CartyxPartner/Resources/',import.meta.url)
-const dir=new URL('Quay/',resources)
-const output=review?new URL('harbor-v2/preview/',import.meta.url):dir
+// Unreal stages every file under Resources. Keep both generations of
+// comparison art outside the plugin. Only the installer publishes assets.
+const output=new URL('harbor-v2/preview/',import.meta.url)
 mkdirSync(output,{recursive:true})
 const clamp=(n,a=0,b=255)=>Math.min(b,Math.max(a,n))
 const byte=n=>clamp(Math.round(n))
@@ -352,7 +353,7 @@ function compilePeople(){
   for(const actor of cast){
     save('cast-'+actorId(actor),resident(actor))
   }
-  if(!review)writeFileSync(new URL('cast.json',dir),JSON.stringify(cast,null,2)+'\n')
+  if(!review)writeFileSync(new URL('cast.json',output),JSON.stringify(cast,null,2)+'\n')
 }
 function compileParty(){
   for(const who of ['joey','sandra','guide']){
@@ -439,7 +440,7 @@ function compileHeads(){
   })
   save('beards',out)
   for(const kind of Object.keys(landmarks))save('jaw-'+kind,fitBeards(out,kind,blank))
-  writeFileSync(new URL('styles.json',dir),JSON.stringify({beards:styles},null,2)+'\n')
+  writeFileSync(new URL('styles.json',output),JSON.stringify({beards:styles},null,2)+'\n')
 }
 function compileBack(){
   const bald=blank(1536,768)
@@ -918,7 +919,7 @@ const actions=anchors?{people:compilePeople,social:compileSocial,guard:compileGu
   guard:compileGuard,
   social:compileSocial,
   party:compileParty,people:compilePeople,
-  heads:()=>buildPortraits({dir,output,blank,cells,draw,box,rect,square,save,kinds,styles,ink,peach})
+  heads:()=>buildPortraits({dir:output,output,blank,cells,draw,box,rect,square,save,kinds,styles,ink,peach})
 }:{heads:compileHeads,back:compileBack,party:compileParty,people:compilePeople,clothes:compileClothes}
 const tasks=process.argv.slice(2).filter(t=>t!=='--review'&&t!=='--anchors')
 for(const [task,action] of Object.entries(actions)){

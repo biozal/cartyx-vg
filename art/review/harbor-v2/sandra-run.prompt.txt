@@ -1,5 +1,0 @@
-This is an original game sprite animation sheet. Use the input for identity, age, coloring, lighting, child anatomy, details and fine pixel art finishing. Exactly the same individual sandra and matching outfit and accessories through 12 frames. Draw a new high-energy RUN cycle, with real running poses. Elbows bent, high knees, heels lifted, forward lean, visible flight, hair and clothes trailing naturally. Strictly FOUR columns by THREE rows = 12 figures on TRANSPARENT. First row running TOWARD camera. Second row FULL PROFILE running toward screen RIGHT. Third row BACK to camera running AWAY. Each row one complete cycle left foot reaches, passing, opposite foot reaches, opposite passing. Feet aligned with the baseline. Equal sized cells with gutters around entire figures. Full shoes. Delicate hand painted high resolution miniature pixel style. Compact anatomically realistic eyes and faces as in image 1, grounded figure size. No text, props, ground or shadows or large eyes or cartoon proportions. No extra rows.
-
-References
-art/review/harbor-v2/sandra.png
-docs/character-art/ranger.png

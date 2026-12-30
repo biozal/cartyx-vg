@@ -1,4 +1,0 @@
-Redraw this original pixel RPG character atlas as a NEW ANATOMICAL VIEW for an animation of turning the head. Every single head now faces DIRECTLY FRONT ON toward us, features symmetrical, both ears visible, head level at the horizon, BOTH eyes visible glancing to screen LEFT. Strictly no looking down, no side views. SIX columns by THREE rows, 12 men then 6 women. Keep all the EXACT characters in the EXACT order of the reference grid. Match skin, hairstyles, age, expression, lighting, beard, hat design and colors faithfully. Redraw volumes in the new orientation. Retain beautiful detailed pixel miniature illustration shading. Transparent background. Leave clear gutters. Entire heads, jaw and hair only with no neck or body, no objects, no text.
-
-References
-art/review/harbor/crew-heads.png

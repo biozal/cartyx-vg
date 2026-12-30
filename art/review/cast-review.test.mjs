@@ -11,10 +11,10 @@ import {styles} from './harbor-cast.mjs'
 import {landmarks} from './beard-fit.mjs'
 import {trimFit} from './short-beards.mjs'
 const {pose,group,scripts}=globalThis.HarborTalk
-const original=new URL('../../Harbour/Plugins/CartyxPartner/Resources/Quay/',import.meta.url)
+const resources=new URL('../../Harbour/Plugins/CartyxPartner/Resources/',import.meta.url)
 const preview=new URL('harbor-v2/preview/',import.meta.url)
 const getJSON=(dir,name)=>JSON.parse(readFileSync(new URL(name+'.json',dir)))
-const cast=getJSON(original,'cast')
+const cast=getJSON(preview,'cast')
 const anchored=process.env.ANCHOR_CAST==='1'
 const roster=globalThis.CastSpecies
 const residents=anchored?cast.map(roster.identity):cast
@@ -57,7 +57,7 @@ if(anchored)test('Short facial hair follows 120 jaws, clears the nose and stays 
 })
 function image(key,prior=false){
  const variant=anchored&&/^(social|guard|center|cast)-/.test(key)?'anchored-':''
- return PNG.sync.read(readFileSync(new URL((prior?'':'review-'+variant)+key+'.png',prior?original:preview)))
+ return PNG.sync.read(readFileSync(new URL((prior?'':'review-'+variant)+key+'.png',preview)))
 }
 if(anchored)test('Mixed Boston shifts keep the six other species in a separate regional library',()=>{
  for(const shift of [0,1]){
@@ -231,7 +231,7 @@ test('Both new companion sets have 28 distinct drawings',()=>{
  }
 })
 test('All earlier faces remain, plus 108 new portraits and a foreground horn layer for every tiefling',()=>{
- for(const {id} of getJSON(new URL('../',original),'Catalog').species){
+ for(const {id} of getJSON(resources,'Catalog').species){
   const old=image('base-'+id,true),p=image('base-'+id)
   assert.ok(old.data.equals(p.data.subarray(0,old.data.length)))
   const tiles=Array.from({length:30},(_,i)=>region(p,i%6*256,Math.floor(i/6)*256,256,256))
@@ -253,7 +253,7 @@ test('Only two dwarf beard designs change, and all 1,968 extra face fits have cl
   for(let f=0;f<9;f++)assert.equal(check(old,f,b).hash!==check(revised,f,b).hash,change)
  }
  let count=0
- for(const {id} of getJSON(new URL('../',original),'Catalog').species){
+ for(const {id} of getJSON(resources,'Catalog').species){
   if(id==='dragonborn')continue
   const p=image('extra-'+id)
   for(let f=0;f<6;f++)for(let b=0;b<(id==='dwarf'?48:40);b++){

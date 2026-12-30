@@ -1,4 +1,0 @@
-Create the speaking mouth animation frame for this transparent original video game head atlas. Preserve exact camera, angle, style, poses, people in order and colors. FIVE COLUMNS by FOUR ROWS, 20 men. In every cell preserve the head but draw a mouth noticeably OPEN MID-WORD, parted lips, a small dark opening and the thin edge of top teeth visible, naturally speaking an 'ah' sound to someone about their height, animated eyebrows, alert eyes. No big smiles or yelling. Look screen RIGHT in same three-quarter as reference, upright head, natural proportions. This is the next frame of a sprite animation so do NOT change any clothing, angle, face shape, colors, beards, skin, hat or hairstyle. No neck, no torso or shoulders, no objects. Detailed polished tiny clusters of pixels with sharp outlines and warm lighting. Every head complete in its own cell, generous clear gutters, transparent background, no labels or borders.
-
-References
-art/review/harbor/men-heads.png

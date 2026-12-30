@@ -129,7 +129,7 @@ Choose the review that uses the assets you changed.
    ```sh
    cd art/review
    test -d node_modules/pngjs || npm ci --ignore-scripts --no-audit --no-fund
-   node --test *.test.mjs
+   npm test
    npm start
    ```
 

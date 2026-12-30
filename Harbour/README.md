@@ -81,7 +81,7 @@ Start the [Boston cast book](../art/review/README.md#review-the-unreal-renders) 
 
 **Match gear** uses the class equipment selected under **Origin → Equipment**. Chain mail or a chain shirt uses the steel set. Leather and studded leather use the short cape and quilted leather. Other starting kits use the travel coat. Choosing a specific outfit overrides this visually. In town, press **V** to cycle the looks. The matching look restores automatic selection. Appearance changes never grant armor, change the inventory or alter AC.
 
-[Animated art and build steps](../art/review/README.md#animated-boston-cast) · [Generation prompts and sheets](../art/review/harbor/) · [Previous wardrobe](../art/concepts/boston-wardrobe.md)
+[Animated art and build steps](../art/review/README.md#animated-boston-cast) · [Source sheets](../art/review/harbor/) · [Previous wardrobe](../art/concepts/boston-wardrobe.md)
 
 ### Motion and the waterfront
 

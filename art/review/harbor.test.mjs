@@ -5,11 +5,12 @@ import {PNG} from 'pngjs'
 import {styles,wardrobe,townSlots,crewSlots} from './harbor-cast.mjs'
 
 const resources=new URL('../../Harbour/Plugins/CartyxPartner/Resources/',import.meta.url)
+const preview=new URL('harbor-v2/preview/',import.meta.url)
 const load=path=>readFileSync(new URL(path,resources))
 const json=path=>JSON.parse(load(path))
-const cast=json('Quay/cast.json')
+const cast=JSON.parse(readFileSync(new URL('cast.json',preview)))
 const keys=a=>new Set(a).size
-const image=name=>PNG.sync.read(load('Quay/'+name+'.png'))
+const image=name=>PNG.sync.read(readFileSync(new URL(name+'.png',preview)))
 
 function tiles(key,width,height,size=256){
   const p=image(key), result=[]
@@ -98,7 +99,7 @@ test('creator atlases cover the legacy catalog and distinct beard sockets',()=>{
   }
   assert.equal(tiles('bare',6,3).length,18)
   assert.equal(keys(styles),48)
-  assert.deepEqual(json('Quay/styles.json').beards,styles)
+  assert.deepEqual(JSON.parse(readFileSync(new URL('styles.json',preview))).beards,styles)
   assert.equal(keys(tiles('beards',6,8).map(f=>f.hash)),48)
   for(const old of json('People/male/heads.json').beards)assert.ok(styles.slice(0,40).includes(old))
 })

@@ -1,5 +1,5 @@
-// Promote the approved cast book. The original Quay layers are still the
-// comparison set and inputs to build-harbor.mjs. Never overwrite them here.
+// Promote only the sprites used at runtime. The old comparison sets remain
+// in the generated cast book, outside the plugin's packaged resources.
 import {readFileSync,writeFileSync,copyFileSync,existsSync,mkdirSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {PNG} from 'pngjs'
@@ -13,9 +13,10 @@ const plugin=new URL('../../Harbour/Plugins/CartyxPartner/',import.meta.url)
 const quay=new URL('Resources/Quay/',plugin)
 const study=process.argv.includes('--study')
 const out=study?new URL('../../Harbour/Saved/Agent/CastStudy/',import.meta.url):new URL('Boston/',quay)
-const source=name=>new URL('harbor-v2/preview/review-'+(study&&name!=='sidearms.png'?'anchored-':'')+name,import.meta.url)
+const preview=new URL('harbor-v2/preview/',import.meta.url)
+const source=name=>new URL('review-'+(study&&name!=='sidearms.png'?'anchored-':'')+name,preview)
 mkdirSync(out,{recursive:true})
-const file=(name,original=false)=>original?new URL(name,quay):source(name)
+const file=(name,original=false)=>original?new URL(name,preview):source(name)
 const blank=(w,h)=>new PNG({width:w,height:h})
 function read(name,w,h,original=false){
   const pic=PNG.sync.read(readFileSync(file(name+'.png',original)))
@@ -25,10 +26,15 @@ function read(name,w,h,original=false){
 function save(name,pic){
   writeFileSync(new URL(name+'.png',out),PNG.sync.write(pic,{deflateLevel:6}))
 }
-const cast=JSON.parse(readFileSync(new URL('cast.json',quay)))
+const cast=JSON.parse(readFileSync(new URL('cast.json',preview)))
 assert.equal(new Set(cast.map(p=>p.shift+'-'+p.slot)).size,60)
 if(!study){
 const {species,jobs}=JSON.parse(readFileSync(new URL('../Catalog.json',quay)))
+// Shared travel layers and the original beard sockets still used by
+// PartnerTailor. Dwarves use the revised sockets under Boston instead.
+const shared=['bare',...['female','male'].flatMap(sex=>['back-'+sex,sex+'-0',sex+'-1',sex+'-2']),
+  ...species.filter(({id})=>id!=='dwarf'&&id!=='dragonborn').map(({id})=>'jaw-'+id)]
+for(const key of shared)copyFileSync(new URL(key+'.png',preview),new URL(key+'.png',quay))
 packClassPortraits(out,jobs)
 const styles=JSON.parse(readFileSync(source('styles.json')))
 assert.deepEqual(styles.male,styles.female)

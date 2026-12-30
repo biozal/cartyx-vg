@@ -1,4 +1,0 @@
-New animation head-turn frame. Preserve EXACT identities, colors and order from the attached original game atlas with EVERY single head facing due screen RIGHT full side profile now, 90 degrees to viewer: only ONE eye visible, nose silhouette breaks contour on RIGHT, ear in center of each profile, level chin as if listening to another nearby person. Do not look down or up. Do NOT draw any three quarter heads here. SIX COLUMNS by THREE ROWS, 18 people, same two rows of men and last row of women. Match skin, hair, age, hats, expression, lighting and shading meticulously. Keep the crisp detailed tiny pixel style. Heads only, no necks or shoulders. Each head separate in its cell with even transparent gutters, no objects, no text, transparent.
-
-References
-art/review/harbor/crew-heads.png
