@@ -12,7 +12,7 @@ namespace Crew
 void SPartnerPanel::Construct(const FArguments& Args)
 {
     World=GEngine->GameViewport->GetWorld();
-    Test=FParse::Param(FCommandLine::Get(),TEXT("PartnerTest"));
+    Test=FParse::Param(FCommandLine::Get(),TEXT("PartnerTest"))||FParse::Param(FCommandLine::Get(),TEXT("SkyTest"));
     PadAttached=FSlateApplication::Get().IsGamepadAttached();
     PadActive=PadAttached&&!Test;
     UE_LOG(LogTemp,Display,TEXT("Boston gamepad at startup: %s"),PadAttached?TEXT("connected"):TEXT("none"));
@@ -197,6 +197,15 @@ void SPartnerPanel::Command(FKey K,bool Shift)
         if (K==EKeys::F5&&Street.Save()) SavedAt=Street.Clock;
         if (K==EKeys::V&&!Street.Dialog()&&!Street.Map) Street.ChangeOutfit();
         if (K==EKeys::G&&!Street.Dialog()&&!Street.Map) Street.GuardPreview=(Street.GuardPreview+1)%4;
+        if (!Street.Dialog())
+        {
+            if (K==EKeys::NumPadEight||K==EKeys::PageUp) Street.Sky.CyclePreset(+1,Street.Clock);
+            if (K==EKeys::NumPadTwo||K==EKeys::PageDown) Street.Sky.CyclePreset(-1,Street.Clock);
+            if (K==EKeys::T) Street.Sky.CyclePhase(Street.Clock);
+            if (K==EKeys::C) Street.Sky.CycleClouds(Street.Clock);
+            if (K==EKeys::F) Street.Sky.CycleWeather(Street.Clock);
+            if (K==EKeys::U) Street.Sky.ToggleCycle(Street.Clock);
+        }
         if (K==EKeys::R)
         {
             auto* Water=LoadObject<UMaterialParameterCollection>(nullptr,TEXT("/Game/Study/MPC_HarbourTide.MPC_HarbourTide"));

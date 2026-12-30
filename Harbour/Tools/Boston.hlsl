@@ -118,10 +118,11 @@ if(id==0. || id==1. || id==2.) {
     float tip=exp(-dot(delta*float2(12.,7.),delta*float2(12.,7.)));
     float3 lamp=float3(1.,.405,.106)*(through+tip*(1.-linen)*1.25)*fire*flicker;
     float paneSeed=frac(dot(floor(uv),float2(.371,.162))+seed);
-    float3 reflection=float3(.013,.027,.066)*(.28+.63*t.y+.5*paneSeed);
+    float3 skyRefl=lerp(float3(.013,.027,.066),HorizonCol.rgb*.22,.65);
+    float3 reflection=skyRefl*(.28+.63*t.y+.5*paneSeed);
     float aperture=smoothstep(.0,.95,lip)*openGlass;
     col=lerp(float3(.29,.245,.184),float3(.006,.011,.019),aperture);
-    glow=(lamp+reflection)*aperture;
+    glow=(lamp*lerp(.06,1.,LampAmt)+reflection)*aperture;
     Relief=float3(0.,0.,1.);
 } else if(id==8.) {
     col=float3(.009,.009,.013);
@@ -130,7 +131,7 @@ if(id==0. || id==1. || id==2.) {
     glow=col*.28;
 } else if(id==10.) {
     col=float3(.54,.17,.027);
-    glow=float3(3.3,1.12,.18)*(.7+.42*sin(t.y*3.14));
+    glow=float3(3.3,1.12,.18)*(.7+.42*sin(t.y*3.14))*lerp(.08,1.,LampAmt);
 } else if(id==24.) {
     // High-definition 4x4 illustrated Boston door atlas (6 crisp + 6 weathered + 4 native hero finishes).
     // Seed encodes slot (0..15) + colorId * 16 (0=native, 1..8=8 authentic colonial finishes).
@@ -223,10 +224,10 @@ if(id==0. || id==1. || id==2.) {
         // Subtle dusk sky reflection varying pane-by-pane across the 3x3 or 5x3 glass grid.
         float2 gPanes=isTavern ? float2(5.,3.) : float2(3.,3.);
         float gPaneSeed=frac(dot(floor(gUV*gPanes),float2(.371,.162))+dSeed);
-        float3 gRefl=float3(.042,.068,.134)*(.22+.62*gUV.y+.32*gPaneSeed);
+        float3 gRefl=lerp(float3(.042,.068,.134),HorizonCol.rgb*.48,.58)*(.22+.62*gUV.y+.32*gPaneSeed);
         gRefl*=.58+.40*smoothstep(-.25,.28,gq.y+sin(gUV.x*4.+dSeed)*.2);
         col=float3(.006,.010,.016);
-        glow=gInside+gRefl;
+        glow=gInside*lerp(.12,1.,LampAmt)+gRefl;
         Relief=float3(0.,0.,1.);
         FinishRoughness=.14;
     } else if(isBrass) {
@@ -245,14 +246,34 @@ if(id==0. || id==1. || id==2.) {
     }
 }
 // The sky has a dedicated unlit material and does not enter the shadow passes.
+float outdoorMask=step(-10000.,Pos.y);
+float outRain=RainAmt*outdoorMask;
+float outSnow=SnowAmt*outdoorMask;
+if(outRain>.01 && id!=7. && id!=10. && id!=23. && id!=24.) {
+    float rainWet=outRain*(id==2. ? .82 : (id==12. ? .55 : .42));
+    col*=lerp(1.,.74,rainWet*.62);
+    FinishRoughness=lerp(FinishRoughness,.18,rainWet);
+}
+if(outSnow>.01 && id!=7. && id!=10. && id!=23. && id!=24.) {
+    float upMask=smoothstep(.26,.76,SurfNorm.z);
+    float drift=smoothstep(.16,.68,stain+grain*.75+.28*upMask);
+    float snowCov=saturate(upMask*(.42+.58*drift)*outSnow*(id==2. ? 1.22 : (id==12. ? .68 : 1.02)));
+    if(id==12.) {
+        // Keep wheel ruts and dark stone crowns peeking through snow on King Street.
+        float rutKeep=smoothstep(.20,.64,stain+grain*.28+.18*stone);
+        snowCov*=lerp(.32,1.,rutKeep);
+    }
+    col=lerp(col,float3(.76,.82,.91),snowCov);
+    FinishRoughness=lerp(FinishRoughness,.62,snowCov);
+}
 float farBank=smoothstep(1600.,3100.,Pos.x);
 if(id==4. && Pos.z<530.) col*=lerp(1.,.42,farBank);
 if(id==7.) glow*=lerp(1.,.72,farBank);
 // Keep a little skylight in shadow, with deeper occlusion at the eaves.
 float cavity=id<=3. ? .34+.66*smoothstep(0.,min(83.,size.y*.33),size.y-p.y) : 1.;
-glow+=col*float3(.038,.052,.082)*cavity;
-if(id==0.) glow+=float3(.012,.005,.003)*cavity*farBank;
-glow=lerp(glow,float3(.043,.057,.135),.81*distanceFade);
+glow+=col*AmbientTint.rgb*cavity;
+if(id==0.) glow+=float3(.012,.005,.003)*cavity*farBank*lerp(.4,1.,LampAmt);
+glow=lerp(glow,FogTint.rgb,.81*distanceFade);
 col*=1.-.88*distanceFade;
 Light=glow;
 return col;

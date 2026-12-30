@@ -18,6 +18,11 @@ Name the partner who answers a freight notice for a job from Boston to Nashville
 | X | Leave a workroom |
 | V | Cycle through travel coat, steel armor and leather with the Boston art style |
 | G | Preview sailor poses with empty hands, cutlass or dagger. Press again to return to work. |
+| T | Cycle time of day (Dusk, Night, Dawn, Day, Golden Hour) |
+| C | Cycle cloud cover (Partly cloudy, Clear sky, Overcast) |
+| F | Cycle weather (Dry, Drizzle, Rain, Downpour, Snow) |
+| U | Toggle smooth continuous day/night cycle |
+| NumPad 8 / 2 or Page Up / Down | Cycle forward or backward through the 16 sky and weather presets |
 | R | Switch between calm and rough water |
 | F5 | Save the journey |
 | Esc | Close a conversation or map, leave an interior, or save and quit from the street |
@@ -38,6 +43,7 @@ The Mac build uses Unreal’s gamepad input. The button labels below match the S
 | Y | Cycle Boston outfits |
 | Click right stick | Cycle sailor equipment poses, then resume work |
 | L | Toggle waves |
+| Hold ZL and tap the D-pad | Up or down cycles sky presets. Left changes clouds and right changes weather. The map also has time and weather buttons. |
 | Minus | Save |
 
 The route runs from the landing and chandlery through the wharf, Market Row and King Street to the coach yard. Step toward the buildings to reach a shopkeeper. Inside the sail loft, Crown and Anchor or printing office, move left to investigate a clue or right to talk to the owner. A d20 roll, ability modifier and applicable proficiency or Expertise determine each optional clue. The roll persists in the save. Either escape route can reach the wagon.

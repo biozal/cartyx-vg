@@ -44,9 +44,9 @@ float2 openPane=smoothstep(.013,.043,bar);
 float aperture=openPane.x*openPane.y*smoothstep(0.,2.3,lip);
 if(panes.y>1.) aperture*=smoothstep(.012,.035,abs(q.y));
 float paneSeed=frac(dot(floor(grid),float2(.371,.162))+seed);
-float3 reflection=float3(.045,.070,.139)*(.21+.64*t.y+.34*paneSeed);
+float3 reflection=lerp(float3(.045,.070,.139),HorizonCol.rgb*.48,.58)*(.21+.64*t.y+.34*paneSeed);
 reflection*=.55+.42*smoothstep(-.3,.24,q.y+sin(uv.x*4.+seed)*.22);
 col=lerp(float3(.31,.241,.169),float3(.004,.008,.014),aperture);
-glow=aperture*(inside*lum*flicker+reflection);
+glow=aperture*(inside*lum*flicker*lerp(.10,1.,LampAmt)+reflection);
 Relief=float3(0.,0.,1.);
 

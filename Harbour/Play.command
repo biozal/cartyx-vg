@@ -56,7 +56,8 @@ if [[ " $* " == *" -DockFit "* ]]; then
   echo "Long Wharf character study. F cycles faces, T cycles dyes, N compares original residents."
   echo "P toggles detail, H compares head sizes, B changes build, Z changes view."
 elif [[ "$map" == /Game/Study/BostonChapter ]]; then
-  echo "Cartyx - Name We Carry. Use WASD to walk, hold Shift to run, E to interact and M for the map."
+  echo "Cartyx - Name We Carry. Use WASD to walk, Shift to run, E to interact and M for the map."
+  echo "Sky & weather shortcuts: D-Pad Up/Down (or NumPad 8/2, PgUp/PgDn) cycles presets; T time, C/D-Pad Left clouds, F/D-Pad Right rain/snow, U live cycle."
 elif [[ "$map" != /Game/Study/HarbourPlugin ]]; then echo "Press R to switch between calm and rough water."; fi
 echo "Press Esc to quit the preview and return to the desktop."
 exec "$editor" "$PWD/CartyxHarbour.uproject" "$map" -game -fullscreen -ResX="${size%x*}" -ResY="${size#*x}" -enablehighdpi -sm6 -NoSplash -NoSound -NoP4 "-ini:EditorPerProjectUserSettings:[/Script/ModelContextProtocol.ModelContextProtocolSettings]:bAutoStartServer=False" "$@"

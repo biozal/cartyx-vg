@@ -282,6 +282,7 @@ bool FStreet::Start(UWorld* World,FSheet& Source)
     UE_LOG(LogTemp,Display,TEXT("Boston roster %d figures, %d sailors on deck, Quay/Boston shift %d"),People.Num(),OnDeck,CastShift);
     if (OnDeck!=4) return false;
     DirectResidents();
+    Sky.Init(World);
     Started=true;
     Jump(Player);
     if (DockPreview) RefreshDock();
@@ -503,6 +504,7 @@ void FStreet::Step(FVector2D Axis,bool Sprint,double Dt)
     {
         Camera->GetCameraComponent()->SetFieldOfView(13.5f);
         Camera->SetActorLocationAndRotation({-2940+Focus.X*.75,Focus.Y,1230.},FRotator(-20.75,0.,0.));
+        Sky.Tick(Camera->GetWorld(),Clock,float(Dt),Focus.Y,false);
         return;
     }
     if (int I=Room())
@@ -510,6 +512,7 @@ void FStreet::Step(FVector2D Axis,bool Sprint,double Dt)
         Camera->GetCameraComponent()->SetFieldOfView(45.f);
         Camera->SetActorLocationAndRotation({-2300+Focus.X*.21,Rooms[I]+(Focus.Y-Rooms[I])*.42,1182.},
                                              FRotator(-21.75,0.,0.));
+        Sky.Tick(Camera->GetWorld(),Clock,float(Dt),Focus.Y,true);
         return;
     }
     const float Land=FMath::SmoothStep(3010.f,5360.f,float(Focus.Y));
@@ -518,6 +521,7 @@ void FStreet::Step(FVector2D Axis,bool Sprint,double Dt)
     Camera->GetCameraComponent()->SetFieldOfView(47.5f+Land*2.5f+Square*2.5f+Church*5.f);
     Camera->SetActorLocationAndRotation({-2940+Focus.X*.75-Land*118.,Focus.Y,1230+Land*183.},
                                          FRotator(-13.48-4.51*Land+Square*1.6+Church*3.51,0.,0.));
+    Sky.Tick(Camera->GetWorld(),Clock,float(Dt),Focus.Y,false);
 }
 FString FStreet::District() const
 {

@@ -25,6 +25,10 @@ for(int i=0;i<3;i++){
     float3 high=lerp(float3(.177,.235,.05),float3(.47,.247,.048),.3+.63*seed);
     leaf=lerp(leaf,lerp(low,high,pow(light,2.31)),mask);
 }
+if(SnowAmt>.01) {
+    float snowCrown=saturate(smoothstep(-.15,.65,xy.y+.25*shade)*SnowAmt*1.15);
+    leaf=lerp(leaf,float3(.76,.83,.92),snowCrown*.78);
+}
 Cut=opacity;
-Glint=leaf*float3(.175,.22,.31);
+Glint=leaf*AmbientTint.rgb*3.8;
 return leaf;

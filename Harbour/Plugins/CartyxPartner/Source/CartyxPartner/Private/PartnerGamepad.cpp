@@ -154,6 +154,17 @@ void SPartnerPanel::PadPress(FKey K)
     if (K==EKeys::Gamepad_DPad_Left||K==EKeys::Gamepad_DPad_Right||
         K==EKeys::Gamepad_DPad_Up||K==EKeys::Gamepad_DPad_Down)
     {
+        // Keep the D-pad available for walking, menus and replies. Consume
+        // only weather chords so a held direction cannot move the party.
+        if (Street.Started&&!Street.DockPreview&&!Street.Map&&!Street.Dialog()&&Keys.Contains(EKeys::Gamepad_LeftTrigger))
+        {
+            Keys.Remove(K);
+            if (K==EKeys::Gamepad_DPad_Up) Command(EKeys::PageUp);
+            if (K==EKeys::Gamepad_DPad_Down) Command(EKeys::PageDown);
+            if (K==EKeys::Gamepad_DPad_Left) Command(EKeys::C);
+            if (K==EKeys::Gamepad_DPad_Right) Command(EKeys::F);
+            return;
+        }
         // A quick tap can begin and end between consecutive ticks.
         LastDirection=FIntPoint::ZeroValue;
         PadTick(0);

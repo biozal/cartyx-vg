@@ -1,5 +1,6 @@
 #pragma once
 #include "PartnerArt.h"
+#include "PartnerSky.h"
 #include "Camera/CameraActor.h"
 #include "Engine/StaticMeshActor.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -74,6 +75,7 @@ struct FStreet
     int CastShift=0,GuardPreview=0;
     int LineActor() const {return Dialog()?Lines[Line].Actor:-1;}
     int DialogueTile(int Actor) const;
+    FSkyState Sky;
     FVector2D Player,Focus;
     FSheet* Sheet=nullptr;
     bool Start(UWorld* World,FSheet& Source);
