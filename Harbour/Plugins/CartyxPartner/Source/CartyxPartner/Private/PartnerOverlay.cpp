@@ -373,6 +373,32 @@ void SPartnerPanel::TestStep()
                 Example.P.Look.Beard==TEXT("Chevron")&&Renderer.Compose(Example,1),TEXT("next beard survives removal"));
         }
     }
+    // Capture the same default hire on both sides of the contract. This
+    // also exercises each species' world material and stride at real size.
+    FString Study;
+    if (FParse::Param(FCommandLine::Get(),TEXT("PartnerTest"))&&FParse::Value(FCommandLine::Get(),TEXT("-StudySpecies="),Study))
+    {
+        if (TestFrame==5)
+        {
+            const int Kind=Sheet.Data.Species.IndexOfByPredicate([&](const auto& K){return K.Id==Study;});
+            if (Kind==INDEX_NONE) {Verify(false,TEXT("unknown study species"));ExitPreview();return;}
+            Sheet.SetSpecies(Kind);
+            Refresh();
+            Verify(Ready&&Sheet.P.Look.Height==100,TEXT("default species height"));
+        }
+        if (TestFrame==12) Shot(Study+TEXT("-Creator"));
+        if (TestFrame==17)
+        {
+            if (!StartStreet(true)) {Verify(false,TEXT("study enter Boston"));ExitPreview();return;}
+            Verify(FMath::IsNearlyEqual(Street.People[0]->Height,272.f*Sheet.Kind().Scale,.01f),TEXT("species street scale"));
+        }
+        if (TestFrame==55) Shot(Study+TEXT("-Dock"));
+        if (TestFrame==60) Key(EKeys::D,true);
+        if (TestFrame==66) {Shot(Study+TEXT("-Walk"));Key(EKeys::LeftShift,true);}
+        if (TestFrame==73) Shot(Study+TEXT("-Run"));
+        if (TestFrame==80) {UE_LOG(LogTemp,Display,TEXT("CHAPTER species study finished"));ExitPreview();}
+        return;
+    }
     if (FParse::Param(FCommandLine::Get(),TEXT("PartnerTest"))&&FParse::Param(FCommandLine::Get(),TEXT("LookResume")))
     {
         // Exercise the existing-character path using PartnerTest.json only.

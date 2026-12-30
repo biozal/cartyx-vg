@@ -40,8 +40,36 @@ function differences(a,b,y,end){
 }
 if(process.env.UNREAL_HEAD_FIT==='1'&&process.env.ANCHOR_CAST==='1')
 for(const sex of ['male','female']){
+  for(const kind of ['house','catfolk'])test(kind+' '+sex+' fur reaches inside the Monk collar on each build',()=>{
+    const sheet=read('Saved/Agent/HeadFit-'+kind+'-'+sex)
+    for(let build=0;build<4;build++){
+      // Sample below the garment seat. A painted shirt opening is opaque
+      // even when the neck is missing, but cannot track the selected coat.
+      const height=sex==='female'?264:build%2?266:259
+      const seat=build*160+Math.round(456-height+height*6/140)-78
+      const light=Array.from({length:15},(_,face)=>{
+        let total=0
+        for(let y=seat+3;y<seat+6;y++)for(let x=76;x<=84;x++){
+          const p=4*(y*sheet.width+face*160+x)
+          assert.equal(sheet.data[p+3],255,'gap at build '+build+' face '+face)
+          total+=sheet.data[p]+sheet.data[p+1]+sheet.data[p+2]
+        }
+        return Math.round(total/81)
+      })
+      assert.ok(new Set(light).size>=10,'missing coat variation at build '+build)
+      if(kind==='house')assert.ok(light[2]>light[0]+70,'white and black throats')
+    }
+  })
   for(const type of ['house','cat'])test(type+' Catfolk '+sex+' changes outfits while retaining the head and paws',()=>{
     const cells=gallery(type+'gear',sex)
+    // The rear steel collar and female leather collar have deep, dark
+    // interiors. Calico and Spotted I both have light fur at the nape.
+    for(const rear of sex==='female'?[19,23]:[19]){
+      for(const y of [129,131]){
+        const red=cells[rear][w*y+w/2]&255
+        assert.ok(red>70,'empty rear collar '+rear+' at row '+y)
+      }
+    }
     function compare(a,b){
       assert.equal(differences(cells[a],cells[b],0,92),0,'head '+a+'/'+b)
       assert.equal(differences(cells[a],cells[b],335,h),0,'feet '+a+'/'+b)

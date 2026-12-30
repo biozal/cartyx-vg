@@ -140,32 +140,37 @@ test('Monk III–V have a continuous nape without a step below the ear',()=>{
 // Measure the actual rendered figures from Unreal. A short, narrow human
 // can have a sound neck joint and still fail every dwarf silhouette check.
 if(verifyUnreal)for(const sex of ['female','male']){
- test(sex+' dwarf cuts are short, broad and planted on the human baseline',()=>{
+ test(sex+' Gnomes, Dragonborn and broad Dwarf cuts use Boston heights on the human baseline',()=>{
   const img=unreal('scale-'+sex)
-  assert.equal(img.height,5*400)
-  assert.ok(img.width===8*256||(img.width===6*256&&process.env.ANCHOR_CAST!=='1'))
+  const h=432,floor=h-10
+  assert.equal(img.height,5*h)
+  assert.ok(img.width===9*256||(img.width===7*256&&process.env.ANCHOR_CAST!=='1'))
   for(let y=0;y<img.height;y++)for(let x=0;x<img.width;x+=256)
    for(const edge of [x,x+255])if(img.data[4*(y*img.width+edge)+3])
     assert.fail('Full figure clipped at '+[sex,edge,y].join(' '))
   const measure=(col,row)=>{
-   const dwarf=col>0&&col<5
-   const collar=dwarf?204:128
-   let top=400,sole=-1,middle=0,head=0
-   for(let y=0;y<400;y++){
+   const dwarf=col>=3&&col<=6
+   const collar=floor-264+(dwarf?76:0)
+   let top=h,sole=-1,middle=0,head=0
+   for(let y=0;y<h;y++){
     let count=0
-    for(let x=0;x<256;x++)if(img.data[4*((400*row+y)*img.width+256*col+x)+3])count++
+    for(let x=0;x<256;x++)if(img.data[4*((h*row+y)*img.width+256*col+x)+3])count++
     if(count){top=Math.min(top,y);sole=y}
     if(y<collar-5)head=Math.max(head,count)
     if(y>collar+42&&y<collar+94)middle+=count
    }
+   assert.ok(top>0&&sole<h-1&&sole>top,'clipped or missing figure '+[sex,col,row])
    return {height:sole-top+1,sole,middle,head}
   }
   for(let row=0;row<5;row++){
-   const human=measure(0,row)
-   const dwarves=[1,2,3,4].map(col=>measure(col,row))
+   const [gnome,human,dragonborn]=[0,1,2].map(col=>measure(col,row))
+   assert.ok(gnome.height<human.height*.8&&dragonborn.height>human.height*1.08,'default heights at pose '+row)
+   assert.equal(human.sole,floor-1)
+   for(const other of [gnome,dragonborn])assert.ok(Math.abs(other.sole-human.sole)<=1,'foot line at pose '+row)
+   const dwarves=[3,4,5,6].map(col=>measure(col,row))
    for(const [cut,dwarf] of dwarves.entries()){
     const label=sex+' pose '+row+' cut '+cut
-    assert.equal(dwarf.sole,391,label)
+    assert.equal(dwarf.sole,human.sole,label)
     assert.ok(dwarf.height/human.height>.73&&dwarf.height/human.height<.84,label)
     assert.ok(dwarf.middle>human.middle*1.07,label)
     assert.equal(dwarf.head,dwarves[0].head,label)

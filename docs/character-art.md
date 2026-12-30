@@ -18,6 +18,8 @@ Check the silhouette beside a human and a gnome with all three standing on one f
 
 In the Boston creator, choosing Dwarf selects **Heavy** the first time. The other cuts are Stout, Burly and Massive. These choices belong to the Dwarf body and survive switching species. Check the [full figures](http://127.0.0.1:4383/harbor?view=scale#fit) with both body selections. The player uses fitted class clothing and travel equipment. The working residents use the separate dwarf wardrobe.
 
+Compare Gnome, Human and Dragonborn at the default height on the same ground line. The Gnome player uses the Boston residents’ 0.72 scale. Dragonborn use 1.20 scale to stand taller than Humans even with a low-set skull. Scale the whole sprite around the feet. Keep the height control relative to each species.
+
 Fit Dragonborn heads at the jaw hinge. Compare the size of the face below the horns across all 15 portraits on each body. A long muzzle or tall crest can hide an undersized skull.
 
 **Goblin candidates** have short, broad skulls, heavy brows, deep-set amber eyes and long hooked or bulbous noses. Vary underbites, ears, uneven fangs, warts, scars and expressions in both face sets. Check the [player jaws](http://127.0.0.1:4383/harbor?species=goblin#fit) from the ear to the chin. Keep the same features in a speaking pose and a downward glance. The nose tip gives a poor estimate of the neck position.
@@ -25,6 +27,8 @@ Fit Dragonborn heads at the jaw hinge. Compare the size of the face below the ho
 **Body designs** give Robots and Turtlefolk distinct silhouettes for each selectable build. Draw a new chassis or shell and limbs for every design. Preserve the face proportions when changing bodies. Compare all four designs on the same head in [the wardrobe review](../art/review/README.md#wardrobe-review).
 
 **Catfolk and Lionfolk** should read differently in silhouette. Catfolk have tall pointed ears, fine muzzles, short coats, lean limbs, feline paws and long balancing tails. For both House and Wild Catfolk, check the width of the cheeks against the narrow shoulders and keep the chin in contact with the fur at the neck. Keep their markings consistent from cheek to tail. Give Lionfolk a deep muzzle, broader cheeks, rounded ears and a powerful build. Reserve the heavy mane for Lionfolk.
+
+For fitted Catfolk, follow the fur beneath the jaw and behind the ear to the two edges of the collar. Sample the active coat on that side of the head. The muzzle projects beyond the throat. Keep the head in place while switching garments. Inspect the [neck close-up](http://127.0.0.1:4383/harbor?view=catgear&closeup=1#fit) for empty dark areas under the chin and inside the rear collar when the shoulders move.
 
 **Crowfolk** have feathered upper arms and thighs, dark scaled fingers with curved claws, visible hocks and long, splayed toes ending in talons. Show the rear toe in profile. Keep the ends of trousers and capes above the hock. Leave the feet bare. Check both hands in speaking, listening and object handling poses. Keep these characters wingless.
 

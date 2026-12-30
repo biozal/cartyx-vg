@@ -8,6 +8,7 @@ size=$(Tools/display.sh drawable)
 ./"Play Name We Carry.command" -PartnerTest -TailorTest -unattended "-abslog=$log" "$@"
 python3 - "$log" "$size" <<'PY'
 from pathlib import Path
+import re
 import struct
 import sys
 
@@ -23,7 +24,10 @@ failed = [s for s in text.splitlines() if not missing_ime_window(s) and any(x in
           ('CHAPTER CHECK FAILED', 'Fatal error:', 'Error:', 'Ensure condition failed', 'Failed to compile Material'))]
 if failed:
     sys.exit('\n'.join(failed[:18]))
-if '-LookResume' in text:
+if study := re.search(r'-StudySpecies=(\w+)', text):
+    messages = ['Boston entered at checkpoint 0', 'CHAPTER species study finished']
+    names = [study[1]+'-'+view for view in ('Creator', 'Dock', 'Walk', 'Run')]
+elif '-LookResume' in text:
     messages = ['CHAPTER resume look checks finished','Boston entered at checkpoint 2']
     names = ['MonkIdentity','MonkFaces','MonkMarket']
 else:

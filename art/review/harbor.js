@@ -51,7 +51,8 @@ const goblinCuts={
 if(species.includes(params.get('species')))race=params.get('species')
 if(params.get('body')==='female')sex='female'
 let fitView=params.get('view')==='anchors'?2:0
-let comparisonMode=Math.max(0,['fit','scale','catgear','designs','dyes'].indexOf(params.get('view'))),scalePose=0,gearView=0
+let comparisonMode=Math.max(0,['fit','scale','catgear','designs','dyes'].indexOf(params.get('view'))),scalePose=0
+let gearView=Number(params.get('gear')==='1'),collarZoom=Number(params.get('closeup')==='1')
 const designs={robot:['Brass boiler','Porcelain','Ironworks','Firefly'],turtlefolk:['Amber','Slate','Snapper','Seafarer']}
 const wardrobe=['human','goblin','catfolk','crowfolk']
 let design=race==='turtlefolk'?'turtlefolk':'robot',dyeRace=wardrobe.includes(race)?race:'human'
@@ -326,15 +327,18 @@ function paint(){
   if(mode===8){
     if(person.gearCell!==undefined){
      const sheet=img('HeadFit-'+(person.sheet??(house?'housegear':'catgear'))+'-'+sex)
-     const cell=person.gearCell
-     if(sheet.naturalWidth)c.drawImage(sheet,cell%4*288,Math.floor(cell/4)*384,288,384,0,0,288,384)
+     const cell=person.gearCell,w=canvas.width,h=canvas.height
+     // The walking crop is panned 16 pixels in Unreal to show the tail.
+     const left=(288-w)/2+(w!==288&&cell>=12&&cell%4===1?16:0)
+     const top=h===384?0:18
+     if(sheet.naturalWidth)c.drawImage(sheet,cell%4*288+left,Math.floor(cell/4)*384+top,w,h,0,0,w,h)
      continue
     }
     if(person.column!==undefined){
      const sheet=img('HeadFit-scale-'+sex)
      if(sheet.naturalWidth){
       canvas.parentElement.hidden=person.column*256>=sheet.naturalWidth
-      c.drawImage(sheet,person.column*256,scalePose*400,256,400,0,0,256,400)
+      c.drawImage(sheet,person.column*256,scalePose*canvas.height,256,canvas.height,0,0,256,canvas.height)
      }
      continue
     }
@@ -371,8 +375,11 @@ function add(person,title,detail){
  const figure=document.createElement('figure'),canvas=document.createElement('canvas')
  canvas.width=mode===8?160:ready()?194:mode<3||mode===9?170:256
  canvas.height=mode===8?160:mode<3||mode===9?246:256
- if(person.column!==undefined){canvas.width=256;canvas.height=400}
- if(person.gearCell!==undefined){canvas.width=288;canvas.height=384}
+ if(person.column!==undefined){canvas.width=256;canvas.height=432}
+ if(person.gearCell!==undefined){
+  const zoom=comparisonMode===2&&collarZoom
+  canvas.width=zoom?136:288;canvas.height=zoom?154:384
+ }
  if(mode===4&&painted()){
   canvas.width=compareHair()?484:242
   if(race==='goblin')canvas.height=294
@@ -432,6 +439,7 @@ function render(){
    filter('Body',['Male','Female'],+(sex==='female'),v=>sex=v?'female':'male')
    filter('Collection',['House cats','Wild cats'],house?0:1,v=>house=v===0)
    filter('Wardrobe',['Class portraits','Equipped gear'],gearView,v=>gearView=v)
+   filter('View',['Full figures','Neck close-up'],collarZoom,v=>collarZoom=v)
    if(!gearView)for(const [gearCell,name] of classes.entries())add({gearCell},name,house?'Calico':'Spotted I')
    else for(const [i,name] of ['Travel coat','Steel armor','Leather'].entries())
     for(const [j,pose] of ['Standing','Walk','Run','Rear'].entries())add({gearCell:12+4*i+j},name,pose)
@@ -443,9 +451,9 @@ function render(){
    $('section').classList.remove('pairs')
    filter('Body',['Male','Female'],+(sex==='female'),v=>sex=v?'female':'male')
    filter('Pose',scalePoses,scalePose,v=>scalePose=v)
-   const names=['Human',...dwarfCuts.map(b=>'Dwarf · '+b),'Dragonborn','Wild Catfolk','House Catfolk']
+   const names=['Gnome','Human','Dragonborn',...dwarfCuts.map(b=>'Dwarf · '+b),'Wild Catfolk','House Catfolk']
    for(const [column,title] of names.entries())add({column},title,scalePoses[scalePose])
-   $('#summary').textContent='Unreal figures on one floor line. Dwarves start on Heavy. Choose a pose to compare the same characters in travel gear.'
+   $('#summary').textContent='Each figure uses its default height in Boston. Compare the Gnome, Human and Dragonborn on one floor line, or choose a pose to check travel gear. Dwarves start on Heavy.'
    paint()
    return
   }
