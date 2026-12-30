@@ -34,6 +34,14 @@ enum class EGameScreen : uint8
     Credits
 };
 
+struct FLevelLaunch
+{
+    bool AutoPlay = false;
+    FString SaveFile;
+    int TitleTestPhase = 0;
+};
+extern FLevelLaunch GLevelLaunch;
+
 struct FCreditsEntry
 {
     FString Heading;
@@ -155,8 +163,12 @@ private:
     TArray<FCreditsSection> CreditSections;
     EGameScreen Screen=EGameScreen::Title;
     EGameScreen ReturnScreen=EGameScreen::Title;
-    bool Paused=false,TitleTest=false,UseEpisode3Theme=false;
-    int TitlePoseOverride=-1;
+    bool Paused=false,TitleTest=false,UseEpisode3Theme=false,TitleWorldMode=false,Traveling=false;
+    int TitlePoseOverride=-1,LastTitleTrioFrame=-1;
+    FSlateRect ViewportBounds=FSlateRect(0.f,0.f,1360.f,850.f);
+    TWeakObjectPtr<ACameraActor> TitleCamera;
+    TWeakObjectPtr<AStaticMeshActor> TitleTrioActor;
+    TWeakObjectPtr<UMaterialInstanceDynamic> TitleTrioMat;
     int SettingsTab=0,CreditsTab=0,LoadPage=0,KeyPage=0;
     int RebindKeyAction=-1,RebindPadAction=-1;
     FString DeleteConfirmId,StatusBanner;
@@ -207,6 +219,9 @@ private:
     void Refresh();
     void RefreshSaves();
     void LoadCreditsData();
+    void InitTitleStage(UWorld* InWorld);
+    void TickTitleStage(double Time);
+    void UpdateWorldRendering();
     void OpenScreen(EGameScreen NextScreen,EGameScreen BackTo=EGameScreen::Title);
     void StartNewGame();
     bool LoadSavedGame(const FSaveSlotSummary& Slot);

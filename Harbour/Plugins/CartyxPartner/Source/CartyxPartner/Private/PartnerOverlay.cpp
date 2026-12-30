@@ -217,104 +217,131 @@ void SPartnerPanel::TitleTestStep()
         if (!Ok) UE_LOG(LogTemp,Error,TEXT("TITLE CHECK FAILED %s"),Msg);
     };
 
-    if (TestFrame==12)
+    if (GLevelLaunch.TitleTestPhase==0)
     {
-        Verify(Screen==EGameScreen::Title && Art.HasEp1TitleArt && Art.HasEp3TitleArt,TEXT("title screen loaded with Ep1 & Ep3 artwork"));
-        Verify(Saves.IsEmpty(),TEXT("fresh title has no saves"));
-        TitlePoseOverride=0; // Looking up at moonlight & stars
+        if (TestFrame==18)
+        {
+            Verify(TitleWorldMode && Screen==EGameScreen::Title && TitleTrioActor.IsValid() &&
+                   Art.HasEp1TitleArt && Art.HasEp3TitleArt,TEXT("3D title screen loaded with Ep1 trio & Ep3 artwork"));
+            Verify(Saves.IsEmpty(),TEXT("fresh title has no saves"));
+            TitlePoseOverride=0; // Looking up at moonlight & stars
+            TickTitleStage(FPlatformTime::Seconds());
+        }
+        if (TestFrame==22) Shot(TEXT("TitleScreen"));
+        if (TestFrame==26) {TitlePoseOverride=2; TickTitleStage(FPlatformTime::Seconds());} // Looking warmly at each other
+        if (TestFrame==30) Shot(TEXT("TitleScreenLookEachOther"));
+        if (TestFrame==34) {TitlePoseOverride=4; TickTitleStage(FPlatformTime::Seconds());} // Move into hug — Step 1 reaching out
+        if (TestFrame==38) Shot(TEXT("TitleScreenHugReach"));
+        if (TestFrame==42) {TitlePoseOverride=6; TickTitleStage(FPlatformTime::Seconds());} // Joey hugs Sandra
+        if (TestFrame==46) Shot(TEXT("TitleScreenHug"));
+        if (TestFrame==50)
+        {
+            TitlePoseOverride=-1;
+            CreditsTab=0;
+            OpenScreen(EGameScreen::Credits,EGameScreen::Title);
+        }
+        if (TestFrame==58)
+        {
+            Verify(Screen==EGameScreen::Credits && CreditSections.Num()>=4,TEXT("credits screen sections"));
+            Shot(TEXT("TitleCredits"));
+        }
+        if (TestFrame==64)
+        {
+            SettingsTab=0;
+            OpenScreen(EGameScreen::Settings,EGameScreen::Title);
+        }
+        if (TestFrame==72) Shot(TEXT("TitleSettingsVideo"));
+        if (TestFrame==78) {SettingsTab=1; Settings.SetQualityPreset(2); Settings.Apply(World.Get(),false);}
+        if (TestFrame==86) Shot(TEXT("TitleSettingsGraphics"));
+        if (TestFrame==92) {SettingsTab=2; Settings.Data.Audio.MasterVolume=70; Settings.Apply(World.Get(),false);}
+        if (TestFrame==100) Shot(TEXT("TitleSettingsAudio"));
+        if (TestFrame==106)
+        {
+            SettingsTab=3;
+            Settings.SetKey(EGameAction::Interact,EKeys::G);
+            Verify(Settings.GetKey(EGameAction::Interact)==EKeys::G,TEXT("keyboard rebind"));
+        }
+        if (TestFrame==114) Shot(TEXT("TitleSettingsKeyboard"));
+        if (TestFrame==120)
+        {
+            SettingsTab=4;
+            Settings.Data.Controller.DeadzonePercent=20;
+            Settings.SetPadKey(EPadAction::Map,EKeys::Gamepad_FaceButton_Top);
+            Verify(Settings.Save(),TEXT("settings save"));
+            FGameSettings Check;
+            Verify(Check.Load() && Check.GetKey(EGameAction::Interact)==EKeys::G &&
+                   Check.Data.Audio.MasterVolume==70 && Check.Data.Controller.DeadzonePercent==20 &&
+                   Check.Data.Graphics.QualityPreset==2,TEXT("settings reload persistence"));
+        }
+        if (TestFrame==128) Shot(TEXT("TitleSettingsController"));
+        if (TestFrame==134)
+        {
+            Settings.ResetDefaults();
+            Settings.Apply(World.Get(),false);
+            Settings.Save();
+            OpenScreen(EGameScreen::Title);
+        }
+        if (TestFrame==140)
+        {
+            StartNewGame();
+            Sheet.P.Name=TEXT("Elowen");
+            if (NameBox.IsValid()) NameBox->SetText(FText::FromString(Sheet.P.Name));
+            Verify(Screen==EGameScreen::Creator,TEXT("new game opens creator"));
+            GLevelLaunch.TitleTestPhase=1;
+            Verify(StartStreet(true),TEXT("travel from 3D title creator to BostonChapter"));
+        }
+        return;
     }
-    if (TestFrame==14) Shot(TEXT("TitleScreen"));
-    if (TestFrame==16) TitlePoseOverride=2; // Looking warmly at each other
-    if (TestFrame==18) Shot(TEXT("TitleScreenLookEachOther"));
-    if (TestFrame==20) TitlePoseOverride=4; // Joey hugs Sandra
-    if (TestFrame==22) Shot(TEXT("TitleScreenHug"));
-    if (TestFrame==24)
+
+    if (GLevelLaunch.TitleTestPhase==1)
     {
-        TitlePoseOverride=-1;
-        CreditsTab=0;
-        OpenScreen(EGameScreen::Credits,EGameScreen::Title);
+        if (TestFrame==28)
+        {
+            Verify(!TitleWorldMode && Screen==EGameScreen::Playing && Street.Started,TEXT("BostonChapter entered after OpenLevel"));
+            Street.Jump({-35,1480});
+            Verify(Street.Save(),TEXT("save at market stalls"));
+            Paused=true;
+        }
+        if (TestFrame==38) Shot(TEXT("PauseMenu"));
+        if (TestFrame==46)
+        {
+            GLevelLaunch.TitleTestPhase=2;
+            ReturnToTitle(true);
+        }
+        return;
     }
-    if (TestFrame==34)
+
+    if (GLevelLaunch.TitleTestPhase==2)
     {
-        Verify(Screen==EGameScreen::Credits && CreditSections.Num()>=4,TEXT("credits screen sections"));
-        Shot(TEXT("TitleCredits"));
+        if (TestFrame==20)
+        {
+            Verify(TitleWorldMode && Screen==EGameScreen::Title && !Street.Started && Saves.Num()==1,TEXT("returned to 3D title with save"));
+            TitlePoseOverride=0;
+            TickTitleStage(FPlatformTime::Seconds());
+        }
+        if (TestFrame==26) Shot(TEXT("TitleScreenWithSave"));
+        if (TestFrame==32) OpenScreen(EGameScreen::LoadGame,EGameScreen::Title);
+        if (TestFrame==40)
+        {
+            Verify(Screen==EGameScreen::LoadGame && Saves.Num()==1 && Saves[0].Name==TEXT("Elowen"),TEXT("load game lists saved character"));
+            Shot(TEXT("LoadGameScreen"));
+        }
+        if (TestFrame==48)
+        {
+            GLevelLaunch.TitleTestPhase=3;
+            Verify(LoadSavedGame(Saves[0]),TEXT("load saved game from 3D title back to BostonChapter"));
+        }
+        return;
     }
-    if (TestFrame==42)
+
+    if (GLevelLaunch.TitleTestPhase==3)
     {
-        SettingsTab=0;
-        OpenScreen(EGameScreen::Settings,EGameScreen::Title);
-    }
-    if (TestFrame==52) Shot(TEXT("TitleSettingsVideo"));
-    if (TestFrame==58) {SettingsTab=1; Settings.SetQualityPreset(2); Settings.Apply(World.Get(),false);}
-    if (TestFrame==68) Shot(TEXT("TitleSettingsGraphics"));
-    if (TestFrame==74) {SettingsTab=2; Settings.Data.Audio.MasterVolume=70; Settings.Apply(World.Get(),false);}
-    if (TestFrame==84) Shot(TEXT("TitleSettingsAudio"));
-    if (TestFrame==90)
-    {
-        SettingsTab=3;
-        Settings.SetKey(EGameAction::Interact,EKeys::G);
-        Verify(Settings.GetKey(EGameAction::Interact)==EKeys::G,TEXT("keyboard rebind"));
-    }
-    if (TestFrame==100) Shot(TEXT("TitleSettingsKeyboard"));
-    if (TestFrame==106)
-    {
-        SettingsTab=4;
-        Settings.Data.Controller.DeadzonePercent=20;
-        Settings.SetPadKey(EPadAction::Map,EKeys::Gamepad_FaceButton_Top);
-        Verify(Settings.Save(),TEXT("settings save"));
-        FGameSettings Check;
-        Verify(Check.Load() && Check.GetKey(EGameAction::Interact)==EKeys::G &&
-               Check.Data.Audio.MasterVolume==70 && Check.Data.Controller.DeadzonePercent==20 &&
-               Check.Data.Graphics.QualityPreset==2,TEXT("settings reload persistence"));
-    }
-    if (TestFrame==116) Shot(TEXT("TitleSettingsController"));
-    if (TestFrame==124)
-    {
-        Settings.ResetDefaults();
-        Settings.Apply(World.Get(),false);
-        Settings.Save();
-        OpenScreen(EGameScreen::Title);
-    }
-    if (TestFrame==132)
-    {
-        StartNewGame();
-        Sheet.P.Name=TEXT("Elowen");
-        if (NameBox.IsValid()) NameBox->SetText(FText::FromString(Sheet.P.Name));
-        Verify(Screen==EGameScreen::Creator,TEXT("new game opens creator"));
-        Verify(StartStreet(true),TEXT("enter game from creator"));
-    }
-    if (TestFrame==160)
-    {
-        Verify(Screen==EGameScreen::Playing && Street.Started,TEXT("playing world started"));
-        Street.Jump({-35,1480});
-        Verify(Street.Save(),TEXT("save at market stalls"));
-        Paused=true;
-    }
-    if (TestFrame==174) Shot(TEXT("PauseMenu"));
-    if (TestFrame==184)
-    {
-        ReturnToTitle(true);
-        Verify(Screen==EGameScreen::Title && !Street.Started && Saves.Num()==1,TEXT("return to title with save"));
-    }
-    if (TestFrame==198) Shot(TEXT("TitleScreenWithSave"));
-    if (TestFrame==206)
-    {
-        OpenScreen(EGameScreen::LoadGame,EGameScreen::Title);
-    }
-    if (TestFrame==218)
-    {
-        Verify(Screen==EGameScreen::LoadGame && Saves.Num()==1 && Saves[0].Name==TEXT("Elowen"),TEXT("load game lists saved character"));
-        Shot(TEXT("LoadGameScreen"));
-    }
-    if (TestFrame==228)
-    {
-        Verify(LoadSavedGame(Saves[0]),TEXT("load saved game back into world"));
-    }
-    if (TestFrame==254)
-    {
-        Verify(Screen==EGameScreen::Playing && Street.Started && FMath::Abs(Street.Player.Y-1480.)<80.,TEXT("restored saved position in world"));
-        UE_LOG(LogTemp,Display,TEXT("TITLE checks finished"));
-        FPlatformMisc::RequestExit(false);
+        if (TestFrame==28)
+        {
+            Verify(!TitleWorldMode && Screen==EGameScreen::Playing && Street.Started && FMath::Abs(Street.Player.Y-1480.)<80.,TEXT("restored saved position in BostonChapter"));
+            UE_LOG(LogTemp,Display,TEXT("TITLE checks finished"));
+            FPlatformMisc::RequestExit(false);
+        }
     }
 }
 

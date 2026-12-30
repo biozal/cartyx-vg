@@ -7,4 +7,4 @@ if [[ ! -f "$binary" || -n "$(find "$plugin/Source" "$plugin/CartyxPartner.uplug
   Tools/build_partner.sh
 fi
 if [[ "${1:-}" == --laptop ]]; then shift; set -- -CartyxLaptop "$@"; fi
-exec ./Play.command --chapter -EnablePlugins=CartyxPartner "$@"
+exec ./Play.command --title -EnablePlugins=CartyxPartner "$@"

@@ -2,17 +2,27 @@
 #include "Widgets/Layout/SConstraintCanvas.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
+#include "EngineUtils.h"
+#include "Camera/CameraActor.h"
+#include "Engine/StaticMeshActor.h"
+#include "Components/StaticMeshComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "GameFramework/PlayerController.h"
 #include "HAL/FileManager.h"
 #include "Misc/FileHelper.h"
 #include "UnrealClient.h"
 #include "Materials/MaterialParameterCollection.h"
 #include "Kismet/KismetMaterialLibrary.h"
+#include "Kismet/GameplayStatics.h"
 
 namespace Crew
 {
+FLevelLaunch GLevelLaunch;
+
 void SPartnerPanel::Construct(const FArguments& Args)
 {
     World=(GEngine&&GEngine->GameViewport)?GEngine->GameViewport->GetWorld():nullptr;
+    TitleWorldMode=World.IsValid()&&World->GetMapName().EndsWith(TEXT("TitleScreen"));
     TitleTest=FParse::Param(FCommandLine::Get(),TEXT("TitleTest"));
     Test=TitleTest||FParse::Param(FCommandLine::Get(),TEXT("PartnerTest"))||FParse::Param(FCommandLine::Get(),TEXT("SkyTest"));
     FString ThemeArg;
@@ -30,7 +40,7 @@ void SPartnerPanel::Construct(const FArguments& Args)
         Street.InspectFit=FParse::Param(FCommandLine::Get(),TEXT("DockZoom"));
         UE_LOG(LogTemp,Display,TEXT("Dock study face %d, close view %d"),Street.ResidentFace+1,int(Street.InspectFit));
     }
-    if (TitleTest)
+    if (TitleTest && GLevelLaunch.TitleTestPhase==0)
     {
         IFileManager::Get().DeleteDirectory(*FSaveStore::SlotsDir(),false,true);
         IFileManager::Get().Delete(*FGameSettings::SettingsPath(),false,true,true);
@@ -44,10 +54,8 @@ void SPartnerPanel::Construct(const FArguments& Args)
         !Art.Companion[2].Load(TEXT("Quay/Boston/portrait-sandra.png"))) return;
 
     const bool WordmarkOk=Art.TitleWordmark.Load(TEXT("Title/TitleWordmark.png"));
-    bool BowOk=Art.Ep1SeaBackdrop.Load(TEXT("Title/Episode1/GalleonBackdrop.png"));
-    for (int I=0;I<6;++I)
-        BowOk=BowOk && Art.Ep1ShipBow[I].Load(FString::Printf(TEXT("Title/Episode1/GalleonTrio_%d.png"),I));
-    Art.HasEp1TitleArt=WordmarkOk && BowOk;
+    const bool TrioOk=Art.TitleTrioStrip.LoadTitleTrio(TEXT("Title/Episode1/TitleTrioStrip.png"),8);
+    Art.HasEp1TitleArt=WordmarkOk && TrioOk;
     Art.HasEp3TitleArt=WordmarkOk &&
                        Art.Ep3CastleBackdrop.Load(TEXT("Title/Episode3/TitleBackdrop.png")) &&
                        Art.Ep3Bats.Load(TEXT("Title/Episode3/TitleBats.png"));
@@ -103,7 +111,170 @@ void SPartnerPanel::Construct(const FArguments& Args)
 void SPartnerPanel::BindWorld(UWorld* InWorld)
 {
     World=InWorld;
+    TitleWorldMode=World.IsValid()&&World->GetMapName().EndsWith(TEXT("TitleScreen"));
     Settings.Apply(World.Get(),false);
+    if (TitleWorldMode)
+    {
+        InitTitleStage(World.Get());
+        UpdateWorldRendering();
+    }
+    else if (GLevelLaunch.AutoPlay)
+    {
+        const FString TargetSave=GLevelLaunch.SaveFile;
+        GLevelLaunch.AutoPlay=false;
+        GLevelLaunch.SaveFile.Empty();
+        if (!TargetSave.IsEmpty())
+        {
+            FSheet Loaded=Sheet;
+            if (FSaveStore::LoadSlot(TargetSave,Loaded))
+            {
+                Sheet.P=Loaded.P;
+                SavedSpecies=Sheet.P.Species; SavedClass=Sheet.P.CharacterClass; SavedLook=Sheet.P.Look;
+                if (NameBox.IsValid()) NameBox->SetText(FText::FromString(Sheet.P.Name));
+                Refresh();
+            }
+        }
+        StartStreet(false);
+    }
+}
+void SPartnerPanel::UpdateWorldRendering()
+{
+    if (!GEngine||!GEngine->GameViewport) return;
+    if (TitleWorldMode)
+        GEngine->GameViewport->bDisableWorldRendering=(Screen==EGameScreen::Creator||UseEpisode3Theme);
+    else
+        GEngine->GameViewport->bDisableWorldRendering=!(Screen==EGameScreen::Playing&&Street.Started);
+}
+void SPartnerPanel::InitTitleStage(UWorld* InWorld)
+{
+    if (!InWorld) return;
+    TitleCamera.Reset();
+    if (TActorIterator<ACameraActor> It(InWorld); It) TitleCamera=*It;
+    if (TitleCamera.IsValid() && InWorld->GetFirstPlayerController())
+        InWorld->GetFirstPlayerController()->SetViewTarget(TitleCamera.Get());
+
+    // Set exact Boston night sky & active open-ocean waves on MPCs
+    if (auto* SkyMpc=LoadObject<UMaterialParameterCollection>(nullptr,TEXT("/Game/Study/MPC_BostonSky.MPC_BostonSky")))
+    {
+        auto SetS=[&](const TCHAR* K,float V){UKismetMaterialLibrary::SetScalarParameterValue(InWorld,SkyMpc,K,V);};
+        auto SetV=[&](const TCHAR* K,FLinearColor C){UKismetMaterialLibrary::SetVectorParameterValue(InWorld,SkyMpc,K,C);};
+        SetS(TEXT("TimeOfDay"),0.0f);
+        SetS(TEXT("CloudCover"),0.24f);
+        SetS(TEXT("CloudDarkness"),0.16f);
+        SetS(TEXT("RainAmount"),0.0f);
+        SetS(TEXT("SnowAmount"),0.0f);
+        SetS(TEXT("WindStrength"),0.82f);
+        SetS(TEXT("LampFactor"),1.0f);
+        SetS(TEXT("StarVisibility"),1.0f);
+        SetS(TEXT("SunVisibility"),0.0f);
+        SetS(TEXT("MoonVisibility"),1.0f);
+        SetV(TEXT("ZenithColor"),{0.0020f,0.0055f,0.022f,1.f});
+        SetV(TEXT("MidSkyColor"),{0.0080f,0.0195f,0.062f,1.f});
+        SetV(TEXT("HorizonColor"),{0.028f,0.052f,0.115f,1.f});
+        SetV(TEXT("SunGlowColor"),{0.018f,0.036f,0.085f,0.14f});
+        SetV(TEXT("SunDir"),{-0.18f,-0.45f,0.f,0.f});
+        SetV(TEXT("MoonDir"),{0.31f,0.64f,0.f,0.f});
+        SetV(TEXT("CloudLitColor"),{0.110f,0.152f,0.255f,1.f});
+        SetV(TEXT("CloudShadowColor"),{0.006f,0.011f,0.028f,1.f});
+        // Balanced moonlit ambient fill so Adam, Sandra & Joey's faces & cloaks read cleanly without bloom blow-out
+        SetV(TEXT("AmbientTint"),{0.055f,0.072f,0.118f,1.f});
+        SetV(TEXT("FogTint"),{0.016f,0.028f,0.066f,1.f});
+    }
+    if (auto* TideMpc=LoadObject<UMaterialParameterCollection>(nullptr,TEXT("/Game/Study/MPC_HarbourTide.MPC_HarbourTide")))
+    {
+        UKismetMaterialLibrary::SetScalarParameterValue(InWorld,TideMpc,TEXT("Long swell cm"),46.f);
+        UKismetMaterialLibrary::SetScalarParameterValue(InWorld,TideMpc,TEXT("Water density"),1.0f);
+    }
+
+    // Spawn 3D deck-riding plane for Adam, Sandra & Joey right behind the 3D galleon's oak bow rail
+    if (TitleTrioActor.IsValid()) TitleTrioActor->Destroy();
+    TitleTrioActor.Reset();
+    TitleTrioMat.Reset();
+    LastTitleTrioFrame=-1;
+
+    auto* Plane=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Plane.Plane"));
+    auto* BaseMat=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Study/M_TitleTrio.M_TitleTrio"));
+    if (Plane && BaseMat && Art.TitleTrioStrip.Texture.IsValid())
+    {
+        BaseMat->EnsureIsComplete();
+        auto* Mid=UMaterialInstanceDynamic::Create(BaseMat,InWorld);
+        const float TrioW=460.f,TrioH=345.f;
+        Mid->SetTextureParameterValue(TEXT("Strip"),Art.TitleTrioStrip.Texture.Get());
+        Mid->SetScalarParameterValue(TEXT("Columns"),8.f);
+        Mid->SetScalarParameterValue(TEXT("Rows"),1.f);
+        Mid->SetScalarParameterValue(TEXT("Width"),TrioW);
+        Mid->SetScalarParameterValue(TEXT("Height"),TrioH);
+        Mid->SetScalarParameterValue(TEXT("Frame"),0.f);
+
+        auto* A=InWorld->SpawnActor<AStaticMeshActor>();
+        auto* C=A->GetStaticMeshComponent();
+        C->SetMobility(EComponentMobility::Movable);
+        C->SetStaticMesh(Plane);
+        C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        C->SetMaterial(0,Mid);
+        C->SetCastShadow(false);
+        C->SetBoundsScale(3.5f);
+        A->SetActorRotation(FRotator(90.f,0.f,0.f));
+        A->SetActorScale3D(FVector(TrioH*0.01f,TrioW*0.01f,0.01f));
+        // Placed inboard of the 3D galleon port bow rail (ly≈245..345) so the real oak rail occludes their lower waists.
+        A->SetActorLocation(FVector(804.f,1124.f,566.f));
+        TitleTrioActor=A;
+        TitleTrioMat=Mid;
+        TickTitleStage(FPlatformTime::Seconds());
+    }
+}
+void SPartnerPanel::TickTitleStage(double Time)
+{
+    if (!TitleTrioMat.IsValid()) return;
+    // Smooth 8-frame open-sea animation loop (16.2s):
+    //   0.00 -  3.80s : Look up at moonlight & stars (blinks at 1.45s & 3.10s)
+    //   3.80 -  6.20s : Look down warmly at each other (blink at 4.95s)
+    //   6.20 -  6.85s : Move into hug — Step 1 reaching out (frame 4)
+    //   6.85 -  7.50s : Move into hug — Step 2 closing embrace (frame 5)
+    //   7.50 - 11.40s : Full hug (frame 6; peaceful eyes-closed hug frame 7 at 8.55-9.85s & blink at 10.80s)
+    //  11.40 - 12.05s : Releasing hug — Step 2 (frame 5)
+    //  12.05 - 12.70s : Releasing hug — Step 1 (frame 4)
+    //  12.70 - 14.30s : Warm glance at each other (blink at 13.45s)
+    //  14.30 - 16.20s : Return to looking up at the moonlight & stars
+    int Pose=0;
+    if (TitlePoseOverride>=0 && TitlePoseOverride<8)
+    {
+        Pose=TitlePoseOverride;
+    }
+    else
+    {
+        const double Cycle=FMath::Fmod(Time,16.2);
+        if (Cycle<3.80)
+        {
+            const bool Blink=(Cycle>=1.45&&Cycle<1.63)||(Cycle>=3.10&&Cycle<3.28);
+            Pose=Blink?1:0;
+        }
+        else if (Cycle<6.20)
+        {
+            const bool Blink=(Cycle>=4.95&&Cycle<5.13);
+            Pose=Blink?3:2;
+        }
+        else if (Cycle<6.85) Pose=4;
+        else if (Cycle<7.50) Pose=5;
+        else if (Cycle<11.40)
+        {
+            const bool Closed=(Cycle>=8.55&&Cycle<9.85)||(Cycle>=10.80&&Cycle<10.98);
+            Pose=Closed?7:6;
+        }
+        else if (Cycle<12.05) Pose=5;
+        else if (Cycle<12.70) Pose=4;
+        else if (Cycle<14.30)
+        {
+            const bool Blink=(Cycle>=13.45&&Cycle<13.63);
+            Pose=Blink?3:2;
+        }
+        else Pose=0;
+    }
+    if (Pose!=LastTitleTrioFrame)
+    {
+        TitleTrioMat->SetScalarParameterValue(TEXT("Frame"),float(Pose));
+        LastTitleTrioFrame=Pose;
+    }
 }
 void SPartnerPanel::RefreshSaves()
 {
@@ -123,6 +294,7 @@ void SPartnerPanel::OpenScreen(EGameScreen NextScreen,EGameScreen BackTo)
     RebindKeyAction=-1;
     RebindPadAction=-1;
     Warning.Empty();
+    UpdateWorldRendering();
     if (NameBox.IsValid())
         NameBox->SetVisibility(Screen==EGameScreen::Creator&&Tab==0?EVisibility::Visible:EVisibility::Collapsed);
     if (Screen!=EGameScreen::Playing) FSlateApplication::Get().SetKeyboardFocus(SharedThis(this));
@@ -144,6 +316,17 @@ bool SPartnerPanel::LoadSavedGame(const FSaveSlotSummary& Slot)
         Warning=TEXT("Unable to load that saved journey.");
         return false;
     }
+    if (TitleWorldMode)
+    {
+        if (!World.IsValid()) return false;
+        Traveling=true;
+        GLevelLaunch.AutoPlay=true;
+        GLevelLaunch.SaveFile=Slot.FilePath;
+        if (GEngine&&GEngine->GameViewport) GEngine->GameViewport->bDisableWorldRendering=true;
+        const FString TargetMap=Slot.MapId.IsEmpty()?TEXT("BostonChapter"):Slot.MapId;
+        UGameplayStatics::OpenLevel(World.Get(),FName(*(TEXT("/Game/Study/")+TargetMap)));
+        return true;
+    }
     if (Street.Started)
     {
         Street.Stop(World.Get());
@@ -154,8 +337,6 @@ bool SPartnerPanel::LoadSavedGame(const FSaveSlotSummary& Slot)
     if (NameBox.IsValid()) NameBox->SetText(FText::FromString(Sheet.P.Name));
     Refresh();
     if (!Ready) return false;
-    // Future multi-map routing hook: if Slot.MapId differs from current map,
-    // travel will load /Game/.../<MapId> before entering gameplay.
     return StartStreet(false);
 }
 void SPartnerPanel::ReturnToTitle(bool SaveFirst)
@@ -170,9 +351,18 @@ void SPartnerPanel::ReturnToTitle(bool SaveFirst)
         Street.Save();
     }
     if (Street.Started) Street.Stop(World.Get());
-    if (GEngine && GEngine->GameViewport) GEngine->GameViewport->bDisableWorldRendering=true;
     Paused=false;
     ClearInput();
+    if (!TitleWorldMode && (!Test||TitleTest) && World.IsValid())
+    {
+        Traveling=true;
+        Screen=EGameScreen::Title;
+        GLevelLaunch.AutoPlay=false;
+        GLevelLaunch.SaveFile.Empty();
+        if (GEngine&&GEngine->GameViewport) GEngine->GameViewport->bDisableWorldRendering=true;
+        UGameplayStatics::OpenLevel(World.Get(),FName(TEXT("/Game/Study/TitleScreen")));
+        return;
+    }
     RefreshSaves();
     OpenScreen(EGameScreen::Title);
 }
@@ -231,6 +421,16 @@ bool SPartnerPanel::StartStreet(bool Save)
     {
         Warning=TEXT("World is still loading — please try again in a moment.");
         return false;
+    }
+    if (TitleWorldMode)
+    {
+        Traveling=true;
+        GLevelLaunch.AutoPlay=true;
+        GLevelLaunch.SaveFile=P.SaveId.IsEmpty()?SavePath():FSaveStore::SlotPath(P.SaveId);
+        if (GEngine&&GEngine->GameViewport) GEngine->GameViewport->bDisableWorldRendering=true;
+        const FString TargetMap=P.MapId.IsEmpty()?TEXT("BostonChapter"):P.MapId;
+        UGameplayStatics::OpenLevel(World.Get(),FName(*(TEXT("/Game/Study/")+TargetMap)));
+        return true;
     }
     if (!Street.Start(World.Get(),Sheet))
     {
@@ -415,8 +615,13 @@ void SPartnerPanel::OnFocusLost(const FFocusEvent& E){ClearInput();SCompoundWidg
 void SPartnerPanel::Tick(const FGeometry& G,const double Time,const float Delta)
 {
     SCompoundWidget::Tick(G,Time,Delta);
+    if (Traveling) return;
     if (Delta>0.0001f) SmoothedFps=FMath::Lerp(SmoothedFps,1.f/Delta,0.1f);
     PadTick(Delta);
+    if (TitleWorldMode && Screen!=EGameScreen::Creator && !UseEpisode3Theme)
+    {
+        TickTitleStage(FPlatformTime::Seconds());
+    }
     if (Screen==EGameScreen::Playing && Street.Started && !Paused)
     {
         PlayTimerAccum+=Delta;
@@ -438,25 +643,31 @@ int32 SPartnerPanel::OnPaint(const FPaintArgs& Args,const FGeometry& G,const FSl
     auto* Self=const_cast<SPartnerPanel*>(this);
     Self->Hits.Reset();
     const FGeometry Layout=Design(G);
+    const FVector2f Full=G.GetLocalSize();
+    const float Scale=FMath::Max(.001f,FMath::Min(Full.X/1360.f,Full.Y/850.f));
+    const float PadX=FMath::Max(0.f,(Full.X-1360.f*Scale)*.5f/Scale);
+    const float PadY=FMath::Max(0.f,(Full.Y-850.f*Scale)*.5f/Scale);
+    Self->ViewportBounds=FSlateRect(-PadX,-PadY,1360.f+PadX,850.f+PadY);
     FPage D{Layout,Out,Layer,Self->Hits,PadActive?FVector2D(-1,-1):FVector2D(Layout.AbsoluteToLocal(FSlateApplication::Get().GetCursorPos()))};
     Self->Draw(D);
-    if (Settings.Data.Video.ShowFPS)
+    if (!Traveling && Settings.Data.Video.ShowFPS)
     {
         D.Frame(1248,808,92,28,Fade(Black,0.82f),Bronze);
         D.Label(1248,822,FString::Printf(TEXT("%.0f FPS"),SmoothedFps),11,Gold,1,92);
     }
-    const bool ShowPadFocus=PadActive && (Screen!=EGameScreen::Playing || Paused || Street.Map || Street.DockPreview);
+    const bool ShowPadFocus=!Traveling && PadActive && (Screen!=EGameScreen::Playing || Paused || Street.Map || Street.DockPreview);
     if (ShowPadFocus) Self->DrawFocus(D);
     return SCompoundWidget::OnPaint(Args,Layout,Clip,Out,D.Layer+1,Style,Enabled);
 }
 
 void SPartnerPanel::Draw(FPage& D)
 {
+    if (Traveling) {D.Box(-3200,-1800,9600,5200,Black); return;}
     if (Screen==EGameScreen::Title) {DrawTitleScreen(D); return;}
     if (Screen==EGameScreen::LoadGame) {DrawLoadGame(D); return;}
     if (Screen==EGameScreen::Credits) {DrawCreditsScreen(D); return;}
     if (Screen==EGameScreen::Settings) {DrawSettingsScreen(D); return;}
-    if (Screen==EGameScreen::Playing || Street.Started)
+    if (Screen==EGameScreen::Playing && Street.Started && World.IsValid())
     {
         Overlay(D);
         if (Paused) DrawPauseMenu(D);

@@ -26,7 +26,7 @@ for msg in ('Boston entered at checkpoint 0', 'TITLE checks finished'):
         sys.exit('Missing check — ' + msg)
 
 names = [
-    'TitleScreen', 'TitleScreenLookEachOther', 'TitleScreenHug', 'TitleCredits',
+    'TitleScreen', 'TitleScreenLookEachOther', 'TitleScreenHugReach', 'TitleScreenHug', 'TitleCredits',
     'TitleSettingsVideo', 'TitleSettingsGraphics', 'TitleSettingsAudio',
     'TitleSettingsKeyboard', 'TitleSettingsController',
     'PauseMenu', 'TitleScreenWithSave', 'LoadGameScreen'

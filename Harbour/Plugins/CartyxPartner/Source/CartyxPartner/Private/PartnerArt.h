@@ -13,6 +13,7 @@ struct FPicture
     FSlateBrush Brush;
     void Upload(const FImage& Image);
     bool Load(const FString& Path);
+    bool LoadTitleTrio(const FString& Path,int Columns=8);
 };
 struct FAtlas
 {
@@ -46,8 +47,7 @@ struct FArt
 {
     static constexpr int FaceCount=15,HairStart=FaceCount,BeardStart=HairStart+25,MaxBeardChoices=48,IconRows=(BeardStart+MaxBeardChoices+3)/4;
     FPicture Dock,Companion[3],Sprite;
-    FPicture TitleWordmark;
-    FPicture Ep1SeaBackdrop,Ep1ShipBow[6];
+    FPicture TitleWordmark,TitleTrioStrip;
     FPicture Ep3CastleBackdrop,Ep3Bats;
     bool HasEp1TitleArt=false,HasEp3TitleArt=false;
     FAtlas Body,Head;

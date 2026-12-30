@@ -1,6 +1,7 @@
 #include "PartnerPanel.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/Engine.h"
+#include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "Modules/ModuleManager.h"
 #include "Widgets/Colors/SColorBlock.h"
@@ -8,22 +9,33 @@
 class FCartyxPartner : public IModuleInterface
 {
     FTSTicker::FDelegateHandle Handle,Checks;
-    FDelegateHandle ViewportHandle;
+    FDelegateHandle ViewportHandle,TearDownHandle;
     TWeakObjectPtr<UGameViewportClient> View;
+    TWeakObjectPtr<UWorld> MountedWorld;
     TSharedPtr<Crew::SPartnerPanel> Panel;
     TSharedPtr<SWidget> StartupCover;
-    bool WorldBound=false;
 
-    bool ShouldInterceptStartup() const
+    bool IsTitleMap(const FString& MapName) const
+    {
+        return MapName.EndsWith(TEXT("TitleScreen"));
+    }
+
+    bool IsGameMap(const FString& MapName) const
+    {
+        return MapName.EndsWith(TEXT("TitleScreen")) || MapName.EndsWith(TEXT("BostonChapter"));
+    }
+
+    bool ShouldShieldBostonStartup() const
     {
         if (IsRunningCommandlet()||FParse::Param(FCommandLine::Get(),TEXT("DockFit"))) return false;
         const FString Cmd(FCommandLine::Get());
-        return Cmd.Contains(TEXT("BostonChapter")) && !Cmd.Contains(TEXT("--editor"));
+        // TitleScreen renders the real 3D open-sea scene from frame 0; only shield direct BostonChapter launches.
+        return Cmd.Contains(TEXT("BostonChapter")) && !Cmd.Contains(TEXT("TitleScreen")) && !Cmd.Contains(TEXT("--editor"));
     }
 
     void ShieldViewport()
     {
-        if (!ShouldInterceptStartup()||!GEngine||!GEngine->GameViewport) return;
+        if (!ShouldShieldBostonStartup()||!GEngine||!GEngine->GameViewport) return;
         View=GEngine->GameViewport;
         View->bDisableWorldRendering=true;
         if (!StartupCover.IsValid()&&!Panel.IsValid())
@@ -40,58 +52,53 @@ class FCartyxPartner : public IModuleInterface
         StartupCover.Reset();
     }
 
-    bool Mount(float)
+    void UnmountPanel()
+    {
+        FTSTicker::GetCoreTicker().RemoveTicker(Checks);
+        Checks.Reset();
+        if (Panel.IsValid()&&View.IsValid())
+            View->RemoveViewportWidgetContent(Panel.ToSharedRef());
+        Panel.Reset();
+        MountedWorld.Reset();
+    }
+
+    bool WatchWorld(float)
     {
         if (!GEngine||!GEngine->GameViewport) return true;
         View=GEngine->GameViewport;
-        if (ShouldInterceptStartup()&&!Panel.IsValid())
-        {
-            // Keep world rendering off from frame 0 so the Boston dock never flashes before the Title Screen.
-            View->bDisableWorldRendering=true;
-            Panel=SNew(Crew::SPartnerPanel).Visibility(EVisibility::Visible);
-            if (!Panel->Ready)
-            {
-                UE_LOG(LogTemp,Error,TEXT("Cartyx creator could not load the catalog or artwork"));
-                RemoveCover();
-                View->bDisableWorldRendering=false;
-                Panel.Reset();
-                return false;
-            }
-            View->AddViewportWidgetContent(Panel.ToSharedRef(),100);
-            RemoveCover();
-            FSlateApplication::Get().SetKeyboardFocus(Panel);
-        }
         UWorld* World=View->GetWorld();
         if (!World||!World->HasBegunPlay()||!World->GetFirstPlayerController()) return true;
-        if (!World->GetMapName().EndsWith(TEXT("BostonChapter")))
+
+        // If OpenLevel switched worlds, cleanly tear down the old panel and mount on the new world.
+        if (MountedWorld.IsValid() && MountedWorld.Get()==World && Panel.IsValid()) return true;
+        if (Panel.IsValid()) UnmountPanel();
+
+        const FString MapName=World->GetMapName();
+        if (!IsGameMap(MapName))
         {
             RemoveCover();
-            if (Panel.IsValid())
-            {
-                View->RemoveViewportWidgetContent(Panel.ToSharedRef());
-                Panel.Reset();
-            }
             View->bDisableWorldRendering=false;
+            MountedWorld=World;
+            return true;
+        }
+
+        const bool OnTitle=IsTitleMap(MapName);
+        Panel=SNew(Crew::SPartnerPanel).Visibility(EVisibility::Visible);
+        if (!Panel->Ready)
+        {
+            UE_LOG(LogTemp,Error,TEXT("Cartyx could not load the catalog or artwork"));
+            RemoveCover();
+            View->bDisableWorldRendering=false;
+            Panel.Reset();
             return false;
         }
-        if (!Panel.IsValid())
-        {
-            Panel=SNew(Crew::SPartnerPanel).Visibility(EVisibility::Visible);
-            if (!Panel->Ready)
-            {
-                UE_LOG(LogTemp,Error,TEXT("Cartyx creator could not load the catalog or artwork"));
-                RemoveCover();
-                Panel.Reset();
-                return false;
-            }
-            View->AddViewportWidgetContent(Panel.ToSharedRef(),100);
-            View->bDisableWorldRendering=true;
-            RemoveCover();
-        }
+
+        View->AddViewportWidgetContent(Panel.ToSharedRef(),100);
+        View->bDisableWorldRendering=!OnTitle;
+        RemoveCover();
+        MountedWorld=World;
         Panel->BindWorld(World);
-        WorldBound=true;
-        // SWidget::Tick runs inside paint, before Slate registers this widget
-        // in the hit-test grid. Send test input between complete Slate frames.
+
         if (FParse::Param(FCommandLine::Get(),TEXT("PartnerTest"))||FParse::Param(FCommandLine::Get(),TEXT("SkyTest"))||FParse::Param(FCommandLine::Get(),TEXT("TitleTest")))
         {
             Checks=FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Weak=Panel.ToWeakPtr()](float)
@@ -100,40 +107,49 @@ class FCartyxPartner : public IModuleInterface
                 return false;
             }));
         }
-        if (FParse::Param(FCommandLine::Get(),TEXT("DockFit"))&&!Panel->StartStreet(false))
+
+        if (!OnTitle && FParse::Param(FCommandLine::Get(),TEXT("DockFit")) && !Panel->StartStreet(false))
         {
             UE_LOG(LogTemp,Error,TEXT("Dock preview failed. Use Preview Dock.command to export the review poses first."));
             FPlatformMisc::RequestExit(false);
             return false;
         }
+
         auto* PC=World->GetFirstPlayerController();
         PC->bShowMouseCursor=true;
         PC->SetInputMode(FInputModeUIOnly().SetWidgetToFocus(Panel).SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock));
         FSlateApplication::Get().SetKeyboardFocus(Panel);
         int32 Width=0,Height=0;
         PC->GetViewportSize(Width,Height);
-        UE_LOG(LogTemp,Display,TEXT("Cartyx | Episode 1 - Gaa-wanishingig Abinoojiinyag ready, viewport %dx%d"),Width,Height);
-        return false;
+        UE_LOG(LogTemp,Display,TEXT("Cartyx | %s ready, viewport %dx%d"),*MapName,Width,Height);
+        return true;
     }
+
+    void OnWorldTearDown(UWorld* World)
+    {
+        if (MountedWorld.IsValid() && MountedWorld.Get()==World)
+        {
+            UnmountPanel();
+        }
+    }
+
     void StartupModule() override
     {
         if (IsRunningCommandlet()) return;
         ViewportHandle=UGameViewportClient::OnViewportCreated().AddRaw(this,&FCartyxPartner::ShieldViewport);
+        TearDownHandle=FWorldDelegates::OnWorldBeginTearDown.AddRaw(this,&FCartyxPartner::OnWorldTearDown);
         ShieldViewport();
-        Handle=FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateRaw(this,&FCartyxPartner::Mount));
+        Handle=FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateRaw(this,&FCartyxPartner::WatchWorld));
     }
+
     void ShutdownModule() override
     {
         UGameViewportClient::OnViewportCreated().Remove(ViewportHandle);
+        FWorldDelegates::OnWorldBeginTearDown.Remove(TearDownHandle);
         FTSTicker::GetCoreTicker().RemoveTicker(Handle);
-        FTSTicker::GetCoreTicker().RemoveTicker(Checks);
         RemoveCover();
-        if (Panel.IsValid()&&View.IsValid())
-        {
-            View->RemoveViewportWidgetContent(Panel.ToSharedRef());
-            View->bDisableWorldRendering=false;
-        }
-        Panel.Reset();
+        UnmountPanel();
+        if (View.IsValid()) View->bDisableWorldRendering=false;
     }
 };
 IMPLEMENT_MODULE(FCartyxPartner,CartyxPartner)

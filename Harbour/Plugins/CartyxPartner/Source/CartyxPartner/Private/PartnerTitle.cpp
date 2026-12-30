@@ -62,39 +62,51 @@ void SPartnerPanel::DrawStoneBorder(FPage& D)
     const Ink StoneLight = Hex(TEXT("697c96"));
     const Ink TrimGold = Hex(TEXT("b78b50"));
 
-    // Crisp gothic carved stone border inspired by the original Cartyx TTRPG crest frame.
-    // Mask overscan on ultrawide displays so backdrop art never bleeds past the outer frame.
-    D.Box(-1600, -900, 1600, 2650, Black);
-    D.Box(1360, -900, 1600, 2650, Black);
-    D.Box(-1600, -900, 4560, 900, Black);
-    D.Box(-1600, 850, 4560, 900, Black);
+    // On the live 3D Title Screen, wrap the carved stone crest border around the full
+    // viewport so the open night ocean fills edge-to-edge on both 16:10 laptops and ultrawide monitors!
+    const bool FullBleed3D = TitleWorldMode && !UseEpisode3Theme;
+    const float L = FullBleed3D ? ViewportBounds.Left : 0.f;
+    const float T = FullBleed3D ? ViewportBounds.Top : 0.f;
+    const float R = FullBleed3D ? ViewportBounds.Right : 1360.f;
+    const float B = FullBleed3D ? ViewportBounds.Bottom : 850.f;
+    const float W = R - L;
+    const float H = B - T;
 
-    D.Box(0, 0, 1360, 12, Outer);
-    D.Box(0, 838, 1360, 12, Outer);
-    D.Box(0, 0, 12, 850, Outer);
-    D.Box(1348, 0, 12, 850, Outer);
+    if (!FullBleed3D)
+    {
+        // Mask overscan on ultrawide displays for 2D backdrops (e.g. Episode 3).
+        D.Box(-1600, -900, 1600, 2650, Black);
+        D.Box(1360, -900, 1600, 2650, Black);
+        D.Box(-1600, -900, 4560, 900, Black);
+        D.Box(-1600, 850, 4560, 900, Black);
+    }
 
-    D.Box(4, 4, 1352, 8, StoneDark);
-    D.Box(4, 838, 1352, 8, StoneDark);
-    D.Box(4, 4, 8, 842, StoneDark);
-    D.Box(1348, 4, 8, 842, StoneDark);
+    D.Box(L, T, W, 12, Outer);
+    D.Box(L, B - 12, W, 12, Outer);
+    D.Box(L, T, 12, H, Outer);
+    D.Box(R - 12, T, 12, H, Outer);
 
-    D.Box(6, 6, 1348, 4, StoneMid);
-    D.Box(6, 840, 1348, 4, StoneMid);
-    D.Box(6, 6, 4, 838, StoneMid);
-    D.Box(1350, 6, 4, 838, StoneMid);
+    D.Box(L + 4, T + 4, W - 8, 8, StoneDark);
+    D.Box(L + 4, B - 12, W - 8, 8, StoneDark);
+    D.Box(L + 4, T + 4, 8, H - 8, StoneDark);
+    D.Box(R - 12, T + 4, 8, H - 8, StoneDark);
+
+    D.Box(L + 6, T + 6, W - 12, 4, StoneMid);
+    D.Box(L + 6, B - 10, W - 12, 4, StoneMid);
+    D.Box(L + 6, T + 6, 4, H - 12, StoneMid);
+    D.Box(R - 10, T + 6, 4, H - 12, StoneMid);
 
     // Subtle moonlight bevel along inner top/left and warm bronze inner hairline
-    D.Box(10, 10, 1340, 2, StoneLight);
-    D.Box(10, 10, 2, 830, StoneLight);
-    D.Box(14, 14, 1332, 1, Fade(TrimGold, .62f));
-    D.Box(14, 835, 1332, 1, Fade(TrimGold, .62f));
-    D.Box(14, 14, 1, 822, Fade(TrimGold, .62f));
-    D.Box(1345, 14, 1, 822, Fade(TrimGold, .62f));
+    D.Box(L + 10, T + 10, W - 20, 2, StoneLight);
+    D.Box(L + 10, T + 10, 2, H - 20, StoneLight);
+    D.Box(L + 14, T + 14, W - 28, 1, Fade(TrimGold, .62f));
+    D.Box(L + 14, B - 15, W - 28, 1, Fade(TrimGold, .62f));
+    D.Box(L + 14, T + 14, 1, H - 28, Fade(TrimGold, .62f));
+    D.Box(R - 15, T + 14, 1, H - 28, Fade(TrimGold, .62f));
 
     // Four chamfered gothic stone corner medallions with gold rivets
-    const float CX[4] = {0, 1322, 0, 1322};
-    const float CY[4] = {0, 0, 812, 812};
+    const float CX[4] = {L, R - 38.f, L, R - 38.f};
+    const float CY[4] = {T, T, B - 38.f, B - 38.f};
     for (int I = 0; I < 4; ++I)
     {
         const float X = CX[I], Y = CY[I];
@@ -118,204 +130,54 @@ void SPartnerPanel::DrawTitleBackdrop(FPage& D, bool Dimmed)
 
 void SPartnerPanel::DrawEpisode1SeaBackdrop(FPage& D, bool Dimmed)
 {
-    D.Box(-1600, -900, 4560, 2650, Black);
-    const double Time = FPlatformTime::Seconds();
+    const float L = ViewportBounds.Left, T = ViewportBounds.Top;
+    const float W = ViewportBounds.Right - L, H = ViewportBounds.Bottom - T;
 
-    // 1. Unified full-bleed massive 1600s three-masted galleon sailing over open moonlit night sea
-    //    (zero land, zero alpha-cutout clipping through any character!).
-    const float DriftX = float(FMath::Sin(Time * 0.42) * 3.5);
-    const float DriftY = float(FMath::Sin(Time * 0.92) * 4.0 + FMath::Sin(Time * 1.65) * 1.2);
-    const float BgW = 1540.f, BgH = 866.f;
-    const float BgX = -88.f + DriftX;
-    const float BgY = -8.f + DriftY;
-
-    if (Art.HasEp1TitleArt && Art.Ep1SeaBackdrop.Texture.IsValid())
+    if (!TitleWorldMode)
     {
-        D.Box(BgX, BgY, BgW, BgH, Ink::White, &Art.Ep1SeaBackdrop.Brush);
-    }
-    else
-    {
+        // Fallback night ocean gradient only if ever opened outside TitleScreen.umap
+        D.Box(L, T, W, H, Black);
         for (int I = 0; I < 40; ++I)
         {
-            const float T = I / 40.f;
-            D.Box(0, I * 22.f, 1360, 22.f, FMath::Lerp(Hex(TEXT("071022")), Hex(TEXT("13243f")), T));
+            const float Ratio = I / 40.f;
+            D.Box(0, I * 22.f, 1360, 22.f, FMath::Lerp(Hex(TEXT("071022")), Hex(TEXT("13243f")), Ratio));
         }
     }
 
-    // 2. Pixel-locked animated trio overlay on the front bow rail of the galleon:
-    //    Loop (13.6s):
-    //      0.0 -  4.0s : Look up at moonlight & stars (blinks at 1.60s & 3.35s)
-    //      4.0 -  6.6s : Look down warmly at each other (blink at 5.25s)
-    //      6.6 - 10.6s : Joey hugs Sandra tenderly (peaceful eyes-closed 7.65-8.55s, blink 9.85s)
-    //     10.6 - 12.1s : Warm glance at each other (blink at 11.35s)
-    //     12.1 - 13.6s : Return to looking up at the moonlight & stars
-    int Pose = 0;
-    if (TitlePoseOverride >= 0 && TitlePoseOverride < 6)
-    {
-        Pose = TitlePoseOverride;
-    }
-    else
-    {
-        const double Cycle = FMath::Fmod(Time, 13.6);
-        if (Cycle < 4.0)
-        {
-            const bool Blink = (Cycle >= 1.60 && Cycle < 1.78) || (Cycle >= 3.35 && Cycle < 3.53);
-            Pose = Blink ? 1 : 0;
-        }
-        else if (Cycle < 6.6)
-        {
-            const bool Blink = (Cycle >= 5.25 && Cycle < 5.43);
-            Pose = Blink ? 3 : 2;
-        }
-        else if (Cycle < 10.6)
-        {
-            const bool Blink = (Cycle >= 7.65 && Cycle < 8.55) || (Cycle >= 9.85 && Cycle < 10.03);
-            Pose = Blink ? 5 : 4;
-        }
-        else if (Cycle < 12.1)
-        {
-            const bool Blink = (Cycle >= 11.35 && Cycle < 11.53);
-            Pose = Blink ? 3 : 2;
-        }
-        else
-        {
-            Pose = 0;
-        }
-    }
-
-    if (Pose > 0 && Art.HasEp1TitleArt && Art.Ep1ShipBow[Pose].Texture.IsValid())
-    {
-        // Exact source patch coordinates in 1344x756 GalleonBackdrop: origin (804, 298), size (240, 180)
-        const float PatchX = BgX + BgW * (804.f / 1344.f);
-        const float PatchY = BgY + BgH * (298.f / 756.f);
-        const float PatchW = BgW * (240.f / 1344.f);
-        const float PatchH = BgH * (180.f / 756.f);
-        D.Box(PatchX, PatchY, PatchW, PatchH, Ink::White, &Art.Ep1ShipBow[Pose].Brush);
-    }
-
-    // 3. Soft circular breathing moonlight halo around the full moon (upper-right sky)
-    const float MoonPulse = 0.018f + 0.010f * float(FMath::Sin(Time * 0.85));
-    const float MoonX = BgX + BgW * 0.858f;
-    const float MoonY = BgY + BgH * 0.165f;
-    for (int Ring = 0; Ring < 3; ++Ring)
-    {
-        const float R = 104.f + Ring * 42.f;
-        const Ink Halo = Fade(Hex(TEXT("dbe8ff")), MoonPulse * (1.f - Ring * 0.28f));
-        constexpr int Slices = 18;
-        for (int S = -Slices; S < Slices; ++S)
-        {
-            const float Y0 = float(S) / float(Slices);
-            const float Y1 = float(S + 1) / float(Slices);
-            const float Mid = 0.5f * (Y0 + Y1);
-            const float HalfW = FMath::Sqrt(FMath::Max(0.f, 1.f - Mid * Mid)) * R;
-            D.Box(MoonX - HalfW, MoonY + Y0 * R, HalfW * 2.f, (Y1 - Y0) * R, Halo);
-        }
-    }
-
-    // 4. Twinkling stars in the starry night sky
-    struct FStar { float X, Y, Size, Phase, Speed; bool Warm; };
-    static constexpr FStar Stars[] = {
-        {58, 48, 2.5f, 0.3f, 2.1f, false},  {118, 86, 2.0f, 1.7f, 1.6f, true},
-        {178, 42, 3.0f, 2.9f, 2.4f, false}, {244, 98, 2.0f, 4.1f, 1.8f, false},
-        {302, 60, 2.5f, 0.9f, 2.7f, true},  {110, 164, 2.0f, 3.4f, 1.5f, false},
-        {216, 182, 2.5f, 5.0f, 2.2f, false},{68, 232, 2.0f, 1.2f, 2.9f, true},
-        {162, 274, 2.5f, 2.4f, 1.9f, false},{1048, 52, 2.5f, 4.6f, 2.3f, false},
-        {1112, 74, 3.0f, 0.5f, 1.7f, true}, {1294, 62, 2.5f, 3.1f, 2.6f, false},
-        {1318, 128, 2.0f, 5.5f, 2.0f, false},{1272, 224, 3.0f, 1.8f, 2.5f, true},
-        {1162, 268, 2.5f, 0.7f, 2.2f, false},{1058, 232, 2.0f, 2.8f, 1.8f, true},
-    };
-    for (const auto& S : Stars)
-    {
-        const float Twinkle = 0.28f + 0.72f * (0.5f + 0.5f * float(FMath::Sin(Time * S.Speed + S.Phase)));
-        const Ink Color = S.Warm ? Hex(TEXT("ffefc4")) : Hex(TEXT("d8ebff"));
-        D.Box(S.X, S.Y, S.Size, S.Size, Fade(Color, Twinkle * 0.90f));
-        if (S.Size >= 2.8f && Twinkle > 0.72f)
-        {
-            const float Arm = (Twinkle - 0.72f) * 14.f;
-            D.Box(S.X - Arm, S.Y + S.Size * 0.35f, S.Size + Arm * 2.f, 1.f, Fade(Color, Twinkle * 0.55f));
-            D.Box(S.X + S.Size * 0.35f, S.Y - Arm, 1.f, S.Size + Arm * 2.f, Fade(Color, Twinkle * 0.55f));
-        }
-    }
-
-    // Occasional subtle shooting star gliding across the night sky
-    const double MeteorCycle = FMath::Fmod(Time, 13.5);
-    if (MeteorCycle > 1.4 && MeteorCycle < 2.15)
-    {
-        const float MT = float((MeteorCycle - 1.4) / 0.75);
-        const float MX = FMath::Lerp(420.f, 110.f, MT);
-        const float MY = FMath::Lerp(46.f, 168.f, MT);
-        const float Alpha = FMath::Sin(MT * PI) * 0.72f;
-        for (int Seg = 0; Seg < 8; ++Seg)
-        {
-            const float Back = Seg * 6.5f;
-            D.Box(MX + Back * 1.4f, MY - Back * 0.55f, 3.5f - Seg * 0.3f, 2.f,
-                  Fade(Hex(TEXT("eaf5ff")), Alpha * (1.f - Seg / 8.f)));
-        }
-    }
-
-    // 5. Subtle warm flickering glow on the galleon's deck & stern lanterns
-    struct FLamp { float U, V, Radius; float Phase; };
-    static constexpr FLamp Lamps[] = {
-        {0.585f, 0.512f, 24.f, 0.4f}, // Foredeck hanging lantern behind Adam
-        {0.372f, 0.598f, 18.f, 1.9f}, // Mid-deck cabin lantern
-        {0.277f, 0.440f, 16.f, 3.1f}, // Quarterdeck rail lantern
-        {0.205f, 0.422f, 16.f, 4.7f}, // Stern lantern
-    };
-    for (const auto& L : Lamps)
-    {
-        const float LX = BgX + BgW * L.U;
-        const float LY = BgY + BgH * L.V;
-        const float Flicker = 0.055f + 0.025f * float(FMath::Sin(Time * 5.8 + L.Phase) * FMath::Cos(Time * 2.7 + L.Phase));
-        const Ink Glow = Fade(Hex(TEXT("ffd276")), Flicker);
-        constexpr int Slices = 8;
-        for (int S = -Slices; S < Slices; ++S)
-        {
-            const float Y0 = float(S) / float(Slices);
-            const float Y1 = float(S + 1) / float(Slices);
-            const float Mid = 0.5f * (Y0 + Y1);
-            const float HalfW = FMath::Sqrt(FMath::Max(0.f, 1.f - Mid * Mid)) * L.Radius;
-            D.Box(LX - HalfW, LY + Y0 * L.Radius, HalfW * 2.f, (Y1 - Y0) * L.Radius, Glow);
-        }
-    }
-
-    // 6. Subtle animated shimmering silver-gold moonlight ripples on the open sea right of the bow
-    for (int I = 0; I < 11; ++I)
-    {
-        const float T = float(I) / 10.f;
-        const float Y = 576.f + T * 240.f;
-        const float Wobble = float(FMath::Sin(Time * (2.2 + T * 1.5) + I * 1.8)) * (12.f + T * 22.f);
-        const float GlowW = 24.f + T * 62.f + float(FMath::Cos(Time * 3.0 + I)) * 10.f;
-        const float Alpha = (0.11f + 0.09f * float(0.5 + 0.5 * FMath::Sin(Time * 3.4 + I * 2.1))) * (1.f - T * 0.2f);
-        D.Box(MoonX - GlowW * 0.5f + Wobble, Y, GlowW, 2.f + T * 1.5f, Fade(Hex(TEXT("fff2cc")), Alpha));
-    }
-    // Subtle ocean sea-spray droplets glancing off the massive bow wake
-    for (int Drop = 0; Drop < 7; ++Drop)
-    {
-        const float Life = float(FMath::Frac(Time * 0.80 + Drop * 0.143));
-        const float SprayX = BgX + BgW * 0.72f - Life * 180.f;
-        const float SprayY = BgY + BgH * 0.875f - FMath::Sin(Life * PI) * (16.f + (Drop % 3) * 8.f);
-        const float Alpha = FMath::Sin(Life * PI) * 0.44f;
-        D.Box(SprayX, SprayY, 4.5f - Life * 2.f, 2.5f, Fade(Hex(TEXT("dff3fa")), Alpha));
-    }
-
+    // Live 3D Unreal Engine TitleScreen renders underneath (real Boston Single-Layer Water,
+    // dynamic starry night sky & full moon, massive 1600s 3D galleon with GPU wind-billowing
+    // sails, and 3D deck-riding Adam, Sandra & Joey). Layer only clean translucent scrims
+    // so the CARTYX wordmark, subtitle, and menus read effortlessly without obstructing the ship.
     if (Dimmed)
     {
-        D.Box(0, 0, 1360, 850, Fade(Black, 0.68f));
+        D.Box(L, T, W, H, Fade(Black, 0.64f));
     }
     else
     {
-        // Soft seamless left-side gradient veil so the logo, subtitle & menu read effortlessly
+        // Soft seamless gradient veil behind the logo & menu column (fades cleanly on both left & right on ultrawide!)
+        const float ScrimLeft = FMath::Max(L, -220.f);
+        if (ScrimLeft < 0.f)
+        {
+            const int LeftSteps = 22;
+            const float StepW = (-ScrimLeft) / float(LeftSteps);
+            for (int Step = 0; Step < LeftSteps; ++Step)
+            {
+                const float Ratio = float(Step + 1) / float(LeftSteps);
+                const float Alpha = 0.50f * Ratio * Ratio;
+                D.Box(ScrimLeft + Step * StepW, T, StepW, H, Fade(Black, Alpha));
+            }
+        }
         for (int Step = 0; Step < 54; ++Step)
         {
-            const float T = Step / 54.f;
-            const float Alpha = 0.70f * (1.f - T) * (1.f - T);
-            D.Box(Step * 10.f, 0, 10.f, 850, Fade(Black, Alpha));
+            const float Ratio = Step / 54.f;
+            const float Alpha = 0.50f * (1.f - Ratio) * (1.f - Ratio);
+            D.Box(Step * 10.f, T, 10.f, H, Fade(Black, Alpha));
         }
-        // Soft seamless bottom footer vignette
+        // Soft seamless bottom footer vignette across full width
         for (int Step = 0; Step < 20; ++Step)
         {
-            const float T = Step / 20.f;
-            D.Box(0, 750.f + Step * 5.f, 1360, 5.f, Fade(Black, 0.56f * T));
+            const float Ratio = Step / 20.f;
+            D.Box(L, 750.f + Step * 5.f, W, 5.f, Fade(Black, 0.52f * Ratio));
         }
     }
 
