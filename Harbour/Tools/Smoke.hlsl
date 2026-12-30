@@ -9,4 +9,4 @@ for(int i=0;i<11;++i) {
     plume+=exp(-dot(d,d)*1.7)*(1.-f)*(1.-f)*smoothstep(0.,.09,f);
 }
 Veil=saturate(.24*plume);
-return float3(.08,.088,.134);
+return lerp(FogTint.rgb*1.25,HorizonCol.rgb*.95,.45)+float3(.04,.042,.048);
