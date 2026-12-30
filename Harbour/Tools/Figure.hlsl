@@ -10,5 +10,5 @@ float3 neutral=dot(Paint,float3(.28,.61,.11)).xxx;
 float z=saturate((W.z-Centre.z)/SpanZ+.338);
 float occlusion=lerp(.60,1.,smoothstep(.00,.19,z));
 float3 cloth=lerp(Paint,neutral,.10)*occlusion;
-Bounce=cloth*float3(.085,.105,.154);
+Bounce=cloth*AmbientTint.rgb*1.92;
 return cloth;

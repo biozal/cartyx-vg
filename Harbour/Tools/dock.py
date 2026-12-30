@@ -43,7 +43,9 @@ def timber_material():
     vec=u.CustomMaterialOutputType.CMOT_FLOAT3
     one=u.CustomMaterialOutputType.CMOT_FLOAT1
     outputs=[('Relief',vec,'NORMAL'),('Rough',one,'ROUGHNESS'),('Metal',one,'METALLIC'),('Bounce',vec,'EMISSIVE_COLOR')]
-    code=node('Custom',-500,0,code=(tools/'Timber.hlsl').read_text(),description='Salt oak & hardware',
+    code=node('Custom',-500,0,code=('float Clock=0.;float3 SurfNorm=float3(0.,0.,1.);'
+              'float4 AmbientTint=float4(.038,.052,.082,1.);float4 HorizonCol=float4(.148,.204,.305,1.);'
+              'float RainAmt=0.,SnowAmt=0.;\n')+(tools/'Timber.hlsl').read_text(),description='Salt oak & hardware',
               inputs=[props(u.CustomInput(),input_name=k) for k in inputs],output_type=vec,
               additional_outputs=[props(u.CustomOutput(),output_name=k,output_type=v) for k,v,_ in outputs])
     for k,v in inputs.items():

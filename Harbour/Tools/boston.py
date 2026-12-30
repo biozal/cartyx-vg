@@ -20,7 +20,7 @@ def import_doors():
     E.save_loaded_asset(tex,False)
     return tex
 
-def material(name,source,lit=False,glass=False,street=False):
+def material(name,source,lit=False,glass=False,street=False,sky_mpc=None):
     if E.does_asset_exist(root+'/'+name):
         m=E.load_asset(root+'/'+name)
         M.delete_all_material_expressions(m)
@@ -44,12 +44,42 @@ def material(name,source,lit=False,glass=False,street=False):
         args.update(Stone=node('TextureObject',-1020,-240,texture=E.load_asset(root+'/T_Greystone')),
                     Oak=node('TextureObject',-1020,-490,texture=E.load_asset(root+'/T_SaltOak')),
                     Doors=node('TextureObject',-1020,-740,texture=import_doors()))
+    prefix=''
+    if sky_mpc is not None:
+        import sky
+        if lit:
+            args['SurfNorm']=node('VertexNormalWS',-1020,970)
+            args.update(sky.bind_mpc(m,node,sky_mpc,[
+                ('AmbientTint','AmbientTint'),
+                ('FogTint','FogTint'),
+                ('HorizonCol','HorizonColor'),
+                ('LampAmt','LampFactor'),
+                ('RainAmt','RainAmount'),
+                ('SnowAmt','SnowAmount'),
+            ],x=-1380,y=420,dy=105))
+        elif source in ('Smoke','Window'):
+            args.update(sky.bind_mpc(m,node,sky_mpc,[
+                ('HorizonCol','HorizonColor'),
+                ('FogTint','FogTint'),
+                ('LampAmt','LampFactor'),
+            ],x=-1380,y=420,dy=105))
+    else:
+        if lit:
+            prefix=('float3 SurfNorm=float3(-1.,0.,0.);'
+                    'float4 AmbientTint=float4(.038,.052,.082,1.);'
+                    'float4 FogTint=float4(.043,.057,.135,1.);'
+                    'float4 HorizonCol=float4(.148,.204,.305,1.);'
+                    'float LampAmt=1.,RainAmt=0.,SnowAmt=0.;\n')
+        elif source in ('Smoke','Window'):
+            prefix=('float4 HorizonCol=float4(.148,.204,.305,1.);'
+                    'float4 FogTint=float4(.043,.057,.135,1.);'
+                    'float LampAmt=1.;\n')
     vec=u.CustomMaterialOutputType.CMOT_FLOAT3
     one=u.CustomMaterialOutputType.CMOT_FLOAT1
     outputs=[('Light',vec,'EMISSIVE_COLOR'),('Relief',vec,'NORMAL'),('FinishRoughness',one,'ROUGHNESS')] if lit else []
     if glass:
         outputs.append(('Veil',one,'OPACITY'))
-    code=(tools/(source+'.hlsl')).read_text()
+    code=prefix+(tools/(source+'.hlsl')).read_text()
     if street:
         start=code.index('// A tiny room')
         end=code.index('} else if(id==8.)',start)

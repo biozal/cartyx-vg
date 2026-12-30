@@ -1,5 +1,6 @@
 #pragma once
 #include "PartnerArt.h"
+#include "PartnerSky.h"
 #include "Camera/CameraActor.h"
 #include "Engine/StaticMeshActor.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -68,6 +69,7 @@ struct FStreet
     void NextResidentFace() {OriginalResidents=false;ResidentFace=(ResidentFace+1)%4;RefreshDock();}
     void NextResidentDye() {OriginalResidents=false;ResidentDye=(ResidentDye+1)%4;RefreshDock();}
     double Clock=0;
+    FSkyState Sky;
     FVector2D Player,Focus;
     FSheet* Sheet=nullptr;
     bool Start(UWorld* World,FSheet& Source);

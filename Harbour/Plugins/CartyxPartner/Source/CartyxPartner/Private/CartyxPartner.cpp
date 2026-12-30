@@ -25,7 +25,7 @@ class FCartyxPartner : public IModuleInterface
         Root=Panel;
         // SWidget::Tick runs inside paint, before Slate registers this widget
         // in the hit-test grid. Send test input between complete Slate frames.
-        if (FParse::Param(FCommandLine::Get(),TEXT("PartnerTest")))
+        if (FParse::Param(FCommandLine::Get(),TEXT("PartnerTest"))||FParse::Param(FCommandLine::Get(),TEXT("SkyTest")))
         {
             Checks=FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Weak=Panel.ToWeakPtr()](float)
             {
