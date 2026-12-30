@@ -12,7 +12,34 @@ const original=new URL('../../Harbour/Plugins/CartyxPartner/Resources/Quay/',imp
 const preview=new URL('harbor-v2/preview/',import.meta.url)
 const getJSON=(dir,name)=>JSON.parse(readFileSync(new URL(name+'.json',dir)))
 const cast=getJSON(original,'cast')
-const image=(key,prior=false)=>PNG.sync.read(readFileSync(new URL((prior?'':'review-')+key+'.png',prior?original:preview)))
+const anchored=process.env.ANCHOR_CAST==='1'
+function image(key,prior=false){
+ const variant=anchored&&/^(social|guard|center|cast)-/.test(key)?'anchored-':''
+ return PNG.sync.read(readFileSync(new URL((prior?'':'review-'+variant)+key+'.png',prior?original:preview)))
+}
+if(anchored)test('All NPC work, walk and guard frames have a solid join beneath the displayed pivot',()=>{
+ let frames=0
+ for(const {type,shift,slot} of cast){
+  for(const kind of type.startsWith('sea')?['cast','guard']:['cast']){
+   const key=kind+'-'+shift+'-'+slot
+   const src=image(key),points=image('pinned-'+key)
+   for(let top=0;top<src.height;top+=272)for(let left=0;left<src.width;left+=272){
+    let center
+    for(let y=top+76;y<top+145&&!center;y++)for(let x=left+117;x<left+165;x++){
+     const k=4*(y*src.width+x)
+     if(points.data.readUInt32BE(k)===0xffffffff&&points.data.readUInt32BE(k-8)===0x53f6f4ff&&
+       points.data.readUInt32BE(k+8)===0x53f6f4ff){center=[x,y];break}
+    }
+    assert.ok(center,[key,top,left].join(' '))
+    const [cx,cy]=center
+    for(let v=-2;v<4;v++)for(let u=-2;u<=2;u++)
+     assert.ok(src.data[4*((cy+v)*src.width+cx+u)+3],[key,top,left,u,v].join(' '))
+    frames++
+   }
+  }
+ }
+ assert.equal(frames,60*20+2*4+18*4)
+})
 const size=a=>new Set(a).size
 function region(p,x,y,w,h){
  let count=0,hash=0,edge=false

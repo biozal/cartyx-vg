@@ -89,3 +89,52 @@ export function featherThroat(tile,group,id,view,width,backed){
   }
  }
 }
+
+// Vertical nape registrations in the original 64px drawings. Each value
+// was measured at the widest supporting peg across the actor's costumes.
+// Stable from frame to frame even when the collar width changes. Order:
+// closed, speaking, front, glance, profile, deep bend (when used).
+const napeRows={
+ crew:[
+  [44,44,45,43,45,36],  [44,44,46,45,43,39],  [45,45,46,44,46,40],
+  [44,44,46,42,46],  [46,46,46,44,46,40],  [45,45,45,45,45,41],
+  [46,45,47,46,46,40],  [45,45,45,42,45,35],  [45,45,47,43,47,38],
+  [46,46,49,50,47],  [45,45,45,44,45,39],  [44,44,46,43,45,39],
+  [45,46,46,45,46,39],  [45,45,46,44,44,39],  [44,45,46,44,46,39],
+  [45,45,48,47,45,41],  [44,44,45,43,43,38],  [46,46,46,44,46,39],
+ ],
+ men:[
+  [42,42,45,39,45,36],  [41,40,45,37,44],  [42,44,48,43,44],
+  [41,43,47,44,43,38],  [43,43,45,40,45,35],  [45,45,45,45,45],
+  [43,42,45,41,42],  [44,44,45,43,46],  [44,44,46,46,45,40],
+  [41,43,46,43,44,37],  [44,44,47,42,46,37],  [43,43,46,41,44,35],
+  [43,43,49,43,43],  [45,44,45,42,45],  [43,43,46,42,45,37],
+  [41,41,45,39,44,35],  [44,45,46,44,47,38],  [43,43,45,41,44,35],
+  [42,43,45,41,44],  [43,43,45,42,45],
+ ],
+ women:[
+  [46,47,46,46,46,41],  [45,45,45,45,46,37],  [45,45,46,45,45,39],
+  [44,44,45,46,45,40],  [44,46,46,46,46],  [45,46,46,45,47],
+  [45,46,43,45,47,41],  [44,45,43,46,45,40],  [46,46,43,46,44,41],
+  [46,47,46,46,47],  [43,43,44,45,43],  [44,45,45,45,46],
+  [45,46,46,47,46,41],  [46,46,46,46,47],  [43,43,40,45,44],
+  [45,46,44,46,47],  [45,46,45,46,46,40],  [44,44,45,43,46],
+  [45,46,45,46,46],  [45,45,46,44,45],
+ ],
+}
+// The center participant faces a wider collar during group exchanges.
+const frontalRows={
+  'women-4':[43,43,43,44,43],
+  'men-1':[41,40,43,38,43],
+  'crew-12':[44,45,45,44,45],
+  'women-7':[43,43,41,44,43],
+  'women-17':[43,43,44,42,44],
+  'crew-16':[43,42,43,42,41],
+}
+export function actorAnchor(group,id,view,front=false){
+ const x=view==='D'?napes[group][id][3]-2:napes[group][id][view]
+ const rows=front?frontalRows[group+'-'+id]:napeRows[group][id]
+ const y=rows?.[view==='D'?5:view]
+ if(!Number.isFinite(x+y))throw Error('Missing head anchor '+[group,id,view,front])
+ return {dx:socket.headX-x,dy:socket.headY-y}
+}

@@ -6,9 +6,10 @@ import {townSlots,crewSlots,styles,wardrobe} from './harbor-cast.mjs'
 import {fitBeards,landmarks} from './beard-fit.mjs'
 import {gesture,workPose} from './work-poses.mjs'
 import {buildPortraits} from './portrait-review.mjs'
-import {measureNeck,placeHead,featherThroat,socket} from './neck-rig.mjs'
+import {measureNeck,placeHead,featherThroat,socket,actorAnchor} from './neck-rig.mjs'
 import {facePalette,skinColor} from './skin-palette.mjs'
-const review=process.argv.includes('--review')
+const anchors=process.argv.includes('--anchors')
+const review=anchors||process.argv.includes('--review')
 const resources=new URL('../../Harbour/Plugins/CartyxPartner/Resources/',import.meta.url)
 const dir=new URL('Quay/',resources)
 const output=review?new URL('harbor-v2/preview/',import.meta.url):dir
@@ -25,7 +26,30 @@ function read(name){
   }
   return cache.get(name)
 }
+// Keep the approved sheets separate. The diagnostic copy uses the measured
+// endpoints of the peg and the actual pivot used for this pose.
+const contacts=new WeakMap()
+function contactAt(art,x,y,width){
+  if(!anchors)return
+  if(!contacts.has(art))contacts.set(art,[])
+  contacts.get(art).push([x,y,width])
+}
 function save(name,art){
+  if(anchors){
+    if(name==='sidearms')return
+    const write=key=>writeFileSync(new URL('review-'+key+'-'+name+'.png',output),PNG.sync.write(art,{deflateLevel:6}))
+    const points=contacts.get(art)
+    if(!points?.length)throw Error('Unregistered actor '+name)
+    write('anchored')
+    for(const [x,y,width] of points){
+      const half=Math.round(width/2)
+      for(let u=-half;u<=half;u++)art.data.writeUInt32BE(0x53f6f4ff,pixels(art,x+u,y))
+      for(const dx of [-half,0,half])for(let u=-1;u<=1;u++)for(let v=-1;v<=1;v++)
+        art.data.writeUInt32BE(dx?0xffc657ff:0xffffffff,pixels(art,x+dx+u,y+v))
+    }
+    write('pinned')
+    return
+  }
   writeFileSync(new URL((review?'review-':'')+name+'.png',output),PNG.sync.write(art,{deflateLevel:6}))
 }
 const rect=(x,y,w,h)=>({x,y,w,h})
@@ -170,14 +194,22 @@ function drawBody(out,frame,body,face,fit,tone,dye,{lift=1,front=false,step=0,of
   const hs=Math.min(size/face.h,53/face.w)
   const headX=at+(front?0:2)
   const headY=top+(peg?.[1]??0)+5
-  if(rig){
+  if(rig||anchors){
     let row=Math.round(headY-5)
-    const {group,head,view}=rig
+    const {group,head,view}=rig??{}
     // Raised props have an explicit body socket above. Measuring the
     // silhouette there would include a mallet or the top of a line.
-    const known=peg||lift!==1||rig.crate
+    const known=peg||lift!==1||rig?.crate||!rig
     if(!known)for(let padding=0;padding<3&&!out.data[pixels(out,at,row)+3];padding++)row++
     const contact=known?{center:at,width:group==='women'?11:13}:measureNeck(out,at,row)
+    contactAt(out,contact.center,row,contact.width)
+    if(!rig){
+      // Horizon and porter turns have dedicated drawings. Their nape
+      // landmarks are fractions of the source crop, not the shared 64px
+      // head tiles. Register the same pivot through each hold.
+      draw(out,face,contact.center-cx*face.w*hs,row+5-cy*face.h*hs,hs,null,tile,3)
+      return
+    }
     const part=registeredHead(face,group,head,view,contact.width,false)
     const dx=contact.center-socket.headX,dy=row-socket.headY
     featherThroat(part,group,head,view,contact.width,(x,y)=>out.data[pixels(out,dx+x,dy+y)+3]===255)
@@ -495,6 +527,7 @@ function registerPoses({group,head,dye},poses,front=false){
       return true
     })
     PNG.bitblt(tile,out,0,0,64,64,i*64,480)
+    contactAt(out,i*64+socket.headX,480+socket.headY,neck)
   }
   return out
 }
@@ -505,7 +538,7 @@ function registeredHead(part,group,head,i,neck,front){
   const source=blank(64,64),out=blank(64,64)
   draw(source,part,32+(i===2?0:2)-part.w*scale*center,
     50-part.h*scale*cy,scale,null,rect(0,0,64,64),3)
-  const {dx,dy}=placeHead(source,group,head,i,neck,front)
+  const {dx,dy}=anchors?actorAnchor(group,head,i,front):placeHead(source,group,head,i,neck,front)
   PNG.bitblt(source,out,Math.max(0,-dx),Math.max(0,-dy),64-Math.abs(dx),64-Math.abs(dy),
     Math.max(dx,0),Math.max(dy,0))
   return out
@@ -592,14 +625,14 @@ function compileDialogue(){
     save(key,sheet)
   }
 }
-const actions=review?{
+const actions=anchors?{people:compilePeople,social:compileSocial,guard:compileGuard}:review?{
   dialogue:compileDialogue,
   guard:compileGuard,
   social:compileSocial,
   party:compileParty,people:compilePeople,
   heads:()=>buildPortraits({dir,output,blank,cells,draw,box,rect,square,save,kinds,styles,ink,peach})
 }:{heads:compileHeads,back:compileBack,party:compileParty,people:compilePeople,clothes:compileClothes}
-const tasks=process.argv.slice(2).filter(t=>t!=='--review')
+const tasks=process.argv.slice(2).filter(t=>t!=='--review'&&t!=='--anchors')
 for(const [task,action] of Object.entries(actions)){
   if(tasks.length&&!tasks.includes(task))continue
   cache.clear()

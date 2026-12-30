@@ -16,11 +16,26 @@ node --test *.test.mjs
 REVIEW_PORT=4382 node server.mjs
 ```
 
-**Player anchor study** — Run `node anchor-review.mjs` from `art/review` and open [the comparison](http://127.0.0.1:4383/harbor?view=anchors#fit) on your worktree’s review port. The left side needs the [Unreal fit sheets](../../Harbour/README.md#boston-character-art). The right side is a separate review renderer for human male Monk portraits. It reads the original sprites and writes only to `Harbour/Saved/Agent`. The game still uses the existing fit.
+### Anchor review
+
+From `art/review`, generate the comparison and run the checks against the candidate cast. Use the review server assigned to your worktree. Start it only if needed.
+
+```sh
+node anchor-review.mjs
+node build-harbor.mjs --anchors
+ANCHOR_CAST=1 node --test *.test.mjs
+REVIEW_PORT=4383 node server.mjs
+```
+
+**Player fit** — Open [the comparison](http://127.0.0.1:4383/harbor?view=anchors#fit). The left side needs the [Unreal fit sheets](../../Harbour/README.md#boston-character-art). The right side uses the Monk outfit for all nine species, both bodies, all 15 faces and all four builds. Choose **Anchor study** to see only the proposals. The generator reads the original sprites and writes to `Harbour/Saved/Agent`. Pass species IDs as arguments to regenerate a subset, e.g. `node anchor-review.mjs elf gnome`. Gameplay still uses the original fit.
 
 Choose **Anchors → Visible** and enlarge a portrait. In [portrait-anchors.mjs](portrait-anchors.mjs), record each head once in its 256-pixel source tile. Mark the skull pivot (white), the nape behind the ear, the throat under the jaw and the visible ear-to-chin contour (turquoise). The contour masks painted neck remnants. Register the skull pivot to the pose socket. Record both lapels and the V (gold) relative to the garment marker. A single neck connects those points, with the back hair behind it. Each build uses one uniform scale for the head and hair. Full necks use a wider opening at the lapels.
 
 Review Slim III, IV and V side by side, with short hair and bare. Select a face to compare builds. Check the silhouette, jaw shadow and both lapels. Run `node --test anchor-review.test.mjs` to catch displaced pivots and steps under the ear. For new poses, use the same named [socket per animation frame](https://dev.epicgames.com/documentation/en-us/unreal-engine/paper-2d-sprite-sockets-in-unreal-engine) and [directional offsets and cutouts](https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator/blob/master/tools/README.md). Check each new angle in motion before adopting it.
+
+**Residents and sailors** — Open [Sailors](http://127.0.0.1:4383/harbor?view=anchors#ship), [Town](http://127.0.0.1:4383/harbor?view=anchors#town) or [Conversation](http://127.0.0.1:4383/harbor?view=anchors&closeup=1#talk). Pause, select **Next frame** and switch **Fit** between **Current** and **Anchor study** to compare a held pose. **Anchors → Visible** shows the pivot in white and the neck edges in gold. The generator writes separate local study sheets under `harbor-v2/preview`. The usual install script leaves these sheets out of the game.
+
+Record horizontal and vertical head landmarks together in `napes` and `napeRows` in [neck-rig.mjs](neck-rig.mjs). Verify the widest collar on each view, then keep that pivot fixed through the movement. Record the front-facing group offsets in `frontalRows`. Horizon turns and the porter's front and rear views use their own drawing coordinates. Adam, Sandra and Joey have complete painted frames with the heads already attached. Preserve those frames and their original stance registration.
 
 **Head fit**. Open [Neck close-up](http://127.0.0.1:4382/harbor?view=neck#talk). Check the canvas worker turning to both partners, the baker at the market, and the innkeeper. Step through a reply with Next frame. Look for any slip along the collar, a second neck under the ear or a change in head width when the mouth opens. Compare Talking and Listening on both Sailors and Town. Review work separately with each tool in hand.
 

@@ -24,7 +24,7 @@ const labels={
 const dyes=['Natural','Indigo','Wine','Ochre','Moss','Teal']
 const imgs={},modes=['Sailors','Town','Companions','Faces','Hair','Facial hair','Dwarf beards']
 const tabs=['ship','town','party','faces','hair','beards','dwarves']
-let mode=0,sex='male',race=new URLSearchParams(location.search).get('species')==='tiefling'?'tiefling':'human',action=0,face=0,haircut=14,beard=0,paused=false,tick=0,cards=[]
+let mode=0,sex='male',race='human',action=0,face=0,haircut=14,beard=0,paused=false,tick=0,cards=[]
 let originalFit=false,previous=false,viewBack=false
 let worldScale=candidate
 if(candidate){modes.push('Conversation','Player fit');tabs.push('talk','fit')}
@@ -32,9 +32,11 @@ const builds=['Slim','Average','Muscular','Heavy']
 let build=0,styled=1,fitFace=0
 const chat=window.HarborTalk
 const params=new URLSearchParams(location.search)
+if(species.includes(params.get('species')))race=params.get('species')
+if(params.get('body')==='female')sex='female'
 let fitView=params.get('view')==='anchors'?2:0
-let showSockets=false
-let exchange=0,story=0,variant=0,slow=0,closeup=Number(new URLSearchParams(location.search).get('view')==='neck')
+let showSockets=params.get('points')==='1',actorFit=+(params.get('view')==='anchors')
+let exchange=0,story=0,variant=0,slow=0,closeup=Number(params.get('view')==='neck'||params.get('closeup')==='1')
 const circles=[
  ['On deck',0,30,33,32],['On the quay',1,15,22,31],['Market sellers',0,6,28,17],
  ['At the inn',1,8,7,6],['Town square',0,19,9,8],['At the print shop',1,9,4,27]
@@ -48,7 +50,8 @@ const chatting=()=>mode===7||mode<3&&(action===3||action===4)
 const ready=()=>candidate&&mode===0&&action===5
 let weapon=1
 const role=p=>labels[p.type][p.index]
-const social=(p,center=false)=>img((center?'review-center-':'review-social-')+p.shift+'-'+p.slot)
+const actorKey=key=>'review-'+(actorFit?(showSockets?'pinned-':'anchored-'):'')+key
+const social=(p,center=false)=>img(actorKey((center?'center-':'social-')+p.shift+'-'+p.slot))
 function singlePose(p){
  const n=p.who?chat.companions.findIndex(a=>a.id===p.who):p.slot+p.shift*3
  const speaking=action===3
@@ -136,7 +139,8 @@ function img(key){
   const el=new Image()
   imgs[key]=el
   el.onload=paint
-  el.onerror=()=>{$('#summary').textContent=/^HeadFit-(anchors|points)-/.test(key)?
+  el.onerror=()=>{$('#summary').textContent=/^review-(anchored|pinned)-/.test(key)?
+   'Run node build-harbor.mjs --anchors from art/review to generate the NPC study.':/^HeadFit-(anchors|points)/.test(key)?
    'Run node anchor-review.mjs from art/review to generate the socket study.':key.startsWith('HeadFit-')?
    'Generate the Unreal sheets first. From Harbour, run Tools/test_chapter.sh -RenderOffscreen -LookResume -HeadFit, then reload.':'Missing atlas '+key}
   const localReview=resource!=='/quay/'&&key.startsWith('review-')
@@ -206,10 +210,11 @@ function paint(){
   c.clearRect(0,0,canvas.width,canvas.height)
   if(mode===8){
     const i=person.face+15*(person.build+styled*4)
-    tile(c,person.anchors?'HeadFit-anchors-male':'HeadFit-'+race+'-'+sex,i,15,160)
-    if(person.anchors&&showSockets)tile(c,'HeadFit-points-male',i,15,160)
+    const sheet=race+'-'+sex
+    tile(c,'HeadFit-'+(person.anchors?'anchors':'')+sheet,i,15,160)
+    if(person.anchors&&showSockets)tile(c,'HeadFit-points'+sheet,i,15,160)
   }else if(ready()){
-    const body=img('review-guard-'+person.shift+'-'+person.slot)
+    const body=img(actorKey('guard-'+person.shift+'-'+person.slot))
     window.SailorGear.draw(c,body,img('review-sidearms'),person,weapon,tick)
   }else if(chatting()){
     const pose=singlePose(person)
@@ -222,7 +227,8 @@ function paint(){
     // Scale about the soles, using the same anchor as the conversation poses.
     const scale=person.scale??1
     c.imageSmoothingEnabled=false
-    tile(c,(previous||sprite==='guide'?'':prefix)+sprite,frame(person),4,272,85-136*scale,228-228*scale,272*scale)
+    const key=candidate&&!previous&&!person.who?actorKey(sprite):(previous||sprite==='guide'?'':prefix)+sprite
+    tile(c,key,frame(person),4,272,85-136*scale,228-228*scale,272*scale)
   }else head(c,person)
  }
 }
@@ -261,22 +267,21 @@ function render(){
  document.querySelectorAll('nav button').forEach((b,i)=>b.setAttribute('aria-pressed',b.textContent===modes[mode]))
  if(mode===8){
   const names=faces[sex][race],order=names.map((_,i)=>(i+9)%names.length)
-  const study=race==='human'&&sex==='male'
-  const comparison=study&&fitView===2
+  const comparison=fitView===2
   $('section').classList.toggle('pairs',comparison)
   filter('Species',species,species.indexOf(race),v=>{race=species[v];beard=0})
   filter('Body',['Male','Female'],+(sex==='female'),v=>{sex=v?'female':'male';beard=0})
   if(race!=='dragonborn')filter('Hair',['Bare',sex==='male'?'Short':'Bun'],styled,v=>styled=v)
   filter('Face',['All faces',...order.map(i=>names[i])],fitFace,v=>fitFace=v)
   if(!fitFace)filter('Build',builds,build,v=>build=v)
-  if(study)filter('View',['In game','Anchor study','Side by side'],fitView,v=>fitView=v)
-  if(study&&fitView)filter('Anchors',['Hidden','Visible'],+showSockets,v=>showSockets=!!v)
+  filter('View',['In game','Anchor study','Side by side'],fitView,v=>fitView=v)
+  if(fitView)filter('Anchors',['Hidden','Visible'],+showSockets,v=>showSockets=!!v)
   for(const i of fitFace?[order[fitFace-1]]:order)
    for(const b of fitFace?[0,1,2,3]:[build]){
-    if(!study||fitView!==1)add({face:i,build:b},names[i],builds[b]+(comparison?' · In game':' · '+sex))
-    if(study&&fitView)add({face:i,build:b,anchors:true},names[i],builds[b]+' · Anchor study')
+    if(fitView!==1)add({face:i,build:b},names[i],builds[b]+(comparison?' · In game':' · '+sex))
+    if(fitView)add({face:i,build:b,anchors:true},names[i],builds[b]+' · Anchor study')
    }
-  $('#summary').textContent=study&&fitView?
+  $('#summary').textContent=fitView?
    'Monk portraits · Review only. '+(comparison?'Each pair shows the Unreal render on the left and the proposed fit on the right. ':'')+
    (showSockets?'White marks the skull pivot, turquoise traces the jaw, nape and throat, and gold follows the collar. ':'')+
    'Select any portrait to enlarge it.':
@@ -294,8 +299,14 @@ function render(){
  if(ready())filter('Weapon',window.SailorGear.names,weapon,v=>weapon=v)
  if(mode===7)previewGroup()
  else if(chatting())filter('Gesture',['Varied',...(action===3?chat.speaking:mode===2?chat.reactions:chat.listening)],variant,v=>{variant=v;tick=0})
+ if(candidate&&(castMode||mode===7&&!partner())){
+  const choices=['Current','Anchor study']
+  if(castMode&&!chatting()&&!ready())choices.push('Previous artwork')
+  filter('Fit',choices,previous?2:actorFit,v=>{actorFit=+(v===1);previous=v===2})
+  if(actorFit&&!previous)filter('Anchors',['Hidden','Visible'],+showSockets,v=>showSockets=!!v)
+ }
  if(chatting())filter('Speed',['Normal','Half speed'],slow,v=>slow=v)
- if(candidate&&!chatting()&&!ready()&&(mode<3||mode===4)){
+ if(candidate&&!chatting()&&!ready()&&(mode===2||mode===4)){
   filter('Artwork',['Revised','Previous'],+previous,v=>previous=!!v)
  }
  if(mode===4)filter('View',['Three-quarter','Back'],+viewBack,v=>viewBack=!!v)
@@ -340,8 +351,11 @@ function render(){
    add({[mode===3?'face':mode===4?'hair':'beard']:i},title,label)
   })
  }
+ const note=actorFit&&!previous&&(castMode||mode===7&&!partner())?
+  'Anchor study · '+(showSockets?'White marks the pivot and gold marks the neck edges. ':''):''
  if(ready()){
   $('#summary').textContent='Select Unarmed, Cutlass or Dagger. Pause to swap equipment on the same pose, or select a sailor for a closer look.'
+  $('#summary').prepend(note)
   paint()
   return
  }
@@ -350,6 +364,7 @@ function render(){
    'The Ranger stands in for your character. The gold label follows the speaker. Choose Neck close-up to compare expressions.':
    'The gold label follows the speaker. Choose a companion under Group for a one-on-one conversation.'):
    'Four gestures per role. Choose a gesture to compare it across the cast, or open Conversation to watch the exchange.'
+  $('#summary').prepend(note)
   paint()
   return
  }
@@ -362,6 +377,7 @@ function render(){
  '36 chart styles and four additional beards. Select Dwarf to see eight more styles.',
  'Eight additional dwarf styles • Change the face and hair to compare the fit. Compare Swept point and Short twists.'
  ][mode]+'   Select a portrait to enlarge it.'+(mode>=5?(originalFit?'   Showing first fit.':'   Showing revised fit.'):'')
+ $('#summary').prepend(note)
  paint()
 }
 modes.forEach((label,i)=>{const b=document.createElement('button');b.textContent=label;b.onclick=()=>{location.hash=tabs[i]};$('nav').append(b)})
