@@ -32,6 +32,8 @@ const builds=['Slim','Average','Muscular','Heavy']
 let build=0,styled=1,fitFace=0
 const chat=window.HarborTalk
 const params=new URLSearchParams(location.search)
+let fitView=params.get('view')==='anchors'?2:0
+let showSockets=false
 let exchange=0,story=0,variant=0,slow=0,closeup=Number(new URLSearchParams(location.search).get('view')==='neck')
 const circles=[
  ['On deck',0,30,33,32],['On the quay',1,15,22,31],['Market sellers',0,6,28,17],
@@ -134,7 +136,8 @@ function img(key){
   const el=new Image()
   imgs[key]=el
   el.onload=paint
-  el.onerror=()=>{$('#summary').textContent=key.startsWith('HeadFit-')?
+  el.onerror=()=>{$('#summary').textContent=/^HeadFit-(anchors|points)-/.test(key)?
+   'Run node anchor-review.mjs from art/review to generate the socket study.':key.startsWith('HeadFit-')?
    'Generate the Unreal sheets first. From Harbour, run Tools/test_chapter.sh -RenderOffscreen -LookResume -HeadFit, then reload.':'Missing atlas '+key}
   const localReview=resource!=='/quay/'&&key.startsWith('review-')
   const localFit=resource!=='/quay/'&&key.startsWith('HeadFit-')
@@ -202,7 +205,9 @@ function paint(){
   const c=canvas.getContext('2d')
   c.clearRect(0,0,canvas.width,canvas.height)
   if(mode===8){
-    tile(c,'HeadFit-'+race+'-'+sex,person.face+15*(person.build+styled*4),15,160)
+    const i=person.face+15*(person.build+styled*4)
+    tile(c,person.anchors?'HeadFit-anchors-male':'HeadFit-'+race+'-'+sex,i,15,160)
+    if(person.anchors&&showSockets)tile(c,'HeadFit-points-male',i,15,160)
   }else if(ready()){
     const body=img('review-guard-'+person.shift+'-'+person.slot)
     window.SailorGear.draw(c,body,img('review-sidearms'),person,weapon,tick)
@@ -256,17 +261,30 @@ function render(){
  document.querySelectorAll('nav button').forEach((b,i)=>b.setAttribute('aria-pressed',b.textContent===modes[mode]))
  if(mode===8){
   const names=faces[sex][race],order=names.map((_,i)=>(i+9)%names.length)
+  const study=race==='human'&&sex==='male'
+  const comparison=study&&fitView===2
+  $('section').classList.toggle('pairs',comparison)
   filter('Species',species,species.indexOf(race),v=>{race=species[v];beard=0})
   filter('Body',['Male','Female'],+(sex==='female'),v=>{sex=v?'female':'male';beard=0})
   if(race!=='dragonborn')filter('Hair',['Bare',sex==='male'?'Short':'Bun'],styled,v=>styled=v)
   filter('Face',['All faces',...order.map(i=>names[i])],fitFace,v=>fitFace=v)
   if(!fitFace)filter('Build',builds,build,v=>build=v)
+  if(study)filter('View',['In game','Anchor study','Side by side'],fitView,v=>fitView=v)
+  if(study&&fitView)filter('Anchors',['Hidden','Visible'],+showSockets,v=>showSockets=!!v)
   for(const i of fitFace?[order[fitFace-1]]:order)
-   for(const b of fitFace?[0,1,2,3]:[build])add({face:i,build:b},names[i],builds[b]+' · '+sex)
-  $('#summary').textContent='Unreal portraits on the Monk outfit. Choose one face to compare all four builds. Select a portrait to enlarge it.'
+   for(const b of fitFace?[0,1,2,3]:[build]){
+    if(!study||fitView!==1)add({face:i,build:b},names[i],builds[b]+(comparison?' · In game':' · '+sex))
+    if(study&&fitView)add({face:i,build:b,anchors:true},names[i],builds[b]+' · Anchor study')
+   }
+  $('#summary').textContent=study&&fitView?
+   'Monk portraits · Review only. '+(comparison?'Each pair shows the Unreal render on the left and the proposed fit on the right. ':'')+
+   (showSockets?'White marks the skull pivot, turquoise traces the jaw, nape and throat, and gold follows the collar. ':'')+
+   'Select any portrait to enlarge it.':
+   'Unreal portraits on the Monk outfit. Choose one face to compare all four builds. Select a portrait to enlarge it.'
   paint()
   return
  }
+ $('section').classList.remove('pairs')
  const castMode=mode<2
  const motion=castMode?['Working','Walking','Resting']:['Idle','Walk','Run']
  if(candidate)motion.push('Talking','Listening')
