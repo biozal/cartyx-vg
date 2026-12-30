@@ -151,6 +151,9 @@ void FSheet::SetSpecies(int32 Index)
 {
     if (Data.Species[Index].Id==P.Species) return;
     const bool WasBald=P.Species==TEXT("dragonborn")||!Kind().Portraits.IsEmpty();
+    // An overlapping swatch (e.g. human and tiefling) is not a reason
+    // to keep the old complexion when moving to a different palette.
+    if(Kind().Skin!=Data.Species[Index].Skin) P.Look.Skin=Data.Species[Index].Skin[2];
     P.Species=Data.Species[Index].Id;
     P.Look.House=!Kind().Domestic.IsEmpty();
     P.Look.Coat=0;

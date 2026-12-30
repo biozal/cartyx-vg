@@ -34,12 +34,20 @@ struct FNeighbors
     static bool Cast(FPicture& Picture,int Index,int Shift,FPicture* Low=nullptr);
     static bool DockLooks(const TCHAR* Key,int Count,FPicture& Standard,FPicture& Detailed,TArray<int>& Crowns);
 };
+// The class art is independent of complexion. The optional material
+// map stores lighting only where skin is visible through this outfit.
+struct FClassGarment
+{
+    FImage Art,Exposure;
+    bool Load(const FString& Cut);
+};
 struct FArt
 {
     static constexpr int FaceCount=15,HairStart=FaceCount,BeardStart=HairStart+25,MaxBeardChoices=48,IconRows=(BeardStart+MaxBeardChoices+3)/4;
     FPicture Dock,Companion[3],Sprite;
     FAtlas Body,Head;
-    FImage Heads,Kit,ClassKit,HairLayer,RearHair,Lining,RearFill,Horns,RearHorns,Bare,Whiskers,ExtraWhiskers;
+    FClassGarment ClassKit;
+    FImage Heads,Kit,HairLayer,RearHair,Lining,RearFill,Horns,RearHorns,Bare,Whiskers,ExtraWhiskers;
     FImage StudyRear,StudyBody,StudyTrims;
     int CachedTrims=-1;
     FString CachedStudy;

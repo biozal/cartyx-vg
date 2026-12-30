@@ -2,6 +2,7 @@
 // the animated equipment sets. Portraits use the player's own head layers.
 import {readFileSync,writeFileSync} from 'node:fs'
 import {PNG} from 'pngjs'
+import {saveSkinMap} from './garment-skin.mjs'
 import {builds,measure,visible} from './tailoring.mjs'
 
 export function packClassPortraits(out,jobs){
@@ -22,6 +23,7 @@ export function packClassPortraits(out,jobs){
         dst.data.set([red,green,blue,255],at)
       }
     }
+    saveSkinMap(out,id,dst)
     writeFileSync(new URL('class-'+id+'.png',out),PNG.sync.write(dst))
   }
 }

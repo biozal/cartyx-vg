@@ -4,6 +4,14 @@
 
 namespace Crew
 {
+bool FClassGarment::Load(const FString& Cut)
+{
+    Exposure=FImage();
+    if(!Decode(TEXT("Quay/Boston/class-")+Cut+TEXT(".png"),Art)||Art.SizeX!=4*384||Art.SizeY!=2*384) return false;
+    if(Cut!=TEXT("barbarian")&&Cut!=TEXT("monk")) return true;
+    return Decode(TEXT("Quay/Boston/skin-")+Cut+TEXT(".png"),Exposure)&&Exposure.SizeX==640&&Exposure.SizeY==420;
+}
+
 namespace Tailoring
 {
 static uint8 Byte(float V){return uint8(FMath::Clamp(V+.5f,0.f,255.f));}
@@ -11,6 +19,7 @@ struct FPalette
 {
     bool Painted=false;
     FColor Skin,Hair,Eye,Cloth;
+    const FColor* Exposure=nullptr;
     explicit FPalette(const FPartnerLook& L):
         Skin(FColor::FromHex(L.Skin)), Hair(FColor::FromHex(L.HairColor)),
         Eye(FColor::FromHex(L.EyeColor)),Cloth(FColor::FromHex(L.Cloth)) {}
@@ -26,6 +35,24 @@ struct FPalette
             return Byte(FMath::Lerp(FMath::Lerp(float(Floor),float(Base),Shade),249.f,Light));
         };
         return FColor(Channel(Color.R,24),Channel(Color.G,14),Channel(Color.B,29),255);
+    }
+    // Coordinates are from the original design tile, so collar easing,
+    // character scale and mirroring cannot move skin onto the clothing.
+    FColor GarmentInk(FColor C,int X,int Y) const
+    {
+        if(Exposure&&X>=112&&X<272&&Y>=60&&Y<270)
+        {
+            const int Level=Exposure[(Y-60)*640+X-112].R;
+            if(Level)
+            {
+                // Match the rendered cheek midtone. Let drawn muscle
+                // contours darken and highlights warm the same palette.
+                const float Light=Level/160.f;
+                const float Warm=FMath::Max(Light-1.f,0.f);
+                return FColor(Byte(Skin.R*Light+8*Warm),Byte(Skin.G*Light+5*Warm),Byte(Skin.B*Light+3*Warm));
+            }
+        }
+        return Ink(C,false);
     }
     static bool Complexion(FColor C) {return C.R>C.G+19&&C.G>C.B+3&&C.R>68;}
     FColor Ink(FColor C,bool Head) const
@@ -142,7 +169,7 @@ static void Layer(FImage& Out,int Size,int Frame,const FImage& Source,FIntRect C
                 continue;
             }
             if (C.A<160) continue;
-            C=Palette.Ink(C,Head);
+            C=Head?Palette.Ink(C,true):Palette.GarmentInk(C,U-Crop.Min.X,V-Crop.Min.Y);
             if (World)
             {
                 // The Boston traveler material decodes packed normals from alpha.
@@ -383,7 +410,7 @@ struct FJoinCheck
 };
 
 static void Outfit(FImage& Out,int Size,int Frame,const FArt& Art,FChoice Choice,const FHeadFit& Fit,int Angle,
-    const FPalette& Colors,bool Mirror,bool World,bool Run,int Garb,int Tile,const FImage* Portrait=nullptr,
+    const FPalette& Colors,bool Mirror,bool World,bool Run,int Garb,int Tile,const FClassGarment* Portrait=nullptr,
     const FString& Cut=FString(),FJoinCheck* Check=nullptr)
 {
     int L=Tile%4*384,T=Tile/4*384;
@@ -434,8 +461,14 @@ static void Outfit(FImage& Out,int Size,int Frame,const FArt& Art,FChoice Choice
     const float SY=Height/260.f;
     const float CollarScale=Rear?1.f:Skull.Opening/100.f;
     const float SX=SY*Width*CollarScale;
-    Layer(Out,Size,Frame,Portrait?*Portrait:Art.Kit,{L,T,L+384,T+384},{double(L+192),double(T+60)},Collar,
-        SY,Colors,false,Mirror,World,Width,CollarScale);
+    FPalette Garment=Colors;
+    if(Portrait&&Portrait->Exposure.SizeX)
+    {
+        Garment.Exposure=Portrait->Exposure.AsBGRA8().GetData()+Tile/4*210*640+Tile%4*160;
+        Garment.Skin=Fit.Tone;
+    }
+    Layer(Out,Size,Frame,Portrait?Portrait->Art:Art.Kit,{L,T,L+384,T+384},{double(L+192),double(T+60)},Collar,
+        SY,Garment,false,Mirror,World,Width,CollarScale);
     const float Lean=Angle==2?(Run?.31f:.17f):(Angle==1&&!Portrait?.10f:0.f);
     const FVector2D Socket=Collar+FVector2D(Rear?0.:Fit.Cut.Socket.X*SY+17*Lean,Fit.Cut.Socket.Y*SY);
     const float Scale=Fit.Scale;
@@ -537,6 +570,97 @@ static void Outfit(FImage& Out,int Size,int Frame,const FArt& Art,FChoice Choice
     }
 }
 
+// Verify the finished sprite independently of the collar probes. Sample
+// the exposed near arm in every cut, plus both knees and the bare chest.
+// The contact sheets use the actual class portrait renderer.
+static bool CheckComplexions(FSheet Sheet,const TMap<FString,FClassGarment>& Cuts)
+{
+    constexpr int W=204,H=406;
+    const int Columns=CastStudy()?8:10;
+    FImage Grid(W*Columns,H*(CastStudy()?3:2),ERawImageFormat::BGRA8,EGammaSpace::sRGB);
+    FImage Image(544,544,ERawImageFormat::BGRA8,EGammaSpace::sRGB);
+    FArt Art;
+    auto& Look=Sheet.P.Look;
+    Sheet.SetSpecies(0);
+    Look.Skin=TEXT("f3bd92"); // available on both Human and Tiefling
+    Sheet.SetSpecies(7);
+    if(Look.Skin!=Sheet.Kind().Skin[2]) return false;
+    int Checked=0;
+    for(bool Male:{false,true})
+    {
+        Sheet.SetSex(Male?TEXT("male"):TEXT("female"));
+        int Example=0;
+        for(int Kind=0;Kind<Sheet.Data.Species.Num();++Kind)
+        {
+            if(Sheet.Data.Species[Kind].OwnBody) continue;
+            Sheet.SetSpecies(Kind);
+            Look.Beard=TEXT("none");
+            Look.Hair=Kind>=8?TEXT("bald"):(Male?TEXT("short"):TEXT("twintails"));
+            Look.HairColor=Kind==0?TEXT("ec86b4"):TEXT("40281f");
+            Look.Face=Sheet.Faces()[6];
+            if(!Art.Compose(Sheet,1)) return false;
+            const auto& Swatches=Sheet.Kind().Skin;
+            const bool Painted=!Sheet.Kind().Portraits.IsEmpty();
+            for(int S=0;S<(Painted?1:Swatches.Num());++S)
+            {
+                Look.Skin=Swatches[S];
+                const bool Sample=Painted||S==(Kind?2:5)||(!Kind&&S==9);
+                for(int Build=0;Build<4;++Build)
+                for(bool Monk:{false,true})
+                {
+                    const FString Cut=Monk?TEXT("monk"):TEXT("barbarian");
+                    const auto& Garment=Cuts.FindChecked(Cut);
+                    Look.Cloth=Monk?TEXT("4e8a4c"):TEXT("903e39");
+                    FPalette Colors(Look);
+                    Colors.Painted=Painted;
+                    const int Tile=Build+4*int(Male);
+                    FChoice C{Kind,6,Kind>=8?24:Sheet.Styles().Find(Look.Hair),0,Male,Build,1.f};
+                    if(C.Hair<0) return false;
+                    const FHeadFit Fit(Art.Heads,C,Colors);
+                    FMemory::Memzero(Image.RawData.GetData(),Image.RawData.Num());
+                    Outfit(Image,544,0,Art,C,Fit,1,Colors,false,false,false,0,Tile,&Garment,Cut);
+                    auto Probe=[&](int X,int Y)
+                    {
+                        const int Height=Male?(Build%2?266:259):264;
+                        const double Scale=Height/260.;
+                        const int U=FMath::FloorToInt(272+(X-80+.5)*Scale);
+                        const int V=FMath::FloorToInt(456-Height+(Y+.5)*Scale);
+                        const int I=FMath::FloorToInt(80+(U+.5-272)/Scale);
+                        const int J=FMath::FloorToInt((V+.5-456+Height)/Scale);
+                        const int L=Garment.Exposure.AsBGRA8()[(J+210*int(Male))*640+Build*160+I].R;
+                        const auto P=Image.AsBGRA8()[V*544+U];
+                        auto Matches=[&](int Actual,int Mid){ return FMath::Abs(Actual-FMath::Min(255.f,Mid*L/160.f))<6.f; };
+                        return L&&P.A&&Matches(P.R,Fit.Tone.R)&&Matches(P.G,Fit.Tone.G)&&Matches(P.B,Fit.Tone.B);
+                    };
+                    static constexpr int Arms[]={54,45,42,37,46,43,32,30};
+                    static constexpr int Elbows[]={49,41,38,39,44,38,35,36};
+                    const bool Valid=Monk?Probe(Elbows[Tile],78):
+                        Probe(Arms[Tile],60)&&Probe(60,185)&&Probe(100,185)&&(!Male||Probe(93,65));
+                    if(!Valid)
+                    {
+                        UE_LOG(LogTemp,Error,TEXT("Complexion mismatch %s %s %s tile %d"),*Sheet.P.Species,*Look.Skin,*Cut,Tile);
+                        return false;
+                    }
+                    ++Checked;
+                    if(Sample&&Build==1)
+                    {
+                        const int Index=2*Example+int(Monk);
+                        if(Index>=Columns*Grid.SizeY/H) return false;
+                        for(int Y=0;Y<H;++Y)
+                            FMemory::Memcpy(&Grid.AsBGRA8()[((Index/Columns)*H+Y)*Grid.SizeX+Index%Columns*W],
+                                &Image.AsBGRA8()[(62+Y)*544+272-W/2],W*sizeof(FColor));
+                    }
+                }
+                if(Sample) ++Example;
+            }
+        }
+        const FString File=TEXT("Agent/HeadFit-skin-")+Look.Sex+TEXT(".png");
+        if(2*Example!=Columns*(Grid.SizeY/H)||!FImageUtils::SaveImageByExtension(*(FPaths::ProjectSavedDir()/File),Grid)) return false;
+    }
+    UE_LOG(LogTemp,Display,TEXT("CHAPTER checked %d exposed skin portraits"),Checked);
+    return true;
+}
+
 static FString ClassCut(const FString& Job)
 {
     return Job==TEXT("paladin")||Job==TEXT("cleric")?TEXT("fighter"):Job;
@@ -549,14 +673,14 @@ bool FArt::CheckHeadFits(FSheet Sheet)
     FArt Art;
     auto& Look=Sheet.P.Look;
     Look.Boston=true;
-    TMap<FString,FImage> Cuts;
+    TMap<FString,FClassGarment> Cuts;
     for(const auto& Job:Sheet.Data.Jobs)
     {
         const FString Cut=ClassCut(Job.Id);
         if(Cuts.Contains(Cut)) continue;
-        FImage& Kit=Cuts.Add(Cut);
-        if(!Decode(TEXT("Quay/Boston/class-")+Cut+TEXT(".png"),Kit)||Kit.SizeX!=4*384||Kit.SizeY!=2*384) return false;
+        if(!Cuts.Add(Cut).Load(Cut)) return false;
     }
+    if(!CheckComplexions(Sheet,Cuts)) return false;
     FImage Preview(544,544,ERawImageFormat::BGRA8,EGammaSpace::sRGB);
     FImage World(272,272,ERawImageFormat::BGRA8,EGammaSpace::sRGB);
     constexpr int Cell=160;
@@ -602,7 +726,7 @@ bool FArt::CheckHeadFits(FSheet Sheet)
                 static constexpr float Widths[]={92.f/110,1.f,1.05f,110.f/90};
                 FChoice C{Kind,Face,24,0,Male,Build,Widths[Build]};
                 const FHeadFit Fit(Art.Heads,C,Colors);
-                auto Verify=[&](FImage& Image,int Angle,int Tile,const FImage* Portrait,const FString& Cut)
+                auto Verify=[&](FImage& Image,int Angle,int Tile,const FClassGarment* Portrait,const FString& Cut)
                 {
                     FJoinCheck Check;
                     FMemory::Memzero(Image.RawData.GetData(),Image.RawData.Num());
@@ -845,7 +969,7 @@ bool FArt::Tailor(const FSheet& Sheet,int Facing,bool World)
         if (CachedClass!=Cut)
         {
             CachedClass.Reset();
-            if (!Get(TEXT("Boston/class-")+Cut,ClassKit,4,2,384)) return false;
+            if (!ClassKit.Load(Cut)) return false;
             CachedClass=Cut;
         }
         Outfit(Atlas,Size,1,*this,Choice,Fit,1,Colors,false,false,false,0,4*int(Male)+Build,&ClassKit,Cut);

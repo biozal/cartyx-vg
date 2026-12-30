@@ -36,6 +36,7 @@ else:
     names += ['Boston'+n for n in ('Start','Family','Freight','Map','Guide','Traveler','Joey','Sandra','Loft','Market','Square','Press',
                                    'Chapel','Coach','Landing','Workshop','Tavern','Printroom')]
 if '-HeadFit' in text:
+    messages.append("CHAPTER checked %d exposed skin portraits" % (1408 if "-CastStudy" in text else 1376))
     messages.append('CHAPTER fit 19200 portraits, 161280 poses, 0 failed' if '-CastStudy' in text else
                     'CHAPTER fit 10800 portraits, 90720 poses, 0 failed')
 for message in messages:
