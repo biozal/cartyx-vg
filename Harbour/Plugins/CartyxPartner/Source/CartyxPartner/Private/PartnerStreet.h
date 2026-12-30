@@ -79,6 +79,7 @@ struct FStreet
     FVector2D Player,Focus;
     FSheet* Sheet=nullptr;
     bool Start(UWorld* World,FSheet& Source);
+    void Stop(UWorld* World);
     void Step(FVector2D Axis,bool Sprint,double Dt);
     void Jump(FVector2D Place);
     bool ChangeOutfit();

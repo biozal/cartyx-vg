@@ -1,0 +1,76 @@
+{
+  "sections": [
+    {
+      "tab": "How It Was Made",
+      "title": "Creating Cartyx — From Tabletop to Video Game",
+      "entries": [
+        {
+          "heading": "The Vision",
+          "body": "Cartyx began as an original tabletop role-playing campaign. Episode 1 — Gaa-wanishingig Abinoojiinyag brings that world off the table as a single-player party RPG blending atmospheric 3D lighting, water, and sky with double-detail painterly pixel art."
+        },
+        {
+          "heading": "Iterative Co-Development",
+          "body": "Every system in this game — from the custom 1700s Boston harbor and dynamic weather to the modular character creator, gamepad navigation, save slots, and live animated title screen — was crafted through rapid human-directed engineering and iterative AI-assisted development."
+        },
+        {
+          "heading": "Playable Craft",
+          "body": "Instead of stopping at a static proof of concept, Cartyx is built with real-game foundations: persistent multi-character saves, customizable keyboard and controller bindings, live graphics and hardware ray tracing controls, and an expandable episode structure."
+        }
+      ]
+    },
+    {
+      "tab": "World & Story",
+      "title": "Episode 1 — Gaa-wanishingig Abinoojiinyag",
+      "entries": [
+        {
+          "heading": "Creator & Tabletop World",
+          "body": "Original Cartyx setting, lore, factions, and campaign created for tabletop play and adapted into Episode 1: Gaa-wanishingig Abinoojiinyag."
+        },
+        {
+          "heading": "Opening Chapter — Boston & Long Wharf",
+          "body": "Answer a freight contract on Long Wharf, gather your courage beneath the gaze of House Adams, and escort two hunted children out of the Echor Empire toward the road south."
+        },
+        {
+          "heading": "Rules Foundation",
+          "body": "Level 1 character creation adapts the System Reference Document 5.2.1 with species, classes, origins, ability score methods, proficiencies, and equipment kits."
+        }
+      ]
+    },
+    {
+      "tab": "Art & Engine",
+      "title": "Visual Direction & Technology",
+      "entries": [
+        {
+          "heading": "Engine & Rendering",
+          "body": "Built with Unreal Engine 5.9, Metal SM6, Lumen global illumination, optional hardware ray tracing, custom HLSL ocean swells, reflections, and a dynamic 24-hour sky and weather system."
+        },
+        {
+          "heading": "Artwork & Animation",
+          "body": "Title screen artwork reimagines the original Cartyx TTRPG castle crest in full-color nocturnal pixel art with a live animated moonlit sky and flock of bats. Boston character sprites, portraits, and waterfront props were developed through painterly pixel-art generation and custom C++ atlas compositing."
+        },
+        {
+          "heading": "User Interface & Controls",
+          "body": "Custom native C++ Slate UI supporting mouse, keyboard, and full controller navigation with customizable bindings and multi-slot save management."
+        }
+      ]
+    },
+    {
+      "tab": "Licenses & SRD",
+      "title": "Open Licenses & Attributions",
+      "entries": [
+        {
+          "heading": "System Reference Document 5.2.1",
+          "body": "This work includes material from the System Reference Document 5.2.1 (\"SRD 5.2.1\") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License (https://creativecommons.org/licenses/by/4.0/legalcode)."
+        },
+        {
+          "heading": "Typography",
+          "body": "Cinzel typeface by the Cinzel Project Authors, licensed under the SIL Open Font License 1.1."
+        },
+        {
+          "heading": "Classic Reference Sprites",
+          "body": "Optional Classic creator art uses sprites from the creator's Glimdrath PixelLab archive."
+        }
+      ]
+    }
+  ]
+}

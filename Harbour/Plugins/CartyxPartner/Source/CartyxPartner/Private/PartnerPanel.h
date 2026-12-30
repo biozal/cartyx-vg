@@ -1,5 +1,7 @@
 #pragma once
 #include "PartnerStreet.h"
+#include "GameSettings.h"
+#include "GameSaves.h"
 #include "Widgets/SCompoundWidget.h"
 #include "Widgets/Input/SEditableText.h"
 #include "Framework/Application/SlateApplication.h"
@@ -21,6 +23,29 @@ inline Ink Fade(Ink C,float A){C.A=A;return C;}
 inline const Ink Paper=Hex(TEXT("f6ecd6")),Gold=Hex(TEXT("efc077")),Grey=Hex(TEXT("a3b6c6")),
     Bronze=Hex(TEXT("95724a")),LineColor=Hex(TEXT("384a56")),Pine=Hex(TEXT("214449")),
     Teal=Hex(TEXT("91d5c6")),Dark=Hex(TEXT("0b1321")),Slate=Hex(TEXT("152332")),Black=Hex(TEXT("070d18"));
+
+enum class EGameScreen : uint8
+{
+    Title = 0,
+    LoadGame,
+    Creator,
+    Playing,
+    Settings,
+    Credits
+};
+
+struct FCreditsEntry
+{
+    FString Heading;
+    FString Body;
+};
+
+struct FCreditsSection
+{
+    FString Tab;
+    FString Title;
+    TArray<FCreditsEntry> Entries;
+};
 inline FString Num(int X){return FString::FromInt(X);}
 struct FPage
 {
@@ -124,6 +149,17 @@ private:
     FSheet Sheet;
     FArt Art;
     FStreet Street;
+    FGameSettings Settings;
+    TArray<FSaveSlotSummary> Saves;
+    TArray<FCreditsSection> CreditSections;
+    EGameScreen Screen=EGameScreen::Title;
+    EGameScreen ReturnScreen=EGameScreen::Title;
+    bool Paused=false,TitleTest=false;
+    int SettingsTab=0,CreditsTab=0,LoadPage=0,KeyPage=0;
+    int RebindKeyAction=-1,RebindPadAction=-1;
+    FString DeleteConfirmId,StatusBanner;
+    double StatusUntil=-100.,PlayTimerAccum=0.;
+    float SmoothedFps=60.f;
     int Feature=0,FeaturePage=0;
     FString BostonFace,BostonBeard,ClassicFace,ClassicBeard;
     void SetArtStyle(bool Boston);
@@ -167,7 +203,27 @@ private:
     }
     void Change(int To);
     void Refresh();
+    void RefreshSaves();
+    void LoadCreditsData();
+    void OpenScreen(EGameScreen NextScreen,EGameScreen BackTo=EGameScreen::Title);
+    void StartNewGame();
+    bool LoadSavedGame(const FSaveSlotSummary& Slot);
+    void ReturnToTitle(bool SaveFirst);
+    void ShowStatus(const FString& Message,double Duration=3.0);
     void Draw(FPage& D);
+    void DrawTitleBackdrop(FPage& D,bool Dimmed);
+    void DrawStoneBorder(FPage& D);
+    void DrawTitleScreen(FPage& D);
+    void DrawLoadGame(FPage& D);
+    void DrawCreditsScreen(FPage& D);
+    void DrawPauseMenu(FPage& D);
+    void DrawSettingsScreen(FPage& D);
+    void DrawSettingsVideo(FPage& D);
+    void DrawSettingsGraphics(FPage& D);
+    void DrawSettingsAudio(FPage& D);
+    void DrawSettingsKeyboard(FPage& D);
+    void DrawSettingsController(FPage& D);
+    void TitleTestStep();
     void Creator(FPage& D);
     void Scores(FPage& D);
     void Proficiencies(FPage& D);

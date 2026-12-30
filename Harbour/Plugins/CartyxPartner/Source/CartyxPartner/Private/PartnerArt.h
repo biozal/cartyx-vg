@@ -46,6 +46,8 @@ struct FArt
 {
     static constexpr int FaceCount=15,HairStart=FaceCount,BeardStart=HairStart+25,MaxBeardChoices=48,IconRows=(BeardStart+MaxBeardChoices+3)/4;
     FPicture Dock,Companion[3],Sprite;
+    FPicture TitleBackdrop,TitleWordmark,TitleBats;
+    bool HasTitleArt=false;
     FAtlas Body,Head;
     FClassGarment ClassKit;
     FImage Heads,Kit,HairLayer,RearHair,Lining,RearFill,Horns,RearHorns,Bare,Whiskers,ExtraWhiskers;

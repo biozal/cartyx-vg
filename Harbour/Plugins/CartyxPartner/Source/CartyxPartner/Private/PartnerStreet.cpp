@@ -1,5 +1,6 @@
 #include "PartnerStreet.h"
 #include "PartnerMotion.inl"
+#include "GameSaves.h"
 #include "Misc/Crc.h"
 #include "EngineUtils.h"
 #include "Engine/TargetPoint.h"
@@ -115,6 +116,26 @@ bool FStreet::ChangeOutfit()
     W.Strips[0].Reset(Art.Sprite.Texture.Get());
     W.Material->SetTextureParameterValue(TEXT("Strip"),W.Strips[0].Get());
     return true;
+}
+
+void FStreet::Stop(UWorld* World)
+{
+    for (const auto& Entry : People)
+    {
+        if (Entry->Body.IsValid()) Entry->Body->Destroy();
+        if (Entry->Shadow.IsValid()) Entry->Shadow->Destroy();
+    }
+    People.Reset();
+    Trail.Reset();
+    Cancel();
+    Chat = {};
+    Started = false;
+    SaveFailed = false;
+    Clock = 0;
+    Transfers = 0;
+    Exchanges = 0;
+    FreightSide = 0;
+    Sheet = nullptr;
 }
 
 bool FStreet::Start(UWorld* World,FSheet& Source)
@@ -589,7 +610,9 @@ bool FStreet::Save()
     if (DockPreview) return true;
     Sheet->P.North=Player.X;
     Sheet->P.East=Player.Y;
-    SaveFailed=!Sheet->Save();
+    Sheet->P.LocationName=District();
+    if (Sheet->P.MapId.IsEmpty()) Sheet->P.MapId=TEXT("BostonChapter");
+    SaveFailed=!FSaveStore::SaveSlot(*Sheet,District());
     return !SaveFailed;
 }
 void FStreet::Cancel()

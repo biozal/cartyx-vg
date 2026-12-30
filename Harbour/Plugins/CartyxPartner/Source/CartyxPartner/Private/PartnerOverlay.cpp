@@ -127,8 +127,11 @@ void SPartnerPanel::Overlay(FPage& D)
     if (!Finished) D.Label(482,82,Goal.Near(Street.Player)?(PadActive?TEXT("A"):TEXT("E")):Metric+Arrow,13,Teal,1,-1);
     if (Street.Room()&&!Street.Dialog())
         D.Button(900,25,208,40,PadActive?TEXT("Return outside    B"):TEXT("Return outside    X"),[this]{Street.Leave();},false,false,12);
-    D.Button(1117,25,115,40,PadActive?TEXT("Map   X"):TEXT("Map   M"),[this]{Street.Map=true;},false,false,12);
-    D.Button(1241,25,92,40,TEXT("Exit"),[this]{ExitPreview();},false,false,12);
+    D.Button(1117,25,115,40,PadActive?TEXT("Map   X"):TEXT("Map   ")+FGameSettings::FriendlyKeyName(Settings.GetKey(EGameAction::Map)),[this]{Street.Map=true;},false,false,12);
+    D.Button(1241,25,92,40,(!Test||TitleTest)?TEXT("Menu"):TEXT("Exit"),[this]{
+        if (!Test||TitleTest) {Paused=true; ClearInput(); PadFocus={-1,-1};}
+        else ExitPreview();
+    },false,false,12);
     if (!Street.Room() && Street.Clock-SavedAt<2.) D.Label(952,45,TEXT("Journey saved"),13,Gold,1,148);
     else if (!Street.Room() && Street.Clock-Street.Sky.ChangedAt<3.5)
     {
@@ -186,8 +189,126 @@ void SPartnerPanel::Overlay(FPage& D)
     else
     {
         Hud(25,773,946,50);
-        D.Label(44,799,PadActive?TEXT("Stick / D-pad   Walk     R / ZR   Run     A   Interact     X   Map     ZL + D-pad   Sky and weather"):
-            TEXT("WASD  Walk    Shift  Run    E  Interact    M  Map    T  Sky    C  Clouds    F  Weather    U  Cycle"),12,Paper,1);
+        const FString KbHint = FString::Printf(TEXT("%s%s%s%s Walk   %s Run   %s Interact   %s Map   %s Menu   %s Sky   %s Clouds   %s Weather"),
+            *FGameSettings::FriendlyKeyName(Settings.GetKey(EGameAction::MoveNorth)),
+            *FGameSettings::FriendlyKeyName(Settings.GetKey(EGameAction::MoveWest)),
+            *FGameSettings::FriendlyKeyName(Settings.GetKey(EGameAction::MoveSouth)),
+            *FGameSettings::FriendlyKeyName(Settings.GetKey(EGameAction::MoveEast)),
+            *FGameSettings::FriendlyKeyName(Settings.GetKey(EGameAction::Sprint)),
+            *FGameSettings::FriendlyKeyName(Settings.GetKey(EGameAction::Interact)),
+            *FGameSettings::FriendlyKeyName(Settings.GetKey(EGameAction::Map)),
+            *FGameSettings::FriendlyKeyName(Settings.GetKey(EGameAction::PauseMenu)),
+            *FGameSettings::FriendlyKeyName(Settings.GetKey(EGameAction::SkyTime)),
+            *FGameSettings::FriendlyKeyName(Settings.GetKey(EGameAction::SkyClouds)),
+            *FGameSettings::FriendlyKeyName(Settings.GetKey(EGameAction::SkyWeather)));
+        D.Label(44,799,PadActive?TEXT("Stick / D-pad   Walk     R / ZR   Run     A   Interact     X   Map     Menu   Pause     ZL + D-pad   Sky"):KbHint,12,Paper,1,0,910);
+    }
+}
+
+void SPartnerPanel::TitleTestStep()
+{
+    auto Shot=[](FString Name)
+    {
+        const FString File=FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Agent")/Name+TEXT(".png"));
+        FScreenshotRequest::RequestScreenshot(File,true,false);
+    };
+    auto Verify=[](bool Ok,const TCHAR* Msg)
+    {
+        if (!Ok) UE_LOG(LogTemp,Error,TEXT("TITLE CHECK FAILED %s"),Msg);
+    };
+
+    if (TestFrame==12)
+    {
+        Verify(Screen==EGameScreen::Title && Art.HasTitleArt,TEXT("title screen loaded with artwork"));
+        Verify(Saves.IsEmpty(),TEXT("fresh title has no saves"));
+        Shot(TEXT("TitleScreen"));
+    }
+    if (TestFrame==24)
+    {
+        CreditsTab=0;
+        OpenScreen(EGameScreen::Credits,EGameScreen::Title);
+    }
+    if (TestFrame==34)
+    {
+        Verify(Screen==EGameScreen::Credits && CreditSections.Num()>=4,TEXT("credits screen sections"));
+        Shot(TEXT("TitleCredits"));
+    }
+    if (TestFrame==42)
+    {
+        SettingsTab=0;
+        OpenScreen(EGameScreen::Settings,EGameScreen::Title);
+    }
+    if (TestFrame==52) Shot(TEXT("TitleSettingsVideo"));
+    if (TestFrame==58) {SettingsTab=1; Settings.SetQualityPreset(2); Settings.Apply(World.Get(),false);}
+    if (TestFrame==68) Shot(TEXT("TitleSettingsGraphics"));
+    if (TestFrame==74) {SettingsTab=2; Settings.Data.Audio.MasterVolume=70; Settings.Apply(World.Get(),false);}
+    if (TestFrame==84) Shot(TEXT("TitleSettingsAudio"));
+    if (TestFrame==90)
+    {
+        SettingsTab=3;
+        Settings.SetKey(EGameAction::Interact,EKeys::G);
+        Verify(Settings.GetKey(EGameAction::Interact)==EKeys::G,TEXT("keyboard rebind"));
+    }
+    if (TestFrame==100) Shot(TEXT("TitleSettingsKeyboard"));
+    if (TestFrame==106)
+    {
+        SettingsTab=4;
+        Settings.Data.Controller.DeadzonePercent=20;
+        Settings.SetPadKey(EPadAction::Map,EKeys::Gamepad_FaceButton_Top);
+        Verify(Settings.Save(),TEXT("settings save"));
+        FGameSettings Check;
+        Verify(Check.Load() && Check.GetKey(EGameAction::Interact)==EKeys::G &&
+               Check.Data.Audio.MasterVolume==70 && Check.Data.Controller.DeadzonePercent==20 &&
+               Check.Data.Graphics.QualityPreset==2,TEXT("settings reload persistence"));
+    }
+    if (TestFrame==116) Shot(TEXT("TitleSettingsController"));
+    if (TestFrame==124)
+    {
+        Settings.ResetDefaults();
+        Settings.Apply(World.Get(),false);
+        Settings.Save();
+        OpenScreen(EGameScreen::Title);
+    }
+    if (TestFrame==132)
+    {
+        StartNewGame();
+        Sheet.P.Name=TEXT("Elowen");
+        if (NameBox.IsValid()) NameBox->SetText(FText::FromString(Sheet.P.Name));
+        Verify(Screen==EGameScreen::Creator,TEXT("new game opens creator"));
+        Verify(StartStreet(true),TEXT("enter game from creator"));
+    }
+    if (TestFrame==160)
+    {
+        Verify(Screen==EGameScreen::Playing && Street.Started,TEXT("playing world started"));
+        Street.Jump({-35,1480});
+        Verify(Street.Save(),TEXT("save at market stalls"));
+        Paused=true;
+    }
+    if (TestFrame==174) Shot(TEXT("PauseMenu"));
+    if (TestFrame==184)
+    {
+        ReturnToTitle(true);
+        Verify(Screen==EGameScreen::Title && !Street.Started && Saves.Num()==1,TEXT("return to title with save"));
+    }
+    if (TestFrame==198) Shot(TEXT("TitleScreenWithSave"));
+    if (TestFrame==206)
+    {
+        OpenScreen(EGameScreen::LoadGame,EGameScreen::Title);
+    }
+    if (TestFrame==218)
+    {
+        Verify(Screen==EGameScreen::LoadGame && Saves.Num()==1 && Saves[0].Name==TEXT("Elowen"),TEXT("load game lists saved character"));
+        Shot(TEXT("LoadGameScreen"));
+    }
+    if (TestFrame==228)
+    {
+        Verify(LoadSavedGame(Saves[0]),TEXT("load saved game back into world"));
+    }
+    if (TestFrame==254)
+    {
+        Verify(Screen==EGameScreen::Playing && Street.Started && FMath::Abs(Street.Player.Y-1480.)<80.,TEXT("restored saved position in world"));
+        UE_LOG(LogTemp,Display,TEXT("TITLE checks finished"));
+        FPlatformMisc::RequestExit(false);
     }
 }
 
@@ -196,6 +317,7 @@ void SPartnerPanel::Overlay(FPage& D)
 void SPartnerPanel::TestStep()
 {
     ++TestFrame;
+    if (TitleTest) {TitleTestStep(); return;}
     auto Shot=[](FString Name)
     {
         const FString File=FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Agent")/Name+TEXT(".png"));

@@ -127,6 +127,13 @@ struct FPartnerRecord
     UPROPERTY() bool UsedOwnName=false;
     UPROPERTY() float North=-35;
     UPROPERTY() float East=-138;
+    // Real-game save slot metadata (backward-compatible with Version 1 saves).
+    UPROPERTY() FString SaveId;
+    UPROPERTY() FString Episode=TEXT("Episode 1 - Gaa-wanishingig Abinoojiinyag");
+    UPROPERTY() FString MapId=TEXT("BostonChapter");
+    UPROPERTY() FString LocationName=TEXT("Long Wharf");
+    UPROPERTY() FString SavedAtUtc;
+    UPROPERTY() int32 PlaySeconds=0;
 };
 
 namespace Crew

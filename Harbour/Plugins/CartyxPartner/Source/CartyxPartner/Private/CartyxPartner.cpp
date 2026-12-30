@@ -25,7 +25,7 @@ class FCartyxPartner : public IModuleInterface
         Root=Panel;
         // SWidget::Tick runs inside paint, before Slate registers this widget
         // in the hit-test grid. Send test input between complete Slate frames.
-        if (FParse::Param(FCommandLine::Get(),TEXT("PartnerTest"))||FParse::Param(FCommandLine::Get(),TEXT("SkyTest")))
+        if (FParse::Param(FCommandLine::Get(),TEXT("PartnerTest"))||FParse::Param(FCommandLine::Get(),TEXT("SkyTest"))||FParse::Param(FCommandLine::Get(),TEXT("TitleTest")))
         {
             Checks=FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Weak=Panel.ToWeakPtr()](float)
             {
@@ -47,7 +47,7 @@ class FCartyxPartner : public IModuleInterface
         FSlateApplication::Get().SetKeyboardFocus(Panel);
         int32 Width=0,Height=0;
         PC->GetViewportSize(Width,Height);
-        UE_LOG(LogTemp,Display,TEXT("Cartyx - Name We Carry | Long Wharf ready, viewport %dx%d"),Width,Height);
+        UE_LOG(LogTemp,Display,TEXT("Cartyx | Episode 1 - Gaa-wanishingig Abinoojiinyag ready, viewport %dx%d"),Width,Height);
         return false;
     }
     void StartupModule() override
