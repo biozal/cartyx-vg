@@ -26,10 +26,13 @@ catalog = dict(species=[], jobs=[], origins=[], hair=colours(looks,'HAIR_COLOURS
 lineages = dict(elf=['High Elf','Wood Elf','Drow'],gnome=['Forest','Rock'],tiefling=['Abyssal','Chthonic','Infernal'],
                 goliath=['Cloud','Fire','Frost','Hill','Stone','Storm'],
                 dragonborn=['Black','Blue','Brass','Bronze','Copper','Gold','Green','Red','Silver','White'])
+# Match Boston's gnome residents and allow for the low-set Dragonborn skull.
+# This is the whole sprite scale, independent of the player's height slider.
+stature = dict(gnome=0.72, dragonborn=1.2)
 for key, body in re.findall(r'"(\w+)": \{([^{}]+)\}',traits.split('const ALL :=')[1]):
     shape = re.search(r'Vector2\(([\d.]+), ([\d.]+)\)',body)
     catalog['species'].append(dict(id=key,skin=colours(traits,re.search(r'"skin": (\w+)',body)[1]),
-        shape=[float(shape[1]),float(shape[2])] if shape else [1,1], scale=float(re.search(r'"scale": ([\d.]+)',body)[1]),
+        shape=[float(shape[1]),float(shape[2])] if shape else [1,1], scale=stature.get(key, float(re.search(r'"scale": ([\d.]+)',body)[1])),
         traits=json.loads(re.search(r'"traits": (\[.*?\])',body)[1]),lineages=lineages.get(key,[])))
 creation = (rules / 'character-creation.md').read_text()
 abilities = ['Strength','Dexterity','Constitution','Intelligence','Wisdom','Charisma']

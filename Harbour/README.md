@@ -1,12 +1,12 @@
 # Cartyx - Name We Carry
 
-For player and NPC artwork, start with the [illustrated character guide](../docs/character-art.md) and [character art skill](../.agents/skills/cartyx-character-art/SKILL.md). Use [Preview Dock.command](Preview%20Dock.command) to inspect the approved standing poses in Unreal.
+For player and NPC artwork, start with the [illustrated character guide](../docs/character-art.md) and [character art skill](../.agents/skills/cartyx-character-art/SKILL.md). Use [Preview Dock.command](Preview%20Dock.command) for the four approved standing poses. For the playable creator and animated residents, use the Boston chapter below. The [Cast Study](../art/review/README.md#prepare-the-cast-study) adds six preview species in a separate save slot.
 
 ## Play the Boston opening
 
 Open **[Play Name We Carry.command](Play%20Name%20We%20Carry.command)** in Finder. This Mac launcher uses Unreal Engine 5.9, Xcode and the Boston Performance profile. It builds the C++ plugin when needed. With external monitors attached, run `./"Play Name We Carry.command" --laptop` from Harbour for fullscreen on the built-in display. The first launch can take a little longer while Unreal compiles shaders. To inspect the scenery in Unreal Editor, run `./Play.command --chapter --editor`. The standalone launcher adds the game controls and story.
 
-Name the partner who answers a freight notice for a job from Boston to Nashville. Choose a species and class, adjust the rest of the sheet, then sign the notice. To start quickly, choose **Suggest a name**, **Review contract with these choices**, then **Sign and enter**. Choose **Customize** to edit appearance, background, equipment, scores and skills. Use the arrows under the character to rotate it and **Idle**, **Walk** or **Run** to preview the three motions. Head right past Customs to the man in the black cloak by the red awning.
+Name the partner who answers a freight notice for a job from Boston to Nashville. Choose a species and class, adjust the rest of the sheet, then sign the notice. To start quickly, choose **Suggest a name**, **Review contract with these choices**, then **Sign and enter**. Choose **Customize** to edit appearance, background, equipment, scores and skills. Use the arrows under the character to rotate it and **Portrait**, **Gear**, **Walk** or **Run** to compare the class portrait and travel poses. Head right past Customs to the man in the black cloak by the red awning.
 
 | Control | In Boston |
 | --- | --- |
@@ -17,16 +17,34 @@ Name the partner who answers a freight notice for a job from Boston to Nashville
 | M | Open or close the route map |
 | X | Leave a workroom |
 | V | Cycle through travel coat, steel armor and leather with the Boston art style |
+| G | Preview sailor poses with empty hands, cutlass or dagger. Press again to return to work. |
 | T | Cycle time of day (Dusk, Night, Dawn, Day, Golden Hour) |
 | C | Cycle cloud cover (Partly cloudy, Clear sky, Overcast) |
 | F | Cycle weather (Dry, Drizzle, Rain, Downpour, Snow) |
 | U | Toggle smooth continuous day/night cycle |
-| D-Pad Up / Down (or NumPad 8 / 2, PgUp / PgDn) | Cycle forward / backward through all 16 sky & weather presets on controller or keypad (D-Pad Left cycles clouds, D-Pad Right cycles weather) |
+| NumPad 8 / 2 or Page Up / Down | Cycle forward or backward through the 16 sky and weather presets |
 | R | Switch between calm and rough water |
 | F5 | Save the journey |
 | Esc | Close a conversation or map, leave an interior, or save and quit from the street |
 
-The **Exit** button also saves and quits during play. One local character and checkpoint live in `Saved/SaveGames/Partner.json`. Story changes and entering or leaving buildings save automatically. **Continue save** restores that file. Signing a new contract asks before replacing it. Edits on the creation screen only apply to a new contract.
+The **Exit** button also saves and quits during play. One local character and checkpoint live in `Saved/SaveGames/Partner.json`. Story changes and entering or leaving buildings save automatically. **Continue save** restores the saved version. After changing appearance, **Save look & continue** keeps the saved name, stats, inventory and checkpoint and applies just the look. It appears on Identity and Look when the selected species and class match the save. Signing a new contract asks before replacing the journey.
+
+### Gamepad
+
+The Mac build uses Unreal’s gamepad input. The button labels below match the Switch Pro Controller. Use the left stick or D-pad to move the turquoise outline, **A** to select and **B** to go back. **L / R** change creator pages and **+** advances. Select the name field to enter letters with **A**, change case with **Y**, delete with **X** and finish with **+**. You can also choose **Suggest a name** or **Continue save**.
+
+| Control | In Boston |
+| --- | --- |
+| Left stick or D-pad | Walk. Tilt the stick partway for smaller movements. |
+| R or ZR | Hold while moving to run |
+| A | Interact or continue. Move left or right to choose a reply, then press A. |
+| B | Close the map, cancel a conversation or leave an interior |
+| X or + | Open the map. Choose **Save and exit** here to quit. |
+| Y | Cycle Boston outfits |
+| Click right stick | Cycle sailor equipment poses, then resume work |
+| L | Toggle waves |
+| Hold ZL and tap the D-pad | Up or down cycles sky presets. Left changes clouds and right changes weather. The map also has time and weather buttons. |
+| Minus | Save |
 
 The route runs from the landing and chandlery through the wharf, Market Row and King Street to the coach yard. Step toward the buildings to reach a shopkeeper. Inside the sail loft, Crown and Anchor or printing office, move left to investigate a clue or right to talk to the owner. A d20 roll, ability modifier and applicable proficiency or Expertise determine each optional clue. The roll persists in the save. Either escape route can reach the wagon.
 
@@ -36,17 +54,41 @@ This is a single-player opening prototype. The current chapter ends in Boston. T
 
 ### Boston character art
 
-**Look → Face & outfit** shows a choice of four human heads and two per other species. Each combines a face and hair style. **Colors** changes skin, hair or crest, eyes and cloth. **Body** sets proportions and switches between Boston and Classic. Classic retains the older independent face, hair, beard and frame choices. Older saves open in Boston style, retaining their original Classic fields.
+| Launch mode | Available characters | Save relative to `Harbour` |
+| --- | --- | --- |
+| Standard chapter | Nine species, 12 classes, two shifts of 30 residents | `Saved/SaveGames/Partner.json` |
+| `-CastStudy` | Adds Catfolk, Goblin, Crowfolk, Turtlefolk, Lionfolk and Robot. Each shift uses 24 Humans, three Gnomes and three Dwarves. | `Saved/Agent/CastStudy/Preview.json` |
+
+[Prepare the study files](../art/review/README.md#prepare-the-cast-study) before the first launch with `./"Play Name We Carry.command" --laptop -CastStudy`. The six additional species are appearance previews. Their species abilities are still undecided. Omit the flag to return to the standard save.
+
+**Height and build** are separate controls. At 100% height, Gnomes use the same scale as their Boston counterparts and Dragonborn stand taller than Humans. The slider adjusts height relative to the selected species. Dwarves start on Heavy and retain their own Stout, Heavy, Burly or Massive selection when switching species.
+
+**Catfolk** have House and Wild collections. Choose the coat in **Colors**. Switch classes in **Identity** to change the portrait, then compare equipment in **Gear**. The neck follows the selected fur down to each garment opening. Crowfolk keep their feathered travel outfit when the class changes.
+
+Open **Look → Armor dyes** for Upper, Pants / hem, Cloak / trim and Belt. Choose **Original** beside one piece to restore its natural finish. **Reset all dyes** clears the four overrides. The same selections follow the character through class changes, equipment changes, travel, conversations and saves. Catfolk coat color stays under **Colors**.
+
+In the **Cast Study** preview, choose Robot or Turtlefolk and open **Look → Body**. Select a chassis or shell independently of the head. **Body dyes** controls the finishes. Their equipment still counts on the sheet. The body drawings stay visible in every class.
+
+**Identity** shows six face choices for your selected species and body. Choose **All 15 faces**, **Look** or **Customize** to open the full gallery. The nine original species keep their existing face IDs. On hair-compatible species, choose from 24 cuts plus Bald. Male characters with facial hair have 39 options and a Clean shaven button. Dwarves have eight additional options on page five. A save using the retired Toothbrush style loads clean shaven. Dragonborn retain their natural head shapes without hair or beards. **Colors** adjusts the palette. **Body** sets proportions and lets the original species switch between Boston and Classic.
+
+**Portrait** shows the selected face on the approved class drawing. It is also used when the player speaks. For regular fitted clothing, Build selects a slim, average, muscular or heavy cut. Cleric and Paladin share the Fighter's armor drawing. Choose **Gear**, **Walk**, **Run** or a rotation arrow to see the animated outfit worn in Boston. The class artwork currently has one standing angle.
+
+The playable cast loads from `Plugins/CartyxPartner/Resources/Quay/Boston`. In conversation, Adam, Joey and Sandra use the same gestures on their world sprites and dialogue portraits. The traveler keeps their customized appearance. The sailor equipment preview is temporary and leaves walking, lifting and conversations uninterrupted. It has no effect on combat or inventory.
+
+Start the [Boston cast book](../art/review/README.md#review-the-unreal-renders) to compare both shifts, inspect the guide and children, or try hair and beards over the raw faces. The character name selects a stable cast of 30 residents. For an explicit cast, use `./"Play Name We Carry.command" --laptop -HarborShift=0` or change the last digit to `1`.
+
+**Player fit** uses the Unreal renderer. Run `Tools/test_chapter.sh -RenderOffscreen -LookResume -HeadFit` from `Harbour` to refresh `Saved/Agent/HeadFit-*.png` for all 270 original faces, four builds, ten garments and 28 frames of each travel outfit. Add `-CastStudy` after installing the study to check the full catalog including the house cat collection. The check measures the nape and throat at the skull attachment and checks overlap at both the jaw and collar without hair or a beard. The [Ranger comparison](http://127.0.0.1:4383/harbor?view=ranger#fit) shows all female human faces in the default ponytail with portrait and movement samples. Follow the [shared anchor workflow](../art/review/README.md#anchor-review) to export landmarks and compare rendered pixels against the web reference.
 
 **Match gear** uses the class equipment selected under **Origin → Equipment**. Chain mail or a chain shirt uses the steel set. Leather and studded leather use the short cape and quilted leather. Other starting kits use the travel coat. Choosing a specific outfit overrides this visually. In town, press **V** to cycle the looks. The matching look restores automatic selection. Appearance changes never grant armor, change the inventory or alter AC.
 
-[Art and generation prompts](../art/concepts/boston-wardrobe.md) · [Creator preview](Results/Chapter/PartnerLeather.png) · [Beside the residents](Results/Chapter/BostonFamily.png)
+[Animated art and build steps](../art/review/README.md#animated-boston-cast) · [Source sheets](../art/review/harbor/) · [Previous wardrobe](../art/concepts/boston-wardrobe.md)
 
 ### Motion and the waterfront
 
 - Travel speed defaults to 248 cm/s outside combat. Hold Shift for 644 cm/s. Each cycle advances by actual distance travelled. The normal-size stride covers 320 cm running or 152 cm walking. The character sheet’s SRD speed is unchanged.
-- `PartnerTailor.cpp` assembles the Boston character from painted head and outfit layers, using 544-pixel preview cells and 272-pixel world cells. The standing poses include a three-quarter view. Travel uses front, back and mirrored side views with four distinct frames per walk or run cycle. Sandra and Joey have their own movement sheets. `PartnerWalk.cpp` supplies the eight-pose Classic gait.
+- `PartnerTailor.cpp` assembles a Boston character using 544-pixel preview cells and 272-pixel world cells. Front and side poses share a three-quarter portrait, with separate rear artwork and mirrored left poses. The player, guide, Sandra and Joey have standing views and four frames per walk or run direction. `PartnerWalk.cpp` supplies the eight-pose Classic gait.
 - `PartnerRoutines.cpp` assigns a repeating sequence to each of 30 Boston residents. Ten walk routes on shore, four patrol the ship, the porter moves a crate between the pier and deck, and the others work at their stations. Nearby conversations appear over the speaker. Look for the loading ramp left of Customs and the shoppers on Market Row.
+- `PartnerNavigation.cpp` checks the next 276 cm of a pedestrian's route. When another walker, the party or a street obstacle blocks it, a bounded A* search plans a detour with clearance for both people. Oncoming pedestrians favor their own right when both directions are open. The crew and cargo porter yield on their marked deck and ramp routes.
 - The collision tests in `PartnerStreet.cpp` use foot positions, 38 cm clearance around wharf freight and a separate footprint for each bystander. Once the guide and children join, they follow the leader’s trail. Position recovery searches for a free spot if a previously saved position is now blocked.
 - `Tools/berth.py` sets the merchant vessel’s heading, loading ramp, mooring lines, four deck positions and channel width. Crew positions use the same pitch, roll and heave as the hull. Head left from Customs to inspect the ship. The earlier BostonWharf study is separate.
 
@@ -54,14 +96,16 @@ This is a single-player opening prototype. The current chapter ends in Boston. T
 
 - `Tools/generate.sh chapter` builds the chapter from the approved BostonWharf level on first use and replaces generated chapter actors on later runs. `Tools/ward.py` defines shops, street furniture and landmarks. `Tools/workrooms.py` builds the three interiors. Keep walkable bounds and host positions in `PartnerStreet.cpp` aligned with those meshes.
 - `Tools/build_partner.sh` builds the optional CartyxPartner module. The map, art and catalog are checked in. `Tools/partner_catalog.py` only needs the sibling Glimdrath and cartyx-sim checkouts when regenerating the catalog.
-- `Tools/test_chapter.sh` verifies walking, Shift, cargo and pedestrian collision, all resident routines, cargo transfers, conversations, 60 combinations of faces and outfits, deck gestures and level 1 defaults, exercises both routes, captures the creator and landmarks in `Saved/Agent` and exits. Test writes use `Saved/SaveGames/PartnerTest.json`. The script also checks the resolution of all 25 screenshots. Use `Tools/test_chapter.sh -RenderOffscreen` to run the same checks without a visible window at the drawable resolution. See `Saved/Agent/ChapterTest.log` for the full run.
+- `Tools/test_chapter.sh -RenderOffscreen` verifies input, pedestrian passing, cargo, resident routines, conversations, 60 combinations of faces and outfits, deck gestures and level 1 defaults. It exercises both story routes and checks 31 screenshots at the drawable resolution. Add `-LookResume` for a separate three-capture test that changes a Monk’s face and reloads the Market Row checkpoint.
+- To compare the same character on the contract and on the dock, run `Tools/test_chapter.sh -RenderOffscreen -StudySpecies=gnome` from `Harbour`. Try `human` and `dragonborn` as well. For Catfolk use `-StudySpecies=catfolk -CastStudy` after preparing the study. Each run saves Creator, Dock, Walk and Run images under `Saved/Agent`.
+- Standard tests write `Saved/SaveGames/PartnerTest.json`. Study tests write `Saved/Agent/CastStudy/Test.json`. Both modes replace `Saved/Agent/ChapterTest.log` on the next run. Run one chapter check at a time in each worktree.
 - `./"Benchmark Name We Carry.command"` measures a 55-second walk and run with the fullscreen drawable, 100% scale, dynamic resolution off and hardware Lumen. The validator checks display settings, the level and arrival at the coach yard.
 
 ### Credits
 
 The civilian art and movement sheets were created with built-in OpenAI image generation. The source sheets are in [Resources](Plugins/CartyxPartner/Resources). Prompts for the [residents](../art/concepts/boston-neighbors.prompt.txt), [crew](../art/concepts/wharf-crew.prompt.txt), [dock work](../art/concepts/wharf-walk.prompt.txt), [town walking](../art/concepts/town-walk.prompt.txt) and [deck gestures](../art/concepts/deck-work.prompt.txt) are saved alongside the concept art.
 
-The Classic creator and the guide’s in-game sprite use Glimdrath art. The [Boston creator, children and work poses](../art/concepts/boston-wardrobe.md) use original sprite sheets made with built-in OpenAI image generation. The new wharf background and guide concept were made with OpenAI image generation. [Background prompt](../art/concepts/creator-wharf.prompt.txt) · [Guide prompt](../art/concepts/wharf-guide.prompt.txt) · [Black cloak](../art/concepts/wharf-guide-black.prompt.txt) · [Cinzel font license](Plugins/CartyxPartner/Resources/cinzel-license.txt)
+The Classic creator uses Glimdrath art. The [Boston creator, guide, children and work poses](../art/review/harbor/) use original sprite sheets made with built-in OpenAI image generation. The new wharf background and guide concept were made with OpenAI image generation. [Background prompt](../art/concepts/creator-wharf.prompt.txt) · [Guide prompt](../art/concepts/wharf-guide.prompt.txt) · [Black cloak](../art/concepts/wharf-guide-black.prompt.txt) · [Cinzel font license](Plugins/CartyxPartner/Resources/cinzel-license.txt)
 
 The character sheet adapts the level 1 character creation rules. This work includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.
 

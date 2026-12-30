@@ -1,4 +1,5 @@
 #include "PartnerArt.h"
+#include "PartnerMotion.inl"
 #include "ImageUtils.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
@@ -8,7 +9,13 @@ namespace Crew
 {
 bool Decode(const FString& Path,FImage& Image)
 {
-    if (!FImageUtils::LoadImage(*Resource(Path),Image)) return false;
+    FString File=Resource(Path);
+    if (CastStudy()&&Path.StartsWith(TEXT("Quay/Boston/")))
+    {
+        const FString Preview=StudyFile(FPaths::GetCleanFilename(Path));
+        if (FPaths::FileExists(Preview)) File=Preview;
+    }
+    if (!FImageUtils::LoadImage(*File,Image)) return false;
     Image.ChangeFormat(ERawImageFormat::BGRA8,EGammaSpace::sRGB);
     return true;
 }
@@ -92,6 +99,8 @@ bool FArt::Compose(const FSheet& Sheet,int32 Facing,bool World)
     if (Face<0) return false;
     auto Dye=[](const FString& Code){return FLinearColor::FromSRGBColor(FColor::FromHex(Code));};
     const auto Skin=Dye(L.Skin),Locks=Dye(L.HairColor),Eyes=Dye(L.EyeColor),Cloth=Dye(L.Cloth);
+    const auto Custom=[&](const FString& Code){return Code.IsEmpty()?FLinearColor::Transparent:Dye(Code);};
+    const auto Upper=Custom(L.UpperDye),Pants=Custom(L.PantsDye),Cloak=Custom(L.CloakDye),Belt=Custom(L.BeltDye);
     const float SX=Sheet.Kind().Shape[0],SY=Sheet.Kind().Shape[1];
     constexpr int32 Cell=136;
     FImage Strip(Cell*8,Cell*3,ERawImageFormat::BGRA8,EGammaSpace::sRGB);
@@ -112,14 +121,14 @@ bool FArt::Compose(const FSheet& Sheet,int32 Facing,bool World)
             const uint8 Flags=C.A;
             C.A&=63;
             auto Layer=[&](int32 Row){return Row>=0 && Head.Pixel(Meta.Pieces,Row*8+Facing,Row,X-DX,Y-DY,Top,Normal);};
-            bool Exposed=false;
+            bool Exposed=false,OnBody=true;
             if (!(Flags&128) && Layer(Face))
             {
                 Exposed=(Top.A&128)!=0;
-                C=Top; C.A&=127; Solid=true;
+                C=Top; C.A&=127; Solid=true;OnBody=false;
             }
-            if (!(Flags&64) && Layer(Beard)) { C=Top; Solid=true; }
-            if (!(Flags&64) && !Exposed && Layer(Hair)) { C=Top; C.A=4; Solid=true; }
+            if (!(Flags&64) && Layer(Beard)) { C=Top; Solid=true; OnBody=false; }
+            if (!(Flags&64) && !Exposed && Layer(Hair)) { C=Top; C.A=4; Solid=true; OnBody=false; }
             if (!Solid) continue;
             auto Ink=FLinearColor::FromSRGBColor(C);
             const float V=Luma(Ink);
@@ -130,6 +139,18 @@ bool FArt::Compose(const FSheet& Sheet,int32 Facing,bool World)
                 case 4: Ink=Tint(V,Locks,.66f,{.80f,.78f,.95f}); break;
                 case 5: Ink=Eyes*FMath::Min(.55f+V*1.6f,1.5f); break;
                 case 6: Ink=Skin*FLinearColor(.4f,.4f,.5f)*FMath::Min(.5f+V,1.2f); break;
+            }
+            // Classic only tags skin and cloth. Register the remaining
+            // pieces to the moving torso before deriving the walk strip.
+            if(OnBody&&(C.A==0||C.A==2))
+            {
+                const float U=FMath::Abs((X-68-DX)/SX),Drop=(Y-65-DY)/SY;
+                if(Drop>=-2&&Drop<34)
+                {
+                    const auto& Target=U>13||Drop<5?Cloak:Drop<15?Upper:Drop<19?Belt:Pants;
+                    if(Target.A) Ink=Tint(FMath::Min(Drop<19?.20f:.16f,V),
+                        Target,.115f,{.80f,.76f,.90f});
+                }
             }
             Ink.A=1;
             FColor& Pixel=Strip.AsBGRA8()[(Y+RowOffset)*Strip.SizeX+X+Cell*(Frame%8)];
@@ -147,22 +168,49 @@ bool FArt::Compose(const FSheet& Sheet,int32 Facing,bool World)
 
 namespace Crew
 {
-bool FNeighbors::Load()
+// Atlas frames are already registered on the sole line in build-harbor.mjs.
+// Keep the PNG alpha useful for the review page. Pack the lighting normals
+// only at upload, after generating any comparison texture.
+bool FNeighbors::Cast(FPicture& Picture,int Index,int Shift,FPicture* Low)
 {
-    auto Sheet=[](const TCHAR* File,FImage& Image,int W,int H)
+    FString Path;
+    switch (Index)
     {
-        return Decode(File,Image)&&Image.SizeX==W&&Image.SizeY==H;
-    };
-    return Sheet(TEXT("BostonNeighbors.png"),Atlas,1448,1086) &&
-        Sheet(TEXT("WharfCrew.png"),CrewSheet,1774,887) &&
-        Sheet(TEXT("WharfWalk.png"),WharfWalk,1448,1086) &&
-        Sheet(TEXT("TownWalk.png"),TownWalk,1448,1086) &&
-        Sheet(TEXT("DeckWork.png"),DeckWork,1254,1254) &&
-        Decode(TEXT("Joey.png"),Children[0]) && Decode(TEXT("Sandra.png"),Children[1]) &&
-        Decode(TEXT("JoeyRun.png"),Runs[0]) && Decode(TEXT("SandraRun.png"),Runs[1]) &&
-        Decode(TEXT("Freight.png"),Freight) && Decode(TEXT("SailorSteps.png"),SailorSteps) &&
-        Decode(TEXT("Trades0.png"),Trades[0]) && Decode(TEXT("Trades1.png"),Trades[1]) &&
-        Decode(TEXT("Trades2.png"),Trades[2]);
+        case 1: Path=TEXT("guide"); break;
+        case 2: Path=TEXT("joey"); break;
+        case 3: Path=TEXT("sandra"); break;
+        default: Path=FString::Printf(TEXT("cast-%d-%d"),Shift,Index); break;
+    }
+    FImage Fine;
+    const int Rows=Index<4?13:Motion::Cast[Shift][Index-4].Rows;
+    if (!Decode(TEXT("Quay/Boston/")+Path+TEXT(".png"),Fine)||Fine.SizeX!=1088||
+        Fine.SizeY!=272*Rows)
+    {
+        UE_LOG(LogTemp,Error,TEXT("Invalid Boston cast sheet %s"),*Path);
+        return false;
+    }
+    auto Ink=Fine.AsBGRA8();
+    for(int Y=0;Y<Fine.SizeY;++Y)
+    for(int X=0;X<Fine.SizeX;++X)
+    {
+        auto& C=Ink[Y*Fine.SizeX+X];
+        if(C.A<128){C.A=0;continue;}
+        float U=(X%272)*.5f,V=(Y%272)*.5f;
+        int NX=FMath::Clamp(FMath::RoundToInt((U-68.f)*5/(V<49?11.f:16.f)),-6,6);
+        int NY=FMath::Clamp(FMath::RoundToInt(((V<49?38.f:62.f)-V)*.34f),-2,6);
+        C.A=136+NX*16+NY;
+    }
+    if(Low)
+    {
+        FImage Coarse(Fine.SizeX/2,Fine.SizeY/2,ERawImageFormat::BGRA8,EGammaSpace::sRGB);
+        auto Out=Coarse.AsBGRA8();
+        for(int Y=0;Y<Coarse.SizeY;++Y)
+        for(int X=0;X<Coarse.SizeX;++X)
+            Out[Y*Coarse.SizeX+X]=Ink[2*(Y*Fine.SizeX+X)];
+        Low->Upload(Coarse);
+    }
+    Picture.Upload(Fine);
+    return true;
 }
 
 // Register each drawing at the supporting foot. The source isn't tightly
@@ -249,105 +297,4 @@ bool FNeighbors::DockLooks(const TCHAR* Key,int Count,FPicture& Matched,FPicture
     return true;
 }
 
-// Keep each row in register. Do not stretch a crouch into a standing pose.
-static void GridPose(FImage& Card,int Frame,const FImage& Art,int Row,int Col,int Rows,int Hue,bool Fixed=false)
-{
-    int L=Col*Art.SizeX/4,R=(Col+1)*Art.SizeX/4;
-    int T=Row*Art.SizeY/Rows,B=(Row+1)*Art.SizeY/Rows;
-    // The crate crosses the nominal grid line during the lift.
-    if (Art.SizeX==1230&&Art.SizeY==1278)
-    {
-        static constexpr int Cuts[]={0,307,626,952,1278};
-        T=Cuts[Row];B=Cuts[Row+1];
-    }
-    if (Rows==3&&Row>0)
-    {
-        const int Cut=Art.SizeX==1199?845:860;
-        if (Row==1) B=Cut; else T=Cut;
-    }
-    int First=B,Last=T;
-    for (int Y=T;Y<B;++Y)
-    {
-        int N=0;
-        for (int X=L;X<R;++X) N+=Art.AsBGRA8()[Y*Art.SizeX+X].A>=160;
-        if (N>8) {First=FMath::Min(Y,First);Last=Y+1;}
-    }
-    if (Last<=First) return;
-    if (Fixed) First=Last-FMath::RoundToInt((B-T)*.97);
-    PaintPose(Card,Frame,Art,{(L+R)/2,First,Last,L,R,T},Hue,Fixed||(Row==0&&Rows==4)?89:Col%2?90:87,Card.SizeX/(136*4));
-}
-
-void FNeighbors::Dress(FPicture& Picture,int Cell,int HueShift,bool Roams,int& WorkRow,int Density) const
-{
-    static constexpr int Centers[]={201,549,900,1240,203,549,901,1250,194,547,895,1243,230,656,1103,1535};
-    static constexpr int Top[]={3,364,725,4},Bottom[]={357,718,1086,437};
-    static constexpr FPoseRegion Tasks[][4]={
-        {{166,3,313},{480,4,313},{793,4,313},{1104,4,313}},
-        {{168,316,626},{481,316,626},{794,316,626},{1108,316,626}},
-        {{167,627,939},{481,627,939},{794,627,939},{1106,627,939}},
-        {{144,941,1254},{457,941,1254},{771,941,1254},{1084,941,1254}}};
-    static constexpr FPoseRegion Steps[][4]={
-        {{195,4,338},{539,4,342},{900,4,338},{1254,4,339}},
-        {{175,371,701},{522,371,707},{888,371,702},{1230,371,705}},
-        {{185,729,1076},{546,729,1079},{901,729,1075},{1254,729,1078}},
-        {{211,7,345},{556,7,351},{918,7,345},{1263,7,349}},
-        {{207,367,712},{554,367,714},{914,367,712},{1264,367,714}},
-        {{211,729,1073},{560,729,1075},{920,729,1073},{1268,729,1075}}};
-    int Job=Cell<=8?Cell:Cell==10?9:Cell==15?10:-1;
-    WorkRow=Job>=0?(Roams?2:1):Cell>=16&&Cell<20?0:-1;
-    const int Rows=Cell>=20?7:Cell==12?6:FMath::Max(WorkRow+1,Roams?2:1);
-    const int Side=136*Density;
-    FImage Card(Side*4,Side*Rows,ERawImageFormat::BGRA8,EGammaSpace::sRGB);
-    FMemory::Memzero(Card.RawData.GetData(),Card.RawData.Num());
-    if (Cell>=20)
-    {
-        for (int I=0;I<16;++I) GridPose(Card,I,Children[Cell-20],I/4,I%4,4,0);
-        for (int I=0;I<12;++I) GridPose(Card,16+I,Runs[Cell-20],I/4,I%4,3,0);
-    }
-    else if (Cell>=16)
-    {
-        for (int I=0;I<4;++I)
-        {
-            PaintPose(Card,I,DeckWork,Tasks[Cell-16][I],HueShift,89,Density);
-            if (Roams) GridPose(Card,4+I,SailorSteps,Cell-16,I,4,HueShift);
-        }
-    }
-    else
-    {
-        PaintPose(Card,0,Cell>=12?CrewSheet:Atlas,{Centers[Cell],Top[Cell/4],Bottom[Cell/4]},HueShift,89,Density);
-        // Pixel holds for a quiet breath and a blink. Keep feet anchored,
-        // move shoulders by one pixel and close the eyelids independently.
-        static constexpr int Eyes[][3]={
-            {66,73,39},{70,76,39},{69,74,40},{67,73,39},
-            {65,72,40},{68,74,40},{67,73,38},{66,72,38},
-            {70,75,38},{68,74,41},{67,73,38},{66,72,40},
-            {65,69,35},{57,62,40},{68,74,40},{65,70,36}};
-        auto Ink=Card.AsBGRA8();
-        for (int I=1;I<4;++I)
-        for (int Y=22*Density;Y<114*Density;++Y)
-        for (int X=26*Density;X<110*Density;++X)
-        {
-            int V=Y+Density*int((I&1)&&Y<69*Density);
-            FColor C=Ink[V*Card.SizeX+X];
-            const int EyeY=Eyes[Cell][2];
-            if (I>=2 && C.A && FMath::Abs(V/Density-EyeY)<=1 &&
-                (FMath::Abs(X/Density-Eyes[Cell][0])<=1||FMath::Abs(X/Density-Eyes[Cell][1])<=1))
-            {
-                FColor Cheek=Ink[(EyeY+2)*Density*Card.SizeX+X];
-                if (Cheek.A) C=V/Density==EyeY+1?FColor(62,33,29,C.A):Cheek;
-            }
-            Ink[Y*Card.SizeX+Side*I+X]=C;
-        }
-        if (Roams)
-        {
-            int R=Cell>=12?Cell-12:Cell==8?3:Cell==9?4:5;
-            check(R>=0&&R<6);
-            for (int I=0;I<4;++I)
-                PaintPose(Card,4+I,R<3?WharfWalk:TownWalk,Steps[R][I],HueShift,I%2?90:87,Density);
-        }
-    }
-    if (Cell==12) for (int I=0;I<16;++I) GridPose(Card,8+I,Freight,I/4,I%4,4,HueShift,true);
-    if (Job>=0) for (int I=0;I<4;++I) GridPose(Card,4*WorkRow+I,Trades[Job/4],Job%4,I,4,HueShift,true);
-    Picture.Upload(Card);
-}
 }

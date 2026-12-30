@@ -31,20 +31,35 @@ struct FGait
 };
 struct FNeighbors
 {
-    FImage Atlas,CrewSheet,WharfWalk,TownWalk,DeckWork;
-    FImage Children[2],Runs[2],Freight,SailorSteps,Trades[3];
-    bool Load();
+    static bool Cast(FPicture& Picture,int Index,int Shift,FPicture* Low=nullptr);
     static bool DockLooks(const TCHAR* Key,int Count,FPicture& Standard,FPicture& Detailed,TArray<int>& Crowns);
-    void Dress(FPicture& Picture,int Cell,int HueShift,bool Roams,int& WorkRow,int Density=1) const;
+};
+// The class art is independent of complexion. The optional material
+// map stores lighting only where skin is visible through this outfit.
+struct FClassGarment
+{
+    FImage Art,Exposure;
+    TArray<uint8> Materials;
+    bool Load(const FString& Cut);
 };
 struct FArt
 {
-    FPicture Dock,Guide,Sprite;
+    static constexpr int FaceCount=15,HairStart=FaceCount,BeardStart=HairStart+25,MaxBeardChoices=48,IconRows=(BeardStart+MaxBeardChoices+3)/4;
+    FPicture Dock,Companion[3],Sprite;
     FAtlas Body,Head;
-    FImage Heads,Kit,Sprint;
+    FClassGarment ClassKit;
+    FImage Heads,Kit,HairLayer,RearHair,Lining,RearFill,Horns,RearHorns,Bare,Whiskers,ExtraWhiskers;
+    FImage StudyRear,StudyBody,StudyTrims;
+    int CachedTrims=-1;
+    FString CachedStudy;
+    FString CachedClass;
+    bool Accessories=false;
+    int CachedHair=-1,CachedWhiskers=-1,CachedExtra=-1;
     FPicture Portraits;
     int CachedKit=-1,CachedHeads=-1;
-    bool Tailor(const FSheet& Sheet,int Facing,bool World);
+    static bool CheckHeadFits(FSheet Sheet);
+    static bool CheckWardrobe(FSheet Sheet);
+    bool Tailor(const FSheet& Sheet,int Facing,bool World,FImage* Proof=nullptr);
     bool Compose(const FSheet& Sheet,int32 Facing,bool World=false);
 };
 }

@@ -8,6 +8,7 @@ size=$(Tools/display.sh drawable)
 ./"Play Name We Carry.command" -PartnerTest -TailorTest -unattended "-abslog=$log" "$@"
 python3 - "$log" "$size" <<'PY'
 from pathlib import Path
+import re
 import struct
 import sys
 
@@ -23,12 +24,31 @@ failed = [s for s in text.splitlines() if not missing_ime_window(s) and any(x in
           ('CHAPTER CHECK FAILED', 'Fatal error:', 'Error:', 'Ensure condition failed', 'Failed to compile Material'))]
 if failed:
     sys.exit('\n'.join(failed[:18]))
-for message in ('CHAPTER tested 432 combinations', 'CHAPTER rendered 60 character sets', 'CHAPTER traffic checks', 'Boston entered at checkpoint 0', 'CHAPTER checks finished'):
+if study := re.search(r'-StudySpecies=(\w+)', text):
+    messages = ['Boston entered at checkpoint 0', 'CHAPTER species study finished']
+    names = [study[1]+'-'+view for view in ('Creator', 'Dock', 'Walk', 'Run')]
+elif '-LookResume' in text:
+    messages = ['CHAPTER resume look checks finished','Boston entered at checkpoint 2']
+    names = ['MonkIdentity','MonkFaces','MonkMarket']
+else:
+    messages = ['CHAPTER tested 432 combinations', 'CHAPTER rendered 60 character sets', 'CHAPTER traffic checks',
+                'CHAPTER controller movement and creator checks finished', 'Quay/Boston shift',
+                'CHAPTER Market Row closest pass','Boston entered at checkpoint 0', 'CHAPTER checks finished']
+    if text.count('CHAPTER pass dt ') != 6:
+        sys.exit('Missing pedestrian passing checks')
+    names = ['PartnerIdentity', 'PartnerGallery', 'PartnerArmor', 'PartnerDyes', 'PartnerFaces', 'PartnerClose', 'PartnerWhiskers', 'PartnerLeather', *[f'PartnerPage{i}' for i in range(1,6)]]
+    names += ['Boston'+n for n in ('Start','Family','Freight','Map','Guide','Traveler','Joey','Sandra','Loft','Market','Square','Press',
+                                   'Chapel','Coach','Landing','Workshop','Tavern','Printroom')]
+if '-CastStudy' in text:
+    messages.append('CHAPTER rendered 48 Catfolk class portraits and 48 gear views')
+    messages.append('CHAPTER rendered and restored 12 wardrobe studies')
+if '-HeadFit' in text:
+    messages.append("CHAPTER checked %d exposed skin portraits" % (1408 if "-CastStudy" in text else 1376))
+    messages.append('CHAPTER fit 19200 portraits, 161280 poses, 0 failed' if '-CastStudy' in text else
+                    'CHAPTER fit 10800 portraits, 90720 poses, 0 failed')
+for message in messages:
     if message not in text:
         sys.exit('Missing check — ' + message)
-names = ['PartnerIdentity', 'PartnerArmor', 'PartnerFaces', 'PartnerClose', 'PartnerLeather', *[f'PartnerPage{i}' for i in range(1,6)]]
-names += ['Boston'+n for n in ('Start','Family','Freight','Map','Guide','Loft','Market','Square','Press',
-                                'Chapel','Coach','Landing','Workshop','Tavern','Printroom')]
 for name in names:
     if f'Tracing Screenshot "{name}"' not in text:
         sys.exit('Missing capture — ' + name)

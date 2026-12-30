@@ -27,23 +27,26 @@ struct FWalker
     FVector2D Pos=FVector2D::ZeroVector;
     double Phase=0;
     int Costume=-1;
-    static constexpr int ReviewWoman=23,ReviewMan=24,ReviewSeller=25,ReviewCooper=26;
+    static constexpr int ReviewWoman=23,ReviewMan=24,ReviewSeller=25,ReviewCooper=26,Guide=27;
     bool ReviewPose() const {return Costume>=ReviewWoman&&Costume<=ReviewCooper;}
     bool ReviewResident() const {return Costume==ReviewSeller||Costume==ReviewCooper;}
     float Width=272;
     TArray<FCue> Script;
+    TArray<FVector2D> Detour;
+    double NextSearch=0;
     double Elapsed=0,Blocked=0,Delay=0,Speed=0,HeightAtFeet=0;
-    int Cue=0,Pose=-1,WorkRow=-1,Visits=0;
+    int Cue=0,Pose=-1,Visits=0;
     bool OnDeck=false,Carrying=false,Flipped=false;
     bool Roaming() const {return Speed>0;}
     bool HasGaits() const {return Costume>=20;}
-    float Height=272,DepthOffset=0;
+    float Height=272,DepthOffset=0,StrideScale=1;
     int Facing=0, LastFrame=-1, Breath=0;
     void Update(FVector2D Where,int Direction,bool Moving,bool Running,double Time);
 };
 struct FLine
 {
     FString Speaker,Text;
+    int Actor=-1; // Distinguish narrators, the player and companions with the same name.
 };
 struct FStop
 {
@@ -68,7 +71,10 @@ struct FStreet
     void ToggleHead() {OriginalHead=!OriginalHead;RefreshDock();}
     void NextResidentFace() {OriginalResidents=false;ResidentFace=(ResidentFace+1)%4;RefreshDock();}
     void NextResidentDye() {OriginalResidents=false;ResidentDye=(ResidentDye+1)%4;RefreshDock();}
-    double Clock=0;
+    double Clock=0,LineStart=0;
+    int CastShift=0,GuardPreview=0;
+    int LineActor() const {return Dialog()?Lines[Line].Actor:-1;}
+    int DialogueTile(int Actor) const;
     FSkyState Sky;
     FVector2D Player,Focus;
     FSheet* Sheet=nullptr;
@@ -89,6 +95,9 @@ struct FStreet
     FString District() const;
     int Joined() const {return Sheet->P.ChapterStep>=2?3:Sheet->P.ChapterStep==1?1:0;}
     static bool Walkable(FVector2D P);
+    static double PersonalSpace(const FWalker& A,const FWalker& B);
+    bool ClearGround(FVector2D P,int Index) const;
+    bool WalkResident(int Index,double Dt,FVector2D& Next,int& Facing);
     bool CanStand(FVector2D P,int Index=0) const;
     FVector2D ClearPlace(FVector2D Place) const;
     void DirectResidents();

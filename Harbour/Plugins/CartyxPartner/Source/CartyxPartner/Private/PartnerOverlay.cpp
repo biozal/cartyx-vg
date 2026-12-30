@@ -1,6 +1,9 @@
 #include "PartnerPanel.h"
+#include "PartnerMotion.inl"
 #include "UnrealClient.h"
 #include "GameFramework/PlayerController.h"
+#include "JsonObjectConverter.h"
+#include "Misc/FileHelper.h"
 
 namespace Crew
 {
@@ -46,7 +49,14 @@ void SPartnerPanel::Overlay(FPage& D)
         D.Frame(136,74,1088,703,Dark,Bronze);
         D.Label(186,135,TEXT("Boston"),31,Paper,2);
         D.Label(186,189,TEXT("LONG WHARF    /    THE ROAD INLAND"),11,Gold,1);
-        D.Button(1057,115,119,44,TEXT("Back   M"),[this]{Street.Map=false;});
+        D.Button(1057,115,119,44,PadActive?TEXT("Back   B"):TEXT("Back   M"),[this]{Street.Map=false;});
+        if (PadActive)
+        {
+            D.Button(713,115,137,44,TEXT("Save"),[this]{Command(EKeys::F5);});
+            D.Button(863,115,181,44,TEXT("Save and exit"),[this]{ExitPreview();});
+            if (Street.SaveFailed||Street.Clock-SavedAt<2.)
+                D.Label(1174,188,Street.SaveFailed?TEXT("Save failed"):TEXT("Journey saved"),13,Gold,1,-1);
+        }
         D.Frame(183,235,990,303,Slate,LineColor);
         D.Box(184,236,408,301,Hex(TEXT("163047")));
         auto X=[](float Y){return 216+(Y+4100)*.045f;};
@@ -75,8 +85,10 @@ void SPartnerPanel::Overlay(FPage& D)
         D.Button(422,670,232,36,TEXT("C   Clouds: ")+Street.Sky.CloudName(),[this]{Street.Sky.CycleClouds(Street.Clock);},false,false,12);
         D.Button(666,670,214,36,TEXT("F   Weather: ")+Street.Sky.WeatherName(),[this]{Street.Sky.CycleWeather(Street.Clock);},false,false,12);
         D.Button(892,670,192,36,Street.Sky.AutoCycle?TEXT("U   Cycle: On"):TEXT("U   Cycle: Off"),[this]{Street.Sky.ToggleCycle(Street.Clock);},Street.Sky.AutoCycle,false,12);
-        D.Label(186,734,TEXT("WASD / Stick  Walk    T / D-Pad ↑↓  Sky & Weather    C / ←  Clouds    F / →  Rain/Snow    U  Cycle    R / L  Waves"),12,Grey,0,0,992);
-        if (P.Look.Boston) D.Label(1096,688,FString(TEXT("V"))+TEXT("  ")+FSheet::OutfitName(Sheet.Outfit()),12,Teal,1,0,88);
+        D.Label(186,750,PadActive?TEXT("Stick / D-pad   Walk      R / ZR   Run      A   Interact      B   Back      L   Waves      −   Save      X / +   Map"):
+            TEXT("WASD   Walk       Shift   Run       E   Interact       R   Waves       F5   Save       Esc   Save and exit"),12,Grey);
+        if (P.Look.Boston) D.Label(186,721,FString(PadActive?TEXT("Y"):TEXT("V"))+TEXT("    Change outfit    /    ")+FSheet::OutfitName(Sheet.Outfit()),13,Teal);
+        D.Label(578,721,PadActive?TEXT("Right stick click    Sailor equipment"):TEXT("G    Sailor equipment"),13,Teal);
         return;
     }
     if (!Street.Dialog()&&!Street.Room()&&Street.Chat.A&&Street.Talking(Street.Chat.A))
@@ -107,15 +119,15 @@ void SPartnerPanel::Overlay(FPage& D)
     Hud(25,23,474,82);
     D.Label(46,49,Street.District(),16,Gold,2);
     float Depth=Goal.Pos.X-Street.Player.X;
-    FString Arrow=FMath::Abs(Depth)>FMath::Abs(Diff)?(Depth>0?TEXT("   W"):TEXT("   S")):
+    FString Arrow=FMath::Abs(Depth)>FMath::Abs(Diff)?(Depth>0?(PadActive?TEXT("   ↑"):TEXT("   W")):(PadActive?TEXT("   ↓"):TEXT("   S"))):
         Diff>=0?TEXT("  >"):TEXT("  <");
     FString Metric=Num(FMath::CeilToInt(FVector2D::Distance(Goal.Pos,Street.Player)/100.))+TEXT(" m");
     FString Nav=Finished?TEXT("The wagon is ready   ·   Explore Boston"):Goal.Label;
     D.Label(46,82,Nav,13,Paper,1,0,385);
-    if (!Finished) D.Label(482,82,Goal.Near(Street.Player)?TEXT("E"):Metric+Arrow,13,Teal,1,-1);
+    if (!Finished) D.Label(482,82,Goal.Near(Street.Player)?(PadActive?TEXT("A"):TEXT("E")):Metric+Arrow,13,Teal,1,-1);
     if (Street.Room()&&!Street.Dialog())
-        D.Button(900,25,208,40,TEXT("Return outside    X"),[this]{Street.Leave();},false,false,12);
-    D.Button(1117,25,115,40,TEXT("Map   M"),[this]{Street.Map=true;},false,false,12);
+        D.Button(900,25,208,40,PadActive?TEXT("Return outside    B"):TEXT("Return outside    X"),[this]{Street.Leave();},false,false,12);
+    D.Button(1117,25,115,40,PadActive?TEXT("Map   X"):TEXT("Map   M"),[this]{Street.Map=true;},false,false,12);
     D.Button(1241,25,92,40,TEXT("Exit"),[this]{ExitPreview();},false,false,12);
     if (!Street.Room() && Street.Clock-SavedAt<2.) D.Label(952,45,TEXT("Journey saved"),13,Gold,1,148);
     else if (!Street.Room() && Street.Clock-Street.Sky.ChangedAt<3.5)
@@ -126,17 +138,29 @@ void SPartnerPanel::Overlay(FPage& D)
     if (Street.SaveFailed)
     {
         Hud(304,108,752,42);
-        D.Label(304,130,TEXT("Save failed. F5 to retry. Esc again exits without saving."),13,Gold,1,752);
+        D.Label(304,130,PadActive?TEXT("Save failed. Press − to retry."):TEXT("Save failed. F5 to retry. Esc again exits without saving."),13,Gold,1,752);
     }
     if (Street.Dialog())
     {
         const auto& Talk=Street.Lines[Street.Line];
-        bool Portrait=Talk.Speaker==TEXT("The guide");
+        const bool Traveler=Talk.Actor==0&&P.Look.Boston;
+        const bool Portrait=Traveler||(Talk.Actor>=1&&Talk.Actor<=3);
         Hud(148,137,1064,218);
-        if (Portrait)
+        if (Traveler)
         {
-            Art.Guide.Brush.SetUVRegion(FBox2f({.038f,.008f},{.501f,.883f}));
-            D.Box(162,149,184,193,Ink::White,&Art.Guide.Brush);
+            // Same portrait and custom head as the contract, cropped to the
+            // same 112-unit bust as the companions in their half-size cells.
+            const float Drop=Sheet.CollarDrop();
+            Art.Sprite.Brush.SetUVRegion(FBox2f({704.f/2176.f,(84.f+Drop)/1632.f},{928.f/2176.f,(308.f+Drop)/1632.f}));
+            D.Box(162,149,192,192,Ink::White,&Art.Sprite.Brush);
+        }
+        else if (Portrait)
+        {
+            const int Tile=Street.DialogueTile(Talk.Actor);
+            auto& Brush=Art.Companion[Talk.Actor-1].Brush;
+            const float U=(Tile%4)*.25f,V=(Tile/4)/6.f;
+            Brush.SetUVRegion(FBox2f({U,V},{U+.25f,V+1.f/6.f}));
+            D.Box(162,149,192,192,Ink::White,&Brush);
         }
         float Start=Portrait?374:185;
         D.Label(Start,178,Talk.Speaker,18,Gold,2,0,540);
@@ -144,19 +168,26 @@ void SPartnerPanel::Overlay(FPage& D)
         if (Street.Choosing&&Street.Line==Street.Lines.Num()-1)
         {
             bool First=Street.Pending==2;
-            D.Button(185,287,488,46,First?TEXT("1    Shelter in the sail loft"):TEXT("1    Sign my name"),[this]{Street.Act(1);});
-            D.Button(688,287,488,46,First?TEXT("2    Distract the watch"):TEXT("2    Use the guild’s mark"),[this]{Street.Act(2);});
+            auto Choice=[&](int I,const TCHAR* Label)
+            {
+                bool Selected=PadActive&&PadChoice==I;
+                FString Prefix=PadActive?(Selected?TEXT("A    "):TEXT("")):Num(I+1)+TEXT("    ");
+                D.Button(185+I*503,287,488,46,Prefix+Label,[this,I]{Street.Act(I+1);},Selected,Selected);
+            };
+            Choice(0,First?TEXT("Shelter in the sail loft"):TEXT("Sign my name"));
+            Choice(1,First?TEXT("Distract the watch"):TEXT("Use the guild’s mark"));
         }
-        else D.Button(997,288,180,44,TEXT("Continue   E"),[this]{Street.Act();},false,false,12);
+        else D.Button(997,288,180,44,PadActive?TEXT("Continue   A"):TEXT("Continue   E"),[this]{Street.Act();},false,false,12);
     }
     else if (!Near.Label.IsEmpty())
     {
-        D.Button(444,764,472,53,TEXT("E     ")+Near.Label,[this]{Street.Act();},false,true);
+        D.Button(444,764,472,53,(PadActive?TEXT("A     "):TEXT("E     "))+Near.Label,[this]{Street.Act();},false,true);
     }
     else
     {
         Hud(25,773,946,50);
-        D.Label(44,799,TEXT("WASD  Walk    Shift  Run    E  Interact    M  Map    T / D-Pad ↑↓  Sky    C / ←  Clouds    F / →  Weather    U  Cycle"),12,Paper,1);
+        D.Label(44,799,PadActive?TEXT("Stick / D-pad   Walk     R / ZR   Run     A   Interact     X   Map     ZL + D-pad   Sky and weather"):
+            TEXT("WASD  Walk    Shift  Run    E  Interact    M  Map    T  Sky    C  Clouds    F  Weather    U  Cycle"),12,Paper,1);
     }
 }
 
@@ -278,6 +309,126 @@ void SPartnerPanel::TestStep()
         FKeyEvent Event(K,FModifierKeysState(),0u,false,0u,0u);
         if (Down) App.ProcessKeyDownEvent(Event); else App.ProcessKeyUpEvent(Event);
     };
+    if (TestFrame==5&&CastStudy()&&FParse::Param(FCommandLine::Get(),TEXT("PartnerTest")))
+        Verify(FArt::CheckWardrobe(Sheet),TEXT("Catfolk wardrobe, armor dyes and body designs"));
+    if (TestFrame==5&&FParse::Param(FCommandLine::Get(),TEXT("PartnerTest"))&&FParse::Param(FCommandLine::Get(),TEXT("HeadFit")))
+    {
+        FSheet Body=Sheet;
+        Body.New();
+        Body.P.Name=TEXT("Body study");
+        Body.P.Look.Build=92;
+        Body.SetSpecies(2);
+        Verify(Body.BostonDwarf()&&Body.BuildIndex()==1,TEXT("slim human selects heavy dwarf"));
+        Body.P.Look.DwarfBuild=3;
+        Body.SetSex(TEXT("male"));
+        Body.SetClass(0);
+        FSheet Restored=Sheet;
+        Verify(Body.Save()&&Restored.Load()&&Restored.BostonDwarf()&&Restored.BuildIndex()==3,TEXT("saved dwarf build"));
+        Body.SetSpecies(0);
+        Verify(!Body.CollarDrop()&&!Body.BuildIndex(),TEXT("return to slim human"));
+        Body.SetSpecies(2);
+        Verify(Body.BuildIndex()==3,TEXT("return to massive dwarf"));
+        Body.P.Look.Boston=false;
+        Verify(!Body.CollarDrop()&&Body.StrideScale()==1,TEXT("classic uses its own dwarf shape"));
+        Body.P.Look.Boston=true;
+        Body.RollAppearance();
+        Verify(Body.BostonDwarf()&&Body.BuildIndex()>=0&&Body.BuildIndex()<=3&&Body.P.Look.Build==92,TEXT("random dwarf keeps human build"));
+        Verify(FArt::CheckHeadFits(Sheet),TEXT("head, neck and collar registration"));
+        if (CastStudy())
+        {
+            FSheet Example=Sheet;
+            Example.New();
+            Example.P.Name=TEXT("Cast study");
+            FArt Renderer;
+            for(int I=9;I<Example.Data.Species.Num();++I)
+            {
+                Example.SetSpecies(I);
+                for (const auto* Sex:{TEXT("male"),TEXT("female")})
+                {
+                    Example.SetSex(Sex);
+                    auto& L=Example.P.Look;
+                    if (!Example.Kind().Coats.IsEmpty())
+                    {
+                        L.House=L.Sex==TEXT("female");
+                        L.Coat=L.House?1:Example.Kind().Coats.Num()-1;
+                    }
+                    L.Face=Example.Faces().Last();
+                    FSheet Loaded=Sheet;
+                    Verify(Example.Save()&&Loaded.Load()&&Loaded.P.Look.House==L.House&&Loaded.P.Look.Coat==L.Coat&&
+                        Loaded.P.Look.Face==L.Face&&Loaded.P.Species==Example.P.Species,TEXT("study appearance round trip"));
+                    Verify(Renderer.Compose(Example,1)&&Renderer.Compose(Example,3,true),TEXT("study portrait and world sprite"));
+                }
+            }
+            Example.SetSpecies(0);
+            Verify(Example.Valid()&&Renderer.Compose(Example,1),TEXT("return from study body to human"));
+            // Use the isolated study test slot to simulate a pre-removal save.
+            Example.SetSex(TEXT("male"));
+            Example.P.Look.Beard=TEXT("Toothbrush");
+            FString OldSave;
+            Verify(!Example.Valid()&&FJsonObjectConverter::UStructToJsonObjectString(Example.P,OldSave)&&
+                FFileHelper::SaveStringToFile(OldSave,*SavePath())&&Example.Load()&&
+                Example.P.Look.Beard==TEXT("none"),TEXT("retired beard loads clean shaven"));
+            Example.P.Look.Beard=TEXT("Chevron");
+            Verify(Example.Beards()[10]==TEXT("Chevron")&&Example.Save()&&Example.Load()&&
+                Example.P.Look.Beard==TEXT("Chevron")&&Renderer.Compose(Example,1),TEXT("next beard survives removal"));
+        }
+    }
+    // Capture the same default hire on both sides of the contract. This
+    // also exercises each species' world material and stride at real size.
+    FString Study;
+    if (FParse::Param(FCommandLine::Get(),TEXT("PartnerTest"))&&FParse::Value(FCommandLine::Get(),TEXT("-StudySpecies="),Study))
+    {
+        if (TestFrame==5)
+        {
+            const int Kind=Sheet.Data.Species.IndexOfByPredicate([&](const auto& K){return K.Id==Study;});
+            if (Kind==INDEX_NONE) {Verify(false,TEXT("unknown study species"));ExitPreview();return;}
+            Sheet.SetSpecies(Kind);
+            Refresh();
+            Verify(Ready&&Sheet.P.Look.Height==100,TEXT("default species height"));
+        }
+        if (TestFrame==12) Shot(Study+TEXT("-Creator"));
+        if (TestFrame==17)
+        {
+            if (!StartStreet(true)) {Verify(false,TEXT("study enter Boston"));ExitPreview();return;}
+            Verify(FMath::IsNearlyEqual(Street.People[0]->Height,272.f*Sheet.Kind().Scale,.01f),TEXT("species street scale"));
+        }
+        if (TestFrame==55) Shot(Study+TEXT("-Dock"));
+        if (TestFrame==60) Key(EKeys::D,true);
+        if (TestFrame==66) {Shot(Study+TEXT("-Walk"));Key(EKeys::LeftShift,true);}
+        if (TestFrame==73) Shot(Study+TEXT("-Run"));
+        if (TestFrame==80) {UE_LOG(LogTemp,Display,TEXT("CHAPTER species study finished"));ExitPreview();}
+        return;
+    }
+    if (FParse::Param(FCommandLine::Get(),TEXT("PartnerTest"))&&FParse::Param(FCommandLine::Get(),TEXT("LookResume")))
+    {
+        // Exercise the existing-character path using PartnerTest.json only.
+        if (TestFrame==5)
+        {
+            Sheet.SetClass(5);
+            auto& L=Sheet.P.Look;
+            L.Face=TEXT("stern"); L.Hair=TEXT("bun"); L.Cloth=TEXT("4e8a4c");
+            L.Height=90; L.Build=94;
+            Sheet.P.ChapterStep=2;Sheet.P.North=-295;Sheet.P.East=7224;
+            Verify(Sheet.Save(),TEXT("create monk checkpoint"));
+            Existing=true;SavedClass=Sheet.P.CharacterClass;SavedSpecies=Sheet.P.Species;SavedLook=L;
+            Refresh();
+        }
+        if (TestFrame==15) Shot(TEXT("MonkIdentity"));
+        if (TestFrame==20) Click(1244,592);
+        if (TestFrame==25) Click(736,365);
+        if (TestFrame==32) Shot(TEXT("MonkFaces"));
+        if (TestFrame==35) Click(930,786);
+        if (TestFrame==48)
+        {
+            FSheet Loaded=Sheet;
+            Verify(Street.Started&&Loaded.Load()&&Loaded.P.ChapterStep==2&&Loaded.P.Look.Face==Loaded.Faces()[9]&&
+                Loaded.P.Look.Hair==TEXT("bun")&&Loaded.P.CharacterClass==TEXT("monk")&&
+                FMath::Abs(Loaded.P.East-7224)<2,TEXT("new appearance resumes same checkpoint"));
+            Shot(TEXT("MonkMarket"));
+        }
+        if (TestFrame==62) {UE_LOG(LogTemp,Display,TEXT("CHAPTER resume look checks finished"));ExitPreview();}
+        return;
+    }
     if (Street.DockPreview)
     {
         auto Tap=[&](FKey K){Key(K,true);Key(K,false);};
@@ -346,6 +497,40 @@ void SPartnerPanel::TestStep()
         }
         return;
     }
+    auto PadTap=[&Key](FKey Button){Key(Button,true);Key(Button,false);};
+    auto Axis=[&App](FKey K,float Value)
+    {
+        App.ProcessAnalogInputEvent(FAnalogInputEvent(K,FModifierKeysState(),0u,false,0u,0u,Value));
+    };
+    if (TestFrame==5)
+    {
+        PadTap(EKeys::Gamepad_DPad_Left);
+        PadTap(EKeys::Gamepad_FaceButton_Bottom);
+        Verify(PadNaming,TEXT("controller opens name entry"));
+    }
+    if (TestFrame==7)
+    {
+        PadTap(EKeys::Gamepad_FaceButton_Bottom);
+        Verify(PadName==TEXT("Rowana"),TEXT("controller selects a letter"));
+    }
+    if (TestFrame==9)
+    {
+        PadTap(EKeys::Gamepad_FaceButton_Left);
+        PadTap(EKeys::Gamepad_Special_Right);
+        Verify(!PadNaming&&Sheet.P.Name==TEXT("Rowan"),TEXT("controller edits name"));
+    }
+    if (TestFrame==11)
+    {
+        PadTap(EKeys::Gamepad_RightShoulder);
+        Verify(Tab==1&&Section==1&&Feature==0,TEXT("controller opens face gallery"));
+    }
+    if (TestFrame==13)
+    {
+        PadTap(EKeys::Gamepad_FaceButton_Right);
+        PadTap(EKeys::Gamepad_FaceButton_Right);
+        Verify(Tab==0,TEXT("controller back"));
+        Change(0);
+    }
     if (TestFrame==18) Click(884,228);
     if (TestFrame==20)
     {
@@ -353,7 +538,7 @@ void SPartnerPanel::TestStep()
         App.ProcessKeyCharEvent(FCharacterEvent('r',FModifierKeysState(),0u,false));
         Verify(Sheet.P.Name.Contains(TEXT("r"))&&Sheet.P.Name!=TEXT("Rowan"),TEXT("typing"));
         NameBox->SetText(FText::FromString(TEXT("Rowan")));
-        Click(1221,346);
+        Click(1221,330);
         Verify(Section==1,TEXT("species panel"));
     }
     if (TestFrame==22)
@@ -367,23 +552,44 @@ void SPartnerPanel::TestStep()
         Verify(Sheet.P.Species==TEXT("human"),TEXT("species return"));
     }
     if (TestFrame==25) Click(1223,304);
-    if (TestFrame==27) {Click(1220,500); Verify(Section==2,TEXT("class panel"));}
+    if (TestFrame==27) {Click(1220,452); Verify(Section==2,TEXT("class panel"));}
     if (TestFrame==29) Click(1219,311);
-    if (TestFrame==31) {Click(519,666); Click(303,666);Verify(Preview==1&&Facing==2,TEXT("walk preview"));}
-    if (TestFrame==33) {Click(409,666);Verify(Preview==2,TEXT("run preview"));}
-    if (TestFrame==35) {Click(192,667);Click(128,665);}
-    if (TestFrame==43) {Click(1191,784);Verify(Tab==1,TEXT("next button"));}
-    if (TestFrame==44) Click(960,332);
-    if (TestFrame==44) Click(971,210);
-    if (TestFrame==45) {Click(915,355);Click(1112,530);}
+    if (TestFrame==31) {Click(549,666); Click(360,666);Verify(Preview==1&&Facing==2,TEXT("walk preview"));}
+    if (TestFrame==33) {Click(449,666);Verify(Preview==2,TEXT("run preview"));}
+    if (TestFrame==35) {Click(90,665);Click(192,667);}
+    if (TestFrame==36) {Click(788,593);Verify(ClassPortrait&&Sheet.P.Look.Face==Sheet.Faces()[10],TEXT("opening face selection"));}
+    if (TestFrame==39) {Click(1240,592);Verify(Tab==1&&Section==1,TEXT("all faces shortcut"));}
+    if (TestFrame==40) Shot(TEXT("PartnerGallery"));
+    if (TestFrame==41) Change(0);
+    if (TestFrame==42) {Click(1191,784);Verify(Tab==1&&Section==1,TEXT("next button"));}
+    if (TestFrame==43) Click(745,210);
+    if (TestFrame==44) {Click(960,332);Click(971,210);}
+    if (TestFrame==45) {Click(878,355);Click(1112,579);}
     if (TestFrame==46)
     {
-        Verify(Sheet.P.Look.Garb==1&&Sheet.P.Look.Style==1&&Sheet.P.Look.Sex==TEXT("male"),TEXT("outfit and face selection"));
+        Verify(Sheet.P.Look.Garb==1&&Sheet.P.Look.Face==Sheet.Faces()[10]&&Sheet.P.Look.Sex==TEXT("male"),TEXT("outfit and face selection"));
         Shot(TEXT("PartnerArmor"));
     }
-    if (TestFrame==47) {Click(747,355);Click(892,531);}
+    if (TestFrame==47) {Click(747,355);Click(892,579);}
     if (TestFrame==49) Shot(TEXT("PartnerFaces"));
-    if (TestFrame==50) Click(1195,661);
+    // Let Slate lay out the new hit targets after changing a tab or a page.
+    if (TestFrame==48) Click(840,262);
+    if (TestFrame==49||TestFrame==50) Click(1292,262);
+    if (TestFrame==51)
+    {
+        Click(875,340);
+        Verify(Ready&&Sheet.P.Look.Hair==Sheet.Styles()[21],TEXT("last hair page"));
+        Click(1195,661);
+    }
+    if (TestFrame==70) Click(972,264);
+    if (TestFrame==71) Click(1178,266);
+    if (TestFrame==72)
+    {
+        Click(1130,460);
+        Verify(Ready&&Sheet.P.Look.Beard==Sheet.Beards().Last()&&Sheet.P.Look.Face==Sheet.Faces()[9]&&
+            Sheet.P.Look.Hair==Sheet.Styles()[21],TEXT("facial hair page preserves face and hair"));
+        Shot(TEXT("PartnerWhiskers"));
+    }
     if (TestFrame==52) Shot(TEXT("PartnerClose"));
     if (TestFrame==160) Key(EKeys::D,true);
     if (TestFrame==166)
@@ -401,6 +607,45 @@ void SPartnerPanel::TestStep()
     }
     if (TestFrame==173)
     {
+        // Two shoppers meet head-on on Market Row. Repeat at short and
+        // long frame times, then put a stationary third shopper in their way.
+        for (double Dt:{1./60.,.05,.066})
+        for (bool Queue:{false,true})
+        {
+            FStreet Lane;
+            Lane.Sheet=&Sheet;
+            Lane.Trail.Init({-320,6500},58);
+            for (int I=0;I<(Queue?7:6);++I)
+            {
+                auto& W=*Lane.People.Add_GetRef(MakeUnique<FWalker>());
+                W.Pos={-320.,6500.+100*I};
+                if (I==6) W.Pos={0.,7210.};
+                if (I==4||I==5)
+                {
+                    W.Pos={0.,I==4?6920.:7500.};
+                    W.Speed=I==4?119.:141.;
+                    W.Script.Add({EAct::Walk,{0.,I==4?7500.:6920.,0.},0});
+                }
+            }
+            bool Arrived[2]={};
+            double Gap=1000.,LongestWait=0.;
+            for (;Lane.Clock<10.&&!(Arrived[0]&&Arrived[1]);Lane.Clock+=Dt)
+            {
+                for (int I=4;I<6;++I)
+                {
+                    auto& W=*Lane.People[I];
+                    auto At=W.Pos;
+                    if (!Arrived[I-4]) Arrived[I-4]=Lane.WalkResident(I,Dt,At,W.Facing);
+                    LongestWait=FMath::Max(LongestWait,W.Blocked);
+                    W.Pos=At;
+                    for (int J=4;J<Lane.People.Num();++J)
+                        if (J!=I) Gap=FMath::Min(Gap,FVector2D::Distance(At,Lane.People[J]->Pos));
+                }
+            }
+            UE_LOG(LogTemp,Display,TEXT("CHAPTER pass dt %.3f queue %d spacing %.1f cm wait %.2f s travel %.2f s"),Dt,int(Queue),Gap,LongestWait,Lane.Clock);
+            Verify(Gap>=78.&&LongestWait<.7&&Arrived[0]&&Arrived[1]&&Lane.People[4]->Pos.Y==7500&&
+                   Lane.People[5]->Pos.Y==6920,TEXT("walkers find separate paths and reach their opposite destinations"));
+        }
         for (auto P:{FVector2D(62,-893),FVector2D(80,-784),FVector2D(78,-685),
                      FVector2D(118,259),FVector2D(114,-1320),FVector2D(8,4211)})
             Verify(!Street.Walkable(P),TEXT("cargo footprint"));
@@ -414,16 +659,24 @@ void SPartnerPanel::TestStep()
         Street.Jump({42,-2214});
         Verify(Street.CanStand(Street.Player),TEXT("restore occupied position"));
         Street.Jump({-119,-138});
-        TArray<int> Masks;
+        TArray<uint64> Masks;
         Masks.SetNumZeroed(Street.People.Num());
         int Walkers=0,Sailors=0;
+        bool Spoke=false,Reacted=false;
         for (int J=0;J<1400;++J)
         {
             Street.Step(FVector2D::ZeroVector,false,.05);
             for (int I=4;I<Street.People.Num();++I)
             {
                 const auto& Person=*Street.People[I];
-                Masks[I]|=1<<Person.LastFrame;
+                const auto& Layout=Motion::Cast[Street.CastShift][I-4];
+                if (Person.LastFrame>=Layout.Social&&Person.LastFrame<Layout.Social+12)
+                {
+                    if (I==Street.Speaker()) Spoke|=Person.LastFrame>Layout.Social;
+                    else Reacted|=Person.LastFrame>Layout.Social;
+                }
+                if (Person.LastFrame>=0&&Person.LastFrame<64) Masks[I]|=uint64(1)<<Person.LastFrame;
+                else Verify(false,TEXT("resident frame in range"));
                 if (Person.Roaming()&&!Person.OnDeck&&I!=15&&!Street.CanStand(Person.Pos,I))
                 {
                     UE_LOG(LogTemp,Error,TEXT("CHAPTER CHECK FAILED pedestrian %d obstructed at %.0f,%.0f"),I,Person.Pos.X,Person.Pos.Y);
@@ -444,12 +697,33 @@ void SPartnerPanel::TestStep()
             if (Person.OnDeck)
             {
                 ++Sailors;
-                Verify((Masks[I]&255)==255,TEXT("complete deck gesture"));
+                Verify((Masks[I]&0xfff0)==0xfff0,TEXT("complete deck gesture"));
             }
         }
         Verify(Walkers>=9&&Sailors==4,TEXT("street and deck actors"));
         Verify(Street.Transfers>=2&&Street.Exchanges>0,TEXT("crate round trip and street conversations"));
+        Verify(Spoke&&Reacted,TEXT("separate speaking and listening gestures"));
+        for (int Mode=1;Mode<=3;++Mode)
+        {
+            PadTap(EKeys::Gamepad_RightThumbstick);
+            Street.Step({},false,.05);
+            const int First=Motion::Cast[Street.CastShift][23-4].Guard+4*(Mode-1);
+            const int F=Street.People[23]->LastFrame;
+            Verify(Street.GuardPreview==Mode&&F>=First&&F<First+4,TEXT("sailor grip and weapon"));
+        }
+        Key(EKeys::G,true); Key(EKeys::G,false);
+        Verify(!Street.GuardPreview,TEXT("sailors resume work"));
         UE_LOG(LogTemp,Display,TEXT("CHAPTER traffic checks %d routes, %d sailors, %d transfers, %d conversations"),Walkers,Sailors,Street.Transfers,Street.Exchanges);
+        Street.Jump({-295,7224});
+        const int BeforeVisits=Street.People[14]->Visits;
+        double Closest=2000;
+        for (int J=0;J<1800;++J)
+        {
+            Street.Step({},false,.05);
+            for (int Other:{28,29}) Closest=FMath::Min(Closest,FVector2D::Distance(Street.People[14]->Pos,Street.People[Other]->Pos));
+        }
+        UE_LOG(LogTemp,Display,TEXT("CHAPTER Market Row closest pass %.1f cm, %d stops"),Closest,Street.People[14]->Visits-BeforeVisits);
+        Verify(Closest>=72.&&Street.People[14]->Visits-BeforeVisits>=Street.People[14]->Script.Num(),TEXT("market traffic circulates past shopper"));
         Key(EKeys::V,true); Key(EKeys::V,false);
         Verify(Sheet.P.Look.Garb==1,TEXT("change outfit in town"));
         Street.Jump({-35,-138});
@@ -487,23 +761,62 @@ void SPartnerPanel::TestStep()
                 Copy.SetSpecies(I);
                 Copy.SetSex((I?J:J/2)?TEXT("male"):TEXT("female"));
                 Copy.P.Look.Style=J%2;
+                Verify(Copy.Faces().Num()==FArt::FaceCount,TEXT("expanded Boston faces"));
+                Copy.P.Look.Face=Copy.Faces()[Garb==2?9+(I+J)%6:(I+J+3*Garb)%9];
                 Copy.P.Look.Garb=Garb;
                 Copy.P.Look.Skin=Copy.Kind().Skin[2];
+                const auto Choices=Copy.Beards();
+                Verify(!Choices.Contains(TEXT("Toothbrush")),TEXT("retired beard hidden"));
+                if(Choices.Num()>1)
+                    Copy.P.Look.Beard=Choices[I==2?40+Garb*3:Garb==0?7:Garb==1?21:33];
                 Verify(Wardrobe.Compose(Copy,0,true),TEXT("compose illustrated character"));
             }
             UE_LOG(LogTemp,Display,TEXT("CHAPTER rendered 60 character sets"));
+            Copy.SetSpecies(2);Copy.SetSex(TEXT("male"));
+            Verify(Copy.Beards().Num()==48&&Copy.Styles().Num()==25,TEXT("dwarf beard and hair counts"));
+            Copy.P.Look.Beard=Copy.Beards().Last();
+            Copy.P.Look.Face=Copy.Faces()[0];
+            Verify(Wardrobe.Compose(Copy,1),TEXT("dwarf beard selection"));
+            Verify(Wardrobe.Compose(Copy,1,true),TEXT("dwarf beard in motion"));
+            Copy.SetSpecies(0);
+            Verify(Copy.P.Look.Beard==TEXT("none")&&Copy.Beards().Num()==40,TEXT("species beard filters"));
+            Copy.SetSex(TEXT("female"));
+            Verify(Copy.Beards().Num()==1&&Copy.Styles().Num()==25,TEXT("body hair filters"));
+
         }
         UE_LOG(LogTemp,Display,TEXT("CHAPTER tested %d combinations"),N);
     }
     if (TestFrame==38) Shot(TEXT("PartnerIdentity"));
+    if (TestFrame==54) Click(745,210);
     if (TestFrame==55) {Click(1170,548);Verify(!Sheet.P.Look.Boston&&Ready,TEXT("classic outfit"));}
     if (TestFrame==57) {Click(762,548);Verify(Sheet.P.Look.Boston&&Ready,TEXT("Boston outfit"));}
+    if (TestFrame==58) Click(1230,210);
+    if (TestFrame==59)
+    {
+        Verify(Tab==1&&Section==3,TEXT("armor dyes tab"));
+        const float Step=FMath::Min(34.f,480.f/Sheet.Colors().Num());
+        for(int I=0;I<4;++I) Click(833+Step*(I+2.5f),294+I*76);
+        const auto& L=Sheet.P.Look;
+        const auto Codes=Sheet.Colors();
+        Verify(Ready&&L.UpperDye==Codes[2]&&L.PantsDye==Codes[3]&&L.CloakDye==Codes[4]&&L.BeltDye==Codes[5],
+            TEXT("separate armor dye swatches"));
+    }
+    if (TestFrame==60) Shot(TEXT("PartnerDyes"));
+    if (TestFrame==61)
+    {
+        Click(730,370);
+        const auto& L=Sheet.P.Look;
+        Verify(L.PantsDye.IsEmpty()&&!L.CloakDye.IsEmpty()&&!L.BeltDye.IsEmpty()&&!L.UpperDye.IsEmpty(),TEXT("reset one dye"));
+        Click(740,591);
+        Verify(L.UpperDye.IsEmpty()&&L.CloakDye.IsEmpty()&&L.BeltDye.IsEmpty(),TEXT("reset all dyes"));
+        Click(743,210);
+    }
     if (TestFrame>=53&&TestFrame<=133&&(TestFrame-53)%20==0) Change((TestFrame-53)/20+1);
     if (TestFrame>=62&&TestFrame<=142&&(TestFrame-62)%20==0) Shot(TEXT("PartnerPage")+Num(Tab));
     if (TestFrame==64) {Click(967,210);}
-    if (TestFrame==65) {Click(767,522);Verify(Sheet.Outfit()==2,TEXT("match starting leather"));}
+    if (TestFrame==65) {Click(767,582);Verify(Sheet.Outfit()==2,TEXT("match starting leather"));}
     if (TestFrame==67) Shot(TEXT("PartnerLeather"));
-    if (TestFrame==69) Click(881,522);
+    if (TestFrame==69) Click(881,582);
     if (TestFrame==158)
     {
         Click(1189,788);
@@ -512,7 +825,54 @@ void SPartnerPanel::TestStep()
         if (!Street.Started){ExitPreview();return;}
     }
     if (TestFrame<159)return;
-    auto Complete=[this,&Verify](int Choice)
+    if (TestFrame==176)
+    {
+        Axis(EKeys::Gamepad_LeftX,.12f);
+        Verify(MoveAxis().IsNearlyZero(),TEXT("stick dead zone"));
+        Axis(EKeys::Gamepad_LeftX,.58f);
+        Verify(FMath::IsNearlyEqual(MoveAxis().Y,.5,.01),TEXT("analog walk"));
+        Axis(EKeys::Gamepad_LeftX,1.f);
+    }
+    if (TestFrame==182)
+    {
+        Verify(Street.Player.Y> -137&&Street.People[0]->LastFrame>=4&&Street.People[0]->LastFrame<16,TEXT("stick moves player"));
+        Key(EKeys::Gamepad_RightShoulder,true);
+    }
+    if (TestFrame==188)
+    {
+        Verify(Street.People[0]->LastFrame>=16,TEXT("controller run"));
+        Key(EKeys::Gamepad_RightShoulder,false);
+        Axis(EKeys::Gamepad_LeftX,0);
+        Verify(MoveAxis().IsNearlyZero(),TEXT("stick release"));
+        Street.Jump({-35,-138});
+        PadTap(EKeys::Gamepad_FaceButton_Left);
+        Verify(Street.Map,TEXT("controller opens map"));
+    }
+    if (TestFrame==193)
+    {
+        PadTap(EKeys::Gamepad_FaceButton_Right);
+        Verify(!Street.Map,TEXT("controller closes map"));
+        const int Preset=Street.Sky.PresetIndex;
+        const auto Weather=Street.Sky.Weather;
+        Key(EKeys::Gamepad_DPad_Up,true); Key(EKeys::Gamepad_DPad_Right,true);
+        Verify(MoveAxis().X>.7&&MoveAxis().Y>.7&&MoveAxis().Size()<=1.0001,TEXT("D-pad diagonal"));
+        Key(EKeys::Gamepad_DPad_Right,false); Key(EKeys::Gamepad_DPad_Up,false);
+        Verify(Street.Sky.PresetIndex==Preset&&Street.Sky.Weather==Weather,TEXT("walking leaves weather alone"));
+        Key(EKeys::Gamepad_LeftTrigger,true);
+        Key(EKeys::Gamepad_DPad_Right,true);
+        Verify(Street.Sky.Weather!=Weather&&MoveAxis().IsNearlyZero(),TEXT("weather shortcut stays still"));
+        Key(EKeys::Gamepad_DPad_Right,false);
+        const auto Clouds=Street.Sky.Clouds;
+        PadTap(EKeys::Gamepad_DPad_Left);
+        Verify(Street.Sky.Clouds!=Clouds,TEXT("cloud shortcut"));
+        PadTap(EKeys::Gamepad_DPad_Up);
+        Verify(Street.Sky.PresetIndex!=Preset,TEXT("next weather preset"));
+        PadTap(EKeys::Gamepad_DPad_Down);
+        Key(EKeys::Gamepad_LeftTrigger,false);
+        Verify(Street.Sky.PresetIndex==Preset&&MoveAxis().IsNearlyZero(),TEXT("return to previous weather preset"));
+        UE_LOG(LogTemp,Display,TEXT("CHAPTER controller movement and creator checks finished"));
+    }
+    auto Complete=[this,&Verify,&PadTap](int Choice)
     {
         int Before=Sheet.P.ChapterStep;
         Street.Act();
@@ -527,11 +887,18 @@ void SPartnerPanel::TestStep()
             Street.Act();
             Verify(Street.Room()==Room&&Street.Dialog(),TEXT("interior encounter"));
         }
-        for (int I=0;I<16&&Street.Dialog();++I) Street.Act(Choice);
+        for (int I=0;I<16&&Street.Dialog();++I)
+        {
+            if (Street.Choosing&&Street.Line==Street.Lines.Num()-1)
+                PadTap(Choice==2?EKeys::Gamepad_DPad_Right:EKeys::Gamepad_DPad_Left);
+            PadTap(EKeys::Gamepad_FaceButton_Bottom);
+        }
         if (Street.Room()) Street.Leave();
         FSheet ReadBack=Sheet;
         Verify(ReadBack.Load()&&ReadBack.P.ChapterStep==Before+1&&ReadBack.P.Name==Sheet.P.Name&&
             ReadBack.P.Look.Boston==Sheet.P.Look.Boston&&ReadBack.P.Look.Style==Sheet.P.Look.Style&&
+            ReadBack.P.Look.Face==Sheet.P.Look.Face&&ReadBack.P.Look.Hair==Sheet.P.Look.Hair&&
+            ReadBack.P.Look.Beard==Sheet.P.Look.Beard&&
             ReadBack.P.Look.Garb==Sheet.P.Look.Garb,TEXT("checkpoint and outfit"));
     };
     if (TestFrame==251) Shot(TEXT("BostonStart"));
@@ -539,11 +906,37 @@ void SPartnerPanel::TestStep()
     if (TestFrame==254) Shot(TEXT("BostonFamily"));
     if (TestFrame==255) Street.Jump({-109,-1150});
     if (TestFrame==261) Shot(TEXT("BostonFreight"));
-    if (TestFrame==262) {Street.Map=true;}
+    if (TestFrame==262) PadTap(EKeys::Gamepad_Special_Right);
     if (TestFrame==272) {Shot(TEXT("BostonMap"));}
-    if (TestFrame==282) {Street.Map=false;Street.Jump({-40,1233});Street.Act();}
-    if (TestFrame==329) Shot(TEXT("BostonGuide"));
-    if (TestFrame==340) {Street.Cancel();Complete(1);Street.Jump({-30,572});Complete(1);Street.Jump({-42,3337});}
+    if (TestFrame==282) {Street.Map=false;Street.Jump({-40,1233});PadTap(EKeys::Gamepad_FaceButton_Bottom); Verify(Street.Dialog(),TEXT("controller starts dialogue"));}
+    if (TestFrame==329)
+    {
+        Verify(Street.LineActor()==1&&Street.People[1]->LastFrame==28+Street.DialogueTile(1),TEXT("Adam's speaking pose"));
+        Shot(TEXT("BostonGuide"));
+    }
+    if (TestFrame==332) Street.Act();
+    if (TestFrame==337) Shot(TEXT("BostonTraveler"));
+    if (TestFrame==340)
+    {
+        Street.Cancel();Complete(1);Street.Jump({-30,572});
+        Street.Act();Street.Act();
+    }
+    if (TestFrame==361)
+    {
+        Verify(Street.People[2]->Pos.Y-Street.Player.Y>70&&Street.People[3]->Pos.Y-Street.People[2]->Pos.Y>70,
+            TEXT("both children visible at the warrant"));
+        Verify(Street.LineActor()==2&&Street.People[2]->LastFrame==28+Street.DialogueTile(2)&&
+            Street.People[3]->LastFrame==28+Street.DialogueTile(3),TEXT("Joey speaks and Sandra listens"));
+        Shot(TEXT("BostonJoey"));
+    }
+    if (TestFrame==362) {Street.Act();Street.Act();Street.Act();}
+    if (TestFrame==384)
+    {
+        Verify(Street.LineActor()==3&&Street.People[3]->LastFrame==28+Street.DialogueTile(3)&&
+            Street.People[2]->LastFrame==28+Street.DialogueTile(2),TEXT("Sandra speaks and Joey listens"));
+        Shot(TEXT("BostonSandra"));
+    }
+    if (TestFrame==385) {Street.Cancel();Complete(1);Street.Jump({-42,3337});}
     if (TestFrame==395) Shot(TEXT("BostonLoft"));
     if (TestFrame==406) {Complete(1);Street.Jump({-119,5305});}
     if (TestFrame==467) Shot(TEXT("BostonMarket"));

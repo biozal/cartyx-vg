@@ -1,6 +1,8 @@
 # Cartyx RPG • Engine options
 
-Research dated 28 December 2026. **No selection or ranking.** The project is a single-player, four-person party RPG set around the Echor Empire's hunt for magic users. The two concept images are independent visual studies. No scene or engine has been approved.
+**Historical comparison from 28 December 2026.** The [playable Boston chapter](../Harbour/README.md#play-the-boston-opening) now uses Unreal Engine 5.9 on macOS. This document records the options considered before the prototype.
+
+The project is a single-player, four-person party RPG set around the Echor Empire's hunt for magic users. The two concept images are independent visual studies.
 
 ## What Unity would cost
 

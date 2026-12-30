@@ -1,0 +1,122 @@
+// The stable keys below are the positions in FStreet::DirectResidents.
+// The two shifts let both casts use the same collision-tested footpaths.
+// Each slot keeps one identity for the entire contract.
+export const townSlots=[
+  // index   First, second [outfit row within gender]
+  [4, 'm0','w12'], [5,'w0','w14'], [6,'w1','m7'], [7,'m6','w2'],
+  [8,'m17','m16'], [9,'w3','m4'], [10,'m9','w9'], [11,'m1','w11'],
+  [12,'w4','m19'], [13,'m5','w18'], [14,'w7','w5'], [16,'m2','m10'],
+  [17,'w8','w13'],[18,'m3','w17'],[19,'m8','w6'],[20,'m15','w15'],
+  [21,'w10','w19'],[25,'m11','m13'],[27,'m12','w16'],[28,'m14','m18'],[29,'w13','m0']
+]
+export const crewSlots=[15,30,31,32,23,26,33,22,24]
+
+export const wardrobe={
+  "seamen": [
+    "strong porter rolled ivory shirt, teal sash, brown breeches, navy stockings and black boots",
+    "old line hauler brick short vest over cream shirt, loose blue slops",
+    "lean swabber teal long sailor smock broad leather belt tan cropped pants",
+    "stocky helmsman gold buttons on storm blue long pea jacket, grey breeches and tall brown boots",
+    "red striped knit mariner shirt over brown sash and slate sailor trousers, tarred boots",
+    "weathered black sleeveless open jerkin over moss linen laced shirt, tied tan pants"
+  ],
+  "seawomen": [
+    "deep plum fitted sailor vest, full gathered ivory sleeves, belted midnight high waisted canvas trousers",
+    "indigo short sea jacket, pale neckerchief, cinched brick split working skirt, high boots",
+    "ochre short weather coat, brown wide slop trousers and high lace boots"
+  ],
+  "men": [
+    "wharf tally clerk navy waistcoat and ochre breeches",
+    "port chandler olive apron leather work belt rolled sleeves",
+    "wiry rope worker red vest slate striped trousers",
+    "cooper worn brown bib apron over blue work shirt",
+    "dapper printer cream rolled shirt black ink stained broad apron",
+    "coachman long navy storm coat double row brass buttons",
+    "old innkeeper russet waistcoat long ivory apron",
+    "plump fish seller blue linen smock with tarred grey bib",
+    "courier with muted amber short cape brown boots",
+    "dark charcoal minister long overcoat plain white tabs",
+    "scarlet short jacket and brown riding high boots",
+    "shipwright navy loose shirt leather leggings apron",
+    "slim student grey pleated frock coat stockings",
+    "small trader moss green short doublet tall boots",
+    "baker linen white with tan apron burgundy sash",
+    "butcher red plaid apron dark trousers",
+    "dry goods merchant emerald coat with lace trim",
+    "watchman simple blue coat pale cross belts without insignia",
+    "olive and ochre plaid traveling greatcoat",
+    "brass buttoned purple brocade waistcoat beige breeches"
+  ],
+  "women": [
+    "sailmaker blue short jacket ivory shirt brown work trousers double belt",
+    "fish seller faded teal dress dark waxed apron",
+    "innkeeper long plum dress, ivory blouse and white apron",
+    "print seller burgundy gathered skirt laced top ruffle cuffs lilac apron",
+    "apothecary sage apron over forest green dress",
+    "merchant gold brocade gown cream underskirt",
+    "courier crimson fitted waistcoat and grey trousers",
+    "shopper muted plum striped dress, ivory fichu",
+    "provisioner rust tunic over brown breeches boots",
+    "older woman navy dress with shawl wide lace collar",
+    "blue brocade petticoat polonaise dress",
+    "worker striped cinnamon trousers and green gathered shirt",
+    "indigo wool coat ankle-length tiered brown skirt",
+    "tan apron over simple long butter yellow dress",
+    "flaxen tunic over quilted tobacco trousers",
+    "street vendor teal shortgown and ochre printed skirt",
+    "comfortable dark red cape over slate riding pants",
+    "smith leather apron teal rolled sleeves brown slacks",
+    "lilac riding coat over grey fitted pants",
+    "laced powder blue waist jacket and black skirt"
+  ]
+}
+export const styles=[
+  "Designer stubble",
+  "Soul patch",
+  "Zappa",
+  "Horseshoe",
+  "Pencil brush",
+  "English",
+  "Handlebar",
+  "Dali",
+  "Imperial",
+  "Toothbrush",
+  "Chevron",
+  "Painter's brush",
+  "Pyramid",
+  "Lampshade",
+  "Walrus",
+  "Fu Manchu",
+  "Hungarian",
+  "Van Dyke",
+  "goatee",
+  "Goat patch",
+  "Sideburns",
+  "Chinstrap",
+  "Mutton chops",
+  "Anchor",
+  "Balbo",
+  "Neckbeard",
+  "Chin curtain",
+  "Shenandoah",
+  "Friendly mutton chops",
+  "Sidewhiskers",
+  "Verdi",
+  "Circle",
+  "Ducktail",
+  "Fork",
+  "Garibaldi",
+  "Ned Kelly",
+  "braided",
+  "full",
+  "wizard",
+  "Short boxed",
+  "Twin anvil plaits",
+  "Copper ring braid",
+  "Hearth fan",
+  "Four forge knots",
+  "Runic split",
+  "Clasped waterfall",
+  "Mountain coils",
+  "Kings chain"
+]

@@ -10,6 +10,11 @@ struct FPartnerSpecies
     UPROPERTY() TArray<FString> Skin;
     UPROPERTY() TArray<FString> Traits;
     UPROPERTY() TArray<FString> Lineages;
+    UPROPERTY() TArray<FString> Portraits;
+    UPROPERTY() TArray<FString> Domestic;
+    UPROPERTY() TArray<FString> Coats;
+    UPROPERTY() TArray<int32> DefaultCoats;
+    UPROPERTY() bool OwnBody=false;
     UPROPERTY() TArray<float> Shape;
     UPROPERTY() float Scale=1;
 };
@@ -43,6 +48,7 @@ struct FPartnerCatalog
 {
     GENERATED_BODY()
     UPROPERTY() TArray<FPartnerSpecies> Species;
+    UPROPERTY() TMap<FString,float> CastScale;
     UPROPERTY() TArray<FPartnerJob> Jobs;
     UPROPERTY() TArray<FPartnerOrigin> Origins;
     UPROPERTY() TArray<FString> Hair;
@@ -63,6 +69,8 @@ struct FPartnerLook
 {
     GENERATED_BODY()
     UPROPERTY() bool Boston=true;
+    UPROPERTY() bool House=false;
+    UPROPERTY() int32 Coat=0;
     UPROPERTY() int32 Style=0;
     UPROPERTY() int32 Garb=-1; // -1 follows equipped armor
     UPROPERTY() FString Sex=TEXT("female");
@@ -74,8 +82,19 @@ struct FPartnerLook
     UPROPERTY() FString HairColor=TEXT("a8683a");
     UPROPERTY() FString EyeColor=TEXT("3fae68");
     UPROPERTY() FString Cloth;
+    // Empty slots preserve the artist's finish and the legacy class accent.
+    UPROPERTY() FString UpperDye;
+    UPROPERTY() FString PantsDye;
+    UPROPERTY() FString CloakDye;
+    UPROPERTY() FString BeltDye;
+    // -1 keeps the old body paired with the selected portrait set.
+    UPROPERTY() int32 Chassis=-1;
+    UPROPERTY() int32 Shell=-1;
     UPROPERTY() int32 Height=100;
     UPROPERTY() int32 Build=100;
+    // A dwarf always starts on its own Heavy cut. Switching species
+    // preserves the independent build chosen for each body family.
+    UPROPERTY() int32 DwarfBuild=1;
 };
 
 USTRUCT()
@@ -116,11 +135,13 @@ namespace Crew
     FString Title(FString Id);
     FString Signed(int32 Value);
     FString SavePath();
+    bool CastStudy();
+    FString StudyFile(const FString& File);
     extern const TArray<FString> Abilities, Languages, Alignments;
     struct FSheet
     {
         FPartnerCatalog Data;
-        FPartnerHeads Male,Female;
+        FPartnerHeads Male,Female,Harbor;
         FPartnerRecord P;
         bool Init();
         void New();
@@ -134,6 +155,24 @@ namespace Crew
         void SetSex(FString Id);
         void Fit();
         void RollAppearance();
+        bool BostonDwarf() const { return P.Look.Boston&&P.Species==TEXT("dwarf"); }
+        bool HasWardrobe() const { return !Kind().OwnBody||P.Species==TEXT("catfolk"); }
+        bool BodyDesigns() const { return P.Species==TEXT("robot")||P.Species==TEXT("turtlefolk"); }
+        int32& Design() { return P.Species==TEXT("robot")?P.Look.Chassis:P.Look.Shell; }
+        int32 BodyRow() const
+        {
+            const int32 Id=P.Species==TEXT("robot")?P.Look.Chassis:P.Species==TEXT("turtlefolk")?P.Look.Shell:-1;
+            return Id<0?int32(P.Look.Sex==TEXT("female")):Id;
+        }
+        int BuildIndex() const
+        {
+            const int B=P.Look.Build;
+            return BostonDwarf()?P.Look.DwarfBuild:B<97?0:B<103?1:B<107?2:3;
+        }
+        // In 544px design space the sole remains fixed at 456.
+        static constexpr int DwarfDrop=76;
+        int CollarDrop() const { return BostonDwarf()?DwarfDrop:0; }
+        float StrideScale() const { return BostonDwarf()?.88f:1.f; }
         void Train();
         void NormalizeSkills();
         void SuggestBonus();

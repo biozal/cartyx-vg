@@ -174,6 +174,17 @@ function zone(id,x,y,w,boot,r,g,b,index){
   }
 }
 
+// Reuse the fitting room's hand-traced seams at the exact source
+// texel sampled by Unreal's class atlas. Zero leaves hardware alone.
+export function materialId(id,index,r,g,b,u,v){
+  const [cx,cy,w,boots]=cuts[id][index];
+  const x=(u+.5)/2-192*(index%4)-cx,y=(v+.5)/2-256*Math.floor(index/4)-cy;
+  const slot=zone(id,x,y,w,boots-cy,r,g,b,index);
+  // The monk's lapel and shoulder trim take the cloak dye.
+  if(id==='monk'&&y< -28&&r>g+8&&g>b+6)return 3;
+  if(id==='fighter'&&y<boots-cy&&r>g+14&&r>b+12&&b>=g-6)return 3;
+  return slots.indexOf(slot)+1;
+}
 const midtones={rogue:66,ranger:92,warlock:75,druid:88,barbarian:84};
 export function pigment(id,index,selection,original){
   const colors=paletteFor(selection);

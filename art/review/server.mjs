@@ -11,6 +11,13 @@ const local=name=>new URL(name,import.meta.url);
 const store=local('decisions.json');
 const decisions=existsSync(store)?JSON.parse(readFileSync(store)):{};
 const files={
+  '/harbor':['text/html',local('harbor.html')],
+  '/harbor.js':['text/javascript',local('harbor.js')],
+  '/gnome-hair.js':['text/javascript',local('gnome-hair.js')],
+  '/cast-species.js':['text/javascript',local('cast-species.js')],
+  '/conversation.js':['text/javascript',local('conversation.js')],
+  '/sailor-gear.js':['text/javascript',local('sailor-gear.js')],
+  '/harbor-data.js':['text/javascript',local('harbor-data.js')],
   '/residents':['text/html',local('residents.html')],
   '/residents.js':['text/javascript',local('residents.js')],
   '/residents.css':['text/css',local('residents.css')],
@@ -30,7 +37,19 @@ const server=http.createServer(async(req,res)=>{
     if(req.headers.host!==host+':'+port||req.headers.origin&&req.headers.origin!==origin)return send(403,'Local use only');
     const {pathname:path,searchParams}=new URL(req.url,origin);
     if(req.method==='GET'){
+      if(path==='/harbor'&&!existsSync(local('harbor-data.js')))
+        return send(503,'From art/review run npm run study to build the cast book, then reload this page.');
       if(Object.hasOwn(files,path)){const [type,file]=files[path];return send(200,readFileSync(file),type);}
+      const fit=path.match(/^\/quay\/(HeadFit-[a-z]+-(?:female|male)\.png)$/);
+      if(fit){
+        const file=local('../../Harbour/Saved/Agent/'+fit[1]);
+        return existsSync(file)?send(200,readFileSync(file),'image/png'):send(404,'Run the Unreal head fit check first');
+      }
+      const cast=path.match(/^\/quay\/([a-z0-9-]+\.png)$/);
+      if(cast){
+        const file=local('harbor-v2/preview/'+cast[1]);
+        return existsSync(file)?send(200,readFileSync(file),'image/png'):send(404,'Unknown atlas');
+      }
       if(path==='/api/residents')return send(200,JSON.stringify(workDyes),'application/json');
       const citizen=path.match(/^\/resident\/(female|male)\/([0-3])\.png$/);
       if(citizen){
