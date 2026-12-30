@@ -17,9 +17,11 @@ For the playable chapter, start with the [animated cast instructions](../../../a
 
 ## Choose the asset
 
-Robots wear no clothes. Build the whole body as a machine, including the neck joint, hands, feet and the crystal seated inside the chassis. Use the same mechanical design during work, travel, speaking and listening. For Catfolk, retain the House cats and Wild cats collections with separate coat colors.
+Robots wear no clothes. Build the whole body as a machine, including the neck joint, hands and feet. Keep the crystal power source inside the housing. Use a brass grille or solid enamel panel on the chest. Keep the same mechanical design during work, travel, speaking and listening. Use the `robot-panel-*` sheets for body references.
 
-Read [species proportions and materials](../../../docs/character-art.md#species-proportions-and-materials) before choosing a body. Draw dwarves short, fat and broad across the chest, waist and hips, with thick limbs and short legs. This applies to both women and men in every pose. A shrunken human or a stretched sprite fails the silhouette check. Use the dedicated dwarf wardrobe in the cast study. For Robots, show functional clockwork, expressive mechanical optics and the crystal that powers the machine.
+Read [species proportions and materials](../../../docs/character-art.md#species-proportions-and-materials) before choosing a body. Draw dwarves short, fat and broad across the chest, waist and hips, with thick limbs and short legs. This applies to both women and men in every pose. A shrunken human or a stretched sprite fails the silhouette check. Use the dedicated dwarf wardrobe in the cast study.
+
+Compare front and rear views in the [Hair tab](http://127.0.0.1:4383/harbor?species=goblin#hair). Anchor the rear at the nape, letting ponytails and plaits hang past the attachment point. Give each Goblin its own rear haircut. Keep House cats and Wild cats separate and match the ears, markings and dye in both views.
 
 If a design adds or changes a story fact, follow the [story skill](../cartyx-story/SKILL.md) and [lore check](../cartyx-lore-check/SKILL.md) first. Examples include a faction badge, rank, family relationship, public display of magic or the name of a business.
 

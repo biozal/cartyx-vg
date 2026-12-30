@@ -23,6 +23,10 @@ The cast book opens on the mixed cast. Use [Town](http://127.0.0.1:4383/harbor?v
 
 The [NPC library](http://127.0.0.1:4383/harbor?view=anchors#library) keeps Catfolk, Goblins, Crowfolk, Turtlefolk, Lionfolk and Robots outside the regular Boston roster. The [face gallery](http://127.0.0.1:4383/harbor?species=catfolk&figure=1#faces) includes both House cats and Wild cats. Pick a coat color, then compare both body selections, back views and full figures. The [Robot study](http://127.0.0.1:4383/harbor?species=robot&figure=1#faces) uses a complete mechanical body. Check [species proportions](../../docs/character-art.md#species-proportions-and-materials) before adding outfits.
 
+The [Hair tab](http://127.0.0.1:4383/harbor?species=goblin#hair) pairs three-quarter and rear views for the six species. The Goblins have 30 painted hairstyles tied to their portraits. Check the low ties, plait and bald crown against the matching faces. Catfolk use 15 rear patterns for house cats and another 15 for wild cats, shared between bodies. Try a dye and check the ear tips and nape. Crowfolk, Lionfolk, Turtlefolk and Robots share one rear per group of three portraits on each body. The view shows the painted features available in the study. Independent human hairstyles remain on the original hair-compatible species.
+
+Use `robot-panel-motion.png` and `robot-panel-talk.png` for the [Robot bodies](http://127.0.0.1:4383/harbor?species=robot#library). The original `robot-motion.png` and `robot-talk.png` are source references for the edits. Check that the grille or enamel panel stays in place as the pincers cross it.
+
 Run the anchor build below before using the study. To prepare an isolated Unreal preview, run these commands from `art/review`.
 
 ```sh

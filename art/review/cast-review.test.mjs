@@ -70,12 +70,30 @@ if(anchored)test('Both body selections have distinct complete portraits with ind
  const colors=Object.keys(roster.coats)
  assert.equal(roster.house.length,15)
  assert.ok(colors.length>=17)
- for(const layer of ['base-house','base-catfolk','body-catfolk','rear-catfolk']){
+ for(const layer of ['base-house','base-catfolk','body-catfolk','rear-catfolk','rear-house']){
   const hashes=colors.slice(1).map((_,i)=>{
    const pic=image('anchored-'+layer+'-'+(i+1))
    return region(pic,0,0,256,256).hash
   })
   assert.equal(size(hashes),colors.length-1,layer)
+ }
+})
+if(anchored)test('Hair comparison covers both bodies and all rear portraits including low Goblin ties',()=>{
+ for(const id of [...roster.species,'house']){
+  const rear=image('anchored-rear-'+id)
+  const hashes=[]
+  for(let i=0;i<30;i++){
+   const x=i%6*256,y=Math.floor(i/6)*256
+   const tile=region(rear,x,y,256,256)
+   assert.ok(tile.count>2400&&!tile.edge,id+' '+i)
+   hashes.push(tile.hash)
+   if(id==='goblin'){
+    // All heads must cover the throat above the shared nape anchor.
+    assert.equal(region(rear,x+108,y+130,40,6).count,240,id+' nape '+i)
+    if([1,7,13,16,25].includes(i))assert.ok(region(rear,x+100,y+158,56,24).count>100,'tie '+i)
+   }
+  }
+  assert.equal(size(hashes),id==='goblin'?30:['catfolk','house'].includes(id)?15:10,id)
  }
 })
 function region(p,x,y,w,h){
@@ -246,21 +264,23 @@ if(anchored)test('Dwarf gestures replace the resting hands all the way down to t
   assert.notEqual(lower(0),lower(2),id)
  }
 })
-if(anchored)test('Robots have a crystal chassis in work, travel and conversation frames',()=>{
- const crystal=(p,x,y,w,h)=>{
-  let cyan=0
-  for(let v=y;v<y+h;v++)for(let u=x;u<x+w;u++){
+if(anchored)test('Robots keep solid metal chest panels in work, travel and conversation frames',()=>{
+ const checkPanel=(p,x,y,label)=>{
+  let cyan=0,metal=0
+  for(let v=y;v<y+42;v++)for(let u=x;u<x+64;u++){
    const i=(p.width*v+u)*4,[r,g,b,a]=p.data.subarray(i,i+4)
    if(a&&g>r+40&&b>r+28&&g>120)cyan++
+   if(a&&r>b+42&&r>g&&g>b)metal++
   }
-  return cyan>=8
+  assert.ok(metal>1000,label+' missing metalwork')
+  assert.equal(cyan,0,label+' exposed crystal')
  }
  const bodies=image('anchored-body-robot')
  for(const [sex,actor] of library.filter(a=>a.kind==='robot').entries()){
   const cast=image('cast-'+actor.sample),talk=image('social-'+actor.sample)
-  for(let i=0;i<20;i++)assert.ok(crystal(cast,i%4*272+116,Math.floor(i/4)*272+103,64,42),actor.sample+' work '+i)
-  for(let i=0;i<6;i++)assert.ok(crystal(talk,i%3*192+76,Math.floor(i/3)*240+103,64,42),actor.sample+' gesture '+i)
-  for(let i=0;i<8;i++)assert.ok(crystal(bodies,i%4*272+116,(sex*3+Math.floor(i/4))*272+103,64,42),actor.sample+' body '+i)
+  for(let i=0;i<20;i++)checkPanel(cast,i%4*272+116,Math.floor(i/4)*272+103,actor.sample+' work '+i)
+  for(let i=0;i<6;i++)checkPanel(talk,i%3*192+76,Math.floor(i/3)*240+103,actor.sample+' gesture '+i)
+  for(let i=0;i<12;i++)checkPanel(bodies,i%4*272+116,(sex*3+Math.floor(i/4))*272+103,actor.sample+' body '+i)
  }
 })
 

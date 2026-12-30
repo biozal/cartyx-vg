@@ -603,7 +603,7 @@ bool FArt::Tailor(const FSheet& Sheet,int Facing,bool World)
     {
         CachedHeads=-1;
         if(!Get(TEXT("Boston/base-")+HeadId+FaceDye,Heads,6,5)) return false;
-        if(Kind>=9&&!Get(TEXT("Boston/rear-")+Sheet.P.Species+Dye,StudyRear,6,5))return false;
+        if(Kind>=9&&!Get(TEXT("Boston/rear-")+HeadId+FaceDye,StudyRear,6,5))return false;
         if(Species.OwnBody)
         {
             if(!Get(TEXT("Boston/body-")+Sheet.P.Species+Dye,StudyBody,4,6,272))return false;

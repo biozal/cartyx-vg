@@ -235,7 +235,7 @@ function dwarfPoses(name,row,count=4){
 function folkPoses(name,row){
   const count=name==='talk'?6:4
   if(row>=6){
-    const set=name==='talk'?cells('v2/robot-talk',6,2):cells('v2/robot-motion',4,6)
+    const set=name==='talk'?cells('v2/robot-panel-talk',6,2):cells('v2/robot-panel-motion',4,6)
     const index=(row-6)*(name==='talk'?6:12)+({walk:0,work:4,rear:8,talk:0})[name]
     return set.slice(index,index+count).map(p=>p.clean??={...p,...largestComponent(p)})
   }
@@ -778,10 +778,9 @@ function catCoat(source,coat,table,house=false,body=false,rear=false){
     }else{
       if(!rear&&(b>r+18||g>r+12||r>g+15&&b>g||value<12))continue
       if(!rear&&y%256>91&&y%256<115&&g>b+28&&g>r*.76)continue
-      if(!rear&&house&&f>=6&&f<=11&&value>145&&r-b<47)continue
-      if(!rear&&house&&[9,10,11].includes(f)&&r-b>42&&r>g*1.24)continue
-      const ref=rear?[146,73,140,129,174][Math.floor(f/3)]:
-        house?[49,88,202,104,150,141,74,151,106,148,78,142,79,105,139][f]:[145,100,153,139,184][Math.floor(f/3)]
+      if(house&&f>=6&&f<=11&&value>145&&r-b<47)continue
+      if(house&&[9,10,11].includes(f)&&r-b>42&&r>g*1.24)continue
+      const ref=house?[49,88,202,104,150,141,74,151,106,148,78,142,79,105,139][f]:[145,100,153,139,184][Math.floor(f/3)]
       v=value<ref?(value-12)*144/(ref-12):144+(value-ref)*111/(255-ref)
     }
     const index=pixels(table,byte(v),coat)
@@ -802,23 +801,38 @@ function compileSpecies(){
   for(const [k,id] of [...species,'house'].entries()){
     const base=blank(1536,1280),back=blank(1536,1280)
     const heads=cells('v2/creator-'+id,6,5)
-    const rear=cells('v2/creator-'+(k<3||id==='house'?'rear':'otherrear'),6,5)
+    const cat=id==='catfolk'||id==='house'
+    const rearName=cat?'rear-catfolk':id==='goblin'?'rear-goblin':k<3?'rear':'otherrear'
+    const rear=cells('v2/creator-'+rearName,6,5)
     for(let i=0;i<30;i++){
       const t=square(i,6,256)
-      // One rear drawing per body and coat, shared by the three faces.
-      const reverse=rear[6*Math.floor(i/6)+2*(k%3)+Number(i%6>=3)]
+      // Goblins have one cut per portrait. Both Catfolk bodies use the
+      // same 15 patterns per collection, house cats in the left columns.
+      const rowStart=6*Math.floor(i/6)
+      const reverse=rear[id==='goblin'?i:cat?rowStart+i%3+(id==='house'?0:3):
+        rowStart+2*(k%3)+Number(i%6>=3)]
       for(const [pic,source] of [[base,heads[i]],[back,reverse]]){
+        if(cat&&pic===back&&i%6>=3){
+          // Reuse the exact pixels. Rounding the sampler at a different
+          // atlas offset can move fine fur highlights by one texel.
+          PNG.bitblt(back,back,t.x-3*256,t.y,256,256,t.x,t.y)
+          continue
+        }
         const part=source.clean??={...source,...largestComponent(source)}
         const s=108/Math.max(part.h,part.w)
-        draw(pic,part,t.x+128-part.w*s/2,t.y+158-part.h*s,s,null,t,3)
+        // The rear attachment point is the nape. Register the tie on
+        // each low ponytail and the root of the plait, leaving the ends
+        // below the collar. Measurements are in the scaled 256px tile.
+        const drop=pic===back&&id==='goblin'?({1:23,7:23,13:23,16:22,25:15}[i]??0):0
+        draw(pic,part,t.x+128-part.w*s/2,t.y+158+drop-part.h*s,s,null,t,3)
       }
     }
     exportStudy('base-'+id,base)
     exportStudy('rear-'+id,back)
-    if(id==='catfolk'||id==='house'){
+    if(cat){
       for(let i=1;i<Object.keys(coats).length;i++){
         exportStudy('base-'+id+'-'+i,catCoat(base,i,table,id==='house'))
-        if(id==='catfolk')exportStudy('rear-catfolk-'+i,catCoat(back,i,table,false,false,true))
+        exportStudy('rear-'+id+'-'+i,catCoat(back,i,table,id==='house',false,true))
       }
     }
     const row=anatomy.indexOf(id)

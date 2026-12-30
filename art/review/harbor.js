@@ -41,6 +41,12 @@ const params=new URLSearchParams(location.search)
 let house=params.get('collection')!=='wild',coat=0
 let fullFigure=params.get('figure')==='1'
 const houseCat=()=>race==='catfolk'&&house
+let hairView=0
+const compareHair=()=>mode===4&&painted()&&hairView===0
+const goblinCuts={
+ male:['Waves','Low ponytail','Short curls','Waves','Low ponytail','Bald crown','Waves','Low ponytail','Short curls','Locs','Bald','Tight curls','Waves','Low ponytail','Thinning curls'],
+ female:['Curled bun','Chignon','Curly bob','Loose bun','Twisted bun','Curly bob','Crown braid','Plait','Loose curls','Pinned braids','Headband','Round curls','Curled bun','Chignon','Loose curls']
+}
 if(species.includes(params.get('species')))race=params.get('species')
 if(params.get('body')==='female')sex='female'
 let fitView=params.get('view')==='anchors'?2:0
@@ -215,24 +221,29 @@ function gnomeBack(c,h,tint){
  tile(c,'review-rear-'+sex,h,6,256)
  c.restore()
 }
+function paintedHead(c,f,index,back,xOffset=0){
+ const cat=race==='catfolk',shell=race==='turtlefolk'
+ const base=houseCat()?'house':race
+ const layer='review-anchored-'+(back?'rear-':'base-')+base+(cat&&coat?'-'+coat:'')
+ c.imageSmoothingEnabled=false
+ if(mode===4){
+  // Both drawings are registered at (128,158). Keep the same pixel
+  // scale and baseline when comparing the hairline and the nape.
+  tile(c,layer,index,6,256,xOffset-135,-82,512)
+ }else if(fullFigure&&roster.anatomy.includes(race)){
+  const value=cat?coat||(house?roster.domesticColors[f]:roster.wildColors[Math.floor(f/3)]):0
+  tile(c,'review-anchored-body-'+race+(value?'-'+value:''),(sex==='male'?0:12)+(back?8:0),4,272,-8,-6)
+  const scale=shell?.51:race==='crowfolk'?.48:.46
+  const x=shell?158:128,y=shell?116:race==='crowfolk'?91:88
+  tile(c,layer,index,6,256,x-(back?128:shell?98:117)*scale,y-158*scale,256*scale)
+ }else tile(c,layer,index,6,256,-40,-12,336)
+}
 function head(c,person){
  const f=person.face??face, h=person.hair??haircut, b=person.beard??beard
  const index=Math.floor(f/3)*6+f%3+(sex==='male'?0:3)
  if(painted()){
-  const cat=race==='catfolk',shell=race==='turtlefolk'
-  const value=cat?coat|| (house?roster.domesticColors[f]:roster.wildColors[Math.floor(f/3)]):0
-  const suffix=value?'-'+value:''
-  const base=houseCat()?'house':race
-  const layer=viewBack?'rear-'+race+suffix:'base-'+base+(cat&&coat?'-'+coat:'')
-  c.imageSmoothingEnabled=false
-  if(fullFigure&&roster.anatomy.includes(race)){
-    tile(c,'review-anchored-body-'+race+suffix,(sex==='male'?0:12)+(viewBack?8:0),4,272,-8,-6)
-    const scale=shell?.51:race==='crowfolk'?.48:.46
-    const x=shell?158:128,y=shell?116:race==='crowfolk'?91:88
-    tile(c,'review-anchored-'+layer,index,6,256,x-(viewBack?128:shell?98:117)*scale,y-158*scale,256*scale)
-  }else{
-    tile(c,'review-anchored-'+layer,index,6,256,-40,-12,336)
-  }
+  paintedHead(c,f,index,mode===4?hairView===2:viewBack)
+  if(compareHair())paintedHead(c,f,index,true,242)
   return
  }
  const tint='grayscale(1) sepia(1) brightness(.83)'
@@ -327,6 +338,10 @@ function add(person,title,detail){
  const figure=document.createElement('figure'),canvas=document.createElement('canvas')
  canvas.width=mode===8?160:ready()?194:mode<3||mode===9?170:256
  canvas.height=mode===8?160:mode<3||mode===9?246:256
+ if(mode===4&&painted()){
+  canvas.width=compareHair()?484:242
+  if(race==='goblin')canvas.height=294
+ }
  if(mode>=3&&mode<=6&&race==='gnome'&&candidate&&!previous&&!viewBack)canvas.height+=32
  const cap=document.createElement('figcaption'),info=document.createElement('span')
  cap.textContent=title;info.textContent=detail;cap.append(info);figure.append(canvas,cap);figure.tabIndex=0;figure.role='button'
@@ -355,6 +370,7 @@ function filter(title,options,current,change){
 function render(){
  cards=[]
  $('section').replaceChildren();$('#filters').replaceChildren()
+ $('section').classList.toggle('turns',compareHair())
  $('#pause').hidden=!inMotion()
  document.querySelectorAll('nav button').forEach((b,i)=>b.setAttribute('aria-pressed',b.textContent===modes[mode]))
  if(mode===8){
@@ -399,10 +415,9 @@ function render(){
   if(actorFit&&!previous)filter('Anchors',['Hidden','Visible'],+showSockets,v=>showSockets=!!v)
  }
  if(chatting())filter('Speed',['Normal','Half speed'],slow,v=>slow=v)
- if(candidate&&!chatting()&&!ready()&&(mode===2||mode===4)){
+ if(candidate&&!chatting()&&!ready()&&(mode===2||mode===4&&!painted())){
   filter('Artwork',['Revised','Previous'],+previous,v=>previous=!!v)
  }
- if(mode===4)filter('View',['Three-quarter','Back'],+viewBack,v=>viewBack=!!v)
  if(inMotion()){
   const step=document.createElement('button')
   step.textContent='Next frame'
@@ -435,26 +450,39 @@ function render(){
  }else if(mode<7){
   if(mode>=5)sex='male'
   if(mode===6)race='dwarf'
-  if(mode>3&&(race==='dragonborn'||painted()))race='human'
-  const races=mode===3?species:species.filter(k=>k!=='dragonborn'&&!roster.species.includes(k))
-  if(mode!==6)filter('Species',races,races.indexOf(race),v=>{race=races[v];beard=0})
+  const races=mode===3?species:species.filter(k=>k!=='dragonborn'&&(mode===4||!roster.species.includes(k)))
+  if(!races.includes(race))race='human'
+  if(mode!==6)filter('Species',races,races.indexOf(race),v=>{race=races[v];beard=0;previous=false})
   if(mode<5) filter('Body',['Male','Female'],+(sex==='female'),v=>{sex=v?'female':'male';beard=0})
   if(painted()){
    if(race==='catfolk'){
     filter('Collection',['House cats','Wild cats'],house?0:1,v=>{house=v===0;coat=0})
     filter('Coat color',Object.keys(roster.coats),coat,v=>coat=v)
    }
+   const names=houseCat()?roster.house:faces[sex][race]
+   if(mode===4){
+    filter('View',['Side by side','Three-quarter','Back'],hairView,v=>hairView=v)
+    const feature={goblin:'Hair',lionfolk:sex==='male'?'Manes':'Ruffs',catfolk:'Coats and ears',
+     crowfolk:'Plumage',turtlefolk:'Scales and ridges',robot:'Head casings'}[race]
+    names.forEach((name,i)=>add({face:i},race==='goblin'?goblinCuts[sex][i]:name,
+      (race==='goblin'?name:race==='catfolk'&&coat?Object.keys(roster.coats)[coat]:race)+' · '+sex))
+    $('#summary').textContent=feature+' · '+(compareHair()?'Three-quarter view on the left, back on the right. ':'')+
+     (race==='goblin'?'Each hairstyle is painted with its face. ':race==='catfolk'?'Each coat has matching rear markings. ':
+      'Each group of three portraits shares a back view. ')+'Select a pair or portrait to enlarge it.'
+    paint()
+    return
+   }
    if(roster.anatomy.includes(race))filter('Framing',['Portrait','Full figure'],+fullFigure,v=>fullFigure=!!v)
    filter('View',['Three-quarter','Back'],+viewBack,v=>viewBack=!!v)
-   const names=houseCat()?roster.house:faces[sex][race]
    names.forEach((name,i)=>add({face:i},name,(race==='catfolk'&&coat?Object.keys(roster.coats)[coat]:race)+' · '+sex))
-   $('#summary').textContent=race==='robot'?'Crystal-powered clockwork · Each design has a matching set of lenses and a power crystal.':
+   $('#summary').textContent=race==='robot'?'Clockwork designs · Compare the lenses and casings, or select Full figure to see the chassis.':
     race==='catfolk'?'Choose the markings first. Coat color changes the fur across the collection. Select As painted to see the original colors.':
     'Creator study · Complete heads with individual markings. Select a portrait to enlarge it.'
    paint()
    return
   }
   const names=faces[sex][race],cuts=[...hair[sex],'bald'],beards=['none',...styles.slice(0,race==='dwarf'?48:40)]
+  if(mode===4)filter('View',['Three-quarter','Back'],+viewBack,v=>viewBack=!!v)
   if(mode!==3)filter('Face',names,face,v=>face=v)
   if(mode!==4&&race!=='dragonborn')filter('Hair',cuts,haircut,v=>haircut=v)
   if(mode<5&&race!=='dragonborn'&&sex==='male')filter('Beard',beards,beard,v=>beard=v)
