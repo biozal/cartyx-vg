@@ -22,6 +22,8 @@ The guide lost custody of his own children in a divorce. His former wife believe
 
 ## Continuity checks that change a scene
 
+**Crystals.** Follow [Crystals and everyday life](../../../../docs/south-of-the-ohio.md#crystals-and-everyday-life). Southern magic and crystal engineering are commonplace. Robots run on crystal energy. Echor persecutes magic users and seeks to control people with crystals. Preserve the timing of discoveries. Verify Southern engineering and imperial policy in the region and faction files on every pass. Treat Robot power and the prominence of crystals in everyday scenes as game direction.
+
 **Boston and the border.** The public ban shapes what a witness will report. Verify what the authorities actually do separately from what a frightened parent has been told. Establish who has jurisdiction before giving a hunter legal power. Review the Tennessee rulings on covert activity before depicting an imperial checkpoint. A historical Boston reference supplies art direction. It does not date the Cartyx campaign.
 
 **The train.** The Tennessee reference describes an Atlanta line to Knoxville and a Memphis–Nashville line. Those statements alone do not establish direct Nashville–Atlanta service. Check updated timetables, state and city sources before specifying a new route, a transfer or a departure board. Keep the approved destination and flag any gap to the creator.

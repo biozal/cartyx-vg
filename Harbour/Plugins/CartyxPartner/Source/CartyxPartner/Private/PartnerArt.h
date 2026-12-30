@@ -40,6 +40,8 @@ struct FArt
     FPicture Dock,Companion[3],Sprite;
     FAtlas Body,Head;
     FImage Heads,Kit,ClassKit,HairLayer,RearHair,Lining,RearFill,Horns,RearHorns,Bare,Whiskers,ExtraWhiskers;
+    FImage StudyRear,StudyBody;
+    FString CachedStudy;
     FString CachedClass;
     bool Accessories=false;
     int CachedHair=-1,CachedWhiskers=-1,CachedExtra=-1;

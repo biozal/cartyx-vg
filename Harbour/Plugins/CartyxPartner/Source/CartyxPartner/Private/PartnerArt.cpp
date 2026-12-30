@@ -9,7 +9,13 @@ namespace Crew
 {
 bool Decode(const FString& Path,FImage& Image)
 {
-    if (!FImageUtils::LoadImage(*Resource(Path),Image)) return false;
+    FString File=Resource(Path);
+    if (CastStudy()&&Path.StartsWith(TEXT("Quay/Boston/")))
+    {
+        const FString Preview=StudyFile(FPaths::GetCleanFilename(Path));
+        if (FPaths::FileExists(Preview)) File=Preview;
+    }
+    if (!FImageUtils::LoadImage(*File,Image)) return false;
     Image.ChangeFormat(ERawImageFormat::BGRA8,EGammaSpace::sRGB);
     return true;
 }

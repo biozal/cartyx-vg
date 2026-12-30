@@ -17,7 +17,13 @@ For the playable chapter, start with the [animated cast instructions](../../../a
 
 ## Choose the asset
 
+Robots wear no clothes. Build the whole body as a machine, including the neck joint, hands, feet and the crystal seated inside the chassis. Use the same mechanical design during work, travel, speaking and listening. For Catfolk, retain the House cats and Wild cats collections with separate coat colors.
+
+Read [species proportions and materials](../../../docs/character-art.md#species-proportions-and-materials) before choosing a body. Draw dwarves short, fat and broad across the chest, waist and hips, with thick limbs and short legs. This applies to both women and men in every pose. A shrunken human or a stretched sprite fails the silhouette check. Use the dedicated dwarf wardrobe in the cast study. For Robots, show functional clockwork, expressive mechanical optics and the crystal that powers the machine.
+
 If a design adds or changes a story fact, follow the [story skill](../cartyx-story/SKILL.md) and [lore check](../cartyx-lore-check/SKILL.md) first. Examples include a faction badge, rank, family relationship, public display of magic or the name of a business.
+
+Build Catfolk, Crowfolk and Turtlefolk from species-specific bodies. Keep the cat's lean silhouette and tail, the crow's scaled hands and bare talons, and the turtle's forward neck, massive shell, belly plates and minimal accessories visible across motion sets. Check these details in the NPC library and the creator. The game's working names are Catfolk, Goblin, Crowfolk, Turtlefolk, Lionfolk and Robot. Keep their casting examples outside the ordinary Boston shifts.
 
 - **Players and equipment** — Follow `art/review/fit-<class>.prompt.txt` and its matching atlas. Tailor eight cuts in a 4 × 2 grid. Keep heads, necks and equipped weapons off the garment sheet. Pair compatible portraits, scale uniformly at the jaw and preserve independent upper, pants, cloak and belt dyes.
 - **Residents and crew** — Give each person a job, destination, action and distinctive face. Choose civilian or maritime workwear. Keep their face, skin, clothing and dyes stable across poses. Separate work props when the action changes. See `art/review/trades-v1.prompt.txt` and `art/review/townspeople-v1.prompt.txt`.

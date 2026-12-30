@@ -122,7 +122,8 @@ void SPartnerPanel::Creator(FPage& D)
             for (int I=0;I<Count;++I)
             {
                 FString Id=Species?Data.Species[I].Id:Data.Jobs[I].Id;
-                D.Button(684+I%3*215,358+I/3*62,202,51,Title(Id),[this,Species,I]
+                const bool Extended=Count>12;
+                D.Button(684+I%3*215,358+I/3*(Extended?54:62),202,Extended?46:51,Title(Id),[this,Species,I]
                 {
                     if (Species) Sheet.SetSpecies(I); else Sheet.SetClass(I);
                     Preview=0;ClassPortrait=true;Refresh();
@@ -146,7 +147,9 @@ void SPartnerPanel::Creator(FPage& D)
         {
             auto Sexes=TArray<FString>{TEXT("female"),TEXT("male")};
             Cycle(D,684,294,295,TEXT("BODY"),Sexes,Sexes.Find(L.Sex),[this,Sexes](int I){Sheet.SetSex(Sexes[I]);Refresh();});
-            if (L.Boston)
+            if (Sheet.Kind().OwnBody)
+                D.Label(1020,294,TEXT("Species outfit preview"),15,Paper,1);
+            else if (L.Boston)
             {
                 TArray<FString> Clothes;
                 for (int I=-1;I<=2;++I) Clothes.Add(FSheet::OutfitName(I));
@@ -163,8 +166,11 @@ void SPartnerPanel::Creator(FPage& D)
             Gauge(1020,TEXT("BUILD"),L.Build,92);
             D.Label(684,515,TEXT("ART STYLE"),11,Grey,1);
             D.Button(684,533,295,46,TEXT("Boston"),[this]{SetArtStyle(true);},L.Boston);
-            D.Button(1020,533,296,46,TEXT("Classic"),[this]{SetArtStyle(false);},!L.Boston);
-            D.Label(684,605,L.Boston?TEXT("Portrait shows class clothing. Gear, Walk and Run show your outfit in Boston."):TEXT("Classic uses class outfits and individual hair and beard options."),13,Grey);
+            if (Sheet.Kind().Portraits.IsEmpty())
+                D.Button(1020,533,296,46,TEXT("Classic"),[this]{SetArtStyle(false);},!L.Boston);
+            if (Sheet.Kind().OwnBody)
+                D.Label(684,605,TEXT("This study uses a single outfit tailored to the species."),13,Grey);
+            else D.Label(684,605,L.Boston?TEXT("Portrait shows class clothing. Gear, Walk and Run show your outfit in Boston."):TEXT("Classic uses class outfits and individual hair and beard options."),13,Grey);
         }
         else if (Section==1&&L.Boston)
         {
@@ -198,7 +204,7 @@ void SPartnerPanel::Creator(FPage& D)
                 const int Slot=First+FeaturePage*10+I;
                 if(!Options.IsValidIndex(Slot)) break;
                 // Show the six new profiles first without renumbering atlas or save IDs.
-                const int Item=Feature==0?(Slot+9)%FArt::FaceCount:Slot;
+                const int Item=Feature==0&&Sheet.Kind().Portraits.IsEmpty()?(Slot+9)%FArt::FaceCount:Slot;
                 const float X=684+(I%5)*128,Y=294+(I/5)*119;
                 D.Button(X,Y,120,112,TEXT(""),[this,Value=Options[Item],Item,GroupIndex=Feature]
                 {
@@ -212,10 +218,21 @@ void SPartnerPanel::Creator(FPage& D)
                 FaceTile(D,Cell,X+14,Y-2,92);
                 D.Label(X+2,Y+96,Title(Options[Item]),11,Active==Item?Gold:Paper,1,116,113);
             }
-            D.Label(684,547,TEXT("OUTFIT"),11,Grey,1);
-            for(int I=-1;I<=2;++I)
-                D.Button(684+(I+1)*162,562,146,44,FSheet::OutfitName(I),
-                    [this,I]{Sheet.P.Look.Garb=I;ClassPortrait=false;Refresh();},L.Garb==I,false,12);
+            if (!Sheet.Kind().Domestic.IsEmpty())
+            {
+                for(int I=0;I<2;++I)
+                    D.Button(684+I*207,553,193,48,I?TEXT("Wild cats"):TEXT("House cats"),[this,I]{
+                        Sheet.P.Look.House=!I; Sheet.P.Look.Coat=0; FeaturePage=0; Sheet.Fit(); Refresh();
+                    },L.House==!I);
+                D.Label(1100,577,TEXT("Coat dye in Colors"),14,Paper,1);
+            }
+            else if (!Sheet.Kind().OwnBody)
+            {
+                D.Label(684,547,TEXT("OUTFIT"),11,Grey,1);
+                for(int I=-1;I<=2;++I)
+                    D.Button(684+(I+1)*162,562,146,44,FSheet::OutfitName(I),
+                        [this,I]{Sheet.P.Look.Garb=I;ClassPortrait=false;Refresh();},L.Garb==I,false,12);
+            }
         }
         else if (Section==1)
         {
@@ -225,11 +242,17 @@ void SPartnerPanel::Creator(FPage& D)
         }
         else
         {
-            Colors(D,316,TEXT("Skin"),Sheet.Kind().Skin,L.Skin,Redraw);
-            if (!L.Boston||P.Species!=TEXT("dragonborn"))
-                Colors(D,396,TEXT("Hair"),Data.Hair,L.HairColor,Redraw);
-            Colors(D,476,TEXT("Eyes"),Data.Eye,L.EyeColor,Redraw);
-            Colors(D,556,TEXT("Clothing"),Sheet.Colors(),L.Cloth,Redraw);
+            if (Sheet.Kind().Portraits.IsEmpty())
+            {
+                Colors(D,316,TEXT("Skin"),Sheet.Kind().Skin,L.Skin,Redraw);
+                if (!L.Boston||P.Species!=TEXT("dragonborn"))
+                    Colors(D,396,TEXT("Hair"),Data.Hair,L.HairColor,Redraw);
+                Colors(D,476,TEXT("Eyes"),Data.Eye,L.EyeColor,Redraw);
+            }
+            else if (!Sheet.Kind().Coats.IsEmpty())
+                Cycle(D,684,316,410,TEXT("COAT COLOR"),Sheet.Kind().Coats,L.Coat,[this](int I){Sheet.P.Look.Coat=I;Refresh();});
+            else D.Label(684,316,TEXT("Choose a face to change its colors and markings."),16,Paper,1);
+            if (!Sheet.Kind().OwnBody) Colors(D,556,TEXT("Clothing"),Sheet.Colors(),L.Cloth,Redraw);
         }
         D.Button(684,639,204,47,TEXT("Randomize look"),[this]{Sheet.RollAppearance();Refresh();});
         D.Button(1121,639,195,47,CloseUp?TEXT("Full length"):TEXT("Zoom in"),[this]{CloseUp=!CloseUp;},CloseUp);

@@ -1,0 +1,21 @@
+Use the three supplied original Cartyx game sprites only as references for the PAINTING STYLE of the little faces and period. Produce an entirely new ORIGINAL TRANSPARENT square pixel art HEAD TURNAROUND SPRITE SHEET, a precise grid of SIX columns by SIX rows, 36 fully isolated heads. Heads alone ending at the bottom of the jaw, no neck, no shoulders, no garments. Transparent gutters all around each face. No words, numbers, shadows, scenery, borders or grid lines. Each head centered within its own one-sixth by one-sixth square with 12% breathing room. Consistent lighting on every sprite, warm key from upper left, dark fine ink contours, tiny sculpted clusters of pixel shading, rich period textures, adult proportions, compact natural eyes, confident faces with realistic noses and individual wrinkles. Match the references' sharp handmade pixel-art detailing. Character design for an eighteenth-century harbor, not a cartoon.
+Every ROW is ONE person repeated in SIX views. Maintain EXACT facial features, hair color, features and headgear ACROSS each row. All SIX columns show these camera angles in this exact order, never looking screen left.
+Column 1: three-quarter right, level gaze, mouth closed. The character faces towards the viewer's RIGHT with both eyes visible and nose pointing right, as in the references.
+Column 2: same angle three-quarter RIGHT, mouth noticeably OPEN mid sentence, speaking 'ah', alert eyebrows.
+Column 3: FRONT FACING, symmetrical, looking straight at us, closed lips.
+Column 4: three-quarter RIGHT, nodding down a little, eyes lowered toward hands.
+Column 5: pure side view facing RIGHT, only one eye visible in silhouette.
+Column 6: looking steeply DOWN at the floor to the right, chin tucked, top of hair or cap visible, closed mouth.
+All are ADULT GNOMES with very visible large pointed flared sideways ears, expressive long or button noses, smaller chins, intelligent varied faces. The six people, ordered from top row to bottom row:
+1. Older male seafarer, sunburnt weathered fair skin, rust orange sailor bandanna, silver side whiskers, hoop earring, aquiline nose.
+2. Young adult woman sailor, warm brown skin, dark curled hair tucked in a faded indigo kerchief, small gold studs.
+3. Male with ginger tousled short hair, freckles, green eyes, round ruddy cheeks and a clean shaven smile.
+4. Older dark brown man with salt-and-pepper tight short curls, neat moustache and small round brass reading glasses.
+5. Elderly woman with a high silver bun, fine laugh lines, warm pale skin, sharp nose.
+6. Auburn haired woman with short braids pinned up in a crown, olive skin, thick eyebrows and freckles.
+Keep every near ear in front of the hair, pointed, readable and intact.
+
+Style references
+docs/character-art/ranger.png
+docs/character-art/cooper-mustache.png
+docs/character-art/print-seller.png

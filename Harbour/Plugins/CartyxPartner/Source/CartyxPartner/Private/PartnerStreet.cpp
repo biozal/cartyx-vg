@@ -204,6 +204,9 @@ bool FStreet::Start(UWorld* World,FSheet& Source)
             {
                 FPicture Low;
                 if(!FNeighbors::Cast(Art.Sprite,People.Num()-1,Shift,DockPreview?&Low:nullptr))return false;
+                if (CastStudy())
+                    if (const float* Size=Source.Data.CastScale.Find(FString::Printf(TEXT("%d-%d"),Shift,People.Num()-1)))
+                        Scale*=*Size;
                 if(DockPreview) W.Strips[0].Reset(Low.Texture.Get());
             }
             W.Strips[DockPreview?1:0].Reset(Art.Sprite.Texture.Get());

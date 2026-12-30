@@ -1,0 +1,21 @@
+Use the three supplied original Cartyx game sprites only as references for the PAINTING STYLE of the little faces and period. Produce an entirely new ORIGINAL TRANSPARENT square pixel art HEAD TURNAROUND SPRITE SHEET, a precise grid of SIX columns by SIX rows, 36 fully isolated heads. Heads alone ending at the bottom of the jaw, no neck, no shoulders, no garments. Transparent gutters all around each face. No words, numbers, shadows, scenery, borders or grid lines. Each head centered within its own one-sixth by one-sixth square with 12% breathing room. Consistent lighting on every sprite, warm key from upper left, dark fine ink contours, tiny sculpted clusters of pixel shading, rich period textures, adult proportions, compact natural eyes, confident faces with realistic noses and individual wrinkles. Match the references' sharp handmade pixel-art detailing. Character design for an eighteenth-century harbor, not a cartoon.
+Every ROW is ONE person repeated in SIX views. Maintain EXACT facial features, hair color, features and headgear ACROSS each row. All SIX columns show these camera angles in this exact order, never looking screen left.
+Column 1: three-quarter right, level gaze, mouth closed. The character faces towards the viewer's RIGHT with both eyes visible and nose pointing right, as in the references.
+Column 2: same angle three-quarter RIGHT, mouth noticeably OPEN mid sentence, speaking 'ah', alert eyebrows.
+Column 3: FRONT FACING, symmetrical, looking straight at us, closed lips.
+Column 4: three-quarter RIGHT, nodding down a little, eyes lowered toward hands.
+Column 5: pure side view facing RIGHT, only one eye visible in silhouette.
+Column 6: looking steeply DOWN at the floor to the right, chin tucked, top of hair or cap visible, closed mouth.
+All are ADULT DWARVES with broad powerful square cheekbones and full wide jaws, strong brows, broad noses, small rounded human ears. Grounded detailed beauty. The men have very substantial textured well-groomed beards. The six people, ordered from top row to bottom row:
+1. Middle aged weathered male seafarer, tan skin, dense full square dark brown beard, worn wine-red knit sailor cap, brass hoop.
+2. Adult female sailor with rich deep brown skin, dark tight curls pulled back under an ochre sailor headwrap, gold hoop, high cheeks.
+3. Old pale man bushy grey eyebrows, balding swept-back silver hair and big dense forked silver beard combed into two stubby braids with copper bands.
+4. Middle aged fair ruddy man with dark ginger wild parted hair, strong hooked nose, bushy eyebrows and a dense full copper-red beard and moustache.
+5. Woman with warm umber skin, black hair in thick braided coils, strong black eyebrows, clear warm smile, hoop earring.
+6. Older fair-skinned woman with graying red braids wrapped into low bun, freckles, determined look, strong brow, deep laugh lines.
+Women have no beards. Leave space so the beards are fully visible and separate from the row below.
+
+Style references
+docs/character-art/ranger.png
+docs/character-art/cooper-mustache.png
+docs/character-art/print-seller.png

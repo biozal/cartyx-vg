@@ -307,7 +307,37 @@ void SPartnerPanel::TestStep()
         if (Down) App.ProcessKeyDownEvent(Event); else App.ProcessKeyUpEvent(Event);
     };
     if (TestFrame==5&&FParse::Param(FCommandLine::Get(),TEXT("PartnerTest"))&&FParse::Param(FCommandLine::Get(),TEXT("HeadFit")))
+    {
         Verify(FArt::CheckHeadFits(Sheet),TEXT("head, neck and collar registration"));
+        if (CastStudy())
+        {
+            FSheet Example=Sheet;
+            Example.New();
+            Example.P.Name=TEXT("Cast study");
+            FArt Renderer;
+            for(int I=9;I<Example.Data.Species.Num();++I)
+            {
+                Example.SetSpecies(I);
+                for (const auto* Sex:{TEXT("male"),TEXT("female")})
+                {
+                    Example.SetSex(Sex);
+                    auto& L=Example.P.Look;
+                    if (!Example.Kind().Coats.IsEmpty())
+                    {
+                        L.House=L.Sex==TEXT("female");
+                        L.Coat=L.House?1:Example.Kind().Coats.Num()-1;
+                    }
+                    L.Face=Example.Faces().Last();
+                    FSheet Loaded=Sheet;
+                    Verify(Example.Save()&&Loaded.Load()&&Loaded.P.Look.House==L.House&&Loaded.P.Look.Coat==L.Coat&&
+                        Loaded.P.Look.Face==L.Face&&Loaded.P.Species==Example.P.Species,TEXT("study appearance round trip"));
+                    Verify(Renderer.Compose(Example,1)&&Renderer.Compose(Example,3,true),TEXT("study portrait and world sprite"));
+                }
+            }
+            Example.SetSpecies(0);
+            Verify(Example.Valid()&&Renderer.Compose(Example,1),TEXT("return from study body to human"));
+        }
+    }
     if (FParse::Param(FCommandLine::Get(),TEXT("PartnerTest"))&&FParse::Param(FCommandLine::Get(),TEXT("LookResume")))
     {
         // Exercise the existing-character path using PartnerTest.json only.

@@ -10,6 +10,24 @@ These are the assembled standing poses from the approved head and collar pass. O
 
 **Playable chapter** — Use the [Boston cast book](../art/review/harbor.html) to check movement, portrait layers, trades and the two casts. The [build instructions](../art/review/README.md#animated-boston-cast) cover the atlas layouts and facial landmarks. The fitting room and Unreal dock comparison still show the approved standing reference. The new animated set is in play for review. Keep the lineup above until the user approves a new standard.
 
+## Species proportions and materials
+
+**Dwarves are short and fat.** Start with a low, broad adult silhouette. Draw a deep rib cage, rounded belly that projects over a substantial belt, wide hips, thick forearms and thighs, short sturdy legs and broad feet. Carry that mass through the back and side views. Give women the same weight and sturdy frame as men. Tailor the clothes around the belly and hips. Use the bottom third of the clothed body for the legs. The head sits low between the shoulders on a wide, short neck.
+
+Check the silhouette beside a human and a gnome with all three standing on one floor line. Cover the face, beard and tools. A dwarf should still read as distinctly short and broad. The gnome has a lighter frame. At the same camera distance a dwarf should be visibly wider through the middle than a human, even though the human is taller. Draw separate poses for walking, working, conversation and guard. Keep a natural stride, remeasure the collar and weapon grip, and check the transition between sets. Uniform scaling sets height only. Never widen the head, stretch a human sprite or rely on a beard to convey body shape.
+
+**Catfolk and Lionfolk** should read differently in silhouette. Catfolk have tall pointed ears, fine muzzles, short coats, lean limbs, feline paws and long balancing tails. Keep their markings consistent from cheek to tail. Give Lionfolk a deep muzzle, broader cheeks, rounded ears and a powerful build. Reserve the heavy mane for Lionfolk.
+
+**Crowfolk** have feathered upper arms and thighs, dark scaled fingers with curved claws, visible hocks and long, splayed toes ending in talons. Show the rear toe in profile. Keep the ends of trousers and capes above the hock. Leave the feet bare. Check both hands in speaking, listening and object handling poses. Keep these characters wingless.
+
+**Turtlefolk** carry a large, domed shell that rises above their shoulders and wraps around their sides. Draw the hard belly plates, thick scaled limbs, blunt claws, short tail and forward-reaching neck. Register the neck at the opening in the shell. The top of the shell is higher than that joint. Keep clothing minimal. A sash, strap and small working pouch leave the shell, chest plates and limbs visible. Show the shell from front, side and back. Leave the feet bare and adapt equipment to the shell.
+
+**Catfolk coats.** House cats and wild cats each have their own gallery. Preserve the painted markings when recoloring. Review the face, rear of the head, paws, exposed limbs and tail. Check black, white and pale cream against both light and shadow. The color and pattern vocabulary follows [Alley Cat Allies](https://www.alleycat.org/resources/cat-identification-guide/) and the [Cat Fanciers’ Association](https://cfa.org/coat-color-descriptions/).
+
+**Robots draw energy from crystals and wear no clothing.** Design a complete machine from the neck bearing to the feet. Use pistons, jointed metal limbs and working pincers. Set the crystal into the chassis, light the optics and give the machine a mechanical way to signal attention or speak. Give individual machines different lens assemblies, shutters, grilles and moving panels. Brass gears, blued steel, oxidized copper, chipped enamel and visible repairs should read at walking distance. Preserve the original design of each machine across views. The South uses crystal engineering in ordinary life. See [the story guidance](south-of-the-ohio.md#crystals-and-everyday-life) before adding public magic or machines to a location.
+
+These proportions and Robot designs are game art direction. The lore describes the dwarves' history and craft in `races.md` under Dwarf. The specific silhouettes and the casting of individual Boston residents come from the game.
+
 ## What to match
 
 - **Silhouette first.** Use compact, believable proportions and an easy-to-read outer contour. For a standing proof, turn three quarters toward screen right with both eyes visible, weight on the feet and room around the hair and boots. Make the occupation or class readable at normal camera distance.

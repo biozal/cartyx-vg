@@ -10,6 +10,11 @@ struct FPartnerSpecies
     UPROPERTY() TArray<FString> Skin;
     UPROPERTY() TArray<FString> Traits;
     UPROPERTY() TArray<FString> Lineages;
+    UPROPERTY() TArray<FString> Portraits;
+    UPROPERTY() TArray<FString> Domestic;
+    UPROPERTY() TArray<FString> Coats;
+    UPROPERTY() TArray<int32> DefaultCoats;
+    UPROPERTY() bool OwnBody=false;
     UPROPERTY() TArray<float> Shape;
     UPROPERTY() float Scale=1;
 };
@@ -43,6 +48,7 @@ struct FPartnerCatalog
 {
     GENERATED_BODY()
     UPROPERTY() TArray<FPartnerSpecies> Species;
+    UPROPERTY() TMap<FString,float> CastScale;
     UPROPERTY() TArray<FPartnerJob> Jobs;
     UPROPERTY() TArray<FPartnerOrigin> Origins;
     UPROPERTY() TArray<FString> Hair;
@@ -63,6 +69,8 @@ struct FPartnerLook
 {
     GENERATED_BODY()
     UPROPERTY() bool Boston=true;
+    UPROPERTY() bool House=false;
+    UPROPERTY() int32 Coat=0;
     UPROPERTY() int32 Style=0;
     UPROPERTY() int32 Garb=-1; // -1 follows equipped armor
     UPROPERTY() FString Sex=TEXT("female");
@@ -116,6 +124,8 @@ namespace Crew
     FString Title(FString Id);
     FString Signed(int32 Value);
     FString SavePath();
+    bool CastStudy();
+    FString StudyFile(const FString& File);
     extern const TArray<FString> Abilities, Languages, Alignments;
     struct FSheet
     {

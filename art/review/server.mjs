@@ -14,6 +14,7 @@ const files={
   '/harbor':['text/html',local('harbor.html')],
   '/harbor.js':['text/javascript',local('harbor.js')],
   '/gnome-hair.js':['text/javascript',local('gnome-hair.js')],
+  '/cast-species.js':['text/javascript',local('cast-species.js')],
   '/conversation.js':['text/javascript',local('conversation.js')],
   '/sailor-gear.js':['text/javascript',local('sailor-gear.js')],
   '/harbor-data.js':['text/javascript',local('harbor-data.js')],

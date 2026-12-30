@@ -6,12 +6,14 @@ import {PNG} from 'pngjs'
 import {packClassPortraits} from './class-portraits.mjs'
 import './conversation.js'
 import './sailor-gear.js'
+import './cast-species.js'
 
 const {HarborTalk:chat,SailorGear:gear}=globalThis
 const plugin=new URL('../../Harbour/Plugins/CartyxPartner/',import.meta.url)
 const quay=new URL('Resources/Quay/',plugin)
-const out=new URL('Boston/',quay)
-const source=name=>new URL('harbor-v2/preview/review-'+name,import.meta.url)
+const study=process.argv.includes('--study')
+const out=study?new URL('../../Harbour/Saved/Agent/CastStudy/',import.meta.url):new URL('Boston/',quay)
+const source=name=>new URL('harbor-v2/preview/review-'+(study&&name!=='sidearms.png'?'anchored-':'')+name,import.meta.url)
 mkdirSync(out,{recursive:true})
 const file=(name,original=false)=>original?new URL(name,quay):source(name)
 const blank=(w,h)=>new PNG({width:w,height:h})
@@ -25,6 +27,7 @@ function save(name,pic){
 }
 const cast=JSON.parse(readFileSync(new URL('cast.json',quay)))
 assert.equal(new Set(cast.map(p=>p.shift+'-'+p.slot)).size,60)
+if(!study){
 const {species,jobs}=JSON.parse(readFileSync(new URL('../Catalog.json',quay)))
 packClassPortraits(out,jobs)
 const styles=JSON.parse(readFileSync(source('styles.json')))
@@ -34,6 +37,7 @@ for(const id of ['horns','reverse-horns','jaw-dwarf',
   ...species.flatMap(({id})=>id==='dragonborn'?['base-'+id]:['base-'+id,'extra-'+id]),
   ...['male','female'].flatMap(s=>['hair-'+s,'lining-'+s,'rear-'+s])]){
   copyFileSync(source(id+'.png'),new URL(id+'.png',out))
+}
 }
 
 // Flatten the feathered throat and the head in straight alpha before Unreal
@@ -56,7 +60,7 @@ const arms=read('sidearms',256,128)
 function guard(dst,first,actor,src){
   for(let w=0;w<3;w++)for(let k=0;k<4;k++){
     const f=first+w*4+k
-    const [cx,cy]=gear.sockets[actor.type][actor.index][k]
+    const [cx,cy]=gear.grips(study?globalThis.CastSpecies.identity(actor):actor)[k]
     const angle=gear.angles[k]*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle)
     for(let y=0;y<272;y++)for(let x=0;x<272;x++){
       const dx=x+.5-cx,dy=y+.5-cy
@@ -69,6 +73,7 @@ function guard(dst,first,actor,src){
 const sequence=(n,fn)=>Array.from({length:n},(_,i)=>fn(i))
 const layout=[[],[]]
 for(const actor of cast){
+  if(study&&!globalThis.CastSpecies.identity(actor).group)continue
   const {shift,slot,type,index}=actor,id=shift+'-'+slot
   const first=slot===15?24:20,sea=type.startsWith('sea')
   const center=existsSync(source('center-'+id+'.png'))
@@ -88,6 +93,10 @@ for(const actor of cast){
   save('cast-'+id,dst)
   layout[shift][slot-4]=[rows,first,center?first+12:0,sea?rows*4-12:0,
     Number(slot===32||type==='men'&&index===17)]
+}
+if(study){
+  console.log('Prepared mixed shifts in Saved/Agent/CastStudy for -CastStudy only.')
+  process.exit(0)
 }
 const party=['guide','joey','sandra']
 for(const who of party){

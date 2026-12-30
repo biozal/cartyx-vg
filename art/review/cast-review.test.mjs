@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs'
 import {PNG} from 'pngjs'
 import './conversation.js'
 import './sailor-gear.js'
+import './cast-species.js'
 import {skinColor} from './skin-palette.mjs'
 import {workPose} from './work-poses.mjs'
 import {styles} from './harbor-cast.mjs'
@@ -13,19 +14,36 @@ const preview=new URL('harbor-v2/preview/',import.meta.url)
 const getJSON=(dir,name)=>JSON.parse(readFileSync(new URL(name+'.json',dir)))
 const cast=getJSON(original,'cast')
 const anchored=process.env.ANCHOR_CAST==='1'
+const roster=globalThis.CastSpecies
+const residents=anchored?cast.map(roster.identity):cast
+const library=anchored?roster.samples:[]
 function image(key,prior=false){
  const variant=anchored&&/^(social|guard|center|cast)-/.test(key)?'anchored-':''
  return PNG.sync.read(readFileSync(new URL((prior?'':'review-'+variant)+key+'.png',prior?original:preview)))
 }
+if(anchored)test('Mixed Boston shifts keep the six other species in a separate regional library',()=>{
+ for(const shift of [0,1]){
+  const people=residents.filter(p=>p.shift===shift)
+  for(const [kind,count] of [['human',24],['gnome',3],['dwarf',3]]){
+   const members=people.filter(p=>p.kind===kind)
+   assert.equal(members.length,count,kind)
+   assert.ok(members.some(p=>p.type.startsWith('sea')))
+   assert.ok(members.some(p=>!p.type.startsWith('sea')))
+  }
+ }
+ assert.equal(library.length,12)
+ assert.equal(new Set(library.map(p=>p.sample)).size,12)
+ for(const id of roster.species)assert.equal(library.filter(p=>p.kind===id).length,2)
+})
 if(anchored)test('All NPC work, walk and guard frames have a solid join beneath the displayed pivot',()=>{
  let frames=0
- for(const {type,shift,slot} of cast){
+ for(const {type,shift,slot,sample} of [...residents,...library]){
   for(const kind of type.startsWith('sea')?['cast','guard']:['cast']){
-   const key=kind+'-'+shift+'-'+slot
+   const key=kind+'-'+(sample??shift+'-'+slot)
    const src=image(key),points=image('pinned-'+key)
    for(let top=0;top<src.height;top+=272)for(let left=0;left<src.width;left+=272){
     let center
-    for(let y=top+76;y<top+145&&!center;y++)for(let x=left+117;x<left+165;x++){
+    for(let y=top+76;y<top+145&&!center;y++)for(let x=left+117;x<left+177;x++){
      const k=4*(y*src.width+x)
      if(points.data.readUInt32BE(k)===0xffffffff&&points.data.readUInt32BE(k-8)===0x53f6f4ff&&
        points.data.readUInt32BE(k+8)===0x53f6f4ff){center=[x,y];break}
@@ -38,9 +56,28 @@ if(anchored)test('All NPC work, walk and guard frames have a solid join beneath 
    }
   }
  }
- assert.equal(frames,60*20+2*4+18*4)
+ assert.equal(frames,(60+library.length)*20+2*4+18*4)
 })
 const size=a=>new Set(a).size
+if(anchored)test('Both body selections have distinct complete portraits with independent cat coat dyes',()=>{
+ const sheets=[...roster.species,'house']
+ for(const name of sheets){
+  const src=image('anchored-base-'+name)
+  const tiles=Array.from({length:30},(_,i)=>region(src,i%6*256,Math.floor(i/6)*256,256,256))
+  assert.ok(tiles.every(t=>t.count>2400&&!t.edge),name)
+  assert.equal(size(tiles.map(t=>t.hash)),30,name)
+ }
+ const colors=Object.keys(roster.coats)
+ assert.equal(roster.house.length,15)
+ assert.ok(colors.length>=17)
+ for(const layer of ['base-house','base-catfolk','body-catfolk','rear-catfolk']){
+  const hashes=colors.slice(1).map((_,i)=>{
+   const pic=image('anchored-'+layer+'-'+(i+1))
+   return region(pic,0,0,256,256).hash
+  })
+  assert.equal(size(hashes),colors.length-1,layer)
+ }
+})
 function region(p,x,y,w,h){
  let count=0,hash=0,edge=false
  for(let j=0;j<h;j++){
@@ -88,16 +125,17 @@ test('Each exchange has one speaker, two listeners, and a gaze handoff before ea
  }
 })
 test('Every sailor and resident has six separate empty-hand poses, planted feet and five head views',()=>{
- for(const {shift,slot} of cast){
-  const id='social-'+shift+'-'+slot,p=image(id)
+ for(const {shift,slot,sample,group,head,joint=[96,88]} of [...residents,...library]){
+  const id='social-'+(sample??shift+'-'+slot),p=image(id)
   assert.deepEqual([p.width,p.height],[576,544])
   const heads=[],hands=[],feet=[]
   for(let i=0;i<6;i++){
    const x=i%3*192,y=Math.floor(i/3)*240
-   hands.push(region(p,x,y,192,168).hash)
-   feet.push(region(p,x,y+168,192,72).hash)
+   const seam=group==='dwarf'?201:group==='folk'&&head>=4?205:168
+   hands.push(region(p,x,y,192,seam).hash)
+   feet.push(region(p,x,y+seam,192,240-seam).hash)
    assert.ok(!region(p,x,y,192,240).edge,id+' clipped body '+i)
-   assert.ok(region(p,x+92,y+88,8,7).count>0,id+' collar '+i)
+   assert.ok(region(p,x+joint[0]-4,y+joint[1],8,7).count>0,id+' collar '+i)
    if(i>=5)continue
    const part=region(p,i*64,480,64,64)
    assert.ok(part.count>530&&!part.edge,id+' head '+i+' pixels '+part.count)
@@ -175,12 +213,15 @@ test('All six gestures overlap the jaw across the measured neck in both directio
  const {socket,measureNeck}=await import('./neck-rig.mjs')
  const centers=['0-33','1-22','0-28','1-7','0-9','1-4']
  let combinations=0
- const keys=[...cast.map(c=>'social-'+c.shift+'-'+c.slot),...centers.map(k=>'center-'+k)]
+ const keys=[...residents.map(c=>'social-'+c.shift+'-'+c.slot),...centers.map(k=>'center-'+k),...library.map(c=>'social-'+c.sample)]
  for(const key of keys){
   const p=image(key)
+  const actor=library.find(c=>key==='social-'+c.sample)??residents.find(c=>key.endsWith('-'+c.shift+'-'+c.slot))
+  const {group,joint=[socket.x,socket.y]}=actor
   for(let pose=0;pose<6;pose++){
-   const x=pose%3*192+socket.x,y=Math.floor(pose/3)*240+socket.y
-   const peg=measureNeck(p,x,y)
+   const x=pose%3*192+joint[0],y=Math.floor(pose/3)*240+joint[1]
+   const peg=actor.joint?{center:x,width:16}:measureNeck(p,x,y,group)
+   assert.ok(p.data[4*(y*p.width+x)+3],key+' missing body peg '+pose)
    assert.ok(Math.abs(peg.center-x)<=1,key+' collar '+pose)
    const range=Math.floor(peg.width/2)
    for(let head=0;head<5;head++)for(const sign of [-1,1]){
@@ -195,7 +236,32 @@ test('All six gestures overlap the jaw across the measured neck in both directio
    }
   }
  }
- assert.equal(combinations,3960)
+ assert.equal(combinations,3960+library.length*60)
+})
+if(anchored)test('Dwarf gestures replace the resting hands all the way down to the breeches',()=>{
+ for(const id of ['center-0-33','center-0-28',...residents.filter(a=>a.kind==='dwarf').map(a=>'social-'+a.shift+'-'+a.slot)]){
+  const sheet=image(id)
+  // The old splice at row 168 retained both low hands when arms lifted.
+  const lower=i=>region(sheet,i%3*192+16,Math.floor(i/3)*240+168,160,27).hash
+  assert.notEqual(lower(0),lower(2),id)
+ }
+})
+if(anchored)test('Robots have a crystal chassis in work, travel and conversation frames',()=>{
+ const crystal=(p,x,y,w,h)=>{
+  let cyan=0
+  for(let v=y;v<y+h;v++)for(let u=x;u<x+w;u++){
+   const i=(p.width*v+u)*4,[r,g,b,a]=p.data.subarray(i,i+4)
+   if(a&&g>r+40&&b>r+28&&g>120)cyan++
+  }
+  return cyan>=8
+ }
+ const bodies=image('anchored-body-robot')
+ for(const [sex,actor] of library.filter(a=>a.kind==='robot').entries()){
+  const cast=image('cast-'+actor.sample),talk=image('social-'+actor.sample)
+  for(let i=0;i<20;i++)assert.ok(crystal(cast,i%4*272+116,Math.floor(i/4)*272+103,64,42),actor.sample+' work '+i)
+  for(let i=0;i<6;i++)assert.ok(crystal(talk,i%3*192+76,Math.floor(i/3)*240+103,64,42),actor.sample+' gesture '+i)
+  for(let i=0;i<8;i++)assert.ok(crystal(bodies,i%4*272+116,(sex*3+Math.floor(i/4))*272+103,64,42),actor.sample+' body '+i)
+ }
 })
 
 test('A companion and player alternate all four gestures and reactions and return to rest',()=>{
@@ -260,19 +326,20 @@ test('Conversation drawings keep feet planted, collars intact and syllables conf
 })
 
 test('Both shifts of sailors keep the same grip with separate cutlass and dagger art',()=>{
- const {sockets}=globalThis.SailorGear
+ const {grips}=globalThis.SailorGear
  const steel=image('sidearms')
  for(const x of [0,128]){
   const item=region(steel,x,0,128,128)
   assert.ok(!item.edge&&item.count>100)
   assert.ok(region(steel,x+61,93,6,6).count)
  }
- const crew=cast.filter(p=>p.type.startsWith('sea'))
+ const crew=residents.filter(p=>p.type.startsWith('sea'))
  assert.equal(crew.length,18)
- for(const {type,index,shift,slot} of crew){
+ for(const actor of crew){
+  const {type,index,shift,slot}=actor
   const sheet=image('guard-'+shift+'-'+slot)
-  assert.equal(sockets[type][index].length,4)
-  for(const [i,[x,y]] of sockets[type][index].entries()){
+  assert.equal(grips(actor).length,4)
+  for(const [i,[x,y]] of grips(actor).entries()){
    assert.ok(!region(sheet,272*i,0,272,272).edge)
    assert.equal(sheet.data[(sheet.width*y+i*272+x)*4+3],255,[type,index,i].join('/'))
   }

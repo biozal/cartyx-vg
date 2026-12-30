@@ -12,9 +12,31 @@ To regenerate only the review files, run these commands from `art/review`. Skip 
 
 ```sh
 node build-harbor.mjs --review
+node build-harbor.mjs --anchors
 node --test *.test.mjs
 REVIEW_PORT=4382 node server.mjs
 ```
+
+### Species review
+
+The cast book opens on the mixed cast. Use [Town](http://127.0.0.1:4383/harbor?view=anchors#town) or [Sailors](http://127.0.0.1:4383/harbor?view=anchors#ship) and filter by species. Choose **Current** in Fit to see the previous lineup. Each shift has 24 humans, three gnomes and three dwarves. This is a casting decision for these roles. It does not establish the population of Boston.
+
+The [NPC library](http://127.0.0.1:4383/harbor?view=anchors#library) keeps Catfolk, Goblins, Crowfolk, Turtlefolk, Lionfolk and Robots outside the regular Boston roster. The [face gallery](http://127.0.0.1:4383/harbor?species=catfolk&figure=1#faces) includes both House cats and Wild cats. Pick a coat color, then compare both body selections, back views and full figures. The [Robot study](http://127.0.0.1:4383/harbor?species=robot&figure=1#faces) uses a complete mechanical body. Check [species proportions](../../docs/character-art.md#species-proportions-and-materials) before adding outfits.
+
+Run the anchor build below before using the study. To prepare an isolated Unreal preview, run these commands from `art/review`.
+
+```sh
+node install-harbor.mjs --study
+cd ../../Harbour
+Tools/test_chapter.sh -RenderOffscreen -LookResume -HeadFit -CastStudy
+./"Play Name We Carry.command" --laptop -CastStudy
+```
+
+The study writes to `Harbour/Saved/Agent/CastStudy` and uses its own preview and test saves. Launch without `-CastStudy` to play the approved game. Keep the flag on the installer when preparing a study. Running the installer without `--study` promotes art to the shipped resources.
+
+The six species are visual previews. Species abilities are undecided. Catfolk, Crowfolk, Turtlefolk and Robots use dedicated body drawings, with a single wardrobe or chassis per body and a shared travel cycle for the walk and run previews. Their gear selections still affect character data. The study shows the original painted colors in Player fit. The Faces tab and the Unreal creator include the coat choices.
+
+Use the stable shift and slot assignments in [cast-species.js](cast-species.js). Dwarf bodies have dedicated working, walking, gesture, frontal and guard drawings. Place the handoff to stationary feet below **every** hand pose. The dwarf cut is at row 201 of the 240-pixel conversation frame. The shell and machine frames use row 205. Check the [canvas worker](http://127.0.0.1:4383/harbor?view=anchors#talk) with Next frame. Both low hands must disappear when both arms rise. A Turtlefolk head turns on the neck opening at (126, 113) in this frame, ahead of the shell.
 
 ### Anchor review
 

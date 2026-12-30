@@ -91,6 +91,14 @@ She writes a line and hands the pencil to her brother. He draws a lopsided boat.
 
 End the chapter there. Let the player wonder why the guide cared so much about the handwriting.
 
+## Crystals and everyday life
+
+Crystals are central to the story. In the South, magic is legal and crystal engineering is part of ordinary life. A Robot runs on crystal energy. Its moving clockwork and the light behind its lenses give the player a way to recognize the power source at a glance. Let the player see people using and maintaining these machines.
+
+Echor persecutes magic users while its authorities seek to use crystals to suppress magic and control people. Keep the difference visible in who handles the crystals, what the device does and whether the person affected can walk away. Preserve what the player has learned so far. A Boston street scene should never reveal the results of the later investigation.
+
+The Southern magic and engineering context comes from `regions/south/south.md` and the imperial policy from `regions/north-east/factions/echor-empire.md` in the local Cartyx lore checkout at `ec486df1fd24`. The prevalence of crystals in daily Southern life and the Robots’ power source are game direction. This establishes no new rules for charging, abilities or political allegiance.
+
 ## The road south
 
 At a later stop, Sandra catches him reading an old letter. It’s a reply from an imperial clerk. After the authorities took his children, he kept asking for a few words in their own handwriting. Every answer he received was in the same clerk’s hand.

@@ -82,12 +82,13 @@ function group(tick,script=0){
  })
  return {people,who,next,remaining:d-f,turn}
 }
-function draw(c,image,p,x,y,left=false){
+function draw(c,image,p,x,y,left=false,joint=[96,88]){
  if(!image.naturalWidth)return
  c.save()
  c.translate(x,y)
  if(left)c.scale(-1,1)
  c.drawImage(image,p.hands%3*192,Math.floor(p.hands/3)*240,192,240,-96,-228,192,240)
+ c.translate(joint[0]-96,joint[1]-88)
  if(left!==!!p.faceLeft)c.scale(-1,1)
  // Mirror about the shared nape. Only the drawing changes during a turn.
  c.drawImage(image,p.head*64,480,64,64,-32,-185,64,64)

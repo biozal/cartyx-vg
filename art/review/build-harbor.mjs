@@ -8,6 +8,8 @@ import {gesture,workPose} from './work-poses.mjs'
 import {buildPortraits} from './portrait-review.mjs'
 import {measureNeck,placeHead,featherThroat,socket,actorAnchor} from './neck-rig.mjs'
 import {facePalette,skinColor} from './skin-palette.mjs'
+import './cast-species.js'
+const {identity,samples,species,faces,scale:worldScale,anatomy}=globalThis.CastSpecies
 const anchors=process.argv.includes('--anchors')
 const review=anchors||process.argv.includes('--review')
 const resources=new URL('../../Harbour/Plugins/CartyxPartner/Resources/',import.meta.url)
@@ -185,23 +187,23 @@ function drawBody(out,frame,body,face,fit,tone,dye,{lift=1,front=false,step=0,of
   const scale=(140*lift+step+(peg?.[1]??0))/h
   // Find the neck on the first occupied scan lines above the collar.
   let neck=box(pic,rect(x,y,w,Math.max(2,Math.round(h*.026))))
-  const px=peg?w/2+peg[0]*h/140:neck.x+neck.w*.5-x
-  const at=tile.x+136+offset
+  const px=body.pin?w*body.pin[0]:peg?w/2+peg[0]*h/140:neck.x+neck.w*.5-x
+  const at=tile.x+136+offset+(body.pin?.[2]??0)
   const top=tile.y+228-h*scale
-  draw(out,body,at-px*scale,top,scale,material(tone,dye,px*scale,w*scale,h*scale,peg?.[1]??0,gesture,front),tile)
+  draw(out,body,at-px*scale,top,scale,rig?.group==='folk'?null:material(tone,dye,px*scale,w*scale,h*scale,peg?.[1]??0,gesture,front),tile)
   if(!face)return
   const [cx,cy,size]=fit
   const hs=Math.min(size/face.h,53/face.w)
   const headX=at+(front?0:2)
-  const headY=top+(peg?.[1]??0)+5
+  const headY=top+(body.pin?.[1]??peg?.[1]??0)+5
   if(rig||anchors){
     let row=Math.round(headY-5)
     const {group,head,view}=rig??{}
     // Raised props have an explicit body socket above. Measuring the
     // silhouette there would include a mallet or the top of a line.
-    const known=peg||lift!==1||rig?.crate||!rig
+    const known=body.pin||peg||lift!==1||rig?.crate||!rig
     if(!known)for(let padding=0;padding<3&&!out.data[pixels(out,at,row)+3];padding++)row++
-    const contact=known?{center:at,width:group==='women'?11:13}:measureNeck(out,at,row)
+    const contact=known?{center:at,width:body.pin?.[3]??(group==='women'?11:13)}:measureNeck(out,at,row,group)
     contactAt(out,contact.center,row,contact.width)
     if(!rig){
       // Horizon and porter turns have dedicated drawings. Their nape
@@ -223,7 +225,34 @@ function drawBody(out,frame,body,face,fit,tone,dye,{lift=1,front=false,step=0,of
   }
   draw(out,face,headX-cx*face.w*hs,headY-cy*face.h*hs,hs,null,tile,3)
 }
-function outfit(type,index){
+// The dwarf body atlases follow identity rows, including when the outfit
+// turns up in another shift. Only the two sailors need guard gestures.
+function dwarfPoses(name,row,count=4){
+  const kit=cells('v2/dwarf-'+name,count,name==='guard'?4:6)
+  return kit.slice(row*count,(row+1)*count).map(p=>p.clean??={...p,...largestComponent(p)})
+}
+// Pin the head on the exposed neck instead of the high point of a shell.
+function folkPoses(name,row){
+  const count=name==='talk'?6:4
+  if(row>=6){
+    const set=name==='talk'?cells('v2/robot-talk',6,2):cells('v2/robot-motion',4,6)
+    const index=(row-6)*(name==='talk'?6:12)+({walk:0,work:4,rear:8,talk:0})[name]
+    return set.slice(index,index+count).map(p=>p.clean??={...p,...largestComponent(p)})
+  }
+  const kit=cells('v2/folk-'+name,count,6)
+  return kit.slice(row*count,(row+1)*count).map((part,i)=>{
+    const body=part.clean??={...part,...largestComponent(part)}
+    if(row<4)return body
+    // The neck is the rightmost ridge at the shoulder. A reaching
+    // forearm changes the crop width, so sample each pose separately.
+    const ridge=box(body.pic,rect(body.x,body.y+Math.floor(body.h*21/140),body.w,Math.ceil(body.h*3/140)))
+    const x=(ridge.x+ridge.w-body.x-9*body.h/140)/body.w
+    return {...body,pin:[x,25,30,16]}
+  })
+}
+function outfit(type,index,group,head){
+  if(group==='folk')return {walk:folkPoses('walk',head),job:folkPoses('work',head)}
+  if(group==='dwarf')return {walk:dwarfPoses('walk',head),job:dwarfPoses('work',head)}
   const count=type.startsWith('sea')?3:4,key=type+'-'+Math.floor(index/count)
   const row=index%count
   const walk=cells(key,4,count).slice(4*row,4*row+4)
@@ -234,22 +263,22 @@ const skinCache=new Map()
 function skinFor(group,head){
   const id=group+'-'+head
   if(!skinCache.has(id)){
-    const crew=group==='crew'
-    const portrait=cells(group+'-heads',crew?6:5,crew?3:4)[head]
-    skinCache.set(id,facePalette(registeredHead(portrait,group,head,0,12,false)))
+    const portrait=drawing(group,head,0)
+    const tile=registeredHead(portrait,group,head,0,12,false)
+    skinCache.set(id,['folk','visitors','travelers'].includes(group)?sampleCoat(tile,head):facePalette(tile))
   }
   return skinCache.get(id)
 }
-function resident(type,index,head,dye){
-  const {walk,job}=outfit(type,index)
-  const group=type.startsWith('sea')?'crew':type, porter=type==='seamen'&&index===0
-  const face=cells(group+'-heads',group==='crew'?6:5,group==='crew'?3:4)[head]
-  const fit=headFit[group][head],tone=review?skinFor(group,head):complexions[group][head]
+function resident({type,index,head,dye,group=type.startsWith('sea')?'crew':type}){
+  const {walk,job}=outfit(type,index,group,head)
+  const porter=type==='seamen'&&index===0
+  const face=drawing(group,head,0)
+  const fit=headFit[group]?.[head]??[.5,.94,43],tone=review?skinFor(group,head):complexions[group][head]
   const art=blank(272*4,272*(porter?6:review?5:3))
   const views={N:face}
   if(review){
-    for(const [code,key] of [['G','glance'],['D','bend'],['F','front']])
-      views[code]=cells('v2/'+group+'-'+key,group==='crew'?6:5,group==='crew'?3:4)[head]
+    for(const [code,view] of [['G',3],['D','D'],['F',2]])
+      views[code]=drawing(group,head,view)
     if((type==='seamen'&&index===3)||(type==='men'&&index===17)){
       const row=type==='men'?2:head===3?0:1
       for(const [i,code] of [...'LCRP'].entries())views[code]=cells('v2/horizon',4,3)[4*row+i]
@@ -306,8 +335,9 @@ function collectCast(){
       cast.push({shift,slot,type,index,head,dye:shift?1+(i%5):0})
     })
   }
-  return cast
+  return anchors?[...cast.map(identity),...samples]:cast
 }
+const actorId=actor=>actor.sample??actor.shift+'-'+actor.slot
 function compilePeople(){
   const cast=collectCast()
   const hair={},faces={}
@@ -318,9 +348,8 @@ function compilePeople(){
   }
   const data={hair,faces,wardrobe,styles,cast,species:kinds}
   if(!review)writeFileSync(new URL('harbor-data.js',import.meta.url),'// Generated by build-harbor.mjs for offline review.\nwindow.Boston='+JSON.stringify(data,null,2)+'\n')
-  for(let {shift,slot,type,index,head,dye} of cast){
-    const image=resident(type,index,head,dye)
-    save('cast-'+shift+'-'+slot,image)
+  for(const actor of cast){
+    save('cast-'+actorId(actor),resident(actor))
   }
   if(!review)writeFileSync(new URL('cast.json',dir),JSON.stringify(cast,null,2)+'\n')
 }
@@ -481,47 +510,57 @@ function compileClothes(){
 // Three columns of two rows of 192x240, followed by five 64px heads.
 function compileSocial(){
   const middle=['0-33','1-22','0-28','1-7','0-9','1-4']
-  for(const {type,index,head,shift,slot,dye} of collectCast()){
+  for(const person of collectCast()){
+    const {type,index,head,dye}=person
     const sea=type.startsWith('sea'),rows=sea?3:4
     const key=type+'-'+Math.floor(index/rows)
-    const group=sea?'crew':type
-    const id=shift+'-'+slot
-    const actor={group,head,dye}
-    save('social-'+id,registerPoses(actor,cells('v2/talk-'+key,6,rows).slice(index%rows*6,index%rows*6+6)))
+    const group=person.group??(sea?'crew':type)
+    const id=actorId(person)
+    const actor={group,head,dye,joint:person.joint}
+    const poses=group==='folk'?folkPoses('talk',head):group==='dwarf'?dwarfPoses('talk',head,6):cells('v2/talk-'+key,6,rows).slice(index%rows*6,index%rows*6+6)
+    save('social-'+id,registerPoses(actor,poses))
     // The person at the apex faces both partners. Never rotate a head
     // through 120 degrees on top of a sideways collar.
     const center=middle.indexOf(id)
     if(center>=0){
       const row=center%3*6
       const front=cells(center<3?'v2/straight-deck':'v2/straight-town',6,3)
-      save('center-'+id,registerPoses(actor,front.slice(row,row+6),true))
+      if(group==='dwarf'){
+        const set=dwarfPoses('guard',head+1)
+        save('center-'+id,registerPoses(actor,[...set,set[1],set[0]],true))
+      }else save('center-'+id,registerPoses(actor,front.slice(row,row+6),true))
     }
   }
 }
-function registerPoses({group,head,dye},poses,front=false){
-  const sea=group==='crew'
+function registerPoses({group,head,dye,joint=[socket.x,socket.y]},poses,front=false){
   const out=blank(576,544)
   const bodies=blank(1088,544)
-  let neck=0,stance=0
+  let neck=0
+  // A dwarf's resting hands reach below the belt. Keep the entire
+  // gesture down to the boots, sharing only the feet across poses.
+  const seam=group==='dwarf'?201:group==='folk'&&head>=4?205:168
+  const planted=seam===168?0:2
+  const pegs=[]
   for(const [i,pose] of poses.entries()){
-    drawBody(bodies,i,pose,null,null,skinFor(group,head),dye,{gesture:i,front})
-    const src=square(i,4,272),dx=i%3*192,dy=Math.floor(i/3)*240
-    const peg=measureNeck(bodies,src.x+136,src.y+socket.y)
+    drawBody(bodies,i,pose,null,null,skinFor(group,head),dye,{gesture:i,front,rig:{group,head}})
+    const src=square(i,4,272)
+    const peg=pose.pin?{center:src.x+136+pose.pin[2],width:pose.pin[3]}:measureNeck(bodies,src.x+136,src.y+socket.y,group)
     neck=Math.max(neck,peg.width)
-    const left=peg.center-socket.x
-    if(i===0)stance=left
-    PNG.bitblt(bodies,out,left,src.y,192,168,dx,dy)
-    PNG.bitblt(bodies,out,stance,168,192,72,dx,dy+168)
+    pegs.push({left:peg.center-joint[0],top:src.y})
   }
-  const heads=[group+'-heads',...['speak','front','glance','profile'].map(v=>'v2/'+group+'-'+v)]
-  for(const [i,key] of heads.entries()){
-    const part=cells(key,sea?6:5,sea?3:4)[head]
+  for(const [i,p] of pegs.entries()){
+    const dx=i%3*192,dy=Math.floor(i/3)*240,feet=pegs[planted]
+    PNG.bitblt(bodies,out,p.left,p.top,192,seam,dx,dy)
+    PNG.bitblt(bodies,out,feet.left,feet.top+seam,192,240-seam,dx,dy+seam)
+  }
+  for(let i=0;i<5;i++){
+    const part=drawing(group,head,i)
     const tile=registeredHead(part,group,head,i,neck,front)
     featherThroat(tile,group,head,i,neck,(x,y)=>{
       // Every gesture must cover the joint, even after a mirrored turn.
       for(let j=0;j<6;j++)for(const col of [x,63-x]){
-        const px=j%3*192+socket.x+col-socket.headX
-        const py=Math.floor(j/3)*240+socket.y+y-socket.headY
+        const px=j%3*192+joint[0]+col-socket.headX
+        const py=Math.floor(j/3)*240+joint[1]+y-socket.headY
         if(out.data[pixels(out,px,py)+3]!==255)return false
       }
       return true
@@ -531,7 +570,80 @@ function registerPoses({group,head,dye},poses,front=false){
   }
   return out
 }
+// One row per identity. Measure the nape across views, independent of
+// outlying ears, tied bandannas, beaks and beard tips. Each row stores
+// height, then six horizontal pivots followed by six vertical pivots.
+const turns={
+ gnome:[
+  [45,48,48,50,47,46,43, 84,82,87,78,82,74],
+  [45,52,52,50,49,49,45, 83,83,85,77,81,71],
+  [46,50,50,50,46,47,43, 84,84,85,76,82,72],
+  [46,46,46,50,42,42,39, 83,83,85,76,82,72],
+  [46,52,52,50,48,49,43, 85,85,85,78,84,71],
+  [46,49,49,50,45,46,42, 84,84,86,77,82,72]],
+ dwarf:[
+  [55,43,43,50,39,40,38, 72,72,73,68,72,65],
+  [51,55,55,50,52,51,48, 76,76,78,71,74,70],
+  [56,46,46,50,46,43,41, 65,65,67,62,60,60],
+  [54,44,44,50,42,42,38, 72,72,73,68,72,64],
+  [51,54,54,50,49,49,45, 76,76,77,71,76,69],
+  [51,52,52,50,49,48,44, 77,77,76,72,76,69]],
+ visitors:[
+  [46,45,45,50,44,42,40, 82,82,84,79,81,76],
+  [45,45,45,50,44,42,40, 82,82,84,79,81,76],
+  [45,49,49,50,45,45,42, 75,76,85,74,82,74],
+  [45,49,49,50,45,45,42, 84,84,85,74,82,74],
+  [45,39,39,50,38,38,36, 80,80,82,77,80,73],
+  [45,39,39,50,38,38,36, 80,80,82,77,80,73]],
+ folk:[
+  [50,44,44,50,42,40,39, 82,82,81,75,80,72],
+  [50,44,44,50,42,40,39, 82,82,81,75,80,72],
+  [49,39,39,50,39,38,35, 79,79,81,75,72,72],
+  [49,39,39,50,39,38,35, 79,79,81,75,79,72],
+  [44,30,30,50,30,32,32, 69,69,77,67,69,65],
+  [44,30,30,50,30,32,32, 69,69,77,67,69,65],
+  [44,46,46,50,44,45,42, 84,80,85,78,82,73],
+  [44,46,46,50,44,45,42, 84,84,85,78,82,73]],
+ travelers:[
+  [43,43,43,50,40,41,38, 80,80,80,73,79,69],
+  [43,43,43,50,40,41,38, 80,80,80,73,79,69],
+  [51,47,47,50,46,46,42, 77,77,80,74,77,69],
+  [45,45,45,50,44,43,40, 80,80,82,74,79,69],
+  [44,46,46,50,44,45,42, 84,80,85,78,82,73],
+  [44,46,46,50,44,45,42, 84,84,85,78,82,73]]
+}
+function drawing(group,head,view){
+  const n=view==='D'?5:view
+  if(turns[group]){
+    const part=group==='folk'&&head>=6?cells('v2/cast-automata',6,2)[(head-6)*6+n]:
+      cells(group==='folk'?'v2/folk-turns':'v2/cast-'+group,6,6)[head*6+n]
+    return part.clean??={...part,...largestComponent(part)}
+  }
+  const key=n?'v2/'+group+'-'+['','speak','front','glance','profile','bend'][n]:group+'-heads'
+  return cells(key,group==='crew'?6:5,group==='crew'?3:4)[head]
+}
+function sampleCoat(tile,head){
+  // Fur, green skin and plumage have different value ranges. Sample the
+  // same individual for hands and nape even when the beak turns away.
+  const colors=[]
+  for(let y=21;y<=39;y++)for(let x=21;x<=40;x++){
+    const k=pixels(tile,x,y)
+    if(tile.data[k+3]===255)colors.push([...tile.data.subarray(k,k+3)])
+  }
+  colors.sort((a,b)=>a[1]-b[1])
+  return colors[Math.floor(colors.length*(head>=4?.75:.65))]
+}
 function registeredHead(part,group,head,i,neck,front){
+  if(turns[group]){
+    const view=i==='D'?5:i
+    const row=turns[group][head]
+    const tile=blank(64,64)
+    const sx=row[1+view]/100,sy=row[7+view]/100
+    const scale=Math.min(row[0]/part.h,30/(part.w*Math.max(sx,1-sx)),43/(part.h*sy),17/(part.h*(1-sy)))
+    const x=socket.headX-sx*part.w*scale,y=socket.headY-sy*part.h*scale
+    draw(tile,part,x,y,scale,null,rect(0,0,64,64),3)
+    return tile
+  }
   const [cx,cy,height]=headFit[group][head]
   const scale=Math.min(height/part.h,53/part.w)
   const center=i===2?.5:i===4?cx-.045:cx
@@ -556,15 +668,15 @@ function compileGuard(){
         scale,null,square(id,2,128),4)
   }
   save('sidearms',steel)
-  for(const {type,index,head,shift,slot,dye} of collectCast()){
+  for(const {type,index,head,shift,slot,dye,group='crew'} of collectCast()){
     if(!type.startsWith('sea'))continue
-    const kit=cells('v2/guard-'+type+'-'+Math.floor(index/3),4,3)
+    const kit=group==='dwarf'?dwarfPoses('guard',head):cells('v2/guard-'+type+'-'+Math.floor(index/3),4,3).slice(index%3*4,index%3*4+4)
     const sheet=blank(1088,272)
-    const face=cells('crew-heads',6,3)[head]
-    const rig={group:'crew',head,view:0}
+    const face=drawing(group,head,0)
+    const rig={group,head,view:0}
     for(let i=0;i<4;i++){
-      const body=kit[(index%3)*4+i]
-      drawBody(sheet,i,{...body,...largestComponent(body)},face,headFit.crew[head],skinFor('crew',head),dye,{rig})
+      const body=kit[i]
+      drawBody(sheet,i,{...body,...largestComponent(body)},face,headFit.crew[head],skinFor(group,head),dye,{rig})
     }
     save('guard-'+shift+'-'+slot,sheet)
   }
@@ -625,7 +737,117 @@ function compileDialogue(){
     save(key,sheet)
   }
 }
-const actions=anchors?{people:compilePeople,social:compileSocial,guard:compileGuard}:review?{
+// Keep the same painterly shading on coats in the cast book and Unreal.
+// Rows are fur colors. Columns are the original 8-bit value after
+// adjusting for the source coat. Zero selects the original painted face.
+function coatTable(){
+  const {coats}=globalThis.CastSpecies
+  const table=blank(256,Object.keys(coats).length)
+  for(const [i,color] of Object.values(coats).entries()){
+    if(!color)continue
+    for(let v=0;v<256;v++){
+      const k=pixels(table,v,i)
+      for(let c=0;c<3;c++){
+        const base=parseInt(color.slice(c*2,c*2+2),16)
+        const light=i===14?.83:i===1?.27:.56
+        table.data[k+c]=byte(v<144?12+(base-12)*v/144:base+(255-base)*light*(v-144)/111)
+      }
+      table.data[k+3]=255
+    }
+  }
+  return table
+}
+// Repaint the fur layer in value space. Retain the original black
+// contours, white bibs, calico patches, pink ear leather and eye glints.
+function catCoat(source,coat,table,house=false,body=false,rear=false){
+  const out=blank(source.width,source.height),p=out.data
+  source.data.copy(p)
+  for(let y=0;y<out.height;y++)for(let x=0;x<out.width;x++){
+    const k=pixels(out,x,y)
+    if(!p[k+3])continue
+    const r=p[k],g=p[k+1],b=p[k+2],value=(r+2*g+b)/4
+    const f=3*Math.floor(y/256)+Math.floor(x/256)%3
+    let v=value
+    if(body){
+      const u=x%272,h=y%272,male=y<816
+      // Arms, paws, hocks and the long hanging tail surround the jacket.
+      if(h<178&&u>=118&&u<155&&h>94)continue
+      if(h<177&&(male?(r-g<9||g-b<16||g<r*.63):Math.max(r,g,b)-Math.min(r,g,b)>34))continue
+      if(h<194&&u>=122&&u<152&&value<89)continue
+      v=male?value:value*1.24
+    }else{
+      if(!rear&&(b>r+18||g>r+12||r>g+15&&b>g||value<12))continue
+      if(!rear&&y%256>91&&y%256<115&&g>b+28&&g>r*.76)continue
+      if(!rear&&house&&f>=6&&f<=11&&value>145&&r-b<47)continue
+      if(!rear&&house&&[9,10,11].includes(f)&&r-b>42&&r>g*1.24)continue
+      const ref=rear?[146,73,140,129,174][Math.floor(f/3)]:
+        house?[49,88,202,104,150,141,74,151,106,148,78,142,79,105,139][f]:[145,100,153,139,184][Math.floor(f/3)]
+      v=value<ref?(value-12)*144/(ref-12):144+(value-ref)*111/(255-ref)
+    }
+    const index=pixels(table,byte(v),coat)
+    p[k]=table.data[index];p[k+1]=table.data[index+1];p[k+2]=table.data[index+2]
+  }
+  return out
+}
+function compileSpecies(){
+  const study=new URL('../../Harbour/Saved/Agent/CastStudy/',import.meta.url)
+  mkdirSync(study,{recursive:true})
+  function exportStudy(name,image){
+    const png=PNG.sync.write(image)
+    writeFileSync(new URL('review-anchored-'+name+'.png',output),png)
+    writeFileSync(new URL(name+'.png',study),png)
+  }
+  const table=coatTable()
+  const {coats,domesticColors,wildColors}=globalThis.CastSpecies
+  for(const [k,id] of [...species,'house'].entries()){
+    const base=blank(1536,1280),back=blank(1536,1280)
+    const heads=cells('v2/creator-'+id,6,5)
+    const rear=cells('v2/creator-'+(k<3||id==='house'?'rear':'otherrear'),6,5)
+    for(let i=0;i<30;i++){
+      const t=square(i,6,256)
+      // One rear drawing per body and coat, shared by the three faces.
+      const reverse=rear[6*Math.floor(i/6)+2*(k%3)+Number(i%6>=3)]
+      for(const [pic,source] of [[base,heads[i]],[back,reverse]]){
+        const part=source.clean??={...source,...largestComponent(source)}
+        const s=108/Math.max(part.h,part.w)
+        draw(pic,part,t.x+128-part.w*s/2,t.y+158-part.h*s,s,null,t,3)
+      }
+    }
+    exportStudy('base-'+id,base)
+    exportStudy('rear-'+id,back)
+    if(id==='catfolk'||id==='house'){
+      for(let i=1;i<Object.keys(coats).length;i++){
+        exportStudy('base-'+id+'-'+i,catCoat(base,i,table,id==='house'))
+        if(id==='catfolk')exportStudy('rear-catfolk-'+i,catCoat(back,i,table,false,false,true))
+      }
+    }
+    const row=anatomy.indexOf(id)
+    if(row>=0){
+      // Front, travel and rear bodies share the same foot contact. The
+      // shell opening is forward of and lower than the other napes.
+      const bodies=blank(1088,1632)
+      for(let sex=0;sex<2;sex++)for(const [pose,key] of ['talk','walk','rear'].entries()){
+        const head=row*2+sex,parts=folkPoses(key,head)
+        for(let i=0;i<4;i++)
+          drawBody(bodies,sex*12+pose*4+i,parts[pose?i:0],null,null,null,0,{rig:{group:'folk',head}})
+      }
+      exportStudy('body-'+id,bodies)
+      if(id==='catfolk')for(let i=1;i<Object.keys(coats).length;i++)
+        exportStudy('body-catfolk-'+i,catCoat(bodies,i,table,false,true))
+    }
+  }
+  const catalog={
+    species:species.map(id=>({id,scale:worldScale[id],shape:[1,1],portraits:faces(id),
+      ...(id==='catfolk'?{domestic:globalThis.CastSpecies.house,coats:Object.keys(coats),
+        defaultCoats:[...wildColors.flatMap(c=>[c,c,c]),...domesticColors]}:{}),
+      ownBody:anatomy.includes(id),
+      skin:['ffe0c8','fbd0ac','f3bd92'],lineages:[],
+      traits:[id==='robot'?'Powered by crystal energy':'Cartyx', 'Appearance preview']})),
+    castScale:Object.fromEntries(collectCast().filter(a=>!a.sample&&a.group).map(a=>[actorId(a),worldScale[a.kind]]))
+  }
+  writeFileSync(new URL('Species.json',study),JSON.stringify(catalog,null,2)+'\n')
+}
+const actions=anchors?{people:compilePeople,social:compileSocial,guard:compileGuard,species:compileSpecies}:review?{
   dialogue:compileDialogue,
   guard:compileGuard,
   social:compileSocial,

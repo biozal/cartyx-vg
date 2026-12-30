@@ -18,12 +18,17 @@
    [[166,139],[158,130],[174,117],[160,126]]
   ]
  }
+ const dwarfGrips=[
+  [[185,175],[181,119],[185,121],[184,133]],
+  [[185,173],[181,128],[185,121],[181,130]]
+ ]
+ const grips=p=>p.kind==='dwarf'?dwarfGrips[p.head]:sockets[p.type][p.index]
  const names=['Unarmed','Cutlass','Dagger']
  const angles=[49,29,14,24]
  const frames=[0,0,0,0,1,3,2,2,2,2,3,1]
  function draw(c,body,gear,person,weapon,tick){
   const frame=frames[tick%frames.length]
-  const [x,y]=sockets[person.type][person.index][frame]
+  const [x,y]=grips(person)[frame]
   c.save()
   c.imageSmoothingEnabled=false
   c.translate(-62,0)
@@ -37,5 +42,5 @@
   if(body.naturalWidth)c.drawImage(body,frame*272,0,272,272,0,0,272,272)
   c.restore()
  }
- globalThis.SailorGear={draw,names,sockets,frames,angles}
+ globalThis.SailorGear={draw,names,sockets,grips,frames,angles}
 })()

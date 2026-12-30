@@ -2,11 +2,17 @@ const $=q=>document.querySelector(q)
 const {styles,cast,species,hair,faces}=window.Boston
 const candidate=new URLSearchParams(location.search).get('review')!=='0'
 const prefix=candidate?'review-':''
+const roster=window.CastSpecies
+const painted=()=>roster.species.includes(race)
 if(candidate){
  styles[45]='Swept point';styles[47]='Short twists'
  for(const s of species){
   faces.male[s].push('Profile I','Profile II','Profile III','Profile IV','Profile V','Profile VI')
   faces.female[s].push('Profile I','Profile II','Profile III','Profile IV','Profile V','Profile VI')
+ }
+ for(const id of roster.species){
+  species.push(id)
+  for(const body of ['male','female'])faces[body][id]=roster.faces(id)
  }
 }
 const resource=location.pathname==='/harbor'?'/quay/':'../../Harbour/Plugins/CartyxPartner/Resources/Quay/'
@@ -27,15 +33,20 @@ const tabs=['ship','town','party','faces','hair','beards','dwarves']
 let mode=0,sex='male',race='human',action=0,face=0,haircut=14,beard=0,paused=false,tick=0,cards=[]
 let originalFit=false,previous=false,viewBack=false
 let worldScale=candidate
-if(candidate){modes.push('Conversation','Player fit');tabs.push('talk','fit')}
+if(candidate){modes.push('Conversation','Player fit','NPC library');tabs.push('talk','fit','library')}
 const builds=['Slim','Average','Muscular','Heavy']
 let build=0,styled=1,fitFace=0
 const chat=window.HarborTalk
 const params=new URLSearchParams(location.search)
+let house=params.get('collection')!=='wild',coat=0
+let fullFigure=params.get('figure')==='1'
+const houseCat=()=>race==='catfolk'&&house
 if(species.includes(params.get('species')))race=params.get('species')
 if(params.get('body')==='female')sex='female'
 let fitView=params.get('view')==='anchors'?2:0
-let showSockets=params.get('points')==='1',actorFit=+(params.get('view')==='anchors')
+let showSockets=params.get('points')==='1',actorFit=+(candidate&&params.get('view')!=='current')
+let subset=Math.max(0,['all','new','human','gnome','dwarf'].indexOf(params.get('people')))
+let libraryFilter=1+roster.species.indexOf(params.get('species'))
 let exchange=0,story=0,variant=0,slow=0,closeup=Number(params.get('view')==='neck'||params.get('closeup')==='1')
 const circles=[
  ['On deck',0,30,33,32],['On the quay',1,15,22,31],['Market sellers',0,6,28,17],
@@ -45,15 +56,25 @@ const requested=chat.companions.findIndex(p=>p.id===params.get('with'))
 if(requested>=0)exchange=circles.length+requested
 const partner=()=>chat.companions[exchange-circles.length]
 const exchangeFrame=()=>partner()?chat.pair(tick,story,partner()):chat.group(tick,story)
-const inMotion=()=>mode<3||mode===7
-const chatting=()=>mode===7||mode<3&&(action===3||action===4)
+const inMotion=()=>mode<3||mode===7||mode===9
+const chatting=()=>mode===7||(mode<3||mode===9)&&(action===3||action===4)
 const ready=()=>candidate&&mode===0&&action===5
 let weapon=1
-const role=p=>labels[p.type][p.index]
-const actorKey=key=>'review-'+(actorFit?(showSockets?'pinned-':'anchored-'):'')+key
-const social=(p,center=false)=>img(actorKey((center?'center-':'social-')+p.shift+'-'+p.slot))
+const actor=p=>actorFit&&!previous?roster.identity(p):p
+const role=p=>labels[p.type][p.index]+(p.kind?' · '+p.kind:'')
+const actorKey=key=>'review-'+(actorFit||mode===9?(showSockets?'pinned-':'anchored-'):'')+key
+const actorId=p=>p.sample??p.shift+'-'+p.slot
+const social=(p,center=false)=>img(actorKey((center?'center-':'social-')+actorId(p)))
+const stature=p=>roster.scale[p.kind]??p.scale??1
+function atFeet(c,p,x,y,draw){
+ const scale=stature(p)
+ c.save();c.imageSmoothingEnabled=false
+ c.translate(x,y);c.scale(scale,scale);c.translate(-x,-y)
+ draw()
+ c.restore()
+}
 function singlePose(p){
- const n=p.who?chat.companions.findIndex(a=>a.id===p.who):p.slot+p.shift*3
+ const n=p.who?chat.companions.findIndex(a=>a.id===p.who):p.sample?p.head:p.slot+p.shift*3
  const speaking=action===3
  const duration=24+n%5
  const local=tick+(variant===0?n*5:0)
@@ -90,7 +111,7 @@ function drawGroup(){
  if(partner())drawPair(c,frame)
  else for(const i of [1,0,2]){
   const [,shift,...slots]=circles[exchange]
-  const person=cast.find(p=>p.slot===slots[i]&&p.shift===shift)
+  const person=actor(cast.find(p=>p.slot===slots[i]&&p.shift===shift))
   const p=frame.people[i],x=[103,220,337][i],y=i===1?211:226
   p.label=role(person)
   if(closeup){
@@ -99,8 +120,8 @@ function drawGroup(){
    chat.draw(c,social(person,i===1),p,i*100+50,197,i===2)
    c.restore()
   }else{
-   shadow(c,x,y,38)
-   chat.draw(c,social(person,i===1),p,x,y,i===2)
+   shadow(c,x,y,38*stature(person))
+   atFeet(c,person,x,y,()=>chat.draw(c,social(person,i===1),p,x,y,i===2))
   }
  }
  for(const [i,p] of frame.people.entries()){
@@ -197,6 +218,23 @@ function gnomeBack(c,h,tint){
 function head(c,person){
  const f=person.face??face, h=person.hair??haircut, b=person.beard??beard
  const index=Math.floor(f/3)*6+f%3+(sex==='male'?0:3)
+ if(painted()){
+  const cat=race==='catfolk',shell=race==='turtlefolk'
+  const value=cat?coat|| (house?roster.domesticColors[f]:roster.wildColors[Math.floor(f/3)]):0
+  const suffix=value?'-'+value:''
+  const base=houseCat()?'house':race
+  const layer=viewBack?'rear-'+race+suffix:'base-'+base+(cat&&coat?'-'+coat:'')
+  c.imageSmoothingEnabled=false
+  if(fullFigure&&roster.anatomy.includes(race)){
+    tile(c,'review-anchored-body-'+race+suffix,(sex==='male'?0:12)+(viewBack?8:0),4,272,-8,-6)
+    const scale=shell?.51:race==='crowfolk'?.48:.46
+    const x=shell?158:128,y=shell?116:race==='crowfolk'?91:88
+    tile(c,'review-anchored-'+layer,index,6,256,x-(viewBack?128:shell?98:117)*scale,y-158*scale,256*scale)
+  }else{
+    tile(c,'review-anchored-'+layer,index,6,256,-40,-12,336)
+  }
+  return
+ }
  const tint='grayscale(1) sepia(1) brightness(.83)'
  const gnome=race==='gnome'&&candidate&&!previous
  if(viewBack&&mode===4){
@@ -261,22 +299,22 @@ function paint(){
   c.clearRect(0,0,canvas.width,canvas.height)
   if(mode===8){
     const i=person.face+15*(person.build+styled*4)
-    const sheet=race+'-'+sex
+    const sheet=(houseCat()?'house':race)+'-'+sex
     tile(c,'HeadFit-'+(person.anchors?'anchors':'')+sheet,i,15,160)
     if(person.anchors&&showSockets)tile(c,'HeadFit-points'+sheet,i,15,160)
   }else if(ready()){
     const body=img(actorKey('guard-'+person.shift+'-'+person.slot))
-    window.SailorGear.draw(c,body,img('review-sidearms'),person,weapon,tick)
+    atFeet(c,person,74,228,()=>window.SailorGear.draw(c,body,img('review-sidearms'),person,weapon,tick))
   }else if(chatting()){
     const pose=singlePose(person)
     if(person.who)chat.drawDialogue(c,dialogueImg(pose),pose,85,228,false,person.scale)
-    else chat.draw(c,social(person),pose,85,228)
+    else atFeet(c,person,85,228,()=>chat.draw(c,social(person),pose,85,228,false,person.joint))
     const info=canvas.nextElementSibling.querySelector('span')
-    info.textContent=pose.role+' · '+pose.name+(person.who?'':' · Shift '+(person.shift+1))
-  }else if(person.who||person.slot){
-    const sprite=person.who||'cast-'+person.shift+'-'+person.slot
+    info.textContent=pose.role+' · '+pose.name+(person.who||person.sample?'':' · Shift '+(person.shift+1))
+  }else if(person.who||person.slot||person.sample){
+    const sprite=person.who||'cast-'+actorId(person)
     // Scale about the soles, using the same anchor as the conversation poses.
-    const scale=person.scale??1
+    const scale=stature(person)
     c.imageSmoothingEnabled=false
     const key=candidate&&!previous&&!person.who?actorKey(sprite):(previous||sprite==='guide'?'':prefix)+sprite
     tile(c,key,frame(person),4,272,85-136*scale,228-228*scale,272*scale)
@@ -287,8 +325,8 @@ function paint(){
 }
 function add(person,title,detail){
  const figure=document.createElement('figure'),canvas=document.createElement('canvas')
- canvas.width=mode===8?160:ready()?194:mode<3?170:256
- canvas.height=mode===8?160:mode<3?246:256
+ canvas.width=mode===8?160:ready()?194:mode<3||mode===9?170:256
+ canvas.height=mode===8?160:mode<3||mode===9?246:256
  if(mode>=3&&mode<=6&&race==='gnome'&&candidate&&!previous&&!viewBack)canvas.height+=32
  const cap=document.createElement('figcaption'),info=document.createElement('span')
  cap.textContent=title;info.textContent=detail;cap.append(info);figure.append(canvas,cap);figure.tabIndex=0;figure.role='button'
@@ -320,22 +358,23 @@ function render(){
  $('#pause').hidden=!inMotion()
  document.querySelectorAll('nav button').forEach((b,i)=>b.setAttribute('aria-pressed',b.textContent===modes[mode]))
  if(mode===8){
-  const names=faces[sex][race],order=names.map((_,i)=>(i+9)%names.length)
-  const comparison=fitView===2
+  const names=houseCat()?roster.house:faces[sex][race],order=names.map((_,i)=>painted()?i:(i+9)%names.length)
+  const comparison=fitView===2&&!painted()
   $('section').classList.toggle('pairs',comparison)
   filter('Species',species,species.indexOf(race),v=>{race=species[v];beard=0})
   filter('Body',['Male','Female'],+(sex==='female'),v=>{sex=v?'female':'male';beard=0})
-  if(race!=='dragonborn')filter('Hair',['Bare',sex==='male'?'Short':'Bun'],styled,v=>styled=v)
+  if(race==='catfolk')filter('Collection',['House cats','Wild cats'],house?0:1,v=>house=v===0)
+  if(!painted()&&race!=='dragonborn')filter('Hair',['Bare',sex==='male'?'Short':'Bun'],styled,v=>styled=v)
   filter('Face',['All faces',...order.map(i=>names[i])],fitFace,v=>fitFace=v)
   if(!fitFace)filter('Build',builds,build,v=>build=v)
-  filter('View',['In game','Anchor study','Side by side'],fitView,v=>fitView=v)
-  if(fitView)filter('Anchors',['Hidden','Visible'],+showSockets,v=>showSockets=!!v)
+  if(!painted())filter('View',['In game','Anchor study','Side by side'],fitView,v=>fitView=v)
+  if(fitView&&!painted())filter('Anchors',['Hidden','Visible'],+showSockets,v=>showSockets=!!v)
   for(const i of fitFace?[order[fitFace-1]]:order)
    for(const b of fitFace?[0,1,2,3]:[build]){
-    if(fitView!==1)add({face:i,build:b},names[i],builds[b]+(comparison?' · In game':' · '+sex))
-    if(fitView)add({face:i,build:b,anchors:true},names[i],builds[b]+' · Anchor study')
+    if(painted()||fitView!==1)add({face:i,build:b},names[i],builds[b]+(comparison?' · In game':' · '+sex))
+    if(fitView&&!painted())add({face:i,build:b,anchors:true},names[i],builds[b]+' · Anchor study')
    }
-  $('#summary').textContent=fitView?
+  $('#summary').textContent=painted()?'Unreal creator preview · Original coat colors. Select a face to compare all four builds.':fitView?
    'Monk portraits · Review only. '+(comparison?'Each pair shows the Unreal render on the left and the proposed fit on the right. ':'')+
    (showSockets?'White marks the skull pivot, turquoise traces the jaw, nape and throat, and gold follows the collar. ':'')+
    'Select any portrait to enlarge it.':
@@ -345,16 +384,16 @@ function render(){
  }
  $('section').classList.remove('pairs')
  const castMode=mode<2
- const motion=castMode?['Working','Walking','Resting']:['Idle','Walk','Run']
+ const motion=castMode||mode===9?['Working','Walking','Resting']:['Idle','Walk','Run']
  if(candidate)motion.push('Talking','Listening')
  if(candidate&&mode===0)motion.push('Ready')
- if(mode<3)filter('Motion',motion,action,v=>{action=v;variant=0;tick=0;previous=false})
+ if(mode<3||mode===9)filter('Motion',motion,action,v=>{action=v;variant=0;tick=0;previous=false})
  if(candidate&&mode===2)filter('Scale',['In game','Equal height'],worldScale?0:1,v=>worldScale=v===0)
  if(ready())filter('Weapon',window.SailorGear.names,weapon,v=>weapon=v)
  if(mode===7)previewGroup()
  else if(chatting())filter('Gesture',['Varied',...(action===3?chat.speaking:mode===2?chat.reactions:chat.listening)],variant,v=>{variant=v;tick=0})
  if(candidate&&(castMode||mode===7&&!partner())){
-  const choices=['Current','Anchor study']
+  const choices=['Current','Mixed cast · Anchors']
   if(castMode&&!chatting()&&!ready())choices.push('Previous artwork')
   filter('Fit',choices,previous?2:actorFit,v=>{actorFit=+(v===1);previous=v===2})
   if(actorFit&&!previous)filter('Anchors',['Hidden','Visible'],+showSockets,v=>showSockets=!!v)
@@ -371,20 +410,50 @@ function render(){
   $('#filters').append(step)
  }
  if(castMode){
-  for(const p of cast.filter(p=>p.type.startsWith('sea')===(mode===0))){
+  if(actorFit&&!previous)filter('Show',['Everyone','Gnomes and dwarves','Human','Gnome','Dwarf'],subset,v=>subset=v)
+  for(const p of cast.filter(p=>p.type.startsWith('sea')===(mode===0)).map(actor)){
+   if(p.kind&&subset&&(subset===1?p.kind==='human':p.kind!==['human','gnome','dwarf'][subset-2]))continue
    const id=p.head+1-(p.type==='seawomen'?12:0)
    const code=(p.type.includes('women')?'F':'M')+String(id).padStart(2,'0')
-   add(p,labels[p.type][p.index],'Shift '+(p.shift+1)+' · '+code+' · '+dyes[p.dye])
+   add(p,role(p),'Shift '+(p.shift+1)+' · '+code+' · '+dyes[p.dye])
   }
+ }else if(mode===9){
+  filter('Species',['All species',...roster.species],libraryFilter,v=>libraryFilter=v)
+  filter('Anchors',['Hidden','Visible'],+showSockets,v=>showSockets=!!v)
+  const kind=roster.species[libraryFilter-1]
+  for(const p of roster.samples){
+   if(kind&&p.kind!==kind)continue
+   const title=p.kind==='robot'?(p.head===6?'Brass Robot':'Enamel Robot'):p.kind
+   add(p,title,p.task??labels[p.type][p.index])
+  }
+  $('#summary').textContent=kind==='robot'?'Crystal-powered clockwork · Select a figure to enlarge it. Change Motion to inspect walking, speaking and listening.':
+    'Casting examples for other regions. These NPCs are separate from the Boston shifts.'
+  paint()
+  return
  }else if(mode===2){
   for(const {id,name,scale} of chat.companions)add({who:id,scale:worldScale?scale:1},name,'Long Wharf')
  }else if(mode<7){
   if(mode>=5)sex='male'
   if(mode===6)race='dwarf'
-  if(mode>3&&race==='dragonborn')race='human'
-  const races=mode===3?species:species.filter(k=>k!=='dragonborn')
+  if(mode>3&&(race==='dragonborn'||painted()))race='human'
+  const races=mode===3?species:species.filter(k=>k!=='dragonborn'&&!roster.species.includes(k))
   if(mode!==6)filter('Species',races,races.indexOf(race),v=>{race=races[v];beard=0})
   if(mode<5) filter('Body',['Male','Female'],+(sex==='female'),v=>{sex=v?'female':'male';beard=0})
+  if(painted()){
+   if(race==='catfolk'){
+    filter('Collection',['House cats','Wild cats'],house?0:1,v=>{house=v===0;coat=0})
+    filter('Coat color',Object.keys(roster.coats),coat,v=>coat=v)
+   }
+   if(roster.anatomy.includes(race))filter('Framing',['Portrait','Full figure'],+fullFigure,v=>fullFigure=!!v)
+   filter('View',['Three-quarter','Back'],+viewBack,v=>viewBack=!!v)
+   const names=houseCat()?roster.house:faces[sex][race]
+   names.forEach((name,i)=>add({face:i},name,(race==='catfolk'&&coat?Object.keys(roster.coats)[coat]:race)+' · '+sex))
+   $('#summary').textContent=race==='robot'?'Crystal-powered clockwork · Each design has a matching set of lenses and a power crystal.':
+    race==='catfolk'?'Choose the markings first. Coat color changes the fur across the collection. Select As painted to see the original colors.':
+    'Creator study · Complete heads with individual markings. Select a portrait to enlarge it.'
+   paint()
+   return
+  }
   const names=faces[sex][race],cuts=[...hair[sex],'bald'],beards=['none',...styles.slice(0,race==='dwarf'?48:40)]
   if(mode!==3)filter('Face',names,face,v=>face=v)
   if(mode!==4&&race!=='dragonborn')filter('Hair',cuts,haircut,v=>haircut=v)
@@ -423,8 +492,8 @@ function render(){
   return
  }
  $('#summary').textContent=[
- '18 sailors • Two shifts share nine work outfits.'+(candidate?' Choose Ready under Motion to try a cutlass or dagger.':''),
- '40 faces and 40 outfits • 21 positions on each of two shifts. Some outfits return with a different dye.',
+ '18 sailors across two shifts.'+(candidate?' Choose Ready under Motion to try a cutlass or dagger.':''),
+ '21 town positions on each of two shifts. Some outfits return with a different dye.',
  'Adam Paquette, Sandra and Joey • '+(worldScale?'Shown at their relative heights in Boston.':'Shown at equal height to compare the artwork.'),
  (candidate?'Six new head shapes appear first, followed by the nine earlier faces.':'9 faces per body and species.')+' The game applies your own skin and hair colors.',
  '24 hairstyles and a bald option per body. The catalog uses a neutral tint.',
@@ -442,8 +511,9 @@ function view(){
  mode=Math.max(0,tabs.indexOf(location.hash.slice(1)))
  action=0;previous=false;viewBack=false;tick=0;variant=0
  if(candidate&&mode===0&&new URLSearchParams(location.search).get('motion')==='ready')action=5
- if(candidate&&mode<3&&params.get('motion')==='talking')action=3
- if(candidate&&mode<3&&params.get('motion')==='listening')action=4
+ if(candidate&&(mode<3||mode===9)&&params.get('motion')==='talking')action=3
+ if(candidate&&(mode<3||mode===9)&&params.get('motion')==='listening')action=4
+ if(candidate&&(mode<2||mode===9)&&params.get('motion')==='walking')action=1
  if(mode===6&&race!=='dwarf')beard=0
  render()
 }

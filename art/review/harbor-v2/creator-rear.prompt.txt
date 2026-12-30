@@ -1,0 +1,13 @@
+An ORIGINAL TRANSPARENT atlas for the REAR VIEW of a pixel art character creator. Close-up REAR head silhouettes ONLY. Match supplied original Cartyx sprites only as references for the detailed pixel texture, rich tones, warm highlights and very fine ink edge. Everything is seen from DIRECTLY BEHIND looking at the backs of their heads, no faces, no eyes, no noses, no side views. No necks, no shoulders, no clothing, no props, NO drop shadows. Exactly SIX columns by FIVE rows. Each row has six different heads evenly spaced with clear air between them. Leave transparent borders on all sides of every head. Trim at the nape. Adult proportions, miniature painterly high resolution 16-bit style. Transparent background, no sheet lines, no numbers, no text.
+EVERY row shows two feline people (columns 1 & 2), two green goblin people (columns 3 & 4), two black-feathered crow people (columns 5 & 6). For each pair the first male, the second female. Short thick fur on the feline heads with prominent symmetrical cat ears. Goblin heads have olive green long pointy ears projecting on each side. Corvids have overlapping layers of feathers and no visible ears, no wings. Exact order looking at the BACK of each head from left to right:
+Row 1: golden spotted jaguar, golden jaguar with high curled hair bun between animal ears, goblin short brown curls, goblin dark curly bun, midnight black raven, black raven with blue highlights.
+Row 2: black panther, smoky grey black panther, goblin short grey hair, goblin grey bun, silver hooded crow, charcoal hooded crow.
+Row 3: orange striped tiger, rust striped tiger, goblin ginger hair, goblin chestnut braids pinned up, black magpie with white feather spots, shimmering teal-black magpie.
+Row 4: sand colored lynx with ear tufts, light rust caracal with tufted ears, goblin short black curls, goblin dark hair bun, brown-black rook, bronze edged black rook.
+Row 5: silver snow leopard with dark rosettes, snow leopard pale grey spotted, goblin cropped white hair, goblin white bun, silver and black jackdaw, silver headed jackdaw.
+This entire asset must show only the back of the heads.
+
+Style references
+docs/character-art/ranger.png
+docs/character-art/cooper-mustache.png
+docs/character-art/print-seller.png

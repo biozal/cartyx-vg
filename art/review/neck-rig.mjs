@@ -30,12 +30,12 @@ const napes={
   [35,35,33,34,37],[35,35,32,34,38],[35,35,32,34,37],[35,35,32,34,37]
  ]
 }
-const beard=(group,id)=>group==='crew'&&[0,5,7,10].includes(id)||group==='men'&&[1,5,6,13,15,17].includes(id)
+const beard=(group,id)=>group==='crew'&&[0,5,7,10].includes(id)||group==='men'&&[1,5,6,13,15,17].includes(id)||group==='dwarf'&&[0,2,3].includes(id)
 export const socket={x:96,y:88,headX:32,headY:45}
 const opaque=(image,x,y)=>image.data[4*(x+y*image.width)+3]>=128
 // Measure the short exposed peg above the garment. Center by its cut
 // edges, not the whole sprite. Props never participate in this measurement.
-export function measureNeck(image,x,y){
+export function measureNeck(image,x,y,group){
  let left=0,right=0
  for(let row=0;row<3;row++){
   let l=x,r=x
@@ -45,7 +45,7 @@ export function measureNeck(image,x,y){
   left+=l;right+=r
  }
  const center=Math.round((left+right)/6),width=Math.round((right-left)/3)
- if(width<5||width>22||Math.abs(x-center)>5)throw Error('Check neck socket '+[center,width])
+ if(width<5||width>(group==='dwarf'?30:22)||Math.abs(x-center)>5)throw Error('Check neck socket '+[center,width])
  return {center,width}
 }
 // Use the central support under the jaw. A beard, dangling ponytail or
