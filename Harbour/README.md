@@ -1,12 +1,12 @@
 # Cartyx - Name We Carry
 
-For player and NPC artwork, start with the [illustrated character guide](../docs/character-art.md) and [character art skill](../.agents/skills/cartyx-character-art/SKILL.md). Use [Preview Dock.command](Preview%20Dock.command) to inspect the approved standing poses in Unreal.
+For player and NPC artwork, start with the [illustrated character guide](../docs/character-art.md) and [character art skill](../.agents/skills/cartyx-character-art/SKILL.md). Use [Preview Dock.command](Preview%20Dock.command) for the four approved standing poses. For the playable creator and animated residents, use the Boston chapter below. The [Cast Study](../art/review/README.md#prepare-the-cast-study) adds six preview species in a separate save slot.
 
 ## Play the Boston opening
 
 Open **[Play Name We Carry.command](Play%20Name%20We%20Carry.command)** in Finder. This Mac launcher uses Unreal Engine 5.9, Xcode and the Boston Performance profile. It builds the C++ plugin when needed. With external monitors attached, run `./"Play Name We Carry.command" --laptop` from Harbour for fullscreen on the built-in display. The first launch can take a little longer while Unreal compiles shaders. To inspect the scenery in Unreal Editor, run `./Play.command --chapter --editor`. The standalone launcher adds the game controls and story.
 
-Name the partner who answers a freight notice for a job from Boston to Nashville. Choose a species and class, adjust the rest of the sheet, then sign the notice. To start quickly, choose **Suggest a name**, **Review contract with these choices**, then **Sign and enter**. Choose **Customize** to edit appearance, background, equipment, scores and skills. Use the arrows under the character to rotate it and **Idle**, **Walk** or **Run** to preview the three motions. Head right past Customs to the man in the black cloak by the red awning.
+Name the partner who answers a freight notice for a job from Boston to Nashville. Choose a species and class, adjust the rest of the sheet, then sign the notice. To start quickly, choose **Suggest a name**, **Review contract with these choices**, then **Sign and enter**. Choose **Customize** to edit appearance, background, equipment, scores and skills. Use the arrows under the character to rotate it and **Portrait**, **Gear**, **Walk** or **Run** to compare the class portrait and travel poses. Head right past Customs to the man in the black cloak by the red awning.
 
 | Control | In Boston |
 | --- | --- |
@@ -54,17 +54,28 @@ This is a single-player opening prototype. The current chapter ends in Boston. T
 
 ### Boston character art
 
+| Launch mode | Available characters | Save relative to `Harbour` |
+| --- | --- | --- |
+| Standard chapter | Nine species, 12 classes, two shifts of 30 residents | `Saved/SaveGames/Partner.json` |
+| `-CastStudy` | Adds Catfolk, Goblin, Crowfolk, Turtlefolk, Lionfolk and Robot. Each shift uses 24 Humans, three Gnomes and three Dwarves. | `Saved/Agent/CastStudy/Preview.json` |
+
+[Prepare the study files](../art/review/README.md#prepare-the-cast-study) before the first launch with `./"Play Name We Carry.command" --laptop -CastStudy`. The six additional species are appearance previews. Their species abilities are still undecided. Omit the flag to return to the standard save.
+
+**Height and build** are separate controls. At 100% height, Gnomes use the same scale as their Boston counterparts and Dragonborn stand taller than Humans. The slider adjusts height relative to the selected species. Dwarves start on Heavy and retain their own Stout, Heavy, Burly or Massive selection when switching species.
+
+**Catfolk** have House and Wild collections. Choose the coat in **Colors**. Switch classes in **Identity** to change the portrait, then compare equipment in **Gear**. The neck follows the selected fur down to each garment opening. Crowfolk keep their feathered travel outfit when the class changes.
+
 Open **Look → Armor dyes** for Upper, Pants / hem, Cloak / trim and Belt. Choose **Original** beside one piece to restore its natural finish. **Reset all dyes** clears the four overrides. The same selections follow the character through class changes, equipment changes, travel, conversations and saves. Catfolk coat color stays under **Colors**.
 
 In the **Cast Study** preview, choose Robot or Turtlefolk and open **Look → Body**. Select a chassis or shell independently of the head. **Body dyes** controls the finishes. Their equipment still counts on the sheet. The body drawings stay visible in every class.
 
-**Identity** shows the six new face profiles for your chosen species and body. Choose **All 15 faces**, **Look** or **Customize** to open the full gallery. The other nine faces retain their original save IDs. Choose hair separately from 24 cuts plus Bald. Male characters with facial hair have 39 options and a Clean shaven button. Dwarves have eight additional options on page five. Dragonborn retain their natural head shapes without hair or beards. **Colors** adjusts the palette. **Body** switches between Boston and Classic and sets proportions.
+**Identity** shows six face choices for your selected species and body. Choose **All 15 faces**, **Look** or **Customize** to open the full gallery. The nine original species keep their existing face IDs. On hair-compatible species, choose from 24 cuts plus Bald. Male characters with facial hair have 39 options and a Clean shaven button. Dwarves have eight additional options on page five. A save using the retired Toothbrush style loads clean shaven. Dragonborn retain their natural head shapes without hair or beards. **Colors** adjusts the palette. **Body** sets proportions and lets the original species switch between Boston and Classic.
 
-**Portrait** shows the selected face on the approved class drawing. It is also used when the player speaks. The Build setting selects a slim, average, muscular or heavy cut. Cleric and Paladin share the Fighter's armor drawing. Choose **Gear**, **Walk**, **Run** or a rotation arrow to see the animated outfit worn in Boston. The class artwork currently has one standing angle.
+**Portrait** shows the selected face on the approved class drawing. It is also used when the player speaks. For regular fitted clothing, Build selects a slim, average, muscular or heavy cut. Cleric and Paladin share the Fighter's armor drawing. Choose **Gear**, **Walk**, **Run** or a rotation arrow to see the animated outfit worn in Boston. The class artwork currently has one standing angle.
 
 The playable cast loads from `Plugins/CartyxPartner/Resources/Quay/Boston`. In conversation, Adam, Joey and Sandra use the same gestures on their world sprites and dialogue portraits. The traveler keeps their customized appearance. The sailor equipment preview is temporary and leaves walking, lifting and conversations uninterrupted. It has no effect on combat or inventory.
 
-Open the [Boston cast book](../art/review/harbor.html) to compare both shifts, inspect the guide and children, or try hair and beards over the raw faces. The character name selects a stable cast of 30 residents. For an explicit cast, use `./"Play Name We Carry.command" --laptop -HarborShift=0` or change the last digit to `1`.
+Start the [Boston cast book](../art/review/README.md#review-the-unreal-renders) to compare both shifts, inspect the guide and children, or try hair and beards over the raw faces. The character name selects a stable cast of 30 residents. For an explicit cast, use `./"Play Name We Carry.command" --laptop -HarborShift=0` or change the last digit to `1`.
 
 **Player fit** uses the Unreal renderer. Run `Tools/test_chapter.sh -RenderOffscreen -LookResume -HeadFit` from `Harbour` to refresh `Saved/Agent/HeadFit-*.png` for all 270 original faces, four builds, ten garments and 28 frames of each travel outfit. Add `-CastStudy` after installing the study to check the full catalog including the house cat collection. The check measures the nape and throat at the skull attachment and checks overlap at both the jaw and collar without hair or a beard. The [Ranger comparison](http://127.0.0.1:4383/harbor?view=ranger#fit) shows all female human faces in the default ponytail with portrait and movement samples. Follow the [shared anchor workflow](../art/review/README.md#anchor-review) to export landmarks and compare rendered pixels against the web reference.
 
@@ -85,7 +96,9 @@ Open the [Boston cast book](../art/review/harbor.html) to compare both shifts, i
 
 - `Tools/generate.sh chapter` builds the chapter from the approved BostonWharf level on first use and replaces generated chapter actors on later runs. `Tools/ward.py` defines shops, street furniture and landmarks. `Tools/workrooms.py` builds the three interiors. Keep walkable bounds and host positions in `PartnerStreet.cpp` aligned with those meshes.
 - `Tools/build_partner.sh` builds the optional CartyxPartner module. The map, art and catalog are checked in. `Tools/partner_catalog.py` only needs the sibling Glimdrath and cartyx-sim checkouts when regenerating the catalog.
-- `Tools/test_chapter.sh -RenderOffscreen` verifies input, pedestrian passing, cargo, resident routines, conversations, 60 combinations of faces and outfits, deck gestures and level 1 defaults. It exercises both story routes and checks 30 screenshots at the drawable resolution. Add `-LookResume` to run a separate three-capture test that changes a monk's face and reloads the Market Row checkpoint. Both tests use `Saved/SaveGames/PartnerTest.json`. See `Saved/Agent/ChapterTest.log` for the full run.
+- `Tools/test_chapter.sh -RenderOffscreen` verifies input, pedestrian passing, cargo, resident routines, conversations, 60 combinations of faces and outfits, deck gestures and level 1 defaults. It exercises both story routes and checks 31 screenshots at the drawable resolution. Add `-LookResume` for a separate three-capture test that changes a Monk’s face and reloads the Market Row checkpoint.
+- To compare the same character on the contract and on the dock, run `Tools/test_chapter.sh -RenderOffscreen -StudySpecies=gnome` from `Harbour`. Try `human` and `dragonborn` as well. For Catfolk use `-StudySpecies=catfolk -CastStudy` after preparing the study. Each run saves Creator, Dock, Walk and Run images under `Saved/Agent`.
+- Standard tests write `Saved/SaveGames/PartnerTest.json`. Study tests write `Saved/Agent/CastStudy/Test.json`. Both modes replace `Saved/Agent/ChapterTest.log` on the next run. Run one chapter check at a time in each worktree.
 - `./"Benchmark Name We Carry.command"` measures a 55-second walk and run with the fullscreen drawable, 100% scale, dynamic resolution off and hardware Lumen. The validator checks display settings, the level and arrival at the coach yard.
 
 ### Credits

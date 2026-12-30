@@ -6,16 +6,43 @@ Open [Review Class Art.command](Review%20Class%20Art.command) in Finder. The lau
 
 ## Animated Boston cast
 
-Open [the cast book](http://127.0.0.1:4382/harbor) with the review server running. The default page uses [harbor-v2](harbor-v2/), the source of the current Boston cast. The [earlier cast](http://127.0.0.1:4382/harbor?review=0) uses the original comparison sheets. The gallery adds foreground Tiefling horns to both versions. The browser omits scene lighting. Full figures use Boston’s relative heights by default.
+The [cast book](http://127.0.0.1:4383/harbor) shows the animated cast and character creator. The [fitting room](#fitting-room) on port 4381 is a separate view of the earlier clothing studies. The examples below use port 4383 for the cast book. If another worktree is using it, set `REVIEW_PORT` to an unused port and change the links to match.
 
-To regenerate only the review files, run these commands from `art/review`. Skip the last command when the server is already running.
+### Prepare the Cast Study
+
+Use a linked worktree with Node.js and npm. From the repository root, run
 
 ```sh
-node build-harbor.mjs --review
+cd art/review
+npm ci --ignore-scripts --no-audit --no-fund
 node build-harbor.mjs --anchors
-node --test *.test.mjs
-REVIEW_PORT=4382 node server.mjs
+node install-harbor.mjs --study
 ```
+
+`build-harbor.mjs --anchors` generates the mixed cast, six additional species and fitted short beards from the tracked art. The installer assembles the study residents in `Harbour/Saved/Agent/CastStudy`. Keep `--study` on the installer. Omitting it [replaces the chapter resources](#current-unreal-chapter). Repeat both Node commands after changing sources or switching revisions. The generated study files are local to this worktree.
+
+To play the preview from `art/review`, run
+
+```sh
+(cd ../../Harbour && ./"Play Name We Carry.command" --laptop -CastStudy)
+```
+
+The [chapter guide](../../Harbour/README.md#boston-character-art) explains which choices are available in each build and where the saves live.
+
+### Review the Unreal renders
+
+After preparing the study, run the following from `art/review`. Close the interactive preview before running the Unreal test in the same worktree.
+
+```sh
+node anchor-review.mjs
+(cd ../../Harbour && Tools/test_chapter.sh -RenderOffscreen -LookResume -HeadFit -CastStudy)
+UNREAL_HEAD_FIT=1 ANCHOR_CAST=1 node --test *.test.mjs
+REVIEW_PORT=4383 node server.mjs
+```
+
+`anchor-review.mjs` draws the web reference. Unreal writes the actual portraits and gear views to `Harbour/Saved/Agent/HeadFit-*.png`. The study checks 19,200 portraits, 161,280 travel poses, 1,408 exposed-skin portraits and 480 short facial hair renders. The standard and study runs share the same image paths. If **Player fit** is blank or the extra species are missing, repeat the commands with `-CastStudy` and reload the page. If the server is already running from this worktree, skip the last command.
+
+For a browser-only check, run `ANCHOR_CAST=1 node --test *.test.mjs` after preparing the study and start the same server. [Sailors](http://127.0.0.1:4383/harbor#ship), [Town](http://127.0.0.1:4383/harbor#town) and [Conversation](http://127.0.0.1:4383/harbor#talk) work without Unreal. The browser omits scene lighting. The [earlier cast](http://127.0.0.1:4383/harbor?review=0) is available for comparison.
 
 ### Species review
 
@@ -27,22 +54,11 @@ The [Hair tab](http://127.0.0.1:4383/harbor?species=goblin#hair) pairs three-qua
 
 Use `robot-panel-motion.png` and `robot-panel-talk.png` for the [Robot bodies](http://127.0.0.1:4383/harbor?species=robot#library). The original `robot-motion.png` and `robot-talk.png` are source references for the edits. Check that the grille or enamel panel stays in place as the pincers cross it.
 
-Run the anchor build below before using the study. To prepare an isolated Unreal preview, run these commands from `art/review`.
-
-```sh
-node install-harbor.mjs --study
-cd ../../Harbour
-Tools/test_chapter.sh -RenderOffscreen -LookResume -HeadFit -CastStudy
-./"Play Name We Carry.command" --laptop -CastStudy
-```
-
-The study writes to `Harbour/Saved/Agent/CastStudy` and uses its own preview and test saves. Launch without `-CastStudy` to play the approved game. Keep the flag on the installer when preparing a study. Running the installer without `--study` promotes art to the shipped resources.
-
 The six species are visual previews. Species abilities are undecided. Gear choices affect character data for all six. Catfolk wear the class garment for portraits and their equipped armor or custom outfit for travel. Their paws, tail and hocks come from the underlying coat sheet. The neck takes its fur from the selected jaw or nape and follows the garment opening. Crowfolk keep a feathered travel outfit. Turtlefolk and Robots use separate body designs instead of removable clothing. The species bodies share a stride cycle between walk and run previews.
 
 ### Wardrobe review
 
-Run `node build-harbor.mjs --anchors species people social` before the Unreal study above when updating these sources. Review the actual Unreal output in **Player fit**.
+Use **Player fit** after [rendering the study in Unreal](#review-the-unreal-renders). The gallery presents still frames. Verify the transitions in the playable chapter.
 
 - [Catfolk outfits](http://127.0.0.1:4383/harbor?view=catgear#fit) compares 12 class portraits and three starting outfits. Switch between House and Wild, then inspect the neck, moving hem, tail and bare paws.
 - [Neck close-up](http://127.0.0.1:4383/harbor?view=catgear&closeup=1&gear=1#fit) shows the same Unreal renders at the collar. Check both sides of each join, especially the steel and leather rear views. An opaque shadow can look like an empty shirt even when the head overlaps the sprite. Verify that the fur extends inside the opening and follows coat changes. Keep the head stationary when changing equipment in the same pose.
@@ -64,21 +80,14 @@ In the [short facial hair comparison](http://127.0.0.1:4383/harbor?styles=short#
 
 After the portrait sheets exist, run `node build-harbor.mjs --anchors trims` to rebuild just these two styles in the browser and Unreal study. The two columns start at head coordinates (70, 88) and share a local pivot of (58, 70). Each row corresponds to one of 15 faces. In Unreal, blend the dyed bristles with the underlying skin and preserve the packed normal in the alpha channel. The `-CastStudy` fit check compares all 240 combinations with their bare faces at two scales.
 
-From `art/review`, generate the comparison and run the checks against the candidate cast. Use the review server assigned to your worktree. Start it only if needed.
-
-```sh
-node anchor-review.mjs
-node build-harbor.mjs --anchors
-ANCHOR_CAST=1 node --test *.test.mjs
-REVIEW_PORT=4383 node server.mjs
-```
-
 **Player fit** — Open [the comparison](http://127.0.0.1:4383/harbor?view=anchors#fit). The left side uses [Unreal fit sheets](../../Harbour/README.md#boston-character-art). The right side uses the web renderer for the nine original species, both bodies, all 15 faces and all four builds on the Monk outfit. The two renderers share [skull and garment landmarks](portrait-anchors.mjs). The [female Ranger](http://127.0.0.1:4383/harbor?view=ranger#fit) shows the actual Unreal ponytail portrait, travel coat, walk and mirrored run on Average. Pick a single face to see all four views. Check under the ear and along the jaw, especially Profiles I and III–VI.
 
 After changing the head or hair landmarks, run the following from `art/review` in the linked worktree. Keep the generated `PartnerAnchors.inl` with its source change. The study command requires the isolated species assets described above.
 
 ```sh
 node export-anchors.mjs
+node build-harbor.mjs --anchors
+node install-harbor.mjs --study
 node anchor-review.mjs
 (cd ../../Harbour && Tools/build_partner.sh && Tools/test_chapter.sh -RenderOffscreen -LookResume -HeadFit -CastStudy)
 UNREAL_HEAD_FIT=1 ANCHOR_CAST=1 node --test *.test.mjs
@@ -96,7 +105,7 @@ Review Slim III, IV and V side by side, with short hair and bare. Select a face 
 
 Record horizontal and vertical head landmarks together in `napes` and `napeRows` in [neck-rig.mjs](neck-rig.mjs). Verify the widest collar on each view, then keep that pivot fixed through the movement. Record the front-facing group offsets in `frontalRows`. Horizon turns and the porter's front and rear views use their own drawing coordinates. Adam, Sandra and Joey have complete painted frames with the heads already attached. Preserve those frames and their original stance registration.
 
-**Head fit**. Open [Neck close-up](http://127.0.0.1:4382/harbor?view=neck#talk). Check the canvas worker turning to both partners, the baker at the market, and the innkeeper. Step through a reply with Next frame. Look for any slip along the collar, a second neck under the ear or a change in head width when the mouth opens. Compare Talking and Listening on both Sailors and Town. Review work separately with each tool in hand.
+**Head fit**. Open [Neck close-up](http://127.0.0.1:4383/harbor?view=neck#talk). Check the canvas worker turning to both partners, the baker at the market, and the innkeeper. Step through a reply with Next frame. Look for any slip along the collar, a second neck under the ear or a change in head width when the mouth opens. Compare Talking and Listening on both Sailors and Town. Review work separately with each tool in hand.
 
 1. Use a single exposed neck on the body. Keep the upper three rows clear. Measure the collar position and width on each pose with [neck-rig.mjs](neck-rig.mjs). Mark a neck obscured by a prop explicitly in `raisedTools`. Keep the feet planted during gestures.
 2. Mark the axis below the skull between the ears for each drawing in `napes` on its 64 px tile. Check the closed mouth, speaking, frontal, nod and profile views independently. A hat, plait, beard or fuller jaw can change the outer bounds. A costume change should preserve the face proportions. Keep the peg inside the jaw by at least three pixels across its width.
@@ -106,7 +115,7 @@ Record horizontal and vertical head landmarks together in `napes` and `napeRows`
 
 ### Companion conversations
 
-The approved one-on-one animation references are [Adam Paquette](http://127.0.0.1:4382/harbor?with=guide#talk), [Sandra](http://127.0.0.1:4382/harbor?with=sandra#talk) and [Joey](http://127.0.0.1:4382/harbor?with=joey#talk). Choose **Group** to switch partners, **Next speaker** to jump to a reply and **Neck close-up** to check expressions. Compare all three companions [speaking](http://127.0.0.1:4382/harbor?motion=talking#party) or [listening](http://127.0.0.1:4382/harbor?motion=listening#party) using either relative or equal heights. The Ranger represents the player for review. These previews leave Unreal and the story dialogue unchanged.
+The approved one-on-one animation references are [Adam Paquette](http://127.0.0.1:4383/harbor?with=guide#talk), [Sandra](http://127.0.0.1:4383/harbor?with=sandra#talk) and [Joey](http://127.0.0.1:4383/harbor?with=joey#talk). Choose **Group** to switch partners, **Next speaker** to jump to a reply and **Neck close-up** to check expressions. Compare all three companions [speaking](http://127.0.0.1:4383/harbor?motion=talking#party) or [listening](http://127.0.0.1:4383/harbor?motion=listening#party) using either relative or equal heights. The Ranger represents the player for review. These previews leave Unreal and the story dialogue unchanged.
 
 - The full scene and the Companions tab use the Boston scales from `PartnerStreet.cpp`. Adam is 1.06, Sandra 0.77 and Joey 0.65 relative to the sample player. Choose **Equal height** on the Companions tab to compare drawings at the same size. The Ranger has a separate lowered gaze for the children. Check both ends of a turn.
 - Use the [source sheets and prompts](harbor-v2/) named `dialogue-*`. Each sheet holds 16 full figures in four rows. Keep the whole chin, collar and shoulders in each pose. Register the boots before measuring lip positions in `compileDialogue`. The seven additional mouth poses let held gestures continue through several syllables.
@@ -114,11 +123,11 @@ The approved one-on-one animation references are [Adam Paquette](http://127.0.0.
 
 ### Sailor equipment
 
-Open [Ready](http://127.0.0.1:4382/harbor?motion=ready#ship) and pause to compare Unarmed, Cutlass and Dagger on the same pose. Keep weapons separate from the nine costumes. Register the grip under the fingers for each pose in [sailor-gear.js](sailor-gear.js) and check both shifts. Rebuild with `node build-harbor.mjs --review guard`. This is an equipment art check only.
+Open [Ready](http://127.0.0.1:4383/harbor?motion=ready#ship) and pause to compare Unarmed, Cutlass and Dagger on the same pose. Keep weapons separate from the nine costumes. Register the grip under the fingers for each pose in [sailor-gear.js](sailor-gear.js) and check both shifts. Rebuild with `node build-harbor.mjs --review guard`. This is an equipment art check only.
 
 ### Town and crew
 
-**Group behavior**. [Conversation](http://127.0.0.1:4382/harbor#talk) uses six trios and three patterns of replies. In [conversation.js](conversation.js), the speaker includes both partners and looks to the next speaker at the end of a turn. The third participant can follow that gaze before the next reply. The two listeners react at different times. This staging draws on [Auer's work on three-party gaze](https://www.benjamins.com/catalog/ais.10.09aue) and [a study of timing in unstructured conversation](https://journals.plos.org/plosone/article?id=10.1371%2Fjournal.pone.0309831). The timing, roles and poses are artistic choices. They add no story dialogue.
+**Group behavior**. [Conversation](http://127.0.0.1:4383/harbor#talk) uses six trios and three patterns of replies. In [conversation.js](conversation.js), the speaker includes both partners and looks to the next speaker at the end of a turn. The third participant can follow that gaze before the next reply. The two listeners react at different times. This staging draws on [Auer's work on three-party gaze](https://www.benjamins.com/catalog/ais.10.09aue) and [a study of timing in unstructured conversation](https://journals.plos.org/plosone/article?id=10.1371%2Fjournal.pone.0309831). The timing, roles and poses are artistic choices. They add no story dialogue.
 
 ### Current Unreal chapter
 

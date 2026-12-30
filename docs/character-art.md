@@ -112,6 +112,17 @@ Attach the two named assembled PNGs to each brief. Add the corresponding source-
 
 ## Review and handoff
 
+Choose the review that uses the assets you changed.
+
+| What changed | Where to check it |
+| --- | --- |
+| Animated player, class portrait or resident | [Prepare the Cast Study](../art/review/README.md#prepare-the-cast-study) and [render the Unreal comparisons](../art/review/README.md#review-the-unreal-renders). Use port 4383 for the cast book examples. |
+| Height, stride or foot contact | Compare **Player fit → Full figures** on one floor line. Use the [species capture command](../Harbour/README.md#building-and-testing) to check Creator, Dock, Walk and Run at play resolution. |
+| Neck, hair or skin | Check the bare face, styled face, both lapels and exposed arms. Switch between front, profile and rear views. A dark shirt opening can hide a missing neck in an opacity check. |
+| Original standing lineup | Use the fitting room on port 4381 and the four-character dock comparison below. |
+
+### Standing pose review
+
 1. Save the candidate PNG and a matching prompt with the reference names and their roles. Record new landmarks, material regions and actions. Keep the existing approved examples available for comparison.
 2. From the repository root, run the fitting tests and start the local review server. [Review Class Art.command](../art/review/Review%20Class%20Art.command) also starts the server from Finder.
 
@@ -141,9 +152,12 @@ For the fourth cooper face, run `./"Preview Dock.command" -DockFace=4 -DockZoom`
 
 | Change | Start here |
 | --- | --- |
-| Head landmarks, build pairing and neck width | [portraits.mjs](../art/review/portraits.mjs), [tailoring.mjs](../art/review/tailoring.mjs) |
+| Standing pose landmarks, build pairing and neck width | [portraits.mjs](../art/review/portraits.mjs), [tailoring.mjs](../art/review/tailoring.mjs) |
 | Player dye masks, resident palettes and occlusion | [regions.mjs](../art/review/regions.mjs), [residents.mjs](../art/review/residents.mjs) |
 | Layer order, jaw join and static poses | [render.mjs](../art/review/render.mjs). Fitted poses use a 584 × 816 transparent canvas with the sole line at y = 784. |
+| Playable jaw and garment anchors | [portrait-anchors.mjs](../art/review/portrait-anchors.mjs) and [export-anchors.mjs](../art/review/export-anchors.mjs) generate [PartnerAnchors.inl](../Harbour/Plugins/CartyxPartner/Source/CartyxPartner/Private/PartnerAnchors.inl). [PartnerTailor.cpp](../Harbour/Plugins/CartyxPartner/Source/CartyxPartner/Private/PartnerTailor.cpp) fits the jaw to the garment with `JoinNeck` and samples Catfolk fur with `FCatRuff`. |
+| Resident and sailor joints | [neck-rig.mjs](../art/review/neck-rig.mjs) and [skin-palette.mjs](../art/review/skin-palette.mjs) keep the head registered and the skin consistent through work and conversation. |
+| Player height and build defaults | [partner_catalog.py](../Harbour/Tools/partner_catalog.py) generates the species scales in [Catalog.json](../Harbour/Plugins/CartyxPartner/Resources/Catalog.json). [PartnerSheet.h](../Harbour/Plugins/CartyxPartner/Source/CartyxPartner/Private/PartnerSheet.h) holds the player’s relative height and separate Dwarf build. |
 | Unreal sampling and registration | [PartnerArt.cpp](../Harbour/Plugins/CartyxPartner/Source/CartyxPartner/Private/PartnerArt.cpp). Use the same sampling and light response for residents and players. |
 | Animated source sheets, poses, tints and cast membership | [harbor](../art/review/harbor/), [build-harbor.mjs](../art/review/build-harbor.mjs), [harbor-cast.mjs](../art/review/harbor-cast.mjs) |
 | Beard alignment on each male portrait | [beard-fit.mjs](../art/review/beard-fit.mjs). Compare the same head, hairstyle and beard with **Show first fit** in the cast book. |
