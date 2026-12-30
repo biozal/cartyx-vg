@@ -113,6 +113,8 @@ public:
     virtual FReply OnMouseButtonDown(const FGeometry& G,const FPointerEvent& E) override;
     virtual FReply OnTouchStarted(const FGeometry& G,const FPointerEvent& E) override {return OnMouseButtonDown(G,E);}
     virtual FReply OnKeyDown(const FGeometry& G,const FKeyEvent& E) override;
+    virtual FReply OnPreviewKeyDown(const FGeometry& G,const FKeyEvent& E) override;
+    virtual FReply OnAnalogValueChanged(const FGeometry& G,const FAnalogInputEvent& E) override;
     virtual FReply OnKeyUp(const FGeometry& G,const FKeyEvent& E) override;
     virtual void OnFocusLost(const FFocusEvent& E) override;
     virtual void Tick(const FGeometry& G,const double Time,const float Delta) override;
@@ -129,6 +131,7 @@ private:
     FString Warning,License;
     TArray<FHit> Hits;
     TSet<FKey> Keys;
+    FVector2D Stick=FVector2D::ZeroVector;
     TSharedPtr<SEditableText> NameBox;
     // Keep the hit-test root at the size of the game viewport. The virtual
     // canvas is shared by painting, text layout, pointer input and UI tests.

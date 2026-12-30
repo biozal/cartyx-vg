@@ -29,6 +29,21 @@ float2 chop = float2(.055*drift,-.044*flow) + float2(dot(cap,float4(.035,.028,.0
                      dot(cap,float4(.027,-.026,.013,.051)));
 float2 broadSlope=grad;
 grad += Chop * chop * lerp(.19,1.,nearWater);
+// Expanding concentric raindrop rings across the near and mid harbour water.
+if(RainAmt>.02) {
+    [unroll] for(int ri=0;ri<3;ri++) {
+        float sc = ri==0 ? .0135 : (ri==1 ? .0215 : .0310);
+        float2 rp = p * sc + float2(ri*7.3, ri*13.1);
+        float2 rc = floor(rp), rf = frac(rp) - .5;
+        float rs = frac(sin(dot(rc, float2(127.1, 311.7))) * 43758.5453);
+        float rt = frac(Clock * (1.75 + .48*ri) + rs);
+        float2 ctr = (frac(float2(rs*11.3, rs*27.9)) - .5) * .42;
+        float2 dv = rf - ctr;
+        float rd = length(dv);
+        float wave = sin((rd - rt*.46) * 38.) * exp(-abs(rd - rt*.46) * 12.) * (1. - rt) * smoothstep(.02, .14, rd);
+        grad += normalize(dv + 1e-4) * wave * RainAmt * lerp(.22, .48, nearWater);
+    }
+}
 
 // Each post is a radial wave source. Jitter the crest and let it dissipate as it spreads.
 float2 post = float2(abs(p.x)-202.,p.y-240.*round(p.y/240.));
@@ -61,15 +76,19 @@ Bend = clamp(float2(lens.y,-lens.x)*float2(.0045,.0035),-.00055,.00055)*nearWate
 Rough = .162 + .03*cap.x + foam*.32;
 // Vary the amount of light returned by the water under the pier and between swells.
 float trough = smoothstep(-2.4,2.6,chopHeight + .65*cap.z + .47*cap.y);
-float3 body = lerp(float3(.001,.006,.015),float3(.004,.030,.055),trough);
+float3 skyWater = lerp(float3(.004,.030,.055), MidCol.rgb*.28 + HorizonCol.rgb*.14, .62);
+skyWater = lerp(skyWater, skyWater*float3(.76,.84,.96), SnowAmt*.65);
+float3 body = lerp(skyWater*.22, skyWater, trough);
 float3 light = body * (.12+.88*shade) * (.45+.55*nearWater);
 
 // Broken amber accents along the two near lanterns’ reflection paths.
 float across = p.y - (p.y<0. ? LampY.x : LampY.y) * (p.x-Eye.x)/(-192.-Eye.x);
 float lamp = exp(-abs(across+grad.y*260.)*.019) * smoothstep(230.,600.,-p.x);
 float sparkle = smoothstep(.034,.104,-grad.x+.032*cap.z) * smoothstep(.21,.64,scatter);
-light += Glints * float3(1.,.46,.135)*lamp*(.034+1.68*sparkle);
+light += Glints * float3(1.,.46,.135)*lamp*(.034+1.68*sparkle) * lerp(.06,1.,LampAmt);
 float ripple = smoothstep(.28,.64,flow+.54*drift+.16*cap.x) * smoothstep(.025,.085,grad.x);
-light += float3(.058,.129,.166) * ripple * nearWater * shade;
-Radiance = lerp(light,float3(.16,.36,.4),foam);
+float3 rippleCol = lerp(float3(.058,.129,.166), HorizonCol.rgb*.58 + SunGlowCol.rgb*.25*SunGlowCol.a, .65);
+light += rippleCol * ripple * nearWater * shade;
+float3 foamLight = lerp(float3(.16,.36,.4), HorizonCol.rgb*1.15 + float3(.08,.10,.12), .55);
+Radiance = lerp(light,foamLight,foam);
 return lerp(float3(.002,.019,.035),float3(.4,.67,.8),foam);

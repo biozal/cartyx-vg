@@ -12,7 +12,7 @@ namespace Crew
 void SPartnerPanel::Construct(const FArguments& Args)
 {
     World=GEngine->GameViewport->GetWorld();
-    Test=FParse::Param(FCommandLine::Get(),TEXT("PartnerTest"));
+    Test=FParse::Param(FCommandLine::Get(),TEXT("PartnerTest"))||FParse::Param(FCommandLine::Get(),TEXT("SkyTest"));
     Street.DockPreview=FParse::Param(FCommandLine::Get(),TEXT("DockFit"));
     if (Street.DockPreview&&!Test)
     {
@@ -118,6 +118,21 @@ FReply SPartnerPanel::OnMouseButtonDown(const FGeometry& G,const FPointerEvent& 
     }
     return Result;
 }
+FReply SPartnerPanel::OnPreviewKeyDown(const FGeometry& G,const FKeyEvent& E)
+{
+    if (!E.GetKey().IsGamepadKey()) return FReply::Unhandled();
+    if (NameBox.IsValid()&&NameBox->HasKeyboardFocus()) FSlateApplication::Get().SetKeyboardFocus(SharedThis(this));
+    return OnKeyDown(G,E);
+}
+FReply SPartnerPanel::OnAnalogValueChanged(const FGeometry&,const FAnalogInputEvent& E)
+{
+    const FKey K=E.GetKey();
+    if (!K.IsGamepadKey()) return FReply::Unhandled();
+    // World +X is inland (stick up), world +Y is screen right.
+    if (K==EKeys::Gamepad_LeftY) Stick.X=E.GetAnalogValue();
+    else if (K==EKeys::Gamepad_LeftX) Stick.Y=E.GetAnalogValue();
+    return FReply::Handled();
+}
 FReply SPartnerPanel::OnKeyDown(const FGeometry&,const FKeyEvent& E)
 {
     const FKey K=E.GetKey();
@@ -125,7 +140,7 @@ FReply SPartnerPanel::OnKeyDown(const FGeometry&,const FKeyEvent& E)
     if (E.IsRepeat()) return FReply::Handled();
     if (Street.DockPreview)
     {
-        if (K==EKeys::Escape) ExitPreview();
+        if (K==EKeys::Escape||K==EKeys::Gamepad_FaceButton_Right) ExitPreview();
         if (K==EKeys::P) Street.ToggleDensity();
         if (K==EKeys::N) Street.ToggleResidents();
         if (K==EKeys::F) Street.NextResidentFace();
@@ -146,35 +161,57 @@ FReply SPartnerPanel::OnKeyDown(const FGeometry&,const FKeyEvent& E)
     }
     else if (Street.Started)
     {
+        if (K==EKeys::Gamepad_FaceButton_Right)
+        {
+            if (Street.Map||Street.Dialog()) Street.Cancel();
+            else if (Street.Room()) Street.Leave();
+            return FReply::Handled();
+        }
         if (K==EKeys::X && Street.Room()&&!Street.Dialog()) Street.Leave();
-        if (K==EKeys::M&&!Street.Dialog()) Street.Map=!Street.Map;
-        if (K==EKeys::E||K==EKeys::Enter||K==EKeys::SpaceBar) Street.Act();
+        if ((K==EKeys::M||K==EKeys::Gamepad_FaceButton_Left||K==EKeys::Gamepad_Special_Right)&&!Street.Dialog()) Street.Map=!Street.Map;
+        if (K==EKeys::E||K==EKeys::Enter||K==EKeys::SpaceBar||K==EKeys::Gamepad_FaceButton_Bottom)
+            Street.Act(K==EKeys::Gamepad_FaceButton_Bottom&&Street.Choosing?1:0);
         if (Street.Choosing && (K==EKeys::One||K==EKeys::Two)) Street.Act(K==EKeys::One?1:2);
-        if (K==EKeys::F5&&Street.Save()) SavedAt=Street.Clock;
-        if (K==EKeys::V&&!Street.Dialog()&&!Street.Map) Street.ChangeOutfit();
-        if (K==EKeys::R)
+        if ((K==EKeys::F5||K==EKeys::Gamepad_Special_Left)&&Street.Save()) SavedAt=Street.Clock;
+        if ((K==EKeys::V||K==EKeys::Gamepad_FaceButton_Top)&&!Street.Dialog()&&!Street.Map) Street.ChangeOutfit();
+        if (!Street.Dialog())
+        {
+            if (K==EKeys::Gamepad_DPad_Up||K==EKeys::NumPadEight||K==EKeys::PageUp) Street.Sky.CyclePreset(+1,Street.Clock);
+            if (K==EKeys::Gamepad_DPad_Down||K==EKeys::NumPadTwo||K==EKeys::PageDown) Street.Sky.CyclePreset(-1,Street.Clock);
+            if (K==EKeys::T) Street.Sky.CyclePhase(Street.Clock);
+            if (K==EKeys::C||K==EKeys::Gamepad_DPad_Left) Street.Sky.CycleClouds(Street.Clock);
+            if (K==EKeys::F||K==EKeys::Gamepad_DPad_Right) Street.Sky.CycleWeather(Street.Clock);
+            if (K==EKeys::U) Street.Sky.ToggleCycle(Street.Clock);
+        }
+        if (K==EKeys::R||K==EKeys::Gamepad_LeftShoulder)
         {
             auto* Water=LoadObject<UMaterialParameterCollection>(nullptr,TEXT("/Game/Study/MPC_HarbourTide.MPC_HarbourTide"));
             Rough=!Rough;
             if (Water) UKismetMaterialLibrary::SetScalarParameterValue(World.Get(),Water,TEXT("Long swell cm"),Rough?65.f:0.f);
         }
     }
-    else if (K==EKeys::Enter) Next();
+    else if (K==EKeys::Enter||K==EKeys::Gamepad_Special_Right||K==EKeys::Gamepad_FaceButton_Bottom) Next();
+    else if (K==EKeys::Gamepad_FaceButton_Right) {if (Credits||Confirm) Change(Tab); else if (Tab) Change(Tab-1);}
+    else if (K==EKeys::Gamepad_LeftShoulder||K==EKeys::Gamepad_RightShoulder) Change((Tab+(K==EKeys::Gamepad_LeftShoulder?5:1))%6);
     else if (K==EKeys::Tab) Change((Tab+(E.IsShiftDown()?5:1))%6);
     else if (K==EKeys::Left||K==EKeys::Right) {Facing=(Facing+(K==EKeys::Left?7:1))%8;Refresh();}
     return FReply::Handled();
 }
 FReply SPartnerPanel::OnKeyUp(const FGeometry&,const FKeyEvent& E){Keys.Remove(E.GetKey());return FReply::Handled();}
-void SPartnerPanel::OnFocusLost(const FFocusEvent& E){Keys.Reset();SCompoundWidget::OnFocusLost(E);}
+void SPartnerPanel::OnFocusLost(const FFocusEvent& E){Keys.Reset();Stick=FVector2D::ZeroVector;SCompoundWidget::OnFocusLost(E);}
 void SPartnerPanel::Tick(const FGeometry& G,const double Time,const float Delta)
 {
     SCompoundWidget::Tick(G,Time,Delta);
     if (Street.Started)
     {
         auto Held=[this](FKey K,FKey Alt){return int32(Keys.Contains(K)||Keys.Contains(Alt));};
-        Street.Step({double(Held(EKeys::W,EKeys::Up)-Held(EKeys::S,EKeys::Down)),
-                     double(Held(EKeys::D,EKeys::Right)-Held(EKeys::A,EKeys::Left))},
-                     Held(EKeys::LeftShift,EKeys::RightShift)!=0,Delta);
+        FVector2D Axis(double(Held(EKeys::W,EKeys::Up)-Held(EKeys::S,EKeys::Down)),
+                       double(Held(EKeys::D,EKeys::Right)-Held(EKeys::A,EKeys::Left)));
+        if (Axis.IsNearlyZero() && Stick.SizeSquared()>.24*.24)
+            Axis=Stick.GetSafeNormal()*FMath::Clamp((Stick.Size()-.24)/.68,0.,1.);
+        const bool Run=Held(EKeys::LeftShift,EKeys::RightShift)!=0 ||
+                       Keys.Contains(EKeys::Gamepad_RightShoulder) || Keys.Contains(EKeys::Gamepad_RightTrigger);
+        Street.Step(Axis,Run,Delta);
     }
     Invalidate(EInvalidateWidgetReason::Paint);
 }

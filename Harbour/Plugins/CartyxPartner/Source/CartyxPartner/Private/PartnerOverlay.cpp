@@ -71,8 +71,12 @@ void SPartnerPanel::Overlay(FPage& D)
         if (!Finished) D.Jewel(X(Inside?Here:Goal.Pos.Y),365,9,Gold);
         D.Jewel(192,594,6,Teal); D.Label(216,594,Sheet.P.Name+TEXT("   /   ")+Street.District(),15,Teal,1);
         D.Jewel(192,644,6,Gold);D.Label(216,644,Finished?TEXT("The wagon is ready. Explore at your own pace."):Goal.Label,15,Gold,1);
-        D.Label(186,715,TEXT("WASD   Walk       Shift   Run       E   Interact       R   Waves       F5   Save       Esc   Save and exit"),13,Grey);
-        if (P.Look.Boston) D.Label(186,676,TEXT("V    Change outfit    /    ")+FString(FSheet::OutfitName(Sheet.Outfit())),13,Teal);
+        D.Button(186,670,224,36,TEXT("T   Time: ")+Street.Sky.PhaseName(),[this]{Street.Sky.CyclePhase(Street.Clock);},false,false,12);
+        D.Button(422,670,232,36,TEXT("C   Clouds: ")+Street.Sky.CloudName(),[this]{Street.Sky.CycleClouds(Street.Clock);},false,false,12);
+        D.Button(666,670,214,36,TEXT("F   Weather: ")+Street.Sky.WeatherName(),[this]{Street.Sky.CycleWeather(Street.Clock);},false,false,12);
+        D.Button(892,670,192,36,Street.Sky.AutoCycle?TEXT("U   Cycle: On"):TEXT("U   Cycle: Off"),[this]{Street.Sky.ToggleCycle(Street.Clock);},Street.Sky.AutoCycle,false,12);
+        D.Label(186,734,TEXT("WASD / Stick  Walk    T / D-Pad ↑↓  Sky & Weather    C / ←  Clouds    F / →  Rain/Snow    U  Cycle    R / L  Waves"),12,Grey,0,0,992);
+        if (P.Look.Boston) D.Label(1096,688,FString(TEXT("V"))+TEXT("  ")+FSheet::OutfitName(Sheet.Outfit()),12,Teal,1,0,88);
         return;
     }
     if (!Street.Dialog()&&!Street.Room()&&Street.Chat.A&&Street.Talking(Street.Chat.A))
@@ -114,6 +118,11 @@ void SPartnerPanel::Overlay(FPage& D)
     D.Button(1117,25,115,40,TEXT("Map   M"),[this]{Street.Map=true;},false,false,12);
     D.Button(1241,25,92,40,TEXT("Exit"),[this]{ExitPreview();},false,false,12);
     if (!Street.Room() && Street.Clock-SavedAt<2.) D.Label(952,45,TEXT("Journey saved"),13,Gold,1,148);
+    else if (!Street.Room() && Street.Clock-Street.Sky.ChangedAt<3.5)
+    {
+        Hud(710,25,396,40);
+        D.Label(710,45,Street.Sky.Summary(),12,Gold,1,396,376);
+    }
     if (Street.SaveFailed)
     {
         Hud(304,108,752,42);
@@ -146,8 +155,8 @@ void SPartnerPanel::Overlay(FPage& D)
     }
     else
     {
-        Hud(25,773,498,50);
-        D.Label(44,799,TEXT("WASD   Walk      Shift   Run      E   Interact      M   Map"),12,Paper,1);
+        Hud(25,773,946,50);
+        D.Label(44,799,TEXT("WASD  Walk    Shift  Run    E  Interact    M  Map    T / D-Pad ↑↓  Sky    C / ←  Clouds    F / →  Weather    U  Cycle"),12,Paper,1);
     }
 }
 
@@ -165,6 +174,63 @@ void SPartnerPanel::TestStep()
     {
         if (!Ok) UE_LOG(LogTemp,Error,TEXT("CHAPTER CHECK FAILED %s"),Msg);
     };
+    static const bool SkySuite=FParse::Param(FCommandLine::Get(),TEXT("SkyTest"));
+    if (SkySuite)
+    {
+        struct FSkyShot { const TCHAR* Name; ESkyPhase P; ECloudMode C; EWeatherMode W; FVector2D Loc; };
+        static const FSkyShot Shots[] = {
+            {TEXT("Sky_01_DayClear"),      ESkyPhase::Day,    ECloudMode::Clear,    EWeatherMode::Dry,      {-35,-138}},
+            {TEXT("Sky_02_DayClouds"),     ESkyPhase::Day,    ECloudMode::Partly,   EWeatherMode::Dry,      {-35,-138}},
+            {TEXT("Sky_15_DayOvercast"),   ESkyPhase::Day,    ECloudMode::Overcast, EWeatherMode::Dry,      {-35,-138}},
+            {TEXT("Sky_03_GoldenClouds"),  ESkyPhase::Golden, ECloudMode::Partly,   EWeatherMode::Dry,      {-35,-138}},
+            {TEXT("Sky_04_DuskClouds"),    ESkyPhase::Dusk,   ECloudMode::Partly,   EWeatherMode::Dry,      {-35,-138}},
+            {TEXT("Sky_05_NightClear"),    ESkyPhase::Night,  ECloudMode::Clear,    EWeatherMode::Dry,      {-35,-138}},
+            {TEXT("Sky_06_NightClouds"),   ESkyPhase::Night,  ECloudMode::Partly,   EWeatherMode::Dry,      {-35,-138}},
+            {TEXT("Sky_16_NightOvercast"), ESkyPhase::Night,  ECloudMode::Overcast, EWeatherMode::Dry,      {-35,-138}},
+            {TEXT("Sky_07_DawnClouds"),    ESkyPhase::Dawn,   ECloudMode::Partly,   EWeatherMode::Dry,      {-35,-138}},
+            {TEXT("Sky_17_DayDrizzle"),    ESkyPhase::Day,    ECloudMode::Partly,   EWeatherMode::Drizzle,  {-35,-138}},
+            {TEXT("Sky_08_DayRain"),       ESkyPhase::Day,    ECloudMode::Overcast, EWeatherMode::Rain,     {-35,-138}},
+            {TEXT("Sky_18_DayDownpour"),   ESkyPhase::Day,    ECloudMode::Overcast, EWeatherMode::Downpour, {-35,-138}},
+            {TEXT("Sky_09_NightRain"),     ESkyPhase::Night,  ECloudMode::Overcast, EWeatherMode::Rain,     {-35,-138}},
+            {TEXT("Sky_10_DaySnow"),       ESkyPhase::Day,    ECloudMode::Overcast, EWeatherMode::Snow,     {-35,-138}},
+            {TEXT("Sky_11_NightSnow"),     ESkyPhase::Night,  ECloudMode::Overcast, EWeatherMode::Snow,     {-35,-138}},
+            {TEXT("Sky_12_SquareDay"),     ESkyPhase::Day,    ECloudMode::Partly,   EWeatherMode::Dry,      {-110,9610}},
+            {TEXT("Sky_13_SquareRain"),    ESkyPhase::Dusk,   ECloudMode::Overcast, EWeatherMode::Rain,     {-110,9610}},
+            {TEXT("Sky_14_SquareSnow"),    ESkyPhase::Day,    ECloudMode::Overcast, EWeatherMode::Snow,     {-110,9610}},
+        };
+        if (TestFrame==8)
+        {
+            Verify(StartStreet(false),TEXT("enter sky showcase"));
+        }
+        if (Street.Started && TestFrame>=130)
+        {
+            const int StepFrames=28;
+            const int Local=TestFrame-130;
+            const int Idx=Local/StepFrames;
+            const int Sub=Local%StepFrames;
+            if (Idx<UE_ARRAY_COUNT(Shots))
+            {
+                const auto& S=Shots[Idx];
+                if (Sub==0)
+                {
+                    Street.Jump(S.Loc);
+                    Street.Sky.SetPreset(S.P,S.C,S.W,true);
+                    Street.Sky.ChangedAt=Street.Clock;
+                }
+                if (Sub==22)
+                {
+                    UE_LOG(LogTemp,Display,TEXT("SKY SHOT %s (%s)"),S.Name,*Street.Sky.Summary());
+                    Shot(S.Name);
+                }
+            }
+            else if (Sub==8)
+            {
+                UE_LOG(LogTemp,Display,TEXT("SKY showcase finished"));
+                ExitPreview();
+            }
+        }
+        return;
+    }
     static const bool Traverse=FParse::Param(FCommandLine::Get(),TEXT("ChapterWalk"));
     if (Traverse)
     {

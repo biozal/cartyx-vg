@@ -14,10 +14,25 @@ if (id==12.) {
     granite*=.56+stone+grain*.85+stain*.7;
     float rut=abs(abs(Pos.x+112.+sin(Pos.y*.0019)*29.)-85.);
     float wet=smoothstep(.29,.39,stain+grain*.08+.06*exp(-.0021*rut*rut));
+    float stRain=RainAmt*step(-10000.,Pos.y);
+    wet=saturate(wet+stRain*.74);
     col=lerp(float3(.03,.026,.021),granite,.35+.65*crown)*lerp(1.,.53,wet);
     col*=.79+.21*smoothstep(0.,110.,abs(Pos.x+445.));
-    Relief=normalize(float3(((1.-crown)*sign(f)*smoothstep(-1.8,2.,edgeDist)*.51+relief*.9)*(1.-wet*.71),1));
-    FinishRoughness=lerp(.76,.26,wet);
+    float2 rainRip=0.;
+    if(stRain>.02) {
+        [unroll] for(int ri=0;ri<2;ri++) {
+            float2 rp=Pos.xy*(ri==0?.021:.034)+float2(ri*6.1,ri*14.7);
+            float2 rc=floor(rp),rf=frac(rp)-.5;
+            float rs=frac(sin(dot(rc,float2(127.1,311.7)))*43758.5);
+            float rt=frac(Clock*(2.0+.5*ri)+rs);
+            float2 dv=rf-(frac(float2(rs*7.3,rs*19.1))-.5)*.45;
+            float rd=length(dv);
+            float rw=sin((rd-rt*.48)*38.)*exp(-abs(rd-rt*.48)*13.)*(1.-rt)*smoothstep(.03,.18,rd);
+            rainRip+=normalize(dv+1e-4)*rw*stRain*wet*.64;
+        }
+    }
+    Relief=normalize(float3(((1.-crown)*sign(f)*smoothstep(-1.8,2.,edgeDist)*.51+relief*.9)*(1.-wet*.71)+rainRip,1));
+    FinishRoughness=lerp(.76,.17,wet);
 } else if (id>=13. && id<=16.) {
     // Canvas, russet, blue and buff. Darken the stitched hems.
     float3 paint=id==13.?float3(.70,.50,.258):id==14.?float3(.328,.038,.022):id==15.?float3(.027,.087,.147):float3(.115,.154,.069);

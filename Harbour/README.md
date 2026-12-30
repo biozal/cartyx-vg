@@ -17,6 +17,11 @@ Name the partner who answers a freight notice for a job from Boston to Nashville
 | M | Open or close the route map |
 | X | Leave a workroom |
 | V | Cycle through travel coat, steel armor and leather with the Boston art style |
+| T | Cycle time of day (Dusk, Night, Dawn, Day, Golden Hour) |
+| C | Cycle cloud cover (Partly cloudy, Clear sky, Overcast) |
+| F | Cycle weather (Dry, Drizzle, Rain, Downpour, Snow) |
+| U | Toggle smooth continuous day/night cycle |
+| D-Pad Up / Down (or NumPad 8 / 2, PgUp / PgDn) | Cycle forward / backward through all 16 sky & weather presets on controller or keypad (D-Pad Left cycles clouds, D-Pad Right cycles weather) |
 | R | Switch between calm and rough water |
 | F5 | Save the journey |
 | Esc | Close a conversation or map, leave an interior, or save and quit from the street |

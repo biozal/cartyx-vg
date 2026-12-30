@@ -4,7 +4,7 @@ import sys
 import unreal as u
 tools=Path(u.Paths.convert_relative_path_to_full(u.Paths.project_content_dir())).parent/'Tools'
 sys.path.insert(0,str(tools))
-import boston, ward, workrooms, berth, signs, counting_house
+import boston, ward, workrooms, berth, signs, counting_house, sky
 from dock import root, props, E, M
 
 actors=u.get_editor_subsystem(u.EditorActorSubsystem)
@@ -19,6 +19,7 @@ discard=[a for a in scene if a.get_actor_label().startswith(old) or
          a.get_actor_label().startswith('Dock_Lamp_') and abs(a.get_actor_location().x+107)<1]
 if discard: assert actors.destroy_actors(discard)
 scene={a.get_actor_label():a for a in actors.get_all_level_actors()}
+sky_mpc=sky.sky_state()
 def place(name,geom,mat,loc=(0,0,0),scale=(1,1,1),lit=True):
     mesh=geom.build('SM_Chapter'+name) if isinstance(geom,ward.Wharf) else geom
     actor=actors.spawn_actor_from_class(u.StaticMeshActor,u.Vector(*loc))
@@ -42,6 +43,7 @@ def foliage():
         return props(M.create_material_expression(m,getattr(u,'MaterialExpression'+kind),x,y),**values)
     args={key:node('TextureCoordinate',-940,i*152,coordinate_index=i)
           for i,key in enumerate(('Tile','Dimensions','Finish'))}
+    args.update(sky.bind_mpc(m,node,sky_mpc,[('AmbientTint','AmbientTint'),('SnowAmt','SnowAmount')],x=-1260,y=180,dy=110))
     vec=u.CustomMaterialOutputType.CMOT_FLOAT3
     one=u.CustomMaterialOutputType.CMOT_FLOAT1
     leaf=node('Custom',-542,0,code=(tools/'Leaves.hlsl').read_text(),output_type=vec,
@@ -51,10 +53,11 @@ def foliage():
     for k,v in args.items(): assert M.connect_material_expressions(v,'',leaf,k)
     for pin,slot in [('', 'BASE_COLOR'),('Cut','OPACITY_MASK'),('Glint','EMISSIVE_COLOR')]:
         assert M.connect_material_property(leaf,pin,getattr(u.MaterialProperty,'MP_'+slot))
-    sway=node('Custom',-499,521,output_type=vec,inputs=[props(u.CustomInput(),input_name=k) for k in ['W','T']],
-              code='float g=sin(.021*W.y+T*1.09)+.3*sin(.023*W.x+T*2.76); return float3(0.,3.2*g,1.8*g)*saturate(W.z/510.);')
+    sway=node('Custom',-499,521,output_type=vec,inputs=[props(u.CustomInput(),input_name=k) for k in ['W','T','Wind']],
+              code='float w=.75+Wind*.85; float g=sin(.021*W.y+T*1.09*w)+.3*sin(.023*W.x+T*2.76*w); return float3(0.,3.2*g*w,1.8*g*w)*saturate(W.z/510.);')
     for arg,op,y in [('W','WorldPosition',521),('T','Time',692)]:
         assert M.connect_material_expressions(node(op,-960,y),'',sway,arg)
+    assert M.connect_material_expressions(node('CollectionParameter',-960,840,collection=sky_mpc,parameter_name='WindStrength'),'',sway,'Wind')
     assert M.connect_material_property(sway,'',u.MaterialProperty.MP_WORLD_POSITION_OFFSET)
     assert E.save_loaded_asset(m,False)
     return m
@@ -83,7 +86,8 @@ def traveler(deck=False):
     assert M.connect_material_expressions(uv,'',art,'UVs')
     vec=u.CustomMaterialOutputType.CMOT_FLOAT3
     one=u.CustomMaterialOutputType.CMOT_FLOAT1
-    args={'Paint':(art,''),'Code':(art,'A'),**{k:(inp[k],'') for k in ('W','Centre','SpanZ','SpanY')}}
+    amb=node('CollectionParameter',-510,360,collection=sky_mpc,parameter_name='AmbientTint')
+    args={'Paint':(art,''),'Code':(art,'A'),'AmbientTint':(amb,''),**{k:(inp[k],'') for k in ('W','Centre','SpanZ','SpanY')}}
     outputs=[('Cut',one,'OPACITY_MASK'),('Surface',vec,'NORMAL'),('Bounce',vec,'EMISSIVE_COLOR')]
     figure=node('Custom',-250,0,code=(tools/'Figure.hlsl').read_text(),output_type=vec,
         inputs=[props(u.CustomInput(),input_name=k) for k in args],
@@ -99,10 +103,30 @@ def traveler(deck=False):
 traveler()
 traveler(True)
 signs.reset()
-mat=boston.material('M_ChapterStreet','Boston',lit=True,street=True)
+mat=boston.material('M_ChapterStreet','Boston',lit=True,street=True,sky_mpc=sky_mpc)
+town_mat=boston.material('M_ChapterTown','Boston',lit=True,street=False,sky_mpc=sky_mpc)
+panes_mat=boston.material('M_ChapterPanes','Window',glass=True,sky_mpc=sky_mpc)
+deck_mat=sky.chapter_deck_material(sky_mpc)
+water_mat=sky.chapter_water_material(sky_mpc)
+sky_mesh=sky.sky_mesh()
+sky_mat=sky.sky_material(sky_mpc)
+weather_mesh=sky.weather_mesh()
+weather_mat=sky.weather_material(sky_mpc)
+
+for name in ('Boston_LongWharf','Boston_Town'):
+    scene[name].static_mesh_component.set_material(0,town_mat)
+if 'Boston_Glass' in scene:
+    scene['Boston_Glass'].static_mesh_component.set_material(0,panes_mat)
+for name in ('Timber_Deck','Timber_Piles'):
+    if name in scene:
+        scene[name].static_mesh_component.set_material(0,deck_mat)
+for label,a in scene.items():
+    if label.startswith('Dock_TidalWater_'):
+        a.static_mesh_component.set_material(0,water_mat)
+
 customs_geom=counting_house.office(with_sign=False)
 signs.mount_lintel(customs_geom,138,counting_house.Y0,264,186,70,'customs',core_h_frac=0.50,core_w_frac=0.88,corbels=False)
-place('Customs',customs_geom,scene['Boston_LongWharf'].static_mesh_component.get_material(0))
+place('Customs',customs_geom,town_mat)
 for name,fn in [('Wharf',ward.harbour),('Streets',ward.street),('Market',ward.market),('Square',ward.square),
                 ('Common',ward.common),('Hillside',ward.hillside)]:
     place(name,fn(),mat)
@@ -110,25 +134,39 @@ for i,name in enumerate(['Loft','Inn','Printer']):
     place(name,workrooms.interior(i),mat)
 place('Signs',signs.faces,signs.material(tools))
 place('Leaves',ward.leaves,foliage())
-place('Chimneys',ward.smoke,boston.material('M_ChapterVapour','Smoke',glass=True),lit=False)
+place('Chimneys',ward.smoke,boston.material('M_ChapterVapour','Smoke',glass=True,sky_mpc=sky_mpc),lit=False)
 props(scene['Boston_Moon'].light_component,forward_shading_priority=1)
 berth.install(actors,scene,place)
 for side in (-1,1):
     for part in ('Deck','Piles'):
         base=scene['Timber_'+part].static_mesh_component
-        c=place(part+str(side),base.static_mesh,base.get_material(0),(0,2920*side,0))
+        c=place(part+str(side),base.static_mesh,deck_mat,(0,2920*side,0))
         props(c,lighting_channels=u.LightingChannels(True,False,False))
     # Match the original water grid. The tide displacement uses world coordinates.
     tide=next(v for k,v in scene.items() if k.startswith('Dock_TidalWater_')).static_mesh_component
-    c=place('Tide'+str(side),tide.static_mesh,tide.get_material(0),(735,4800*side,-100),lit=False)
+    c=place('Tide'+str(side),tide.static_mesh,water_mat,(735,4800*side,-100),lit=False)
     props(c,bounds_scale=1.12)
     for part,delta in [('LongWharf',7400),('Town',9700)]:
         base=scene['Boston_'+part].static_mesh_component
-        place(part+str(side),base.static_mesh,base.get_material(0),(berth.CHANNEL,side*delta,0))
-base=scene['Boston_Evening'].static_mesh_component
-for j in (-1,1): place('Evening'+str(j),base.static_mesh,base.get_material(0),(berth.CHANNEL,j*15295,0),lit=False)
+        place(part+str(side),base.static_mesh,town_mat,(berth.CHANNEL,side*delta,0))
+for label,a in scene.items():
+    if label.startswith('Chapter_Channel'):
+        a.static_mesh_component.set_material(0,water_mat)
+sky_comp=scene['Boston_Evening'].static_mesh_component
+sky_comp.set_static_mesh(sky_mesh)
+sky_comp.set_material(0,sky_mat)
+for j in (-1,1): place('Evening'+str(j),sky_mesh,sky_mat,(berth.CHANNEL,j*18495,0),lit=False)
+for label,a in scene.items():
+    if label.startswith('Dock_Distance_'):
+        a.set_actor_location(u.Vector(12500+berth.CHANNEL,0,1800),False,True)
+    if label.startswith('Dock_SeaMist_'):
+        a.get_component_by_class(u.ExponentialHeightFogComponent).set_fog_cutoff_distance(13400.)
+w_comp=place('Weather',weather_mesh,weather_mat,(0,0,0),lit=False)
+w_comp.set_mobility(u.ComponentMobility.MOVABLE)
+props(w_comp,bounds_scale=1.6)
+props(w_comp.get_owner(),tags=['BostonWeather'])
 base=scene['Boston_Town'].static_mesh_component
-place('HighTown',base.static_mesh,base.get_material(0),(berth.CHANNEL,19400,0))
+place('HighTown',base.static_mesh,town_mat,(berth.CHANNEL,19400,0))
 for i,(x,y,z,power,radius) in enumerate(ward.lamps):
     a=actors.spawn_actor_from_class(u.PointLight,u.Vector(x,y,z))
     a.set_actor_label('Chapter_Lamp_%02d'%i)
