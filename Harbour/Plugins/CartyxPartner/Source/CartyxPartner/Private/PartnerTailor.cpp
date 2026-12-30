@@ -100,6 +100,7 @@ struct FJaw
 {
     float Pivot,Bottom,Breadth;
     FIntPoint Support;
+    int Nape;
     FColor Tone;
     uint8 Contour[256]={};
     float CheekWidth(int Kind) const
@@ -133,7 +134,16 @@ struct FJaw
             const auto Row=Span(Y);
             if(Row.Y-Row.X<18||X<Row.X||X>=Row.Y) break;
         }
-        FJaw Result{X,float(Y),.5f*(Cheek.Y-Cheek.X+Jaw.Y-Jaw.X),Span(Y-14),FColor(178,110,72)};
+        // A wider nape also needs support below the ear. A single row
+        // can include a pointed ear that ends abruptly above the neck.
+        const auto Support=Span(Y-14);
+        int Nape=Support.X;
+        for(int Row=Y-13;Row<=Y-11;++Row)
+        {
+            const auto Edge=Span(Row);
+            Nape=FMath::Max(Nape,Edge.X);
+        }
+        FJaw Result{X,float(Y),.5f*(Cheek.Y-Cheek.X+Jaw.Y-Jaw.X),Support,Nape,FColor(178,110,72)};
         // Sample clean skin beside the mouth. Black outlines, eyes and
         // hair are excluded before applying the selected complexion.
         int R=0,G=0,B=0,Count=0;
@@ -158,7 +168,7 @@ struct FJaw
 struct FHeadFit
 {
     const FJaw& Source;
-    float Scale,Radius;
+    float Scale,Radius,Fullness;
     FVector2D Offset;
     FHeadFit(const FJaw& Jaw,FChoice C):Source(Jaw)
     {
@@ -169,8 +179,15 @@ struct FHeadFit
         const float Base=(C.Male?13.f:10.f)+(C.Male?1.35f:1.f)*C.Build;
         // A narrow jaw on a strong build still has to cover both sides
         // of the throat. Taper up to the available skin behind the chin.
-        const float Left=Jaw.Support.X*Scale,Right=Jaw.Support.Y*Scale;
-        Radius=FMath::Max(1.f,FMath::Min(Base*FMath::Clamp(Breadth*Scale/Limit,.88f,1.06f),.45f*(Right-Left)));
+        // Use the original cheek span for fullness. After scaling, broad
+        // faces all reach Limit and would otherwise get the same thin neck.
+        const float Standard=Base*FMath::Clamp(Breadth*Scale/Limit,.88f,1.06f);
+        // A projecting muzzle may still exceed the target width at the
+        // minimum scale. Support that width without shrinking the head.
+        const float Extra=5.f*FMath::SmoothStep(90.f,95.f,Breadth)+.35f*FMath::Max(0.f,Breadth*Scale-Limit);
+        const float Left=(Extra>0?Jaw.Nape:Jaw.Support.X)*Scale,Right=Jaw.Support.Y*Scale;
+        Radius=FMath::Max(1.f,FMath::Min(Standard+Extra,.45f*(Right-Left)));
+        Fullness=FMath::Max(0.f,Radius-Standard);
         const float Spine=FMath::Clamp(Jaw.Pivot*Scale,Left+Radius,Right-Radius);
         Offset=FVector2D(128*Scale-Spine,(158-Jaw.Bottom)*Scale);
     }
@@ -218,7 +235,7 @@ static void HeadLayers(FImage& Out,int Size,int Frame,const FArt& Art,FChoice C,
 struct FJoinCheck
 {
     TArray<const FColor*,TInlineAllocator<128>> Throat;
-    int Collar=0;
+    int Collar=0,NeckWidth=0;
     bool Valid(int Unit) const
     {
         int Covered=0;
@@ -246,7 +263,8 @@ static void Outfit(FImage& Out,int Size,int Frame,const FArt& Art,FChoice Choice
     int Depth=Angle==3?3:Angle==2?6:Angle==1?9:10;
     if (Garb==1) Depth+=3;
     if (Garb==2&&Angle<2) Depth+=2;
-    const float Base=Portrait?Fit.Radius:(Choice.Male?15.f:12.f)*Width;
+    const float Standard=Fit.Radius-Fit.Fullness;
+    const float Base=Portrait?Standard:(Choice.Male?15.f:12.f)*Width;
     const float Chin=Angle==3?0.f:Portrait?-1.f:-5.f;
     // Register on the spine inside the jaw, 15 units above the collar.
     const FVector2D Socket=Collar+FVector2D((2+15)*Lean,Chin);
@@ -256,7 +274,11 @@ static void Outfit(FImage& Out,int Size,int Frame,const FArt& Art,FChoice Choice
     for (int Y=-34;Y<=Depth;Y+=Unit)
     {
         int Center=FMath::RoundToInt((2-Y)*Lean);
-        int Half=FMath::RoundToInt(FMath::Lerp(Fit.Radius,Base,FMath::Clamp((Y+9.f)/16.f,0.f,1.f)))+FMath::Max(0,Y-2)/4;
+        // Carry the extra width down from the jaw, then taper inside the
+        // opening so the neck doesn't cover the front of the garment.
+        const float Shaft=FMath::Lerp(Standard,Base,FMath::Clamp((Y+9.f)/16.f,0.f,1.f));
+        const float Taper=FMath::SmoothStep(-1.f,float(Depth),float(Y));
+        int Half=FMath::RoundToInt(Shaft+Fit.Fullness*(1.f-.7f*Taper))+FMath::Max(0,Y-2)/4;
         for (int X=-Half;X<=Half;X+=Unit)
         {
             float Side=float(X)/Half;
@@ -277,6 +299,7 @@ static void Outfit(FImage& Out,int Size,int Frame,const FArt& Art,FChoice Choice
             if (Check)
             {
                 if (Pixel.A&&Y>=0) ++Check->Collar;
+                if (Y==0) Check->NeckWidth+=Unit;
                 if (Y>=-17&&Y< -13&&FMath::Abs(Side)<.80f)
                 {
                     C.A=1; // Sentinel outside both preview and packed normal ranges.
@@ -338,20 +361,21 @@ bool FArt::CheckHeadFits(FSheet Sheet)
                 const auto Jaw=FJaw::Measure(Art.Heads,C.Raw());
                 const FHeadFit Fit(Jaw,C);
                 const float Width=Jaw.CheekWidth(Kind)*Fit.Scale;
+                const float Minimum=Jaw.CheekWidth(Kind)>=94.f?(Male?.57f:.50f):.33f;
                 // Contact alone would pass an oversized head sitting on a
                 // pencil-thin neck. Check the physical proportions as well.
                 const bool Sized=Jaw.Bottom>132&&Width>=32&&Width<=(Male?60:57)+2*Build+(Kind==8?5:0)
-                    && 2*Fit.Radius>=.33f*Width && 2*Fit.Radius<=.75f*Width;
+                    && 2*Fit.Radius>=Minimum*Width && 2*Fit.Radius<=.75f*Width;
                 auto Verify=[&](FImage& Image,int Angle,int Tile,const FImage* Portrait)
                 {
                     FJoinCheck Check;
                     FMemory::Memzero(Image.RawData.GetData(),Image.RawData.Num());
                     Outfit(Image,Image.SizeX,0,Art,C,Fit,Angle,Colors,!Portrait&&Tile%2,!Portrait,Tile>=16,Garb,Tile,Portrait,&Check);
-                    if(!Sized||!Check.Valid(544/Image.SizeX))
+                    if(!Sized||!Check.Valid(544/Image.SizeX)||(Angle!=3&&Check.NeckWidth+2<Minimum*Width))
                     {
-                        if(++Errors<=12)
-                            UE_LOG(LogTemp,Warning,TEXT("Fit %s %s face %d build %d portrait %d gear %d tile %d collar %d jaw %.1f bottom %.1f"),
-                                *Sheet.P.Species,*Look.Sex,Face,Build,int(Portrait!=nullptr),Garb,Tile,Check.Collar,Jaw.Breadth,Jaw.Bottom);
+                        if(++Errors<=12||(Garb==0&&Tile<4))
+                            UE_LOG(LogTemp,Warning,TEXT("Fit %s %s face %d build %d portrait %d gear %d tile %d collar %d neck %d jaw %.1f bottom %.1f"),
+                                *Sheet.P.Species,*Look.Sex,Face,Build,int(Portrait!=nullptr),Garb,Tile,Check.Collar,Check.NeckWidth,Jaw.Breadth,Jaw.Bottom);
                     }
                 };
                 if(!Garb)
