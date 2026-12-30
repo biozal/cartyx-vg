@@ -52,6 +52,9 @@ const goblinCuts={
 if(species.includes(params.get('species')))race=params.get('species')
 if(params.get('body')==='female')sex='female'
 let fitView=params.get('view')==='anchors'?2:0
+const rangerViews=['Portrait','Travel gear','Walk','Run']
+let ranger=params.get('view')==='ranger',pose=0
+if(ranger){sex='female';race='human'}
 let showSockets=params.get('points')==='1',actorFit=+(candidate&&params.get('view')!=='current')
 let subset=Math.max(0,['all','new','human','gnome','dwarf'].indexOf(params.get('people')))
 let libraryFilter=1+roster.species.indexOf(params.get('species'))
@@ -315,6 +318,10 @@ function paint(){
   const c=canvas.getContext('2d')
   c.clearRect(0,0,canvas.width,canvas.height)
   if(mode===8){
+    if(person.ranger){
+     tile(c,'HeadFit-ranger-female',person.face+15*person.pose,15,160)
+     continue
+    }
     const i=person.face+15*(person.build+styled*4)
     const sheet=(houseCat()?'house':race)+'-'+sex
     tile(c,'HeadFit-'+(person.anchors?'anchors':'')+sheet,i,15,160)
@@ -382,11 +389,25 @@ function render(){
  $('#pause').hidden=!inMotion()
  document.querySelectorAll('nav button').forEach((b,i)=>b.setAttribute('aria-pressed',b.textContent===modes[mode]))
  if(mode===8){
-  const names=houseCat()?roster.house:faces[sex][race],order=names.map((_,i)=>painted()?i:(i+9)%names.length)
-  const comparison=fitView===2&&!painted()
-  $('section').classList.toggle('pairs',comparison)
   filter('Species',species,species.indexOf(race),v=>{race=species[v];beard=0})
   filter('Body',['Male','Female'],+(sex==='female'),v=>{sex=v?'female':'male';beard=0})
+  const names=houseCat()?roster.house:faces[sex][race],order=names.map((_,i)=>painted()?i:(i+9)%names.length)
+  if(race==='human'&&sex==='female'){
+   filter('Outfit',['Monk','Ranger'],+ranger,v=>ranger=!!v)
+   if(ranger){
+    $('section').classList.remove('pairs')
+    filter('Pose',rangerViews,pose,v=>pose=v)
+    filter('Face',['All faces',...order.map(i=>names[i])],fitFace,v=>fitFace=v)
+    for(const i of fitFace?[order[fitFace-1]]:order)
+     for(const j of fitFace?[0,1,2,3]:[pose])
+      add({face:i,pose:j,ranger:true},names[i],rangerViews[j]+' · Average')
+    $('#summary').textContent='Human Ranger · Female · Ponytail. These are Unreal renders. Choose one face to compare the portrait, travel gear, walk and run. Select a portrait to enlarge it.'
+    paint()
+    return
+   }
+  }
+  const comparison=fitView===2&&!painted()
+  $('section').classList.toggle('pairs',comparison)
   if(race==='catfolk')filter('Collection',['House cats','Wild cats'],house?0:1,v=>house=v===0)
   if(!painted()&&race!=='dragonborn')filter('Hair',['Bare',sex==='male'?'Short':'Bun'],styled,v=>styled=v)
   filter('Face',['All faces',...order.map(i=>names[i])],fitFace,v=>fitFace=v)
@@ -399,7 +420,7 @@ function render(){
     if(fitView&&!painted())add({face:i,build:b,anchors:true},names[i],builds[b]+' · Anchor study')
    }
   $('#summary').textContent=painted()?'Unreal creator preview · Original coat colors. Select a face to compare all four builds.':fitView?
-   'Monk portraits · Review only. '+(comparison?'Each pair shows the Unreal render on the left and the proposed fit on the right. ':'')+
+   'Monk portraits · Shared anchors. '+(comparison?'Each pair shows the Unreal render on the left and the web reference on the right. ':'')+
    (showSockets?'White marks the skull pivot, turquoise traces the jaw, nape and throat, and gold follows the collar. ':'')+
    'Select any portrait to enlarge it.':
    'Unreal portraits on the Monk outfit. Choose one face to compare all four builds. Select a portrait to enlarge it.'

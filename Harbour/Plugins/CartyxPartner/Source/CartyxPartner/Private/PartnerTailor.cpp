@@ -1,4 +1,5 @@
 #include "PartnerArt.h"
+#include "PartnerAnchors.inl"
 #include "ImageUtils.h"
 
 namespace Crew
@@ -45,9 +46,53 @@ struct FPalette
     }
 };
 
+static float Edge(const Anchors::FMark* Points,int Count,float X)
+{
+    if(X<=Points[0].X) return Points[0].Y;
+    for(int I=1;I<Count;++I)
+    {
+        const auto A=Points[I-1],B=Points[I];
+        if(X<=B.X) return FMath::Lerp(float(A.Y),float(B.Y),(X-A.X)/(B.X-A.X));
+    }
+    return Points[Count-1].Y;
+}
+
+// Clip in the head's original coordinates, before mirroring or reducing
+// resolution. Hair, horns and whiskers have independent silhouettes.
+struct FClip
+{
+    const Anchors::FSkull* Skull=nullptr;
+    const Anchors::FFringe* Foreground=nullptr;
+    const Anchors::FLock* Lock=nullptr;
+    const Anchors::FFringe* HairFit=nullptr;
+    bool ShortLining=false;
+    bool Keep(float X,float Y,float SkullX,float SkullY) const
+    {
+        if(Skull&&!Skull->Clean&&X<Skull->Jaw[Skull->Count-1].X&&
+            !(Skull->PreserveRear&&X<Skull->Jaw[0].X)&&Y>=Edge(Skull->Jaw,Skull->Count,X)) return false;
+        if(Foreground)
+        {
+            const int U=int(X);
+            return U>=0&&U<210&&Y>=Foreground->Edge[U]&&Y<Foreground->End[U];
+        }
+        if(Lock)
+            for(int I=0;I<Lock->Count;++I)
+            {
+                const auto& R=Lock->Omit[I];
+                if(X>=R[0]&&X<R[0]+R[2]&&Y>=R[1]&&Y<R[1]+R[3]) return false;
+            }
+        if(ShortLining)
+        {
+            static constexpr Anchors::FMark Tips[]={{81,140},{86,136},{89,138},{96,133},{98,135},{110,127}};
+            return SkullY<Edge(Tips,UE_ARRAY_COUNT(Tips),SkullX);
+        }
+        return true;
+    }
+};
+
 static void Layer(FImage& Out,int Size,int Frame,const FImage& Source,FIntRect Crop,
     FVector2D Pivot,FVector2D At,float Scale,const FPalette& Palette,bool Head,bool Mirror,bool World,
-    float Width=1.f,float CollarScale=1.f,bool BlendHair=false)
+    float Width=1.f,float CollarScale=1.f,bool BlendHair=false,const FClip* Clip=nullptr)
 {
     // Work in a 544-unit design square. The travel atlas uses half that resolution.
     const float Ratio=544.f/Size;
@@ -61,7 +106,8 @@ static void Layer(FImage& Out,int Size,int Frame,const FImage& Source,FIntRect C
     const int B=FMath::Min(Size,1+int((At.Y+(Crop.Max.Y-Pivot.Y)*Scale)/Ratio));
     for (int Y=T;Y<B;++Y)
     {
-        int V=FMath::FloorToInt(Pivot.Y+((Y+.5f)*Ratio-At.Y)/Scale);
+        const double SourceY=Pivot.Y+((Y+.5f)*Ratio-At.Y)/Scale;
+        int V=FMath::FloorToInt(SourceY);
         if (V<Crop.Min.Y||V>=Crop.Max.Y) continue;
         // Give a broad neck a matching opening. The adjustment ends at
         // the upper lapel, leaving the shoulders and head unchanged.
@@ -70,8 +116,17 @@ static void Layer(FImage& Out,int Size,int Frame,const FImage& Source,FIntRect C
         {
             double Sample=((X+.5f)*Ratio-At.X)/ScaleX;
             if(Ease>0) Sample*=1.f-Ease*(1.f-FMath::SmoothStep(19.f,42.f,float(FMath::Abs(Sample))));
-            int U=FMath::FloorToInt(Pivot.X+Sample);
+            double SourceX=Pivot.X+Sample;
+            const double SkullX=128+((X+.5f)*Ratio-At.X)/Scale;
+            if(Clip&&Clip->HairFit)
+            {
+                // Snap on the skull grid first. Sampling directly in
+                // hair space puts locks a pixel across some gnome ears.
+                SourceX=Crop.Min.X+(FMath::FloorToInt(SkullX)+.5-Clip->HairFit->Left)/Width;
+            }
+            int U=FMath::FloorToInt(SourceX);
             if (U<Crop.Min.X||U>=Crop.Max.X) continue;
+            if(Clip&&!Clip->Keep(SourceX-Crop.Min.X,SourceY-Crop.Min.Y,SkullX,158+SourceY-Pivot.Y)) continue;
             FColor C=Src[V*Source.SizeX+U];
             if (BlendHair)
             {
@@ -114,126 +169,105 @@ struct FChoice
     int Rear() const {return (Kind==7?0:Kind)*2+int(!Male);}
 };
 
-// The art is registered at the front edge of the face, not the spine.
-// Measure skin before adding hair, beards or foreground horns. Use the
-// longest solid run below the ears so isolated tips cannot pull the head.
-struct FJaw
+// Portrait and travel use exactly the same source-space landmarks. Four
+// species have a painted neck in the body instead of an open garment.
+static const Anchors::FSkull* SkullFor(FChoice C)
 {
-    float Pivot,Bottom,Breadth;
-    FIntPoint Support;
-    int Nape;
-    FColor Tone;
-    uint8 Contour[256]={};
-    float CheekWidth(int Kind) const
-    {
-        // Allow for the projecting dragonborn muzzle and for gnome ears
-        // which reach the upper measuring row.
-        return Breadth/(Kind==8?1.30f:Kind==4?1.10f:1.f);
-    }
-    static FJaw Measure(const FImage& Heads,FChoice Choice)
-    {
-        const int Index=Choice.Raw();
-        const FColor* Face=Heads.AsBGRA8().GetData()+Index/6*256*Heads.SizeX+Index%6*256;
-        auto Span=[&](int Y)
-        {
-            const FColor* Row=Face+Y*Heads.SizeX;
-            FIntPoint Best(0,0);
-            for(int X=0,Start=0;X<256;++X)
-            {
-                if(Row[X].A<160) Start=X+1;
-                else if(X+1-Start>Best.Y-Best.X) Best={Start,X+1};
-            }
-            return Best;
-        };
-        const auto Cheek=Span(120), Jaw=Span(132), Under=Span(136);
-        // Leave room in front of the spine for the projecting chin.
-        const float X=.30f*(Jaw.X+Under.X)+.20f*(Jaw.Y+Under.Y);
-        // Stop above pointed scales or whiskers. A single long spike
-        // cannot support the base of the skull.
-        int Y=132;
-        for(;Y<158;++Y)
-        {
-            const auto Row=Span(Y);
-            if(Row.Y-Row.X<18||X<Row.X||X>=Row.Y) break;
-        }
-        // A wider nape also needs support below the ear. A single row
-        // can include a pointed ear that ends abruptly above the neck.
-        // Seat the round telescope housing on its bearing. Its bottom
-        // seven pixels are the projecting rim, below the swivel joint.
-        if(Choice.Kind==14&&Index%6==1) Y-=7;
-        // The crest ends behind the hooked beak on this tortoise profile.
-        if(Choice.Kind==12&&Index%3==1) Y-=14;
-        const auto Support=Span(Y-14);
-        int Nape=Support.X;
-        for(int Row=Y-13;Row<=Y-11;++Row)
-        {
-            const auto Edge=Span(Row);
-            Nape=FMath::Max(Nape,Edge.X);
-        }
-        FJaw Result{X,float(Y),.5f*(Cheek.Y-Cheek.X+Jaw.Y-Jaw.X),Support,Nape,FColor(178,110,72)};
-        // Sample clean skin beside the mouth. Black outlines, eyes and
-        // hair are excluded before applying the selected complexion.
-        int R=0,G=0,B=0,Count=0;
-        for(int U=0;U<256;++U)
-        {
-            int V=158;
-            while(V>110&&Face[(V-1)*Heads.SizeX+U].A<160) --V;
-            Result.Contour[U]=V;
-            if(FMath::Abs(U-X)>20) continue;
-            for(int Row=116;Row<=144;Row+=2)
-            {
-                const FColor C=Face[Row*Heads.SizeX+U];
-                if(C.A<160||(Choice.Kind<9&&!FPalette::Complexion(C))) continue;
-                R+=C.R; G+=C.G; B+=C.B; ++Count;
-            }
-        }
-        if(Count) Result.Tone=FColor(R/Count,G/Count,B/Count);
-        return Result;
-    }
-};
+    // Match the catalog order, including the optional cast study.
+    static constexpr int8 Rows[]={0,1,2,3,4,5,6,7,8,-1,9,-1,-1,10,-1};
+    const int Row=Rows[C.Kind];
+    return Row<0?nullptr:&Anchors::Skulls[Row][int(C.Male)][C.Face];
+}
 
 struct FHeadFit
 {
-    const FJaw& Source;
-    float Scale,Radius;
-    FVector2D Offset;
-    FHeadFit(const FJaw& Jaw,FChoice C):Source(Jaw)
+    const Anchors::FSkull* Skull;
+    const Anchors::FCut& Cut;
+    const FColor* Face;
+    int Stride;
+    float Scale;
+    FColor Tone;
+    FHeadFit(const FImage& Heads,FChoice C,const FPalette& Colors):
+        Skull(SkullFor(C)),Cut(Anchors::Cuts[int(C.Male)*4+C.Build]),
+        Face(Heads.AsBGRA8().GetData()+C.Raw()/6*256*Heads.SizeX+C.Raw()%6*256),
+        Stride(Heads.SizeX)
     {
-        const float Breadth=Jaw.CheekWidth(C.Kind);
-        const float Limit=(C.Male?59.f:56.f)+2*C.Build;
-        const float Nominal=(C.Male?.66f:.64f)+.01f*FMath::Min(C.Build,2);
-        Scale=FMath::Clamp(Limit/FMath::Max(Breadth,1.f),Nominal*.82f,Nominal);
-        const float Base=(C.Male?13.f:10.f)+(C.Male?1.35f:1.f)*C.Build;
-        // A narrow jaw on a strong build still has to cover both sides
-        // of the throat. Taper up to the available skin behind the chin.
-        // Use the original cheek span for fullness. After scaling, broad
-        // faces all reach Limit and would otherwise get the same thin neck.
-        const float Standard=Base*FMath::Clamp(Breadth*Scale/Limit,.88f,1.06f);
-        // A projecting muzzle may still exceed the target width at the
-        // minimum scale. Support that width without shrinking the head.
-        const float Extra=5.f*FMath::SmoothStep(90.f,95.f,Breadth)+.35f*FMath::Max(0.f,Breadth*Scale-Limit);
-        const float Left=(Extra>0?Jaw.Nape:Jaw.Support.X)*Scale,Right=Jaw.Support.Y*Scale;
-        Radius=FMath::Max(1.f,FMath::Min(Standard+Extra,.45f*(Right-Left)));
-        const float Spine=FMath::Clamp(Jaw.Pivot*Scale,Left+Radius,Right-Radius);
-        Offset=FVector2D(128*Scale-Spine,(158-Jaw.Bottom)*Scale);
+        if(!Skull)
+        {
+            // Preserve the scale of the complete shell, chassis, feather
+            // and cat drawings. Their neck is painted onto each body pose.
+            auto Span=[&](int Y)
+            {
+                int Longest=0,Run=0;
+                for(int X=0;X<256;++X)
+                {
+                    Run=Face[Y*Stride+X].A>=160?Run+1:0;
+                    Longest=FMath::Max(Longest,Run);
+                }
+                return Longest;
+            };
+            const float Breadth=.5f*(Span(120)+Span(132));
+            const float Nominal=(C.Male?.66f:.64f)+.01f*FMath::Min(C.Build,2);
+            Scale=FMath::Clamp(((C.Male?59.f:56.f)+2*C.Build)/FMath::Max(Breadth,1.f),Nominal*.82f,Nominal);
+            return;
+        }
+        Scale=Cut.Scale*Skull->Scale/10000.f;
+        // Sample the cheek before adding hair. Select the same upper
+        // midtone as the web reference, excluding shadows and highlights.
+        TArray<FColor,TInlineAllocator<676>> Cheek;
+        // Painted Goblin whiskers extend over the lower cheek. Sample
+        // olive skin below the eye, avoiding silver or dark beard pixels.
+        const bool Goblin=C.Kind==10;
+        for(int Y=Goblin?104:111;Y<(Goblin?125:137);++Y)
+        for(int X=Goblin?123:111;X<(Goblin?145:137);++X)
+        {
+            const FColor C0=Face[Y*Stride+X];
+            if(C0.A<160) continue;
+            if(Goblin?(C0.G<C0.B+32||C0.R>C0.G+52):(!Colors.Painted&&!FPalette::Complexion(C0))) continue;
+            Cheek.Add(Colors.Ink(C0,true));
+        }
+        Cheek.StableSort([](FColor A,FColor B){return A.R<B.R;});
+        Tone=Cheek.IsEmpty()?Colors.Skin:Cheek[Cheek.Num()*3/5];
     }
 };
+
+static void Locks(FImage& Out,int Size,int Frame,const FImage& Sheet,FChoice C,FVector2D Pin,
+    float Scale,const FPalette& Colors,bool Mirror,bool World,bool Behind)
+{
+    const int X=256*(C.Hair%6),Y=256*(C.Hair/6);
+    FClip Clip;
+    float Width=1.f,Left=-12.f,Up=20.f;
+    if(C.Kind==4)
+    {
+        const auto& Fringe=Anchors::Gnome[int(C.Male)][C.Face];
+        Clip.HairFit=&Fringe;
+        Clip.Lock=&Anchors::Locks[int(C.Male)][C.Hair];
+        Width=Fringe.Width/256.f;
+        Left=Fringe.Left;
+        Up=Clip.Lock->Up+(C.Face>=9?4:0);
+    }
+    Clip.ShortLining=Behind&&C.Male&&C.Hair==14;
+    Layer(Out,Size,Frame,Sheet,{X,Y,X+256,Y+256},{X+(128-Left)/Width,Y+158+Up},
+        Pin,Scale,Colors,true,Mirror,World,Width,1.f,false,&Clip);
+}
 
 static void HeadLayers(FImage& Out,int Size,int Frame,const FArt& Art,FChoice C,
     int Angle,FVector2D Pin,float Scale,const FPalette& Colors,bool Mirror,bool World)
 {
     const bool BackView=Angle==3;
     const bool Dragon=C.Kind==8;
-    auto Part=[&](const FImage& Sheet,int Index,FVector2D Pivot=FVector2D(128,158))
+    auto Part=[&](const FImage& Sheet,int Index,const FClip* Clip=nullptr)
     {
         if(Index<0) return;
         const int X=256*(Index%6),Y=256*(Index/6);
-        Layer(Out,Size,Frame,Sheet,{X,Y,X+256,Y+256},FVector2D(X,Y)+Pivot,Pin,Scale,Colors,true,Mirror,World);
+        Layer(Out,Size,Frame,Sheet,{X,Y,X+256,Y+256},FVector2D(X+128,Y+158),Pin,Scale,Colors,true,Mirror,World,1.f,1.f,false,Clip);
     };
     const int Raw=C.Raw();
+    FClip FaceClip;
+    FaceClip.Skull=SkullFor(C);
     if(Colors.Painted)
     {
-        Part(BackView?Art.StudyRear:Art.Heads,Raw);
+        Part(BackView?Art.StudyRear:Art.Heads,Raw,BackView?nullptr:&FaceClip);
         return;
     }
     const bool Hair=C.Hair<24&&!Dragon;
@@ -245,9 +279,16 @@ static void HeadLayers(FImage& Out,int Size,int Frame,const FArt& Art,FChoice C,
         if(Tiefling) Part(Art.RearHorns,Raw);
         return;
     }
-    if(Hair) Part(Art.Lining,C.Hair,{140,178});
-    Part(Art.Heads,Raw);
-    if(Hair) Part(Art.HairLayer,C.Hair,{140,178});
+    Part(Art.Heads,Raw,&FaceClip);
+    if(Hair)
+    {
+        Locks(Out,Size,Frame,Art.HairLayer,C,Pin,Scale,Colors,Mirror,World,false);
+        if(C.Kind==4)
+        {
+            FaceClip.Foreground=&Anchors::Gnome[int(C.Male)][C.Face];
+            Part(Art.Heads,Raw,&FaceClip);
+        }
+    }
     if(C.Male&&!Dragon&&C.Beard>0)
     {
         // Each portrait owns a 6 x 8 block. These are cropped to the
@@ -284,10 +325,8 @@ struct FNeckline
         // The Monk's narrow crossed lapels need a separate trace per cut.
         if(Cut==TEXT("monk"))
         {
-            static constexpr FNeckline Wrap[]={
-                {-9,4,5,14,9,7},{-10,4,6,15,9,7},{-11,4,6,15,9,7},{-11,4,6,15,10,7},
-                {-10,4,6,15,9,7},{-11,4,6,15,9,7},{-12,4,6,15,10,7},{-12,4,6,15,10,7}};
-            return Wrap[Tile];
+            const auto& A=Anchors::Cuts[Tile];
+            return {float(A.Back.X),float(A.Back.Y),float(A.V.X),float(A.V.Y),float(A.Front.X),float(A.Front.Y)};
         }
         FNeckline Neck={-11,4,7,12,12,7};
         if(Cut==TEXT("barbarian")) Neck={-9,4,7,11,11,7};
@@ -327,6 +366,7 @@ struct FJoinCheck
 {
     TArray<const FColor*,TInlineAllocator<128>> Throat;
     int Collar=0,NeckWidth=0,Overhang=0;
+    float ExpectedWidth=0;
     bool Lapels=true;
     // For a body with a painted neck, sample the real overlap instead
     // of the synthetic human collar. Test again after the head is drawn.
@@ -336,7 +376,9 @@ struct FJoinCheck
         if(PaintedOverlap>=0) return PaintedOverlap*Unit*Unit>=44;
         int Covered=0;
         for (const auto* Pixel:Throat) Covered+=Pixel->A!=1;
-        return Throat.Num()*Unit*Unit>=32 && Covered>=.96f*Throat.Num() && Collar*Unit*Unit>=10 && !Overhang && Lapels;
+        // The support at the top has to span the measured nape to
+        // throat. A generic narrow column can pass a coverage-only test.
+        return NeckWidth>=18 && FMath::Abs(NeckWidth-ExpectedWidth)<=2*Unit+1 && Throat.Num()*Unit*Unit>=32 && Covered>=.96f*Throat.Num() && Collar*Unit*Unit>=10 && !Overhang && Lapels;
     }
 };
 
@@ -382,89 +424,99 @@ static void Outfit(FImage& Out,int Size,int Frame,const FArt& Art,FChoice Choice
         }
         return;
     }
-    // Fill the opening over the rear collar and stop at the curved front
-    // seam. The jaw casts a cool shadow onto the same skin as the face.
-    // Lean the neck towards the face with the running pose.
-    int Unit=544/Size;
-    float Lean=Angle==2?(Run?.31f:.17f):Angle==1?.10f:0.f;
+    // Register the skull on the moving garment. Hair behind the nape
+    // must be drawn BEFORE the neck, unlike the fringe and beard.
+    const int Unit=544/Size;
+    const bool Rear=Angle==3;
+    check(Fit.Skull);
+    const auto& Skull=*Fit.Skull;
     const auto Opening=Portrait?FNeckline::Portrait(Cut,Tile):FNeckline::Gear(Garb,Angle,Choice.Male);
     const float SY=Height/260.f;
-    const float CollarScale=FMath::Clamp(1.65f*Fit.Radius/((Opening.R-Opening.L)*SY*Width),1.f,1.42f);
+    const float CollarScale=Rear?1.f:Skull.Opening/100.f;
     const float SX=SY*Width*CollarScale;
     Layer(Out,Size,Frame,Portrait?*Portrait:Art.Kit,{L,T,L+384,T+384},{double(L+192),double(T+60)},Collar,
         SY,Colors,false,Mirror,World,Width,CollarScale);
-    const float Chin=Angle==3?0.f:Portrait?-1.f:-5.f;
-    // Register on the spine inside the jaw, 15 units above the collar.
-    const FVector2D Socket=Collar+FVector2D((2+15)*Lean,Chin);
-    const FVector2D Pin=Angle==3?Socket:Socket+Fit.Offset;
-    const FColor Tone=Colors.Ink(Fit.Source.Tone,true);
+    const float Lean=Angle==2?(Run?.31f:.17f):(Angle==1&&!Portrait?.10f:0.f);
+    const FVector2D Socket=Collar+FVector2D(Rear?0.:Fit.Cut.Socket.X*SY+17*Lean,Fit.Cut.Socket.Y*SY);
+    const float Scale=Fit.Scale;
+    const FVector2D Pin=Rear?Collar:Socket+FVector2D(128-Skull.Pivot.X,158-Skull.Pivot.Y)*Scale;
+    auto Project=[&](Anchors::FMark P){return Pin+FVector2D(P.X-128,P.Y-158)*Scale;};
+    const FVector2D Nape=Rear?Socket-FVector2D(14,0):Project(Skull.Nape);
+    const FVector2D Throat=Rear?Socket+FVector2D(14,0):Project(Skull.Throat);
+    if(Check) Check->ExpectedWidth=Throat.X-Nape.X;
+    if(!Rear&&Choice.Hair<24&&Choice.Kind<8)
+        Locks(Out,Size,Frame,Art.Lining,Choice,Pin,Scale,Colors,Mirror,World,true);
+
     auto Dest=Out.AsBGRA8();
-    // At half resolution the edge of an animated collar can move by a
-    // couple of texels. Seat each column on the existing garment pixels.
     auto PixelAt=[&](int U,int V)->FColor&
     {
         return Dest[(V+Frame/4*Size)*Out.SizeX+(Mirror?Size-1-U:U)+Frame%4*Size];
     };
+    // Interpolate the two sides independently, from behind the ear and
+    // under the jaw to the actual near and far lips of the garment.
+    auto SideAt=[](FVector2D Top,double X,double Y,double Row)
+    {
+        return FMath::Lerp(Top.X,X,FMath::Clamp((Row-Top.Y)/(Y-Top.Y),0.,1.));
+    };
     constexpr int Margin=6;
-    float Seam[544]={};
-    for(int U=FMath::FloorToInt((Collar.X+Opening.L*SX)/Unit);U*Unit+.5f*Unit<Collar.X+Opening.R*SX;++U)
+    // Put the overlap probe just inside the skull. The edge of an
+    // angular ear can be above the pivot on the narrowest profiles.
+    const double Start=FMath::Min(Nape.Y,Socket.Y)-4;
+    const int Top=FMath::FloorToInt(Start/Unit);
+    for(int V=Top;V*Unit+.5*Unit<Collar.Y+Opening.Depth*SY+Margin;++V)
     {
-        const float X=U*Unit+.5f*Unit-Collar.X;
-        const float Lip=Opening.Lip(X/SX)*SY;
-        float Edge=Lip;
-        while(Edge<Lip+Margin)
+        const double Y=(V+.5)*Unit;
+        if(Y<Start) continue;
+        const double A=SideAt(Nape,Collar.X+Opening.L*SX,Collar.Y+Opening.LY*SY,Y);
+        const double B=SideAt(Throat,Collar.X+Opening.R*SX,Collar.Y+Opening.RY*SY,Y);
+        for(int U=FMath::FloorToInt(A/Unit);(U+.5)*Unit<B;++U)
         {
-            const int V=FMath::CeilToInt((Collar.Y+Edge)/Unit-.5)-1;
-            if(PixelAt(U,V).A&&PixelAt(U,V+1).A) break;
-            Edge+=Unit;
-        }
-        Seam[U]=Edge;
-    }
-    for (int Y=-34;Y<=Opening.Depth*SY+Margin;Y+=Unit)
-    {
-        // Blend above the collar, keeping the jaw wide. Use the traced
-        // bounds exactly once the neck enters the garment.
-        const float Center=(2-Y)*Lean;
-        const float Taper=FMath::SmoothStep(-12.f,0.f,float(Y));
-        const float Left=Y<0?FMath::Lerp(Center-Fit.Radius,Opening.L*SX,Taper):Opening.L*SX;
-        const float Right=Y<0?FMath::Lerp(Center+Fit.Radius,Opening.R*SX,Taper):Opening.R*SX;
-        const int V=(int(Collar.Y)+Y)/Unit;
-        for (int U=FMath::FloorToInt((Collar.X+Left)/Unit);U*Unit+.5f*Unit<Collar.X+Right;++U)
-        {
-            const float X=U*Unit+.5f*Unit-Collar.X;
-            if(X<Left) continue;
-            const float Side=2*(X-Left)/(Right-Left)-1.f;
-            const float Row=V*Unit+.5f*Unit-Collar.Y;
-            const float Edge=Y<0?0.f:Seam[U];
-            if (Y>=0&&Row>=Edge) continue;
-            const int Column=FMath::Clamp(FMath::FloorToInt(128+(U*Unit+.5f*Unit-Pin.X)/Fit.Scale),0,255);
-            const float Under=Angle==3?0.f:(Fit.Source.Contour[Column]-158)*Fit.Scale;
-            const float Distance=V*Unit+.5f*Unit-Pin.Y-Under;
-            const float Shadow=FMath::Clamp((7.f+Side*2.f-Distance)/7.f,0.f,1.f);
-            const float Ridge=FMath::Max(0.f,1.f-4*FMath::Abs(Side+.4f+.03f*Y));
-            const float Light=.94f-.18f*Side+.09f*Ridge-.29f*Shadow-.10f*Side*Side;
-            const bool Outline=X<Left+1.5f||X>Right-1.5f||(Y>=0&&Row>Edge-1);
-            FColor C=Outline?FColor(58,30,32):
-                FColor(Byte(Tone.R*Light),Byte(Tone.G*Light),Byte(Tone.B*Light+4*Shadow));
-            if (World) C.A=134+FMath::RoundToInt(Side*3)*16;
-            auto& Pixel=PixelAt(U,V);
-            if (Check)
+            const double X=(U+.5)*Unit;
+            if(X<A) continue;
+            const float Local=FMath::Clamp(float((X-Collar.X)/SX),Opening.L,Opening.R);
+            double Lip=Collar.Y+Opening.Lip(Local)*SY;
+            if(Y>=Lip-Margin)
             {
-                if (Pixel.A&&Y>=0) ++Check->Collar;
-                if (Y==-12) Check->NeckWidth+=Unit;
-                // Every column at the bottom seam must meet real fabric,
-                // even if most of the opening has plenty of overlap.
-                if (Y>=0&&Row+Unit>=Edge&&(!Pixel.A||!PixelAt(U,V+1).A)) ++Check->Overhang;
-                if (Y>=-17&&Y< -13&&FMath::Abs(Side)<.80f)
+                // At travel resolution a painted lapel can be a texel
+                // lower. Check the fabric, never the synthetic neck.
+                for(int D=0;D<Margin;D+=Unit)
                 {
-                    C.A=1; // Sentinel outside both preview and packed normal ranges.
+                    const int J=FMath::CeilToInt(Lip/Unit-.5)-1;
+                    if(J<V||(PixelAt(U,J).A&&PixelAt(U,J+1).A)) break;
+                    Lip+=Unit;
+                }
+            }
+            if(Y>=Lip) continue;
+            const float Side=(X-A)/(B-A);
+            const float H=128+(X-Pin.X)/Scale,K=158+(Y-Pin.Y)/Scale;
+            const float Under=Rear?Pin.Y:Pin.Y+(Edge(Skull.Jaw,Skull.Count,H)-158)*Scale;
+            const float Shade=FMath::Clamp(float(1-(Y-Under)/(5+7*Side)),0.f,1.f);
+            const float Ridge=FMath::Max(0.f,1.f-6*FMath::Abs(float(Side-.23-.009*(Y-Socket.Y))));
+            const FColor Texel=Fit.Face[(109+FMath::FloorToInt(K)%20)*Fit.Stride+108+FMath::FloorToInt(H)%20];
+            const FColor Tone=Fit.Tone;
+            const float Grain=Texel.A<160?0:Choice.Kind==8?
+                FMath::Clamp((Texel.R-90)*.34f/125.f-.17f,-.17f,.17f):FMath::Clamp((Texel.R-Tone.R)*.002f,-.065f,.065f);
+            const float Light=1.01f-.35f*Side+.13f*Ridge-.40f*Shade-.14f*FMath::Square(2*Side-1)+Grain;
+            const bool Outline=X<A+1||X>B-1||Y>Lip-1;
+            FColor C=Outline?FColor(59,31,30):
+                FColor(Byte(Tone.R*Light),Byte(Tone.G*Light),Byte(Tone.B*Light+4*Shade));
+            if(World) C.A=134+FMath::RoundToInt((Mirror?-1:1)*(Side*2-1)*3)*16;
+            auto& Pixel=PixelAt(U,V);
+            if(Check)
+            {
+                if(Pixel.A&&Y>=Collar.Y) ++Check->Collar;
+                if(Y<Start+Unit) Check->NeckWidth+=Unit;
+                if(Y+Unit>=Lip&&(!Pixel.A||!PixelAt(U,V+1).A)) ++Check->Overhang;
+                if(Y<Socket.Y&&Y>=Socket.Y-4&&FMath::Abs(X-Socket.X)<5)
+                {
+                    C.A=1;
                     Check->Throat.Add(&Pixel);
                 }
             }
             Pixel=C;
         }
     }
-    HeadLayers(Out,Size,Frame,Art,Choice,Angle,Pin,Fit.Scale,Colors,Mirror,World);
+    HeadLayers(Out,Size,Frame,Art,Choice,Angle,Pin,Scale,Colors,Mirror,World);
     if(Check&&Portrait&&Choice.Kind==0&&Cut==TEXT("monk"))
     {
         // Regression for slim male III–V. In the actual finished portrait,
@@ -509,8 +561,17 @@ bool FArt::CheckHeadFits(FSheet Sheet)
     FImage World(272,272,ERawImageFormat::BGRA8,EGammaSpace::sRGB);
     constexpr int Cell=160;
     FImage Grid(Cell*FaceCount,Cell*8,ERawImageFormat::BGRA8,EGammaSpace::sRGB);
+    // Reproduce the default Ranger from the creator, including the
+    // ponytail, default complexion and real moving travel garments.
+    FImage Ranger(Cell*FaceCount,Cell*4,ERawImageFormat::BGRA8,EGammaSpace::sRGB);
+    FPartnerLook Default;
+    const auto* Job=Sheet.Data.Jobs.FindByPredicate([](const auto& J){return J.Id==TEXT("ranger");});
+    if(!Job) return false;
+    Default.Cloth=Job->Dye;
+    const FPalette RangerPalette(Default);
     int PortraitsTested=0,Poses=0,Errors=0;
-    for(int Kind=CastStudy()?9:0;Kind<Sheet.Data.Species.Num();++Kind)
+    TSet<FString> Reported;
+    for(int Kind=0;Kind<Sheet.Data.Species.Num();++Kind)
     for(int Collection=0;Collection<=(Sheet.Data.Species[Kind].Domestic.IsEmpty()?0:1);++Collection)
     for(bool Male:{false,true})
     {
@@ -518,6 +579,7 @@ bool FArt::CheckHeadFits(FSheet Sheet)
         Look.House=Collection==1;
         Sheet.SetSex(Male?TEXT("male"):TEXT("female"));
         Look.Skin=Sheet.Kind().Skin[2];
+        Look.Cloth=TEXT("4e8a4c");
         Look.Beard=TEXT("none");
         Look.Hair=TEXT("bald");
         const int Hair=Kind>=8?24:Sheet.Styles().Find(Male?TEXT("short"):TEXT("bun"));
@@ -539,24 +601,22 @@ bool FArt::CheckHeadFits(FSheet Sheet)
                 // Include the tallest slim and shortest heavy bodies.
                 static constexpr float Widths[]={92.f/110,1.f,1.05f,110.f/90};
                 FChoice C{Kind,Face,24,0,Male,Build,Widths[Build]};
-                const auto Jaw=FJaw::Measure(Art.Heads,C);
-                const FHeadFit Fit(Jaw,C);
-                const float Width=Jaw.CheekWidth(Kind)*Fit.Scale;
-                const float Minimum=Jaw.CheekWidth(Kind)>=94.f?(Male?.57f:.50f):.33f;
-                // Contact alone would pass an oversized head sitting on a
-                // pencil-thin neck. Check the physical proportions as well.
-                const bool Sized=Jaw.Bottom>132&&Width>=32&&Width<=(Male?60:57)+2*Build+(Kind==8?5:0)
-                    && 2*Fit.Radius>=Minimum*Width && 2*Fit.Radius<=.75f*Width;
+                const FHeadFit Fit(Art.Heads,C,Colors);
                 auto Verify=[&](FImage& Image,int Angle,int Tile,const FImage* Portrait,const FString& Cut)
                 {
                     FJoinCheck Check;
                     FMemory::Memzero(Image.RawData.GetData(),Image.RawData.Num());
                     Outfit(Image,Image.SizeX,0,Art,C,Fit,Angle,Colors,!Portrait&&Tile%2,!Portrait,Tile>=16,Garb,Tile,Portrait,Cut,&Check);
-                    if(!Sized||!Check.Valid(544/Image.SizeX)||(Check.PaintedOverlap<0&&Angle!=3&&Check.NeckWidth+2<Minimum*Width))
+                    if(!Check.Valid(544/Image.SizeX))
                     {
-                        if(++Errors<=12||(Kind==0&&Face==0&&(!Build||Portrait)))
-                            UE_LOG(LogTemp,Warning,TEXT("Fit %s %s face %d build %d %s gear %d tile %d collar %d neck %d overhang %d lapels %d overlap %d sized %d"),
-                                *Sheet.P.Species,*Look.Sex,Face,Build,*Cut,Garb,Tile,Check.Collar,Check.NeckWidth,Check.Overhang,Check.Lapels,Check.PaintedOverlap,int(Sized));
+                        ++Errors;
+                        FString Key=Sheet.P.Species+Look.Sex+FString::FromInt(Face)+(Portrait?TEXT("portrait"):FString::FromInt(Angle));
+                        if(!Reported.Contains(Key))
+                        {
+                            Reported.Add(Key);
+                            UE_LOG(LogTemp,Warning,TEXT("Fit %s %s face %d build %d %s gear %d tile %d collar %d neck %d overhang %d lapels %d overlap %d probe %d"),
+                                *Sheet.P.Species,*Look.Sex,Face,Build,*Cut,Garb,Tile,Check.Collar,Check.NeckWidth,Check.Overhang,Check.Lapels,Check.PaintedOverlap,Check.Throat.Num());
+                        }
                     }
                 };
                 if(!Garb)
@@ -566,6 +626,29 @@ bool FArt::CheckHeadFits(FSheet Sheet)
                     {
                         Verify(Preview,1,Tile,&Cut.Value,Cut.Key);
                         ++PortraitsTested;
+                    }
+                    if(!Male&&!Kind&&Build==1)
+                    {
+                        FChoice Player=C;
+                        Player.Hair=Sheet.Styles().Find(TEXT("ponytail"));
+                        if(Player.Hair<0) return false;
+                        const FHeadFit RangerFit(Art.Heads,Player,RangerPalette);
+                        for(int Row=0;Row<4;++Row)
+                        {
+                            const int Pose[]={1,1,8,21};
+                            const bool Travel=Row>0;
+                            auto& Img=Travel?World:Preview;
+                            FMemory::Memzero(Img.RawData.GetData(),Img.RawData.Num());
+                            Outfit(Img,Img.SizeX,0,Art,Player,RangerFit,Row<2?1:2,RangerPalette,Row==3,Travel,Row==3,0,
+                                Pose[Row],Travel?nullptr:&Cuts.FindChecked(TEXT("ranger")),TEXT("ranger"));
+                            for(int Y=0;Y<Cell;++Y)
+                            for(int X=0;X<Cell;++X)
+                            {
+                                auto Pixel=Img.AsBGRA8()[((78+Y)/(Travel?2:1))*Img.SizeX+(192+X)/(Travel?2:1)];
+                                if(Pixel.A) Pixel.A=255;
+                                Ranger.AsBGRA8()[(Row*Cell+Y)*Ranger.SizeX+Face*Cell+X]=Pixel;
+                            }
+                        }
                     }
                     // Use a consistent garment in the visual comparison.
                     // Clean renders omit the alpha markers used by the test.
@@ -591,6 +674,7 @@ bool FArt::CheckHeadFits(FSheet Sheet)
         const FString Name=FString::Printf(TEXT("HeadFit-%s-%s.png"),Collection?TEXT("house"):*Sheet.P.Species,*Look.Sex);
         if(!FImageUtils::SaveImageByExtension(*(FPaths::ProjectSavedDir()/TEXT("Agent")/Name),Grid)) return false;
     }
+    if(!FImageUtils::SaveImageByExtension(*(FPaths::ProjectSavedDir()/TEXT("Agent/HeadFit-ranger-female.png")),Ranger)) return false;
     if (CastStudy())
     {
         // Check close-cut coverage on both face banks at creator and
@@ -738,8 +822,7 @@ bool FArt::Tailor(const FSheet& Sheet,int Facing,bool World)
     const int Style=Kind==0?Look.Style+2*int(Male):2*((Kind-1)%2)+int(Male);
     FPalette Colors(Look);
     Colors.Painted=!Sheet.Kind().Portraits.IsEmpty();
-    const auto Jaw=FJaw::Measure(Heads,Choice);
-    const FHeadFit Fit(Jaw,Choice);
+    const FHeadFit Fit(Heads,Choice,Colors);
     int Size=World?272:544;
     FImage Atlas(4*Size,(World?7:3)*Size,ERawImageFormat::BGRA8,EGammaSpace::sRGB);
     FMemory::Memzero(Atlas.RawData.GetData(),Atlas.RawData.Num());
@@ -773,7 +856,11 @@ bool FArt::Tailor(const FSheet& Sheet,int Facing,bool World)
         FMemory::Memzero(Icons.RawData.GetData(),Icons.RawData.Num());
         auto Icon=[&](int Index,FChoice C){
             const bool LongBeard=C.Beard>=33;
-            HeadLayers(Icons,Side,Index,*this,C,1,{272,LongBeard?322.:359.},LongBeard?2.05f:2.35f,Colors,false,false);
+            const FVector2D Pin(272,LongBeard?322.:359.);
+            const float Scale=LongBeard?2.05f:2.35f;
+            if(C.Hair<24&&C.Kind<8)
+                Locks(Icons,Side,Index,Lining,C,Pin,Scale,Colors,false,false,true);
+            HeadLayers(Icons,Side,Index,*this,C,1,Pin,Scale,Colors,false,false);
         };
         for(int I=0;I<Faces.Num();++I){auto C=Choice;C.Face=I;Icon(I,C);}
         for(int I=0;I<Styles.Num();++I){auto C=Choice;C.Hair=I;Icon(HairStart+I,C);}

@@ -57,7 +57,18 @@ ANCHOR_CAST=1 node --test *.test.mjs
 REVIEW_PORT=4383 node server.mjs
 ```
 
-**Player fit** — Open [the comparison](http://127.0.0.1:4383/harbor?view=anchors#fit). The left side needs the [Unreal fit sheets](../../Harbour/README.md#boston-character-art). The right side uses the Monk outfit for all nine species, both bodies, all 15 faces and all four builds. Choose **Anchor study** to see only the proposals. The generator reads the original sprites and writes to `Harbour/Saved/Agent`. Pass species IDs as arguments to regenerate a subset, e.g. `node anchor-review.mjs elf gnome`. Gameplay still uses the original fit.
+**Player fit** — Open [the comparison](http://127.0.0.1:4383/harbor?view=anchors#fit). The left side uses [Unreal fit sheets](../../Harbour/README.md#boston-character-art). The right side uses the web renderer for the nine original species, both bodies, all 15 faces and all four builds on the Monk outfit. The two renderers share [skull and garment landmarks](portrait-anchors.mjs). The [female Ranger](http://127.0.0.1:4383/harbor?view=ranger#fit) shows the actual Unreal ponytail portrait, travel coat, walk and mirrored run on Average. Pick a single face to see all four views. Check under the ear and along the jaw, especially Profiles I and III–VI.
+
+After changing the head or hair landmarks, run the following from `art/review` in the linked worktree. Keep the generated `PartnerAnchors.inl` with its source change. The study command requires the isolated species assets described above.
+
+```sh
+node export-anchors.mjs
+node anchor-review.mjs
+(cd ../../Harbour && Tools/build_partner.sh && Tools/test_chapter.sh -RenderOffscreen -LookResume -HeadFit -CastStudy)
+UNREAL_HEAD_FIT=1 ANCHOR_CAST=1 node --test *.test.mjs
+```
+
+The Unreal test draws all species in the study, including the original nine. The optional pixel comparison reads the saved Unreal output and renders the web reference from source. It checks the visible jaw, throat and lapels at both hair settings and the default Ranger at the upper lapel. A disconnected jaw can pass an overlap check. Inspect the enlarged silhouette and walk cycle as well.
 
 Choose **Anchors → Visible** and enlarge a portrait. In [portrait-anchors.mjs](portrait-anchors.mjs), record each head once in its 256-pixel source tile. Mark the skull pivot (white), the nape behind the ear, the throat under the jaw and the visible ear-to-chin contour (turquoise). The contour masks painted neck remnants. Register the skull pivot to the pose socket. Record both lapels and the V (gold) relative to the garment marker. A single neck connects those points, with the back hair behind it. Each build uses one uniform scale for the head and hair. Full necks use a wider opening at the lapels.
 

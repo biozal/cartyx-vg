@@ -41,17 +41,20 @@ function edge(points,x){
  }
  return points.at(-1)[1]
 }
-export function renderSheet(race,sex){
+// The Ranger fixture mirrors the default creator portrait used in
+// CheckHeadFits. Its own garment and ponytail expose the rear neckline.
+export function renderSheet(race,sex,{ranger=false}={}){
+ const garmentSheet=ranger?load('class-ranger'):shirt
  const female=sex==='female',dragon=race==='dragonborn'
  const {faces,hair}=people[sex]
  const ids=[...faces[race],'profile-i','profile-ii','profile-iii','profile-iv','profile-v','profile-vi']
  const atlas=new PNG({width:cell*ids.length,height:cell*8})
  const marks=new PNG({width:atlas.width,height:atlas.height})
- const skinColor=catalog.find(s=>s.id===race).skin[2].match(/../g).map(n=>parseInt(n,16))
+ const skinColor=(ranger?'e3a577':catalog.find(s=>s.id===race).skin[2]).match(/../g).map(n=>parseInt(n,16))
  const ink=color=>pigment(color,skinColor)
  const heads=load('base-'+race),horns=race==='tiefling'?load('horns'):null
  const locks=dragon?null:load('hair-'+sex),lining=dragon?null:load('lining-'+sex)
- const style=hair.indexOf(female?'bun':'short')
+ const style=hair.indexOf(ranger?'ponytail':female?'bun':'short')
  for(const [face,id] of ids.entries())for(let b=0;b<4;b++)for(let s=0;s<2;s++)render(id,face,b,s)
  return {ids,atlas,marks}
  function render(id,face,build,styled){
@@ -59,7 +62,10 @@ export function renderSheet(race,sex){
   const anchor=portraitAnchor(race,sex,id,face)
   const {pivot,nape,throat,jaw,opening}=anchor
   const ease=openings[opening]
-  const {socket,back,front,v,scale:baseScale}=(female?monkFemale:monkMale)[build]
+  const robe=(female?monkFemale:monkMale)[build]
+  const {socket,scale:baseScale}=robe
+  const grade=1+.04*build
+  const {back,front,v}=ranger?{back:[-11*grade,4],front:[14*grade,8],v:[9*grade,14]}:robe
   const scale=baseScale*(anchor.scale??1)
   const origin=[80,female?114:build%2?112:119],unit=(female?264:build%2?266:259)/260
   const garment=([x,y])=>[origin[0]+x*unit,origin[1]+y*unit]
@@ -82,7 +88,7 @@ export function renderSheet(race,sex){
   const skin=[]
   for(let y=111;y<137;y++)for(let x=111;x<137;x++){
    const color=raw(x,y)
-   if(color&&color[0]>color[1]+19&&color[1]>color[2]+3&&color[0]>68)skin.push(ink(color))
+   if(color&&color[0]>color[1]+19&&color[1]>color[2]+3&&color[0]>68)skin.push(ink(color).map(x=>Math.min(255,Math.round(x))))
   }
   skin.sort((a,b)=>a[0]-b[0])
   const tone=skin[Math.floor(skin.length*.6)]
@@ -92,8 +98,8 @@ export function renderSheet(race,sex){
    // Match the in-game lapel adjustment. It ends before the shoulders.
    const dx=(X-origin[0])/unit,dy=(Y-origin[1])/unit
    const flare=(1-1/ease)*(1-smooth(18,40,dy))*(1-smooth(19,42,Math.abs(dx)))
-   let color=sample(shirt,384*build+192+dx*(1-flare),(female?60:444)+dy)
-   if(color&&color[1]>color[0]+4&&color[1]>color[2]+6)color=dye(...color,[78,138,76],98)
+   let color=sample(garmentSheet,384*build+192+dx*(1-flare),(female?60:444)+dy)
+   if(color&&color[1]>color[0]+4&&color[2]>color[0]+2)color=dye(...color,[78,138,76],98)
    const inside=u>=0&&u<230&&w>=0&&w<220
    // The bun extends above the head tile. Bound hair in its own tile.
    const rear=(inside||fit)&&cut(lining,u,w)
@@ -125,7 +131,7 @@ export function renderSheet(race,sex){
     const pixel=horn(u,w)||(inFront&&facePixel)||cut(locks,u,w)||facePixel
     if(pixel)color=ink(pixel)
    }
-   if(color)atlas.data.set([...color.map(c=>Math.round(Math.min(255,c))),255],k)
+   if(color)atlas.data.set([...color.map(c=>Math.round(Math.max(0,Math.min(255,c)))),255],k)
   }
   // Draw the overlay separately so the review can switch it off.
   function dot([x,y],rgb){

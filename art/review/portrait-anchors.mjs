@@ -141,6 +141,17 @@ const faces={
  [85,119,91,139,141,158,'f'],[89,120,94,141,148,157,'f'],[107,114,113,129,152,148]]}
 }
 
+// Ranger close-ups. Follow the actual painted shadow under each cheek,
+// ending on the rounded chin rather than slicing through its highlight.
+const humanFemaleJaws=[
+ [[99,118],[104,127],[112,128],[114,136],[118,142],[127,146],[146,153],[157,156]],
+ [[78,118],[86,129],[95,130],[97,141],[105,149],[122,154],[144,157],[156,158]],
+ [[76,114],[84,123],[92,124],[98,137],[106,144],[119,151],[136,157],[148,158]],
+ [[80,117],[86,127],[95,129],[98,138],[104,144],[116,148],[140,156],[152,158]],
+ [[83,118],[88,128],[97,129],[100,139],[106,145],[117,149],[141,156],[151,158]],
+ [[84,120],[89,130],[98,131],[100,142],[107,147],[121,150],[144,155],[154,158]]
+]
+
 // Gnome Profiles I–VI have flared, low ears. Trace the underside of
 // each lobe separately, especially the skin behind the ear on male III.
 const gnomeJaws={
@@ -215,10 +226,50 @@ export function portraitAnchor(race,sex,id,index){
  const near=ear-(female?9:11)
  const throat=chin-(female?13:10)
  const spine=Math.round(near*.51+throat*.49)
- const curve=race==='gnome'&&index>=9?gnomeJaws[sex][index-9]:
+ // Leave the painted chin in front of the throat intact. The source
+ // extends below the landmark on several sharp and long profiles.
+ const chinY=index<9?bottom:Math.min(158,bottom+4)
+ const curve=race==='human'&&female&&index>=9?humanFemaleJaws[index-9]:
+  race==='gnome'&&index>=9?gnomeJaws[sex][index-9]:
   [[near-6,y-8],[near,y-1],[ear,y+1],[ear+2,angle-4],
-   [corner,angle],[Math.round((corner+chin)/2),Math.round((angle+bottom)/2)],[chin,bottom]]
+   [corner,angle],[Math.round((corner+chin)/2),Math.round((angle+chinY)/2)],[chin,chinY]]
  const scale=race==='tiefling'&&index>=9?.92:race==='gnome'&&index>=9?.94:1
  return {...head([spine,bottom-Math.round(32/scale)],[near,y-3],[throat,bottom-4],curve,full?'full':'regular'),
   clean:flags.includes('c'),preserveRear:flags.includes('p'),scale}
+}
+
+// These two species share the travel garments. Trace their painted jaws
+// in base-*.png, keeping pendant locks, earrings and manes behind the nape.
+// Measurements per portrait: ear root, jaw corner and lower muzzle.
+const goblin={
+ male:[
+ [108,131,116,144,155,154],[119,120,125,133,153,142],[103,132,111,145,148,154],
+ [107,131,115,144,154,155],[117,120,124,133,152,142],[103,131,110,144,149,155],
+ [108,132,116,145,156,154],[116,119,122,133,152,143],[102,132,109,145,149,155],
+ [112,130,120,144,157,154],[112,123,120,137,154,149],[103,130,111,143,149,155],
+ [109,130,116,147,155,155],[115,119,121,133,151,143],[104,131,111,145,149,156]],
+ female:[
+ [120,130,125,141,156,151],[118,127,124,138,155,149],[111,133,119,144,151,153],
+ [120,130,125,141,156,151],[116,126,122,137,154,148],[109,133,117,145,149,155],
+ [120,130,125,141,156,151],[116,126,122,137,154,148],[110,132,118,144,150,154],
+ [123,132,127,143,158,152],[120,131,125,142,157,152],[111,133,119,145,152,155],
+ [121,130,126,141,156,152],[117,126,123,138,154,149],[110,132,118,144,150,155]]
+}
+const lionfolk={
+ male:[[110,130,119,145,155,156],[119,129,126,137,155,149],[110,130,118,145,156,156]],
+ female:[[115,130,120,140,157,151],[112,131,119,143,155,153],[110,130,117,141,154,151]]
+}
+export function paintedAnchor(race,sex,index){
+ const lion=race==='lionfolk',male=sex==='male'
+ const [x,y,u,v,r,b]=lion?lionfolk[sex][index%3]:goblin[sex][index]
+ const near=x-(male?13:10),far=r-(male?10:13)
+ const mane=lion&&male&&index%3!==1
+ // The gray sideburns flank a small wedge of painted neck. Trace the
+ // underside of the whiskers and keep the hanging mane on the old lion.
+ const jaw=male&&lion&&index===13?[[126,140],[137,139],[150,148],[160,158]]:
+  male&&!lion&&index===12?[[106,131],[115,144],[128,148],[151,149],[169,151]]:
+  male&&!lion&&index===14?[[100,127],[111,141],[125,148],[148,152],[164,153]]:
+  [[near,y-2],[x,y+1],[u,v],[u+10,v+4],[r,b]]
+ return {...head([Math.round((near+far)/2),b-31],[near,y-3],[far,b-5],jaw,male?'full':'regular'),
+  scale:lion?1.04:1,preserveRear:true,clean:mane}
 }

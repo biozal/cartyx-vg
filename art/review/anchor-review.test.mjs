@@ -2,15 +2,40 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {PNG} from 'pngjs'
+import {generate,target} from './export-anchors.mjs'
 import {renderSheet,species} from './anchor-review.mjs'
 import {portraitAnchor,monkMale,monkFemale} from './portrait-anchors.mjs'
 
 const pixel=(f,row,x,y)=>4*((row*160+y)*2400+160*f+x)
+test('Unreal has the current jaw, socket, lapel and hair landmarks',()=>{
+ assert.ok(readFileSync(target,'utf8')===generate(),'Run node export-anchors.mjs and rebuild the CartyxPartner plugin')
+})
+
+// Independent of UE's internal overlap checks. Compare the rendered
+// boundary and shading, including transparent gaps behind the ear.
+// Allow a single rounding level between the two rasterizers.
+const verifyUnreal=process.env.UNREAL_HEAD_FIT==='1'
+const unreal=name=>PNG.sync.read(readFileSync(new URL('../../Harbour/Saved/Agent/HeadFit-'+name+'.png',import.meta.url)))
+function compareJoint(web,game,label,f,row,gameRow,base,bottom){
+ assert.equal(game.width,web.width)
+ for(let y=base-24;y<=base+bottom;y++)for(let x=58;x<101;x++){
+  const a=pixel(f,row,x,y),b=pixel(f,gameRow,x,y)
+  for(let c=0;c<4;c++)if(!(Math.abs(web.data[a+c]-game.data[b+c])<=1))
+   assert.fail(label+' row '+row+' at '+x+','+y+' channel '+c+' expected '+web.data[a+c]+' got '+game.data[b+c])
+ }
+}
+if(verifyUnreal)test('Unreal Ranger ponytail matches the jaw and neck on all 15 faces',()=>{
+ const {ids,atlas}=renderSheet('human','female',{ranger:true})
+ const game=unreal('ranger-female')
+ // Average, styled. Stop at the Ranger's upper lapel.
+ for(const [f,id] of ids.entries())compareJoint(atlas,game,id,f,5,0,114,3)
+})
 const human=renderSheet('human','male')
 for(const race of species)for(const sex of ['male','female'])
 test(race+' '+sex+' has anchored jaws for every build and hair state',()=>{
  const female=sex==='female'
  const {ids,atlas,marks}=race==='human'&&!female?human:renderSheet(race,sex)
+ const game=verifyUnreal&&unreal(race+'-'+sex)
  assert.equal(atlas.width,2400)
  assert.equal(ids.length,15)
  for(const [f,id] of ids.entries()){
@@ -45,6 +70,7 @@ test(race+' '+sex+' has anchored jaws for every build and hair state',()=>{
     }
    }
    for(const row of [b,b+4]){
+    if(game)compareJoint(atlas,game,id,f,row,row,female?114:b%2?112:119,14)
     const k=pixel(f,row,x,y)
     assert.deepEqual([...marks.data.subarray(k,k+4)],[255,255,255,255],id)
     assert.equal(atlas.data[k+3],255,id)
