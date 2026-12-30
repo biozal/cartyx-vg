@@ -738,9 +738,24 @@ void SPartnerPanel::TestStep()
     {
         PadTap(EKeys::Gamepad_FaceButton_Right);
         Verify(!Street.Map,TEXT("controller closes map"));
+        const int Preset=Street.Sky.PresetIndex;
+        const auto Weather=Street.Sky.Weather;
         Key(EKeys::Gamepad_DPad_Up,true); Key(EKeys::Gamepad_DPad_Right,true);
         Verify(MoveAxis().X>.7&&MoveAxis().Y>.7&&MoveAxis().Size()<=1.0001,TEXT("D-pad diagonal"));
         Key(EKeys::Gamepad_DPad_Right,false); Key(EKeys::Gamepad_DPad_Up,false);
+        Verify(Street.Sky.PresetIndex==Preset&&Street.Sky.Weather==Weather,TEXT("walking leaves weather alone"));
+        Key(EKeys::Gamepad_LeftTrigger,true);
+        Key(EKeys::Gamepad_DPad_Right,true);
+        Verify(Street.Sky.Weather!=Weather&&MoveAxis().IsNearlyZero(),TEXT("weather shortcut stays still"));
+        Key(EKeys::Gamepad_DPad_Right,false);
+        const auto Clouds=Street.Sky.Clouds;
+        PadTap(EKeys::Gamepad_DPad_Left);
+        Verify(Street.Sky.Clouds!=Clouds,TEXT("cloud shortcut"));
+        PadTap(EKeys::Gamepad_DPad_Up);
+        Verify(Street.Sky.PresetIndex!=Preset,TEXT("next weather preset"));
+        PadTap(EKeys::Gamepad_DPad_Down);
+        Key(EKeys::Gamepad_LeftTrigger,false);
+        Verify(Street.Sky.PresetIndex==Preset&&MoveAxis().IsNearlyZero(),TEXT("return to previous weather preset"));
         UE_LOG(LogTemp,Display,TEXT("CHAPTER controller movement and creator checks finished"));
     }
     auto Complete=[this,&Verify,&PadTap](int Choice)
