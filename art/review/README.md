@@ -44,6 +44,10 @@ Use the stable shift and slot assignments in [cast-species.js](cast-species.js).
 
 ### Anchor review
 
+In the [short facial hair comparison](http://127.0.0.1:4383/harbor?styles=short#beards), switch faces and compare the bare jaw, Designer stubble, Toothbrush and Pyramid. **Show first fit** restores the former jaw overlays for those three styles. Use [short-beards.mjs](short-beards.mjs) to measure the gap below the nose and the corners of the mouth. The rear edge of the stubble follows the ear and jaw in [portrait-anchors.mjs](portrait-anchors.mjs). The brush and pyramid use separate near and far spans. Check the Orc tusks and smiling faces before approving changes.
+
+After the portrait sheets exist, run `node build-harbor.mjs --anchors trims` to rebuild just these three styles in the browser and Unreal study. The three columns start at head coordinates (70, 88) and share a local pivot of (58, 70). Each row corresponds to one of 15 faces. In Unreal, blend the dyed bristles with the underlying skin and preserve the packed normal in the alpha channel. The `-CastStudy` fit check compares all 360 combinations with their bare faces at two scales.
+
 From `art/review`, generate the comparison and run the checks against the candidate cast. Use the review server assigned to your worktree. Start it only if needed.
 
 ```sh

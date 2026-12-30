@@ -47,7 +47,7 @@ struct FPalette
 
 static void Layer(FImage& Out,int Size,int Frame,const FImage& Source,FIntRect Crop,
     FVector2D Pivot,FVector2D At,float Scale,const FPalette& Palette,bool Head,bool Mirror,bool World,
-    float Width=1.f,float CollarScale=1.f)
+    float Width=1.f,float CollarScale=1.f,bool BlendHair=false)
 {
     // Work in a 544-unit design square. The travel atlas uses half that resolution.
     const float Ratio=544.f/Size;
@@ -73,6 +73,19 @@ static void Layer(FImage& Out,int Size,int Frame,const FImage& Source,FIntRect C
             int U=FMath::FloorToInt(Pivot.X+Sample);
             if (U<Crop.Min.X||U>=Crop.Max.X) continue;
             FColor C=Src[V*Source.SizeX+U];
+            if (BlendHair)
+            {
+                // Stubble and close moustaches cover skin only. Dye the
+                // bristles first, keeping the underlying packed normal.
+                FColor& Skin=Dest[(Y0+Y)*Out.SizeX+X0+(Mirror?Size-1-X:X)];
+                if (!C.A||!Skin.A) continue;
+                const float Weight=C.A/255.f;
+                const FColor Dye=Palette.Ink(C,true);
+                Skin.R=Byte(FMath::Lerp(float(Skin.R),float(Dye.R),Weight));
+                Skin.G=Byte(FMath::Lerp(float(Skin.G),float(Dye.G),Weight));
+                Skin.B=Byte(FMath::Lerp(float(Skin.B),float(Dye.B),Weight));
+                continue;
+            }
             if (C.A<160) continue;
             C=Palette.Ink(C,Head);
             if (World)
@@ -241,9 +254,20 @@ static void HeadLayers(FImage& Out,int Size,int Frame,const FArt& Art,FChoice C,
         // lower face at (62,89) in the 256-square head. Keep (128,158)
         // as the jaw pivot, including mirrored views and face thumbnails.
         const int Index=C.Beard-1;
-        const int X=(C.Face%3*6+Index%6)*160,Y=(C.Face%9/3*8+Index/6)*168;
-        Layer(Out,Size,Frame,C.Face>=9?Art.ExtraWhiskers:Art.Whiskers,{X,Y,X+160,Y+168},FVector2D(X+66,Y+69),
-            Pin,Scale,Colors,true,Mirror,World);
+        // The three fitted styles use a tighter crop from (70,88).
+        const int Trim=Index==0?0:Index==9?1:Index==12?2:INDEX_NONE;
+        if (Trim!=INDEX_NONE && Art.CachedTrims==C.Kind)
+        {
+            const int X=Trim*112,Y=C.Face*72;
+            Layer(Out,Size,Frame,Art.StudyTrims,{X,Y,X+112,Y+72},FVector2D(X+58,Y+70),
+                Pin,Scale,Colors,true,Mirror,World,1.f,1.f,true);
+        }
+        else
+        {
+            const int X=(C.Face%3*6+Index%6)*160,Y=(C.Face%9/3*8+Index/6)*168;
+            Layer(Out,Size,Frame,C.Face>=9?Art.ExtraWhiskers:Art.Whiskers,{X,Y,X+160,Y+168},FVector2D(X+66,Y+69),
+                Pin,Scale,Colors,true,Mirror,World);
+        }
     }
     if(Tiefling&&Hair) Part(Art.Horns,Raw);
 }
@@ -567,6 +591,51 @@ bool FArt::CheckHeadFits(FSheet Sheet)
         const FString Name=FString::Printf(TEXT("HeadFit-%s-%s.png"),Collection?TEXT("house"):*Sheet.P.Species,*Look.Sex);
         if(!FImageUtils::SaveImageByExtension(*(FPaths::ProjectSavedDir()/TEXT("Agent")/Name),Grid)) return false;
     }
+    if (CastStudy())
+    {
+        // Check close-cut coverage on both face banks at creator and
+        // mirrored travel scale. The sprite's silhouette and normals
+        // must be identical to those of the underlying clean face.
+        int Trims=0;
+        for (int Kind=0;Kind<8;++Kind)
+        {
+            Sheet.SetSpecies(Kind);
+            Sheet.SetSex(TEXT("male"));
+            Look.Beard=TEXT("none");
+            Look.Hair=TEXT("bald");
+            if (!Art.Compose(Sheet,1)||Art.CachedTrims!=Kind) return false;
+            const FPalette Colors(Look);
+            for(int Face=0;Face<FaceCount;++Face)
+            for (bool Travel:{false,true})
+            {
+                FImage& Image=Travel?World:Preview;
+                FChoice Model{Kind,Face,24,0,true,1,1.f};
+                auto Draw=[&](int Beard)
+                {
+                    Model.Beard=Beard;
+                    FMemory::Memzero(Image.RawData.GetData(),Image.RawData.Num());
+                    HeadLayers(Image,Image.SizeX,0,Art,Model,1,{272,300},Travel?.61f:1.f,Colors,Travel,Travel);
+                };
+                Draw(0);
+                const FImage Bare=Image;
+                for(int Beard:{1,10,13})
+                {
+                    Draw(Beard);
+                    auto Before=Bare.AsBGRA8();
+                    auto After=Image.AsBGRA8();
+                    int Different=0;
+                    for(int I=0;I<After.Num();++I)
+                    {
+                        if (After[I].A!=Before[I].A) return false;
+                        Different+=After[I]!=Before[I];
+                    }
+                    if (Different<(Travel?1:24)) return false;
+                    ++Trims;
+                }
+            }
+        }
+        UE_LOG(LogTemp,Display,TEXT("CHAPTER checked %d short facial hair renders"),Trims);
+    }
     UE_LOG(LogTemp,Display,TEXT("CHAPTER fit %d portraits, %d poses, %d failed"),PortraitsTested,Poses,Errors);
     return Errors==0;
 }
@@ -628,6 +697,13 @@ bool FArt::Tailor(const FSheet& Sheet,int Facing,bool World)
     // Only a bearded creator preview needs both banks for the face thumbnails.
     const bool Jaws=Male&&Kind<8&&(!World||Choice.Beard>0);
     const bool AllFaces=!World&&Choice.Beard>0;
+    if(Jaws&&CastStudy()&&CachedTrims!=Kind)
+    {
+        CachedTrims=-1;
+        if(!Decode(TEXT("Quay/Boston/trims-")+Sheet.P.Species+TEXT(".png"),StudyTrims)||
+            StudyTrims.SizeX!=3*112||StudyTrims.SizeY!=FaceCount*72)return false;
+        CachedTrims=Kind;
+    }
     if(Jaws&&(Choice.Face<9||AllFaces)&&CachedWhiskers!=Kind)
     {
         CachedWhiskers=-1;

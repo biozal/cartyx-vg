@@ -6,6 +6,7 @@ import {townSlots,crewSlots,styles,wardrobe} from './harbor-cast.mjs'
 import {fitBeards,landmarks} from './beard-fit.mjs'
 import {gesture,workPose} from './work-poses.mjs'
 import {buildPortraits} from './portrait-review.mjs'
+import {shortBeards} from './short-beards.mjs'
 import {measureNeck,placeHead,featherThroat,socket,actorAnchor} from './neck-rig.mjs'
 import {facePalette,skinColor} from './skin-palette.mjs'
 import './cast-species.js'
@@ -861,7 +862,18 @@ function compileSpecies(){
   }
   writeFileSync(new URL('Species.json',study),JSON.stringify(catalog,null,2)+'\n')
 }
-const actions=anchors?{people:compilePeople,social:compileSocial,guard:compileGuard,species:compileSpecies}:review?{
+function compileTrims(){
+  const study=new URL('../../Harbour/Saved/Agent/CastStudy/',import.meta.url)
+  mkdirSync(study,{recursive:true})
+  const beards=read('v2/preview/review-beards')
+  for(const kind of Object.keys(landmarks)){
+    const atlas=shortBeards(kind,read('v2/preview/review-base-'+kind),beards,blank)
+    const png=PNG.sync.write(atlas),name='trims-'+kind+'.png'
+    writeFileSync(new URL('review-anchored-'+name,output),png)
+    writeFileSync(new URL(name,study),png)
+  }
+}
+const actions=anchors?{people:compilePeople,social:compileSocial,guard:compileGuard,species:compileSpecies,trims:compileTrims}:review?{
   dialogue:compileDialogue,
   guard:compileGuard,
   social:compileSocial,

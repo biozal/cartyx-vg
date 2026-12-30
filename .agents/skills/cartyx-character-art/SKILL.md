@@ -15,6 +15,8 @@ Match the high-resolution, hand-painted pixel miniatures at double detail. Use g
 
 For the playable chapter, start with the [animated cast instructions](../../../art/review/README.md#animated-boston-cast) and [cast book](../../../art/review/harbor.html). Check each new beard against the actual upper lip, visible ear, far cheek and chin in `art/review/beard-fit.mjs`. A beard that faces the camera on a turned head needs a fresh fit. Recheck the near side, foreshortening, lip contact and plait direction at both portrait and gameplay scale.
 
+Check [short facial hair](http://127.0.0.1:4383/harbor?styles=short#beards) separately. Designer stubble follows the portrait's own jawline. Toothbrush and Pyramid use the clear space below the nose, upper lip and mouth corners in [short-beards.mjs](../../../art/review/short-beards.mjs). Preserve the mouth, tusks, underlying skin shading and head silhouette. Use the [review instructions](../../../art/review/README.md#anchor-review) for the three-style comparison.
+
 ## Choose the asset
 
 Robots wear no clothes. Build the whole body as a machine, including the neck joint, hands and feet. Keep the crystal power source inside the housing. Use a brass grille or solid enamel panel on the chest. Keep the same mechanical design during work, travel, speaking and listening. Use the `robot-panel-*` sheets for body references.

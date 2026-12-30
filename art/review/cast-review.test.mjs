@@ -8,6 +8,8 @@ import './cast-species.js'
 import {skinColor} from './skin-palette.mjs'
 import {workPose} from './work-poses.mjs'
 import {styles} from './harbor-cast.mjs'
+import {landmarks} from './beard-fit.mjs'
+import {trimFit} from './short-beards.mjs'
 const {pose,group,scripts}=globalThis.HarborTalk
 const original=new URL('../../Harbour/Plugins/CartyxPartner/Resources/Quay/',import.meta.url)
 const preview=new URL('harbor-v2/preview/',import.meta.url)
@@ -17,6 +19,42 @@ const anchored=process.env.ANCHOR_CAST==='1'
 const roster=globalThis.CastSpecies
 const residents=anchored?cast.map(roster.identity):cast
 const library=anchored?roster.samples:[]
+if(anchored)test('Short facial hair follows 120 jaws, clears the nose and stays between the tusks',()=>{
+ assert.deepEqual([0,9,12].map(i=>styles[i]),['Designer stubble','Toothbrush','Pyramid'])
+ let count=0
+ for(const kind of Object.keys(landmarks)){
+  const heads=image('base-'+kind),src=image('anchored-trims-'+kind)
+  assert.deepEqual([src.width,src.height],[336,1080])
+  for(let f=0;f<15;f++){
+   const {lip,y,gap,near,far}=trimFit(kind,f)
+   const widths=[]
+   for(let col=0;col<3;col++){
+    const label=kind+' '+f+' column '+col
+    const rows=new Map()
+    let min=256,max=0
+    for(let v=88;v<160;v++)for(let u=70;u<182;u++){
+     const i=((f*72+v-88)*src.width+col*112+u-70)*4
+     if(!src.data[i+3])continue
+     const j=((Math.floor(f/3)*256+v)*heads.width+f%3*256+u)*4
+     assert.ok(heads.data[j+3]&&heads.data[j-1]&&heads.data[j+7],label+' detached')
+     assert.ok(src.data[i+2]>src.data[i+1]+4&&src.data[i+2]>src.data[i]+4,label+' hair dye')
+     if(col===0)assert.ok(src.data[i+3]<200,label+' opaque skin')
+     else{
+      assert.ok(v>=y-gap&&v<=y+5&&u>lip-near&&u<lip+far,label+' outside lip')
+      rows.set(v,1+(rows.get(v)??0))
+     }
+     min=Math.min(min,u);max=Math.max(max,u)
+    }
+    assert.ok(min<lip&&max>lip,label+' off center')
+    widths.push(max-min+1)
+    if(col===2)assert.ok(rows.get(y)>rows.get(y-gap),label+' missing taper')
+   }
+   assert.ok(widths[0]>widths[2]&&widths[2]>widths[1],kind+' '+f)
+   count++
+  }
+ }
+ assert.equal(count,120)
+})
 function image(key,prior=false){
  const variant=anchored&&/^(social|guard|center|cast)-/.test(key)?'anchored-':''
  return PNG.sync.read(readFileSync(new URL((prior?'':'review-'+variant)+key+'.png',prior?original:preview)))

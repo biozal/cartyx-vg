@@ -42,6 +42,8 @@ let house=params.get('collection')!=='wild',coat=0
 let fullFigure=params.get('figure')==='1'
 const houseCat=()=>race==='catfolk'&&house
 let hairView=0
+const shortStyles=[1,10,13]
+let trimOnly=params.get('styles')==='short'
 const compareHair=()=>mode===4&&painted()&&hairView===0
 const goblinCuts={
  male:['Waves','Low ponytail','Short curls','Waves','Low ponytail','Bald crown','Waves','Low ponytail','Short curls','Locs','Bald','Tight curls','Waves','Low ponytail','Thinning curls'],
@@ -278,8 +280,12 @@ function head(c,person){
   c.filter=tint
   if(!gnome&&h<24)tile(c,(previous?'':prefix)+'hair-'+sex,h,6,256,-12,-20)
   if(sex==='male'&&b>0){
-   if(originalFit)tile(c,prefix+'beards',b-1,6,256)
-   else{
+   const closeCut=candidate&&shortStyles.includes(b)
+   if(originalFit&&!closeCut)tile(c,prefix+'beards',b-1,6,256)
+   else if(closeCut&&!originalFit){
+    const trims=img('review-anchored-trims-'+race)
+    if(trims.naturalWidth)c.drawImage(trims,shortStyles.indexOf(b)*112,f*72,112,72,70,88,112,72)
+   }else{
     const jaw=img(f>=9?'review-extra-'+race:(race==='dwarf'?prefix:'')+'jaw-'+race)
     const x=(f%3*6+(b-1)%6)*160,y=(Math.floor(f%9/3)*8+Math.floor((b-1)/6))*168
     if(jaw.naturalWidth)c.drawImage(jaw,x,y,160,168,62,89,160,168)
@@ -343,6 +349,7 @@ function add(person,title,detail){
   if(race==='goblin')canvas.height=294
  }
  if(mode>=3&&mode<=6&&race==='gnome'&&candidate&&!previous&&!viewBack)canvas.height+=32
+ if(mode===5&&candidate&&trimOnly)canvas.height-=50
  const cap=document.createElement('figcaption'),info=document.createElement('span')
  cap.textContent=title;info.textContent=detail;cap.append(info);figure.append(canvas,cap);figure.tabIndex=0;figure.role='button'
  const card={person,canvas}
@@ -371,6 +378,7 @@ function render(){
  cards=[]
  $('section').replaceChildren();$('#filters').replaceChildren()
  $('section').classList.toggle('turns',compareHair())
+ $('section').classList.toggle('trims',candidate&&mode===5&&trimOnly)
  $('#pause').hidden=!inMotion()
  document.querySelectorAll('nav button').forEach((b,i)=>b.setAttribute('aria-pressed',b.textContent===modes[mode]))
  if(mode===8){
@@ -484,6 +492,7 @@ function render(){
   const names=faces[sex][race],cuts=[...hair[sex],'bald'],beards=['none',...styles.slice(0,race==='dwarf'?48:40)]
   if(mode===4)filter('View',['Three-quarter','Back'],+viewBack,v=>viewBack=!!v)
   if(mode!==3)filter('Face',names,face,v=>face=v)
+  if(candidate&&mode===5)filter('Styles',['All styles','Short styles'],+trimOnly,v=>trimOnly=!!v)
   if(mode!==4&&race!=='dragonborn')filter('Hair',cuts,haircut,v=>haircut=v)
   if(mode<5&&race!=='dragonborn'&&sex==='male')filter('Beard',beards,beard,v=>beard=v)
   if(sex==='male'&&race!=='dragonborn'&&(mode>=5||beard)){
@@ -496,6 +505,7 @@ function render(){
   const order=choice.map((_,i)=>i)
   if(mode===3&&candidate)order.unshift(...order.splice(9))
   order.forEach(i=>{
+   if(candidate&&mode===5&&trimOnly&&i&&!shortStyles.includes(i))return
    const title=choice[i]
    if(mode===6&&i<=40)return
    const label=mode>=5?(i>40?'Dwarf · '+(i-40):i===0?'Bare face':i<=36?'Chart · '+i:'Extra · '+(i-36)):(mode===3&&i>=9?'New · ':'')+race+' · '+(i+1)
@@ -525,7 +535,7 @@ function render(){
  'Adam Paquette, Sandra and Joey • '+(worldScale?'Shown at their relative heights in Boston.':'Shown at equal height to compare the artwork.'),
  (candidate?'Six new head shapes appear first, followed by the nine earlier faces.':'9 faces per body and species.')+' The game applies your own skin and hair colors.',
  '24 hairstyles and a bald option per body. The catalog uses a neutral tint.',
- '36 chart styles and four additional beards. Select Dwarf to see eight more styles.',
+ candidate&&trimOnly?'Compare bare skin, Designer stubble, Toothbrush and Pyramid. Change Face or Species to check the fit.':'36 chart styles and four additional beards. Select Dwarf to see eight more styles.',
  'Eight additional dwarf styles • Change the face and hair to compare the fit. Compare Swept point and Short twists.'
  ][mode]+'   Select a portrait to enlarge it.'+(mode>=5?(originalFit?'   Showing first fit.':'   Showing revised fit.'):'')
  $('#summary').prepend(note)
