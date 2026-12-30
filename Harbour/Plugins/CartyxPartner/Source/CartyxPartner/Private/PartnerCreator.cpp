@@ -182,7 +182,10 @@ void SPartnerPanel::Creator(FPage& D)
             // Keep "none" accessible on every page and give the eight
             // additional dwarf beards a page of their own.
             const int First=Feature==2?1:0;
-            const int Pages=(Options.Num()-First+9)/10;
+            const int Extras=Feature==2&&Sheet.P.Species==TEXT("dwarf")?8:0;
+            const int SharedEnd=Options.Num()-Extras;
+            const int SharedPages=(SharedEnd-First+9)/10;
+            const int Pages=SharedPages+int(Extras>0);
             FeaturePage=FMath::Clamp(FeaturePage,0,Pages-1);
             auto Group=[&](int I,const TCHAR* Label)
             {
@@ -201,8 +204,9 @@ void SPartnerPanel::Creator(FPage& D)
             }
             for(int I=0;I<10;++I)
             {
-                const int Slot=First+FeaturePage*10+I;
-                if(!Options.IsValidIndex(Slot)) break;
+                const bool ExtraPage=FeaturePage==SharedPages;
+                const int Slot=ExtraPage?SharedEnd+I:First+FeaturePage*10+I;
+                if(Slot>=(ExtraPage?Options.Num():SharedEnd)) break;
                 // Show the six new profiles first without renumbering atlas or save IDs.
                 const int Item=Feature==0&&Sheet.Kind().Portraits.IsEmpty()?(Slot+9)%FArt::FaceCount:Slot;
                 const float X=684+(I%5)*128,Y=294+(I/5)*119;

@@ -72,10 +72,10 @@ export function trimFit(kind,f){
  const {jaw}=portraitAnchor(kind,'male',Object.keys(humanMale)[f],f)
  return {lip:62+mx+dx,y:38+my+dy,ear:62+e,gap,near,far,fall,jaw}
 }
-// Atlas columns follow Designer stubble, Toothbrush and Pyramid.
+// Atlas columns follow Designer stubble and Pyramid.
 // Each 112 x 72 crop starts at (70,88) and pivots around (58,70).
 export function shortBeards(kind,heads,beards,blank){
- const out=blank(3*112,15*72)
+ const out=blank(2*112,15*72)
  for(let f=0;f<15;f++){
   const {lip,y,ear,gap,near,far,fall,jaw}=trimFit(kind,f)
   // Static seed in face space keeps individual bristles stationary.
@@ -113,25 +113,18 @@ export function shortBeards(kind,heads,beards,blank){
      const strength=hair?114+beards.data[sample+2]*.36:49+grain()*35
      put(0,x,v,Math.max(26,Math.min(94,light*.44)),coverage*strength)
     }
-    if(side>=1||up<0||up>gap+2)continue
-    // The flat brush is foreshortened on the far side. Pyramid fans
-    // out to both corners, following the smile along its entire base.
-    for(const col of [1,2]){
-     const brush=col===1
-     const half=brush?Math.min(dx<0?7:5,Math.round((near+far)*.23)):dx<0?near:far
-     const u=Math.abs(dx)/half
-     const height=brush?gap-1.4*u*u:gap*(1-Math.pow(u,1.4))
-     const h=brush?y-v:up
-     if(u>=1||h<0||h>height)continue
-     const sx=brush?159+Math.floor(dx/half*8):160+Math.floor(dx/half*(dx<0?17:10))
-     const sy=brush?122-Math.round(6*h/gap):122+Math.round(5*u-6*h/gap)
-     const src=4*(((brush?256:512)+sy)*beards.width+(brush?768:0)+sx)
-     const shade=beards.data[src+3]?beards.data[src+2]:65
-     const rim=Math.min(h,height-h,half-Math.abs(dx))
-     const glint=clamp(1-Math.abs(.58-h/height)*2.3)
-     const value=shade*.85+glint*(sx%3===1?23:9)
-     put(col,x,v,Math.max(28,Math.min(145,value))*(dx>0?.85:1),rim<.8?126+grain()*100:244)
-    }
+    // Pyramid follows the smile between the two mouth corners.
+    if(side>=1||up<0)continue
+    const height=gap*(1-Math.pow(side,1.4))
+    if(up>height)continue
+    const sx=160+Math.floor(t*(dx<0?17:10))
+    const sy=122+Math.round(5*side-6*up/gap)
+    const src=4*((512+sy)*beards.width+sx)
+    const shade=beards.data[src+3]?beards.data[src+2]:65
+    const rim=Math.min(up,height-up)
+    const glint=clamp(1-Math.abs(.58-up/height)*2.3)
+    const value=shade*.85+glint*(sx%3===1?23:9)
+    put(1,x,v,Math.max(28,Math.min(145,value))*(dx>0?.85:1),rim<.8?126+grain()*100:244)
    }
   }
  }

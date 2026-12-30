@@ -2,6 +2,8 @@
 #include "PartnerMotion.inl"
 #include "UnrealClient.h"
 #include "GameFramework/PlayerController.h"
+#include "JsonObjectConverter.h"
+#include "Misc/FileHelper.h"
 
 namespace Crew
 {
@@ -336,6 +338,16 @@ void SPartnerPanel::TestStep()
             }
             Example.SetSpecies(0);
             Verify(Example.Valid()&&Renderer.Compose(Example,1),TEXT("return from study body to human"));
+            // Use the isolated study test slot to simulate a pre-removal save.
+            Example.SetSex(TEXT("male"));
+            Example.P.Look.Beard=TEXT("Toothbrush");
+            FString OldSave;
+            Verify(!Example.Valid()&&FJsonObjectConverter::UStructToJsonObjectString(Example.P,OldSave)&&
+                FFileHelper::SaveStringToFile(OldSave,*SavePath())&&Example.Load()&&
+                Example.P.Look.Beard==TEXT("none"),TEXT("retired beard loads clean shaven"));
+            Example.P.Look.Beard=TEXT("Chevron");
+            Verify(Example.Beards()[10]==TEXT("Chevron")&&Example.Save()&&Example.Load()&&
+                Example.P.Look.Beard==TEXT("Chevron")&&Renderer.Compose(Example,1),TEXT("next beard survives removal"));
         }
     }
     if (FParse::Param(FCommandLine::Get(),TEXT("PartnerTest"))&&FParse::Param(FCommandLine::Get(),TEXT("LookResume")))
@@ -524,7 +536,7 @@ void SPartnerPanel::TestStep()
     if (TestFrame==71) Click(1178,266);
     if (TestFrame==72)
     {
-        Click(1255,460);
+        Click(1130,460);
         Verify(Ready&&Sheet.P.Look.Beard==Sheet.Beards().Last()&&Sheet.P.Look.Face==Sheet.Faces()[9]&&
             Sheet.P.Look.Hair==Sheet.Styles()[21],TEXT("facial hair page preserves face and hair"));
         Shot(TEXT("PartnerWhiskers"));
@@ -704,19 +716,21 @@ void SPartnerPanel::TestStep()
                 Copy.P.Look.Face=Copy.Faces()[Garb==2?9+(I+J)%6:(I+J+3*Garb)%9];
                 Copy.P.Look.Garb=Garb;
                 Copy.P.Look.Skin=Copy.Kind().Skin[2];
-                if(Copy.Beards().Num()>1)
-                    Copy.P.Look.Beard=Copy.Beards()[I==2?41+Garb*3:Garb==0?7:Garb==1?22:34];
+                const auto Choices=Copy.Beards();
+                Verify(!Choices.Contains(TEXT("Toothbrush")),TEXT("retired beard hidden"));
+                if(Choices.Num()>1)
+                    Copy.P.Look.Beard=Choices[I==2?40+Garb*3:Garb==0?7:Garb==1?21:33];
                 Verify(Wardrobe.Compose(Copy,0,true),TEXT("compose illustrated character"));
             }
             UE_LOG(LogTemp,Display,TEXT("CHAPTER rendered 60 character sets"));
             Copy.SetSpecies(2);Copy.SetSex(TEXT("male"));
-            Verify(Copy.Beards().Num()==49&&Copy.Styles().Num()==25,TEXT("dwarf beard and hair counts"));
+            Verify(Copy.Beards().Num()==48&&Copy.Styles().Num()==25,TEXT("dwarf beard and hair counts"));
             Copy.P.Look.Beard=Copy.Beards().Last();
             Copy.P.Look.Face=Copy.Faces()[0];
             Verify(Wardrobe.Compose(Copy,1),TEXT("dwarf beard selection"));
             Verify(Wardrobe.Compose(Copy,1,true),TEXT("dwarf beard in motion"));
             Copy.SetSpecies(0);
-            Verify(Copy.P.Look.Beard==TEXT("none")&&Copy.Beards().Num()==41,TEXT("species beard filters"));
+            Verify(Copy.P.Look.Beard==TEXT("none")&&Copy.Beards().Num()==40,TEXT("species beard filters"));
             Copy.SetSex(TEXT("female"));
             Verify(Copy.Beards().Num()==1&&Copy.Styles().Num()==25,TEXT("body hair filters"));
 

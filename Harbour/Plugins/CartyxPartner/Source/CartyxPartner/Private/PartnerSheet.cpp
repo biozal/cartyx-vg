@@ -109,7 +109,12 @@ TArray<FString> FSheet::Beards() const
     if (Kind().Portraits.IsEmpty()&&P.Species!=TEXT("dragonborn")&&P.Look.Sex==TEXT("male"))
     {
         if (P.Look.Boston)
+        {
+            // Preserve the source atlas positions. Only the selectable
+            // list is compacted, including for random appearances.
             Result.Append(Harbor.Beards.GetData(),P.Species==TEXT("dwarf")?48:40);
+            Result.RemoveSingle(TEXT("Toothbrush"));
+        }
         else Result.Append(Heads().Beards);
     }
     return Result;
@@ -377,6 +382,7 @@ bool FSheet::Load()
     const auto Previous=P;
     FPartnerRecord Saved;
     if (!Read(SavePath(),Saved)) return false;
+    if (Saved.Look.Beard==TEXT("Toothbrush")) Saved.Look.Beard=TEXT("none");
     // Two dwarf drawings were replaced in their existing slots.
     if (Saved.Look.Boston&&Saved.Species==TEXT("dwarf"))
     {

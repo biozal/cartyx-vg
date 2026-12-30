@@ -20,15 +20,15 @@ const roster=globalThis.CastSpecies
 const residents=anchored?cast.map(roster.identity):cast
 const library=anchored?roster.samples:[]
 if(anchored)test('Short facial hair follows 120 jaws, clears the nose and stays between the tusks',()=>{
- assert.deepEqual([0,9,12].map(i=>styles[i]),['Designer stubble','Toothbrush','Pyramid'])
+ assert.deepEqual([0,12].map(i=>styles[i]),['Designer stubble','Pyramid'])
  let count=0
  for(const kind of Object.keys(landmarks)){
   const heads=image('base-'+kind),src=image('anchored-trims-'+kind)
-  assert.deepEqual([src.width,src.height],[336,1080])
+  assert.deepEqual([src.width,src.height],[224,1080])
   for(let f=0;f<15;f++){
    const {lip,y,gap,near,far}=trimFit(kind,f)
    const widths=[]
-   for(let col=0;col<3;col++){
+   for(let col=0;col<2;col++){
     const label=kind+' '+f+' column '+col
     const rows=new Map()
     let min=256,max=0
@@ -47,9 +47,9 @@ if(anchored)test('Short facial hair follows 120 jaws, clears the nose and stays 
     }
     assert.ok(min<lip&&max>lip,label+' off center')
     widths.push(max-min+1)
-    if(col===2)assert.ok(rows.get(y)>rows.get(y-gap),label+' missing taper')
+    if(col===1)assert.ok(rows.get(y)>rows.get(y-gap),label+' missing taper')
    }
-   assert.ok(widths[0]>widths[2]&&widths[2]>widths[1],kind+' '+f)
+   assert.ok(widths[0]>widths[1],kind+' '+f)
    count++
   }
  }

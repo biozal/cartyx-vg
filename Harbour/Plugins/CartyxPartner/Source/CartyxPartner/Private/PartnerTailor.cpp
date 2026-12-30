@@ -254,8 +254,8 @@ static void HeadLayers(FImage& Out,int Size,int Frame,const FArt& Art,FChoice C,
         // lower face at (62,89) in the 256-square head. Keep (128,158)
         // as the jaw pivot, including mirrored views and face thumbnails.
         const int Index=C.Beard-1;
-        // The three fitted styles use a tighter crop from (70,88).
-        const int Trim=Index==0?0:Index==9?1:Index==12?2:INDEX_NONE;
+        // The two fitted styles use a tighter crop from (70,88).
+        const int Trim=Index==0?0:Index==12?1:INDEX_NONE;
         if (Trim!=INDEX_NONE && Art.CachedTrims==C.Kind)
         {
             const int X=Trim*112,Y=C.Face*72;
@@ -618,7 +618,7 @@ bool FArt::CheckHeadFits(FSheet Sheet)
                 };
                 Draw(0);
                 const FImage Bare=Image;
-                for(int Beard:{1,10,13})
+                for(int Beard:{1,13})
                 {
                     Draw(Beard);
                     auto Before=Bare.AsBGRA8();
@@ -649,10 +649,19 @@ bool FArt::Tailor(const FSheet& Sheet,int Facing,bool World)
     const bool Male=Look.Sex==TEXT("male");
     const int Garb=Sheet.Outfit();
     const auto Faces=Sheet.Faces(),Styles=Sheet.Styles(),Beards=Sheet.Beards();
+    // UI indices are contiguous. The saved name selects the original
+    // one-based sprite slot, including after a style has been retired.
+    auto BeardSlot=[&](const FString& Name)
+    {
+        if(Name==TEXT("none")) return 0;
+        const int Index=Sheet.Harbor.Beards.Find(Name);
+        return Index==INDEX_NONE?INDEX_NONE:Index+1;
+    };
     const int Build=Look.Build<97?0:Look.Build<103?1:Look.Build<107?2:3;
     FChoice Choice{Kind,Faces.Find(Look.Face),Kind>=8?24:Styles.Find(Look.Hair),
-        Beards.Find(Look.Beard),Male,Build,float(Look.Build)/Look.Height};
-    if(Faces.Num()!=FaceCount||Styles.Num()>25||Beards.Num()>49||Choice.Face<0||Choice.Hair<0||Choice.Beard<0)
+        BeardSlot(Look.Beard),Male,Build,float(Look.Build)/Look.Height};
+    if(Faces.Num()!=FaceCount||Styles.Num()>25||Beards.Num()>MaxBeardChoices||Choice.Face<0||Choice.Hair<0||
+        Choice.Beard<0||!Beards.Contains(Look.Beard))
     {
         UE_LOG(LogTemp,Error,TEXT("Tailor selection %s %s %s %s %s"),*Sheet.P.Species,*Look.Sex,*Look.Face,*Look.Hair,*Look.Beard);
         return false;
@@ -701,7 +710,7 @@ bool FArt::Tailor(const FSheet& Sheet,int Facing,bool World)
     {
         CachedTrims=-1;
         if(!Decode(TEXT("Quay/Boston/trims-")+Sheet.P.Species+TEXT(".png"),StudyTrims)||
-            StudyTrims.SizeX!=3*112||StudyTrims.SizeY!=FaceCount*72)return false;
+            StudyTrims.SizeX!=2*112||StudyTrims.SizeY!=FaceCount*72)return false;
         CachedTrims=Kind;
     }
     if(Jaws&&(Choice.Face<9||AllFaces)&&CachedWhiskers!=Kind)
@@ -768,7 +777,7 @@ bool FArt::Tailor(const FSheet& Sheet,int Facing,bool World)
         };
         for(int I=0;I<Faces.Num();++I){auto C=Choice;C.Face=I;Icon(I,C);}
         for(int I=0;I<Styles.Num();++I){auto C=Choice;C.Hair=I;Icon(HairStart+I,C);}
-        for(int I=0;I<Beards.Num();++I){auto C=Choice;C.Beard=I;Icon(BeardStart+I,C);}
+        for(int I=0;I<Beards.Num();++I){auto C=Choice;C.Beard=BeardSlot(Beards[I]);Icon(BeardStart+I,C);}
         Portraits.Upload(Icons);
     }
     if (World&&FParse::Param(FCommandLine::Get(),TEXT("TailorTest"))&&FParse::Param(FCommandLine::Get(),TEXT("PartnerTest")))

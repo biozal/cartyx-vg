@@ -36,7 +36,7 @@ struct FNeighbors
 };
 struct FArt
 {
-    static constexpr int FaceCount=15,HairStart=FaceCount,BeardStart=HairStart+25,IconRows=(BeardStart+49+3)/4;
+    static constexpr int FaceCount=15,HairStart=FaceCount,BeardStart=HairStart+25,MaxBeardChoices=48,IconRows=(BeardStart+MaxBeardChoices+3)/4;
     FPicture Dock,Companion[3],Sprite;
     FAtlas Body,Head;
     FImage Heads,Kit,ClassKit,HairLayer,RearHair,Lining,RearFill,Horns,RearHorns,Bare,Whiskers,ExtraWhiskers;
