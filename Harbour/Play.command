@@ -61,4 +61,4 @@ elif [[ "$map" == /Game/Study/BostonChapter ]]; then
 elif [[ "$map" != /Game/Study/HarbourPlugin ]]; then echo "Press R to switch between calm and rough water."; fi
 sound_flag=()
 if [[ " $* " == *" -unattended "* || " $* " == *" -RenderOffscreen "* ]]; then sound_flag=(-NoSound); fi
-exec "$editor" "$PWD/CartyxHarbour.uproject" "$map" -game -fullscreen -ResX="${size%x*}" -ResY="${size#*x}" -enablehighdpi -sm6 -NoSplash "${sound_flag[@]}" -NoP4 "-ini:EditorPerProjectUserSettings:[/Script/ModelContextProtocol.ModelContextProtocolSettings]:bAutoStartServer=False" "$@"
+exec "$editor" "$PWD/CartyxHarbour.uproject" "$map" -game -fullscreen -ResX="${size%x*}" -ResY="${size#*x}" -enablehighdpi -sm6 -NoSplash ${sound_flag[@]+"${sound_flag[@]}"} -NoP4 "-ini:EditorPerProjectUserSettings:[/Script/ModelContextProtocol.ModelContextProtocolSettings]:bAutoStartServer=False" "$@"
