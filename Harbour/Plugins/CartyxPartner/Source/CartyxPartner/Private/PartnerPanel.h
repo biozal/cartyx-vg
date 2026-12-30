@@ -131,6 +131,7 @@ public:
     SLATE_BEGIN_ARGS(SPartnerPanel){}
     SLATE_END_ARGS()
     void Construct(const FArguments& Args);
+    void BindWorld(UWorld* InWorld);
     bool Ready=false;
     bool StartStreet(bool Save);
     void TestStep();
@@ -154,7 +155,8 @@ private:
     TArray<FCreditsSection> CreditSections;
     EGameScreen Screen=EGameScreen::Title;
     EGameScreen ReturnScreen=EGameScreen::Title;
-    bool Paused=false,TitleTest=false;
+    bool Paused=false,TitleTest=false,UseEpisode3Theme=false;
+    int TitlePoseOverride=-1;
     int SettingsTab=0,CreditsTab=0,LoadPage=0,KeyPage=0;
     int RebindKeyAction=-1,RebindPadAction=-1;
     FString DeleteConfirmId,StatusBanner;
@@ -212,6 +214,8 @@ private:
     void ShowStatus(const FString& Message,double Duration=3.0);
     void Draw(FPage& D);
     void DrawTitleBackdrop(FPage& D,bool Dimmed);
+    void DrawEpisode1SeaBackdrop(FPage& D,bool Dimmed);
+    void DrawEpisode3CastleBackdrop(FPage& D,bool Dimmed);
     void DrawStoneBorder(FPage& D);
     void DrawTitleScreen(FPage& D);
     void DrawLoadGame(FPage& D);

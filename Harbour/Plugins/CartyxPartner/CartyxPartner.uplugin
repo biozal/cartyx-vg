@@ -8,6 +8,6 @@
   "EnabledByDefault": false,
   "CanContainContent": false,
   "Modules": [
-    { "Name": "CartyxPartner", "Type": "Runtime", "LoadingPhase": "PostEngineInit" }
+    { "Name": "CartyxPartner", "Type": "Runtime", "LoadingPhase": "Default" }
   ]
 }

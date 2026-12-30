@@ -219,12 +219,18 @@ void SPartnerPanel::TitleTestStep()
 
     if (TestFrame==12)
     {
-        Verify(Screen==EGameScreen::Title && Art.HasTitleArt,TEXT("title screen loaded with artwork"));
+        Verify(Screen==EGameScreen::Title && Art.HasEp1TitleArt && Art.HasEp3TitleArt,TEXT("title screen loaded with Ep1 & Ep3 artwork"));
         Verify(Saves.IsEmpty(),TEXT("fresh title has no saves"));
-        Shot(TEXT("TitleScreen"));
+        TitlePoseOverride=0; // Looking up at moonlight & stars
     }
+    if (TestFrame==14) Shot(TEXT("TitleScreen"));
+    if (TestFrame==16) TitlePoseOverride=2; // Looking warmly at each other
+    if (TestFrame==18) Shot(TEXT("TitleScreenLookEachOther"));
+    if (TestFrame==20) TitlePoseOverride=4; // Joey hugs Sandra
+    if (TestFrame==22) Shot(TEXT("TitleScreenHug"));
     if (TestFrame==24)
     {
+        TitlePoseOverride=-1;
         CreditsTab=0;
         OpenScreen(EGameScreen::Credits,EGameScreen::Title);
     }

@@ -12,9 +12,12 @@ namespace Crew
 {
 void SPartnerPanel::Construct(const FArguments& Args)
 {
-    World=GEngine->GameViewport->GetWorld();
+    World=(GEngine&&GEngine->GameViewport)?GEngine->GameViewport->GetWorld():nullptr;
     TitleTest=FParse::Param(FCommandLine::Get(),TEXT("TitleTest"));
     Test=TitleTest||FParse::Param(FCommandLine::Get(),TEXT("PartnerTest"))||FParse::Param(FCommandLine::Get(),TEXT("SkyTest"));
+    FString ThemeArg;
+    if (FParse::Value(FCommandLine::Get(),TEXT("TitleTheme="),ThemeArg))
+        UseEpisode3Theme=ThemeArg.Equals(TEXT("ep3"),ESearchCase::IgnoreCase)||ThemeArg.Equals(TEXT("castle"),ESearchCase::IgnoreCase);
     PadAttached=FSlateApplication::Get().IsGamepadAttached();
     PadActive=PadAttached&&!Test;
     UE_LOG(LogTemp,Display,TEXT("Boston gamepad at startup: %s"),PadAttached?TEXT("connected"):TEXT("none"));
@@ -40,9 +43,14 @@ void SPartnerPanel::Construct(const FArguments& Args)
         !Art.Companion[1].Load(TEXT("Quay/Boston/portrait-joey.png")) ||
         !Art.Companion[2].Load(TEXT("Quay/Boston/portrait-sandra.png"))) return;
 
-    Art.HasTitleArt=Art.TitleBackdrop.Load(TEXT("Title/TitleBackdrop.png")) &&
-                    Art.TitleWordmark.Load(TEXT("Title/TitleWordmark.png")) &&
-                    Art.TitleBats.Load(TEXT("Title/TitleBats.png"));
+    const bool WordmarkOk=Art.TitleWordmark.Load(TEXT("Title/TitleWordmark.png"));
+    bool BowOk=Art.Ep1SeaBackdrop.Load(TEXT("Title/Episode1/SeaBackdrop.png"));
+    for (int I=0;I<6;++I)
+        BowOk=BowOk && Art.Ep1ShipBow[I].Load(FString::Printf(TEXT("Title/Episode1/ShipBow_%d.png"),I));
+    Art.HasEp1TitleArt=WordmarkOk && BowOk;
+    Art.HasEp3TitleArt=WordmarkOk &&
+                       Art.Ep3CastleBackdrop.Load(TEXT("Title/Episode3/TitleBackdrop.png")) &&
+                       Art.Ep3Bats.Load(TEXT("Title/Episode3/TitleBats.png"));
     LoadCreditsData();
     RefreshSaves();
 
@@ -91,6 +99,11 @@ void SPartnerPanel::Construct(const FArguments& Args)
     {
         Screen=EGameScreen::Creator;
     }
+}
+void SPartnerPanel::BindWorld(UWorld* InWorld)
+{
+    World=InWorld;
+    Settings.Apply(World.Get(),false);
 }
 void SPartnerPanel::RefreshSaves()
 {
@@ -213,6 +226,11 @@ bool SPartnerPanel::StartStreet(bool Save)
         P.ChapterStep=0; P.ClueDice.Reset(); P.ByBoat=false; P.UsedOwnName=false; P.North=-35; P.East=-138;
         P.MapId=TEXT("BostonChapter"); P.LocationName=TEXT("Long Wharf"); P.PlaySeconds=0;
         if (!FSaveStore::SaveSlot(Sheet,TEXT("Long Wharf"))){Warning=TEXT("Unable to write a character save.");return false;}
+    }
+    if (!World.IsValid()||!World->HasBegunPlay())
+    {
+        Warning=TEXT("World is still loading — please try again in a moment.");
+        return false;
     }
     if (!Street.Start(World.Get(),Sheet))
     {
