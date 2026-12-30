@@ -39,6 +39,7 @@ struct FNeighbors
 struct FClassGarment
 {
     FImage Art,Exposure;
+    TArray<uint8> Materials;
     bool Load(const FString& Cut);
 };
 struct FArt
@@ -57,7 +58,8 @@ struct FArt
     FPicture Portraits;
     int CachedKit=-1,CachedHeads=-1;
     static bool CheckHeadFits(FSheet Sheet);
-    bool Tailor(const FSheet& Sheet,int Facing,bool World);
+    static bool CheckWardrobe(FSheet Sheet);
+    bool Tailor(const FSheet& Sheet,int Facing,bool World,FImage* Proof=nullptr);
     bool Compose(const FSheet& Sheet,int32 Facing,bool World=false);
 };
 }

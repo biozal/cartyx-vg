@@ -99,6 +99,8 @@ bool FArt::Compose(const FSheet& Sheet,int32 Facing,bool World)
     if (Face<0) return false;
     auto Dye=[](const FString& Code){return FLinearColor::FromSRGBColor(FColor::FromHex(Code));};
     const auto Skin=Dye(L.Skin),Locks=Dye(L.HairColor),Eyes=Dye(L.EyeColor),Cloth=Dye(L.Cloth);
+    const auto Custom=[&](const FString& Code){return Code.IsEmpty()?FLinearColor::Transparent:Dye(Code);};
+    const auto Upper=Custom(L.UpperDye),Pants=Custom(L.PantsDye),Cloak=Custom(L.CloakDye),Belt=Custom(L.BeltDye);
     const float SX=Sheet.Kind().Shape[0],SY=Sheet.Kind().Shape[1];
     constexpr int32 Cell=136;
     FImage Strip(Cell*8,Cell*3,ERawImageFormat::BGRA8,EGammaSpace::sRGB);
@@ -119,14 +121,14 @@ bool FArt::Compose(const FSheet& Sheet,int32 Facing,bool World)
             const uint8 Flags=C.A;
             C.A&=63;
             auto Layer=[&](int32 Row){return Row>=0 && Head.Pixel(Meta.Pieces,Row*8+Facing,Row,X-DX,Y-DY,Top,Normal);};
-            bool Exposed=false;
+            bool Exposed=false,OnBody=true;
             if (!(Flags&128) && Layer(Face))
             {
                 Exposed=(Top.A&128)!=0;
-                C=Top; C.A&=127; Solid=true;
+                C=Top; C.A&=127; Solid=true;OnBody=false;
             }
-            if (!(Flags&64) && Layer(Beard)) { C=Top; Solid=true; }
-            if (!(Flags&64) && !Exposed && Layer(Hair)) { C=Top; C.A=4; Solid=true; }
+            if (!(Flags&64) && Layer(Beard)) { C=Top; Solid=true; OnBody=false; }
+            if (!(Flags&64) && !Exposed && Layer(Hair)) { C=Top; C.A=4; Solid=true; OnBody=false; }
             if (!Solid) continue;
             auto Ink=FLinearColor::FromSRGBColor(C);
             const float V=Luma(Ink);
@@ -137,6 +139,18 @@ bool FArt::Compose(const FSheet& Sheet,int32 Facing,bool World)
                 case 4: Ink=Tint(V,Locks,.66f,{.80f,.78f,.95f}); break;
                 case 5: Ink=Eyes*FMath::Min(.55f+V*1.6f,1.5f); break;
                 case 6: Ink=Skin*FLinearColor(.4f,.4f,.5f)*FMath::Min(.5f+V,1.2f); break;
+            }
+            // Classic only tags skin and cloth. Register the remaining
+            // pieces to the moving torso before deriving the walk strip.
+            if(OnBody&&(C.A==0||C.A==2))
+            {
+                const float U=FMath::Abs((X-68-DX)/SX),Drop=(Y-65-DY)/SY;
+                if(Drop>=-2&&Drop<34)
+                {
+                    const auto& Target=U>13||Drop<5?Cloak:Drop<15?Upper:Drop<19?Belt:Pants;
+                    if(Target.A) Ink=Tint(FMath::Min(Drop<19?.20f:.16f,V),
+                        Target,.115f,{.80f,.76f,.90f});
+                }
             }
             Ink.A=1;
             FColor& Pixel=Strip.AsBGRA8()[(Y+RowOffset)*Strip.SizeX+X+Cell*(Frame%8)];

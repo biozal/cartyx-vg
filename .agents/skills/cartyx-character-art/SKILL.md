@@ -19,6 +19,10 @@ Check [short facial hair](http://127.0.0.1:4383/harbor?styles=short#beards) sepa
 
 ## Choose the asset
 
+For the Cast Study, check the [wardrobe review](../../../art/review/README.md#wardrobe-review). Keep the four dye slots independent across portrait, equipment and travel views. Test each piece alone and compare with the combined colors. Verify that the Catfolk coat, paws and tail survive changing classes. Every new Robot chassis or Turtlefolk shell needs its own body drawings, with both forward and rear poses registered to the same floor. Keep the choice independent of the face set.
+
+Goblin candidates have broad, short faces, long knobbly noses, heavy brows, uneven teeth and a threatening expression. Vary the jaw, nose, warts and scars on both face sets. Check the player anchors and separately check the open-mouth, profile and downward views in the NPC library. Preserve current save IDs when changing the art.
+
 Robots wear no clothes. Build the whole body as a machine, including the neck joint, hands and feet. Keep the crystal power source inside the housing. Use a brass grille or solid enamel panel on the chest. Keep the same mechanical design during work, travel, speaking and listening. Use the `robot-panel-*` sheets for body references.
 
 Read [species proportions and materials](../../../docs/character-art.md#species-proportions-and-materials) before choosing a body. Draw dwarves short, fat and broad across the chest, waist and hips, with thick limbs and short legs. This applies to both women and men in every pose. A shrunken human or a stretched sprite fails the silhouette check. Use the dedicated dwarf wardrobe in the cast study.

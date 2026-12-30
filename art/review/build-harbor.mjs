@@ -452,14 +452,14 @@ function compileBack(){
 // A peg sometimes has a dark border or a glint that survives a chroma
 // test. Register the connected garment so no detached mark can move the
 // collar or the sole line. Ignore specks belonging to the next cell.
-function largestComponent(part){
+function largestComponent(part,isolate=false){
   const {pic,x,y,w,h}=part
   const seen=new Uint8Array(w*h), queue=new Int32Array(w*h)
   for(let i=0;i<seen.length;i++){
     const k=pixels(pic,x+i%w,y+Math.floor(i/w)),a=pic.data
     if(a[k+3]<136||marker(a[k],a[k+1],a[k+2]))seen[i]=1
   }
-  let largest=0, bounds
+  let largest=0, bounds, component
   for(let start=0;start<seen.length;start++){
     if(seen[start])continue
     let left=w,right=0,top=h,bottom=0,n=1
@@ -473,9 +473,20 @@ function largestComponent(part){
         seen[j]=1;queue[n++]=j
       }
     }
-    if(n>largest){bounds=rect(x+left,y+top,right-left+1,bottom-top+1);largest=n}
+    if(n>largest){
+      bounds=rect(x+left,y+top,right-left+1,bottom-top+1)
+      largest=n
+      if(isolate)component=queue.slice(0,n)
+    }
   }
   if(!bounds)throw Error('No connected pixels in cell '+[x,y])
+  if(isolate){
+    // A neighboring ear or nose can enter the rectangular crop without
+    // touching this head. Only the connected drawing belongs in its tile.
+    seen.fill(0)
+    for(const i of component)seen[i]=1
+    for(let i=0;i<seen.length;i++)if(!seen[i])pic.data[pixels(pic,x+i%w,y+Math.floor(i/w))+3]=0
+  }
   return bounds
 }
 const marker=(r,g,b)=>r>148&&g<109&&b>120
@@ -592,8 +603,8 @@ const turns={
  visitors:[
   [46,45,45,50,44,42,40, 82,82,84,79,81,76],
   [45,45,45,50,44,42,40, 82,82,84,79,81,76],
-  [45,49,49,50,45,45,42, 75,76,85,74,82,74],
-  [45,49,49,50,45,45,42, 84,84,85,74,82,74],
+  [45,48,49,50,44,48,40, 82,78,86,73,82,72],
+  [45,51,51,50,47,49,43, 73,71,78,71,73,73],
   [45,39,39,50,38,38,36, 80,80,82,77,80,73],
   [45,39,39,50,38,38,36, 80,80,82,77,80,73]],
  folk:[
@@ -615,6 +626,10 @@ const turns={
 }
 function drawing(group,head,view){
   const n=view==='D'?5:view
+  if(group==='visitors'&&(head===2||head===3)){
+    const part=cells('v2/cast-goblins',6,2)[(head-2)*6+n]
+    return part.clean??={...part,...largestComponent(part,true)}
+  }
   if(turns[group]){
     const part=group==='folk'&&head>=6?cells('v2/cast-automata',6,2)[(head-6)*6+n]:
       cells(group==='folk'?'v2/folk-turns':'v2/cast-'+group,6,6)[head*6+n]
@@ -801,7 +816,7 @@ function compileSpecies(){
   const {coats,domesticColors,wildColors}=globalThis.CastSpecies
   for(const [k,id] of [...species,'house'].entries()){
     const base=blank(1536,1280),back=blank(1536,1280)
-    const heads=cells('v2/creator-'+id,6,5)
+    const heads=cells('v2/creator-'+(id==='goblin'?'goblin-fierce':id),6,5)
     const cat=id==='catfolk'||id==='house'
     const rearName=cat?'rear-catfolk':id==='goblin'?'rear-goblin':k<3?'rear':'otherrear'
     const rear=cells('v2/creator-'+rearName,6,5)
@@ -819,7 +834,7 @@ function compileSpecies(){
           PNG.bitblt(back,back,t.x-3*256,t.y,256,256,t.x,t.y)
           continue
         }
-        const part=source.clean??={...source,...largestComponent(source)}
+        const part=source.clean??={...source,...largestComponent(source,pic===base&&id==='goblin')}
         const s=108/Math.max(part.h,part.w)
         // The rear attachment point is the nape. Register the tie on
         // each low ponytail and the root of the plait, leaving the ends
@@ -847,6 +862,31 @@ function compileSpecies(){
           drawBody(bodies,sex*12+pose*4+i,parts[pose?i:0],null,null,null,0,{rig:{group:'folk',head}})
       }
       exportStudy('body-'+id,bodies)
+      if(id==='robot'||id==='turtlefolk'){
+        // Each additional art sheet has two designs. Each design has
+        // a front stride and a rear stride. Use the planted first pose
+        // for portraits and keep the original row numbering for saves.
+        const key='v2/'+id+'-designs',sheet=read(key)
+        if(id==='turtlefolk'){
+          // The paper matte is partly opaque. Reject it during atlas
+          // import, including the pale spaces between claws and legs.
+          const d=sheet.data
+          for(let i=0;i<d.length;i+=4)
+            if(d[i+2]>184&&d[i]-d[i+2]<22)d[i+3]=0
+        }
+        const poses=cells(key,4,4),variants=blank(1088,1632)
+        for(let row=0;row<2;row++)for(let pose=0;pose<3;pose++)for(let i=0;i<4;i++){
+          const part=poses[row*8+(pose===2?4:0)+(pose?i:0)]
+          const body={...part,...largestComponent(part)}
+          if(id==='turtlefolk'){
+            // Locate the center of the projecting neck on each drawing.
+            const line=box(sheet,rect(body.x,body.y+Math.round(body.h*.10),body.w,3))
+            body.pin=[(line.x+line.w-body.x-body.h*.044)/body.w,25,30,16]
+          }
+          drawBody(variants,row*12+pose*4+i,body,null,null,null,0,{rig:{group:'folk'}})
+        }
+        exportStudy('body-'+id+'-designs',variants)
+      }
       if(id==='catfolk')for(let i=1;i<Object.keys(coats).length;i++)
         exportStudy('body-catfolk-'+i,catCoat(bodies,i,table,false,true))
     }

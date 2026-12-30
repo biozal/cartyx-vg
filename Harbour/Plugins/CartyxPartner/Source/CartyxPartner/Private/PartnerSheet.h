@@ -82,6 +82,14 @@ struct FPartnerLook
     UPROPERTY() FString HairColor=TEXT("a8683a");
     UPROPERTY() FString EyeColor=TEXT("3fae68");
     UPROPERTY() FString Cloth;
+    // Empty slots preserve the artist's finish and the legacy class accent.
+    UPROPERTY() FString UpperDye;
+    UPROPERTY() FString PantsDye;
+    UPROPERTY() FString CloakDye;
+    UPROPERTY() FString BeltDye;
+    // -1 keeps the old body paired with the selected portrait set.
+    UPROPERTY() int32 Chassis=-1;
+    UPROPERTY() int32 Shell=-1;
     UPROPERTY() int32 Height=100;
     UPROPERTY() int32 Build=100;
     // A dwarf always starts on its own Heavy cut. Switching species
@@ -148,6 +156,14 @@ namespace Crew
         void Fit();
         void RollAppearance();
         bool BostonDwarf() const { return P.Look.Boston&&P.Species==TEXT("dwarf"); }
+        bool HasWardrobe() const { return !Kind().OwnBody||P.Species==TEXT("catfolk"); }
+        bool BodyDesigns() const { return P.Species==TEXT("robot")||P.Species==TEXT("turtlefolk"); }
+        int32& Design() { return P.Species==TEXT("robot")?P.Look.Chassis:P.Look.Shell; }
+        int32 BodyRow() const
+        {
+            const int32 Id=P.Species==TEXT("robot")?P.Look.Chassis:P.Species==TEXT("turtlefolk")?P.Look.Shell:-1;
+            return Id<0?int32(P.Look.Sex==TEXT("female")):Id;
+        }
         int BuildIndex() const
         {
             const int B=P.Look.Build;

@@ -51,7 +51,11 @@ const goblinCuts={
 if(species.includes(params.get('species')))race=params.get('species')
 if(params.get('body')==='female')sex='female'
 let fitView=params.get('view')==='anchors'?2:0
-let fullScale=params.get('view')==='scale',scalePose=0
+let comparisonMode=Math.max(0,['fit','scale','catgear','designs','dyes'].indexOf(params.get('view'))),scalePose=0,gearView=0
+const designs={robot:['Brass boiler','Porcelain','Ironworks','Firefly'],turtlefolk:['Amber','Slate','Snapper','Seafarer']}
+const wardrobe=['human','goblin','catfolk','crowfolk']
+let design=race==='turtlefolk'?'turtlefolk':'robot',dyeRace=wardrobe.includes(race)?race:'human'
+const classes=['Barbarian','Bard','Cleric','Druid','Fighter','Monk','Paladin','Ranger','Rogue','Sorcerer','Warlock','Wizard']
 const scalePoses=['Ranger portrait','Travel gear','Walk','Run','Rear']
 const dwarfCuts=['Stout','Heavy','Burly','Massive']
 const rangerViews=['Portrait','Travel gear','Walk','Run']
@@ -320,6 +324,12 @@ function paint(){
   const c=canvas.getContext('2d')
   c.clearRect(0,0,canvas.width,canvas.height)
   if(mode===8){
+    if(person.gearCell!==undefined){
+     const sheet=img('HeadFit-'+(person.sheet??(house?'housegear':'catgear'))+'-'+sex)
+     const cell=person.gearCell
+     if(sheet.naturalWidth)c.drawImage(sheet,cell%4*288,Math.floor(cell/4)*384,288,384,0,0,288,384)
+     continue
+    }
     if(person.column!==undefined){
      const sheet=img('HeadFit-scale-'+sex)
      if(sheet.naturalWidth){
@@ -362,6 +372,7 @@ function add(person,title,detail){
  canvas.width=mode===8?160:ready()?194:mode<3||mode===9?170:256
  canvas.height=mode===8?160:mode<3||mode===9?246:256
  if(person.column!==undefined){canvas.width=256;canvas.height=400}
+ if(person.gearCell!==undefined){canvas.width=288;canvas.height=384}
  if(mode===4&&painted()){
   canvas.width=compareHair()?484:242
   if(race==='goblin')canvas.height=294
@@ -396,12 +407,39 @@ function render(){
  cards=[]
  $('section').replaceChildren();$('#filters').replaceChildren()
  $('section').classList.toggle('turns',compareHair())
+ $('section').classList.toggle('wardrobe',mode===8&&comparisonMode>=2)
  $('section').classList.toggle('trims',candidate&&mode===5&&trimOnly)
  $('#pause').hidden=!inMotion()
  document.querySelectorAll('nav button').forEach((b,i)=>b.setAttribute('aria-pressed',b.textContent===modes[mode]))
  if(mode===8){
-  filter('Compare',['Face fit','Full figures'],+fullScale,v=>fullScale=!!v)
-  if(fullScale){
+  filter('Compare',['Face fit','Full figures','Catfolk outfits','Body designs','Armor dyes'],comparisonMode,v=>comparisonMode=v)
+  if(comparisonMode>=3){
+   $('section').classList.remove('pairs')
+   const body=comparisonMode===3,kinds=body?Object.keys(designs):wardrobe,kind=body?design:dyeRace
+   filter('Species',kinds.map(k=>k[0].toUpperCase()+k.slice(1)),kinds.indexOf(kind),v=>{if(body)design=kinds[v];else dyeRace=kinds[v]})
+   filter('Face set',['Male','Female'],+(sex==='female'),v=>sex=v?'female':'male')
+   const rows=body?[...designs[kind],...designs[kind].map(s=>s+' · dyed')]:
+    ['Original','Upper · blue','Pants / hem · green','Cloak · violet','Belt · copper','All four dyes']
+   for(const [i,name] of rows.entries())for(const [j,pose] of ['Portrait','Walk','Run','Rear'].entries())
+    add({gearCell:i*4+j,sheet:'dyes'+kind},name,pose)
+   $('#summary').textContent=body?'Four designs with the same head. The last four rows show custom finishes.':
+    'One piece changes in each row. The last row combines the four dyes. Select a figure to enlarge it.'
+   paint()
+   return
+  }
+  if(comparisonMode===2){
+   $('section').classList.remove('pairs')
+   filter('Body',['Male','Female'],+(sex==='female'),v=>sex=v?'female':'male')
+   filter('Collection',['House cats','Wild cats'],house?0:1,v=>house=v===0)
+   filter('Wardrobe',['Class portraits','Equipped gear'],gearView,v=>gearView=v)
+   if(!gearView)for(const [gearCell,name] of classes.entries())add({gearCell},name,house?'Calico':'Spotted I')
+   else for(const [i,name] of ['Travel coat','Steel armor','Leather'].entries())
+    for(const [j,pose] of ['Standing','Walk','Run','Rear'].entries())add({gearCell:12+4*i+j},name,pose)
+   $('#summary').textContent=gearView?'Fighter equipment in Unreal. Each row of four poses uses one starting kit.':'Unreal portraits with the same face and coat across all 12 classes. Choose Equipped gear to check the travel outfits.'
+   paint()
+   return
+  }
+  if(comparisonMode===1){
    $('section').classList.remove('pairs')
    filter('Body',['Male','Female'],+(sex==='female'),v=>sex=v?'female':'male')
    filter('Pose',scalePoses,scalePose,v=>scalePose=v)

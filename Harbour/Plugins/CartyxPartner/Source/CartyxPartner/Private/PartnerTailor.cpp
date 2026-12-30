@@ -8,6 +8,11 @@ bool FClassGarment::Load(const FString& Cut)
 {
     Exposure=FImage();
     if(!Decode(TEXT("Quay/Boston/class-")+Cut+TEXT(".png"),Art)||Art.SizeX!=4*384||Art.SizeY!=2*384) return false;
+    FImage Map;
+    if(!Decode(TEXT("Quay/Boston/dyes-")+Cut+TEXT(".png"),Map)||Map.SizeX!=Art.SizeX||Map.SizeY!=Art.SizeY) return false;
+    Materials.SetNumUninitialized(Art.SizeX*Art.SizeY);
+    const auto Texels=Map.AsBGRA8();
+    for(int I=0;I<Materials.Num();++I) Materials[I]=Texels[I].R/48;
     if(Cut!=TEXT("barbarian")&&Cut!=TEXT("monk")) return true;
     return Decode(TEXT("Quay/Boston/skin-")+Cut+TEXT(".png"),Exposure)&&Exposure.SizeX==640&&Exposure.SizeY==420;
 }
@@ -20,9 +25,35 @@ struct FPalette
     bool Painted=false;
     FColor Skin,Hair,Eye,Cloth;
     const FColor* Exposure=nullptr;
+    enum ERegion { Original, Upper, Pants, Cloak, Belt };
+    FColor Swatch[5]={};
+    bool Custom=false;
+    const uint8* Materials=nullptr;
+    int Kit=0,Pose=0,Body=-1,Design=0,Step=0;
+    void Fabric(const FClassGarment* Portrait,int Tile,int Garb)
+    {
+        Kit=Garb;
+        Pose=Tile;
+        if(Portrait) Materials=Portrait->Materials.GetData()+Tile/4*384*1536+Tile%4*384;
+    }
+    enum class EPlate { Plain, Silver, Gilt };
+    EPlate Plate=EPlate::Plain;
+    void SetPlate(const FString& Job)
+    {
+        Plate=Job==TEXT("paladin")?EPlate::Gilt:Job==TEXT("cleric")?EPlate::Silver:EPlate::Plain;
+    }
     explicit FPalette(const FPartnerLook& L):
         Skin(FColor::FromHex(L.Skin)), Hair(FColor::FromHex(L.HairColor)),
-        Eye(FColor::FromHex(L.EyeColor)),Cloth(FColor::FromHex(L.Cloth)) {}
+        Eye(FColor::FromHex(L.EyeColor)),Cloth(FColor::FromHex(L.Cloth))
+    {
+        int I=0;
+        for(const auto* Code:{&L.UpperDye,&L.PantsDye,&L.CloakDye,&L.BeltDye})
+        {
+            ++I;
+            Swatch[I]=Code->IsEmpty()?FColor::Transparent:FColor::FromHex(*Code);
+            Custom|=Swatch[I].A!=0;
+        }
+    }
 
     // Preserve the source's dark outline, specular glints and cool half-tones.
     static FColor Dye(FColor C,FColor Color,float Mid)
@@ -35,6 +66,90 @@ struct FPalette
             return Byte(FMath::Lerp(FMath::Lerp(float(Floor),float(Base),Shade),249.f,Light));
         };
         return FColor(Channel(Color.R,24),Channel(Color.G,14),Channel(Color.B,29),255);
+    }
+    // Each travel cut has a different teal material. The cloak on the
+    // coat is tan leather, while the steel and leather kits mark it teal.
+    // Follow the moving waist relative to the registered collar.
+    int Travel(FColor C,int X,int Y) const
+    {
+        const int Row=Pose/4;
+        const bool Side=Row==2||Row==5||Pose==2;
+        const int U=X-192+(Side?(Row==5?27:9):0);
+        const int V=Y-60,Waist=(Kit==0?102:Kit==1?91:96)+(Row>=4?6:0);
+        const int D=V-Waist-(Side?0:U/12);
+        const bool Teal=C.G>C.R+3&&C.B>C.R,Leather=C.R>C.G+6&&C.G>C.B+2;
+        if(Teal) return Kit?Cloak:Upper;
+        if(!Kit&&V<54&&Leather) return Cloak;
+        if(FMath::Abs(U)<(Side?29:41)&&FMath::Abs(D)<9&&Leather) return Belt;
+        if(V>(Row>=4?199:190)||(C.R>200&&C.G>173&&C.B>137)) return Original;
+        if(D>(Kit?40:23)&&FMath::Abs(U)<(Side?82:49)&&C.R<C.G+31&&C.G<C.B+19) return Pants;
+        if(D<35&&(!Kit?!Leather:Kit==1?!Leather:Leather)) return Upper;
+        return Original;
+    }
+    // Landmarks on the painted 272px bodies, relative to the neck at
+    // (136,88). A turtle's near arm moves in front of the shell, while
+    // the sash swings independently from its anchor on the belt.
+    int ShellRegion(FColor C,int U,int V) const
+    {
+        struct FSeam { int Shoulder,Elbow,Hip,Waist,Tie; };
+        // Portrait, stride and rear. Shoulder, elbow and hip follow the
+        // inner rim of the carapace at depths 15, 37 and 65.
+        static constexpr FSeam Edges[][3]={
+            {{9,-16,-34,67,17},{14,-17,-39,66,-2},{26,25,20,69,0}},
+            {{9,-14,-31,68,20},{14,-13,-38,64,10},{25,22,21,70,0}},
+            {{12,-19,-34,69,0},{12,-17,-33,69,0},{19,19,18,81,0}},
+            {{16,-6,-19,61,0},{15,-5,-18,61,0},{22,21,16,63,0}}
+        };
+        const auto& Edge=Edges[Design][Pose];
+        const bool Rear=Pose==2;
+        const int Rise=V-Edge.Waist;
+        const float Rim=V<37?FMath::Lerp(float(Edge.Shoulder),float(Edge.Elbow),FMath::Clamp((V-15)/22.f,0.f,1.f)):
+            FMath::Lerp(float(Edge.Elbow),float(Edge.Hip),FMath::Clamp((V-37)/28.f,0.f,1.f));
+        const int Left=Design==3?-24:Design==2?-41:-33;
+        if(V<19&&U>15)return Original;
+        if(Rear?Rise< -4&&U>=Left&&U<Rim:V<78&&U<Rim)
+            return Design>=2&&V<18?Pants:Cloak;
+        if(Design<2&&Rise>0&&Rise<44)
+        {
+            const int Offset=Rear?0:Pose?(Step%2?3:-3):0;
+            const int Sway=Pose==1&&!(Step%2)?-Rise/5:Rise/20;
+            if(FMath::Abs(U-Edge.Tie-Offset-Sway)<(Rear?6:Pose?10:7)&&
+               (Design?C.B>C.R:C.R>C.G+12))return Pants;
+        }
+        if(FMath::Abs(Rise)<(Design==3?4:7)&&U>=(Rear?Left:-12)&&U<(Rear?18:24)&&
+           (C.R>C.G+9||C.B>C.R+5)) return Belt;
+        if(Rear||V<30||Rise>=-6||U>22||U< -4) return Original;
+        // Keep the brown diagonal harness in its original leather.
+        if(Design<2&&FMath::Abs(U+V-52)<6) return Original;
+        if(Design>=2||C.R>C.G+9||C.G>C.B+7)return Upper;
+        return Original;
+    }
+    int Anatomy(FColor C,int X,int Y) const
+    {
+        const int U=X-136,V=Y-88;
+        if(Body==9)
+        {
+            // Follow the breeches only as far as the cuff. The tail
+            // curves behind the near leg on the left of each drawing.
+            const int Cuff=Pose==0?100:Pose==2?92:(Step%2?96:99);
+            const int Left=Pose==0?-19:Pose==2?-16:-24;
+            if(V<62||V>=Cuff||U<Left||U>21)return Original;
+            if(Pose!=0&&U< -10&&V>77&&C.R>C.B+55)return Original;
+            return Pants;
+        }
+        if(Body==14)
+        {
+            if(V<10) return Original;
+            const int Radius=Design%2?17:31;
+            if(V<96&&FMath::Abs(U)>Radius) return Cloak;
+            if(V>=(Design%2?54:68)&&V<(Design%2?70:82)) return Belt;
+            return V>=70?Pants:Upper;
+        }
+        if(Body==12)return ShellRegion(C,U,V);
+        if(V<7||V>97) return Original;
+        if(C.G>C.R+2||(C.R>C.G*1.45f&&C.B>C.G*.78f)) return Cloak;
+        if(FMath::Abs(U)>23||C.R<=C.G+6)return Original;
+        return V<50?Upper:V<61?Belt:Pants;
     }
     // Coordinates are from the original design tile, so collar easing,
     // character scale and mirroring cannot move skin onto the clothing.
@@ -52,6 +167,20 @@ struct FPalette
                 return FColor(Byte(Skin.R*Light+8*Warm),Byte(Skin.G*Light+5*Warm),Byte(Skin.B*Light+3*Warm));
             }
         }
+        if(Custom)
+        {
+            const int Zone=Body>=0?Anatomy(C,X,Y):Materials?Materials[Y*1536+X]:Travel(C,X,Y);
+            if(Zone>0&&Zone<=Belt&&Swatch[Zone].A)
+            {
+                const float Mid=Body==14?125.f:Zone==Pants?76.f:Zone==Belt?84.f:97.f;
+                return Dye(C,Swatch[Zone],Mid);
+            }
+        }
+        if(Body>=0) return C;
+        // The steel patterns share a cut. Preserve leather and cloth
+        // while giving the two orders their own metal finish.
+        if(Plate!=EPlate::Plain&&C.R>38&&FMath::Abs(int(C.R)-C.B)<32&&FMath::Abs(int(C.G)-C.B)<20)
+            return Dye(C,Plate==EPlate::Gilt?FColor(196,144,60):FColor(163,183,203),137);
         return Ink(C,false);
     }
     static bool Complexion(FColor C) {return C.R>C.G+19&&C.G>C.B+3&&C.R>68;}
@@ -88,6 +217,9 @@ static float Edge(const Anchors::FMark* Points,int Count,float X)
 // resolution. Hair, horns and whiskers have independent silhouettes.
 struct FClip
 {
+    // The feline underlayer supplies the neck peg, breeches, tail and
+    // hocks. Trim away the original vest, sleeves and resting hands.
+    int CatPose=-1,CatHem=0;
     const Anchors::FSkull* Skull=nullptr;
     const Anchors::FFringe* Foreground=nullptr;
     const Anchors::FLock* Lock=nullptr;
@@ -95,6 +227,21 @@ struct FClip
     bool ShortLining=false;
     bool Keep(float X,float Y,float SkullX,float SkullY) const
     {
+        if(CatPose>=0)
+        {
+            const float U=X-136;
+            if(Y<109) return FMath::Abs(U)<(Y<96?8:10);
+            if(Y<145) return false;
+            if(CatPose==0) return (Y>=177&&U<22)||(U>=-18&&U<21)||Y>190;
+            if(CatPose==2) return Y>=170||(U>=-21&&U<18);
+            return Y>=169||(U>=-22&&U<13);
+        }
+        if(CatHem)
+        {
+            // Keep split tabards longer at the sides than between the legs.
+            const float Wing=FMath::Clamp((FMath::Abs(X-192)-19)*1.3f,0.f,39.f);
+            return Y<60+CatHem+Wing;
+        }
         if(Skull&&!Skull->Clean&&X<Skull->Jaw[Skull->Count-1].X&&
             !(Skull->PreserveRear&&X<Skull->Jaw[0].X)&&Y>=Edge(Skull->Jaw,Skull->Count,X)) return false;
         if(Foreground)
@@ -245,6 +392,7 @@ struct FChoice
     bool Male;
     int Build;
     float GarmentWidth;
+    int Design=-1;
     bool Dwarf() const {return Kind==2;}
     int PortraitTile() const {return 4*int(Male)+(Dwarf()?3:Build);}
     int Raw() const {return Face/3*6+Face%3+(Male?0:3);}
@@ -476,17 +624,50 @@ static void Outfit(FImage& Out,int Size,int Frame,const FArt& Art,FChoice Choice
     const float Width=Portrait||Choice.Dwarf()?1.f:Choice.GarmentWidth;
     if(Art.StudyBody.SizeX>0)
     {
-        const bool Shell=Choice.Kind==12,Back=Angle==3;
-        const int X=Tile%4*272,Y=(int(!Choice.Male)*3+(Back?2:Tile<4||Portrait?0:1))*272;
+        const bool Cat=Choice.Kind==9,Shell=Choice.Kind==12,Back=Angle==3;
+        const int Pose=Back?2:Tile<4||Portrait?0:1;
+        const int Design=Choice.Design<0?int(!Choice.Male):Choice.Design;
+        const int X=Tile%4*272,Y=(Design%2*3+Pose)*272;
         const float BodyScale=(Height/140.f)*(Shell?.96f:1.f);
         const float BodyWidth=Portrait?.91f+.06f*Choice.Build:Width;
         const FVector2D Foot(272,Sole);
+        FClip Base;
+        Base.CatPose=Pose;
+        FPalette Anatomy=Colors;
+        Anatomy.Body=Choice.Kind;
+        Anatomy.Pose=Pose;
+        Anatomy.Step=Tile%4;
+        Anatomy.Design=Design;
         Layer(Out,Size,Frame,Art.StudyBody,{X,Y,X+272,Y+272},{double(X+136),double(Y+228)},
-              Foot,BodyScale,Colors,true,Mirror,World,BodyWidth);
+              Foot,BodyScale,Anatomy,false,Mirror,World,BodyWidth,1.f,false,Cat?&Base:nullptr);
         const FVector2D Joint=Foot+FVector2D(Shell?30*BodyWidth*BodyScale:0.,(Shell?-115.:-140.)*BodyScale);
+        if(Cat)
+        {
+            FPalette OutfitColors=Colors;
+            OutfitColors.Fabric(Portrait,Tile,Garb);
+            OutfitColors.Painted=false;
+            if(!Portrait&&Garb!=1) OutfitColors.Plate=FPalette::EPlate::Plain;
+            if(Portrait&&Portrait->Exposure.SizeX)
+            {
+                // The active coat atlas already includes house markings,
+                // the face's default fur and explicit coat overrides.
+                OutfitColors.Exposure=Portrait->Exposure.AsBGRA8().GetData()+Tile/4*210*640+Tile%4*160;
+                const int Row=Choice.Male?0:816;
+                OutfitColors.Skin=Art.StudyBody.AsBGRA8()[(Row+111)*Art.StudyBody.SizeX+117];
+            }
+            FClip Clothes;
+            const bool Robe=Cut==TEXT("wizard")||Cut==TEXT("warlock")||Cut==TEXT("sorcerer")||Cut==TEXT("druid");
+            Clothes.CatHem=Robe?169:Cut==TEXT("barbarian")?133:143;
+            // Both source sets share the (192,60) collar. The animated
+            // equipment follows the same step as the underlying paws.
+            const float Grade=Portrait?(Choice.Build==3?.87f:.97f):BodyWidth;
+            const auto& Fabric=Portrait?Portrait->Art:Art.Kit;
+            Layer(Out,Size,Frame,Fabric,{L,T,L+384,T+384},{double(L+192),double(T+60)},
+                Joint+FVector2D(0,BodyScale*6),BodyScale*.51f,OutfitColors,false,Mirror,World,Grade,1.f,false,&Clothes);
+        }
         // Feline ears and cheek ruffs sit above a much narrower shoulder
         // line than the shell and machine bodies. Keep the jaw pin fixed.
-        const float HS=Fit.Scale*(Choice.Kind==9?1.06f:1.30f);
+        const float HS=Fit.Scale*(Cat?1.06f:1.30f);
         const FVector2D Pin=Joint+FVector2D(Back?0.:Shell?19.:7.,Back?13.:Shell?15.:Choice.Kind==11?17.:11.);
         if(Check)
         {
@@ -519,6 +700,7 @@ static void Outfit(FImage& Out,int Size,int Frame,const FArt& Art,FChoice Choice
     const float CollarScale=Rear?1.f:Skull.Opening/100.f;
     const float SX=SY*Width*CollarScale;
     FPalette Garment=Colors;
+    Garment.Fabric(Portrait,Tile,Garb);
     if(Portrait&&Portrait->Exposure.SizeX)
     {
         Garment.Exposure=Portrait->Exposure.AsBGRA8().GetData()+Tile/4*210*640+Tile%4*160;
@@ -954,7 +1136,108 @@ bool FArt::CheckHeadFits(FSheet Sheet)
     return Errors==0;
 }
 
-bool FArt::Tailor(const FSheet& Sheet,int Facing,bool World)
+// Exercise the live species, class and gear selectors with a single
+// renderer so stale cached garments show up in the cast book too.
+bool FArt::CheckWardrobe(FSheet Sheet)
+{
+    Sheet.New();
+    Sheet.SetSpecies(9);
+    if(!Sheet.HasWardrobe()||Sheet.P.Species!=TEXT("catfolk")||Sheet.Data.Jobs.Num()!=12) return false;
+    constexpr int W=288,H=384;
+    FArt Renderer;
+    FImage Atlas;
+    FImage Grid(W*4,H*6,ERawImageFormat::BGRA8,EGammaSpace::sRGB);
+    auto Capture=[&](int Cell,int Frame)
+    {
+        const int Side=Atlas.SizeX/4,Unit=544/Side;
+        for(int Y=0;Y<H;++Y)
+        for(int X=0;X<W;++X)
+        {
+            const int U=Frame%4*Side+(X+272-W/2-(Frame==8?16:0))/Unit;
+            const int V=Frame/4*Side+(Y+80)/Unit;
+            auto C=Atlas.AsBGRA8()[V*Atlas.SizeX+U];
+            if(C.A) C.A=255;
+            Grid.AsBGRA8()[(Cell/4*H+Y)*Grid.SizeX+Cell%4*W+X]=C;
+        }
+    };
+    for(bool Male:{false,true})
+    for(bool House:{true,false})
+    {
+        Sheet.SetSex(Male?TEXT("male"):TEXT("female"));
+        auto& L=Sheet.P.Look;
+        L.House=House;
+        L.Face=Sheet.Faces()[House?9:0];
+        L.Garb=-1;
+        for(int J=0;J<12;++J)
+        {
+            Sheet.SetClass(J);
+            if(!Renderer.Tailor(Sheet,1,false,&Atlas)) return false;
+            Capture(J,1);
+        }
+        Sheet.SetClass(4);
+        for(int I=0;I<3;++I)
+        {
+            Sheet.P.ClassKit=(I+2)%3;
+            if(Sheet.Outfit()!=I||!Renderer.Tailor(Sheet,1,true,&Atlas)) return false;
+            constexpr int Frames[]={1,8,21,3};
+            for(int J=0;J<4;++J) Capture(12+4*I+J,Frames[J]);
+        }
+        const FString File=FString::Printf(TEXT("Agent/HeadFit-%sgear-%s.png"),House?TEXT("house"):TEXT("cat"),*L.Sex);
+        if(!FImageUtils::SaveImageByExtension(*(FPaths::ProjectSavedDir()/File),Grid)) return false;
+    }
+    UE_LOG(LogTemp,Display,TEXT("CHAPTER rendered 48 Catfolk class portraits and 48 gear views"));
+    auto& L=Sheet.P.Look;
+    Sheet.P.Name=TEXT("Wardrobe study");
+    for(int Kind:{12,14,10,9,0,11})
+    for(bool Male:{false,true})
+    {
+        Sheet.SetSpecies(Kind);
+        Sheet.SetSex(Male?TEXT("male"):TEXT("female"));
+        Sheet.SetClass(4);
+        L.Face=Sheet.Faces()[0];
+        L.Garb=1;
+        const bool Body=Sheet.BodyDesigns();
+        const int Rows=Body?8:6;
+        if(Grid.SizeY!=Rows*H) Grid=FImage(W*4,H*Rows,ERawImageFormat::BGRA8,EGammaSpace::sRGB);
+        for(int I=0;I<Rows;++I)
+        {
+            if(Body) Sheet.Design()=I%4;
+            const bool Full=Body?I>=4:I==5;
+            L.UpperDye=Full||(!Body&&I==1)?TEXT("3a62b4"):TEXT("");
+            L.PantsDye=Full||(!Body&&I==2)?TEXT("4e8a4c"):TEXT("");
+            L.CloakDye=Full||(!Body&&I==3)?TEXT("6a4a9c"):TEXT("");
+            L.BeltDye=Full||(!Body&&I==4)?TEXT("d2782e"):TEXT("");
+            if(!Renderer.Tailor(Sheet,1,false,&Atlas)) return false;
+            Capture(I*4,1);
+            if(!Renderer.Tailor(Sheet,1,true,&Atlas)) return false;
+            Capture(I*4+1,8);Capture(I*4+2,21);Capture(I*4+3,3);
+            if(Body)for(int F=0;F<28;++F)
+            {
+                int Foot=0;
+                for(int Y=Kind==12?107:82;Y<272;++Y)
+                {
+                    int Width=0;
+                    auto Line=Atlas.AsBGRA8().GetData()+(Y+F/4*272)*Atlas.SizeX+F%4*272;
+                    for(int X=0;X<272;++X) Width+=Line[X].A!=0;
+                    if(Width) Foot=Y;
+                    if(Y<170&&Width<4) return false;
+                }
+                if(Foot<219||Foot>229) return false;
+            }
+        }
+        FSheet Loaded=Sheet;
+        Loaded.New();
+        if(!Sheet.Save()||!Loaded.Load()||Loaded.BodyRow()!=Sheet.BodyRow()||
+           Loaded.P.Look.UpperDye!=L.UpperDye||Loaded.P.Look.PantsDye!=L.PantsDye||
+           Loaded.P.Look.CloakDye!=L.CloakDye||Loaded.P.Look.BeltDye!=L.BeltDye) return false;
+        const FString File=FString::Printf(TEXT("Agent/HeadFit-dyes%s-%s.png"),*Sheet.P.Species,*L.Sex);
+        if(!FImageUtils::SaveImageByExtension(*(FPaths::ProjectSavedDir()/File),Grid)) return false;
+    }
+    UE_LOG(LogTemp,Display,TEXT("CHAPTER rendered and restored 12 wardrobe studies"));
+    return true;
+}
+
+bool FArt::Tailor(const FSheet& Sheet,int Facing,bool World,FImage* Proof)
 {
     using namespace Tailoring;
     const auto& Look=Sheet.P.Look;
@@ -973,7 +1256,7 @@ bool FArt::Tailor(const FSheet& Sheet,int Facing,bool World)
     };
     const int Build=Sheet.BuildIndex();
     FChoice Choice{Kind,Faces.Find(Look.Face),Kind>=8?24:Styles.Find(Look.Hair),
-        BeardSlot(Look.Beard),Male,Build,float(Look.Build)/Look.Height};
+        BeardSlot(Look.Beard),Male,Build,float(Look.Build)/Look.Height,Sheet.BodyRow()};
     if(Faces.Num()!=FaceCount||Styles.Num()>25||Beards.Num()>MaxBeardChoices||Choice.Face<0||Choice.Hair<0||
         Choice.Beard<0||!Beards.Contains(Look.Beard))
     {
@@ -990,7 +1273,8 @@ bool FArt::Tailor(const FSheet& Sheet,int Facing,bool World)
     if(!Coat&&!Species.DefaultCoats.IsEmpty()) Coat=Species.DefaultCoats[Choice.Face+(Look.House?15:0)];
     const FString Dye=Coat?FString::Printf(TEXT("-%d"),Coat):FString();
     const FString FaceDye=Look.Coat?Dye:FString();
-    const FString CacheId=HeadId+Dye+TEXT("/")+FaceDye;
+    const FString BodySuffix=Choice.Design>=2?TEXT("-designs"):Dye;
+    const FString CacheId=HeadId+BodySuffix+TEXT("/")+FaceDye;
     if(CachedHeads!=Kind||CachedStudy!=CacheId)
     {
         CachedHeads=-1;
@@ -998,7 +1282,7 @@ bool FArt::Tailor(const FSheet& Sheet,int Facing,bool World)
         if(Kind>=9&&!Get(TEXT("Boston/rear-")+HeadId+FaceDye,StudyRear,6,5))return false;
         if(Species.OwnBody)
         {
-            if(!Get(TEXT("Boston/body-")+Sheet.P.Species+Dye,StudyBody,4,6,272))return false;
+            if(!Get(TEXT("Boston/body-")+Sheet.P.Species+BodySuffix,StudyBody,4,6,272))return false;
         }
         else StudyBody=FImage();
         if(Kind==7&&(!Get(TEXT("Boston/horns"),Horns,6,5)||!Get(TEXT("Boston/reverse-horns"),RearHorns,6,5)))return false;
@@ -1052,6 +1336,7 @@ bool FArt::Tailor(const FSheet& Sheet,int Facing,bool World)
     const int Style=Kind==0?Look.Style+2*int(Male):2*((Kind-1)%2)+int(Male);
     FPalette Colors(Look);
     Colors.Painted=!Sheet.Kind().Portraits.IsEmpty();
+    if(Kind==9) Colors.SetPlate(Sheet.P.CharacterClass);
     const FHeadFit Fit(Heads,Choice,Colors);
     int Size=World?272:544;
     FImage Atlas(4*Size,(World?7:3)*Size,ERawImageFormat::BGRA8,EGammaSpace::sRGB);
@@ -1079,6 +1364,7 @@ bool FArt::Tailor(const FSheet& Sheet,int Facing,bool World)
             CachedClass=Cut;
         }
         Outfit(Atlas,Size,1,*this,Choice,Fit,1,Colors,false,false,false,0,Choice.PortraitTile(),&ClassKit,Cut);
+        if(Proof){*Proof=MoveTemp(Atlas);return true;}
         // One draw call per thumbnail, with the actual selected skin, hair,
         // beard and face. Four columns match Layer's strip addressing.
         constexpr int Side=96;
@@ -1097,6 +1383,7 @@ bool FArt::Tailor(const FSheet& Sheet,int Facing,bool World)
         for(int I=0;I<Beards.Num();++I){auto C=Choice;C.Beard=BeardSlot(Beards[I]);Icon(BeardStart+I,C);}
         Portraits.Upload(Icons);
     }
+    if(Proof){*Proof=MoveTemp(Atlas);return true;}
     if (World&&FParse::Param(FCommandLine::Get(),TEXT("TailorTest"))&&FParse::Param(FCommandLine::Get(),TEXT("PartnerTest")))
     {
         // On the bun portrait, check the actual throat tone between the

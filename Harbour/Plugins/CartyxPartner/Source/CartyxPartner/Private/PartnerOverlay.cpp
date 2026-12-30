@@ -309,6 +309,8 @@ void SPartnerPanel::TestStep()
         FKeyEvent Event(K,FModifierKeysState(),0u,false,0u,0u);
         if (Down) App.ProcessKeyDownEvent(Event); else App.ProcessKeyUpEvent(Event);
     };
+    if (TestFrame==5&&CastStudy()&&FParse::Param(FCommandLine::Get(),TEXT("PartnerTest")))
+        Verify(FArt::CheckWardrobe(Sheet),TEXT("Catfolk wardrobe, armor dyes and body designs"));
     if (TestFrame==5&&FParse::Param(FCommandLine::Get(),TEXT("PartnerTest"))&&FParse::Param(FCommandLine::Get(),TEXT("HeadFit")))
     {
         FSheet Body=Sheet;
@@ -762,6 +764,27 @@ void SPartnerPanel::TestStep()
     if (TestFrame==54) Click(745,210);
     if (TestFrame==55) {Click(1170,548);Verify(!Sheet.P.Look.Boston&&Ready,TEXT("classic outfit"));}
     if (TestFrame==57) {Click(762,548);Verify(Sheet.P.Look.Boston&&Ready,TEXT("Boston outfit"));}
+    if (TestFrame==58) Click(1230,210);
+    if (TestFrame==59)
+    {
+        Verify(Tab==1&&Section==3,TEXT("armor dyes tab"));
+        const float Step=FMath::Min(34.f,480.f/Sheet.Colors().Num());
+        for(int I=0;I<4;++I) Click(833+Step*(I+2.5f),294+I*76);
+        const auto& L=Sheet.P.Look;
+        const auto Codes=Sheet.Colors();
+        Verify(Ready&&L.UpperDye==Codes[2]&&L.PantsDye==Codes[3]&&L.CloakDye==Codes[4]&&L.BeltDye==Codes[5],
+            TEXT("separate armor dye swatches"));
+    }
+    if (TestFrame==60) Shot(TEXT("PartnerDyes"));
+    if (TestFrame==61)
+    {
+        Click(730,370);
+        const auto& L=Sheet.P.Look;
+        Verify(L.PantsDye.IsEmpty()&&!L.CloakDye.IsEmpty()&&!L.BeltDye.IsEmpty()&&!L.UpperDye.IsEmpty(),TEXT("reset one dye"));
+        Click(740,591);
+        Verify(L.UpperDye.IsEmpty()&&L.CloakDye.IsEmpty()&&L.BeltDye.IsEmpty(),TEXT("reset all dyes"));
+        Click(743,210);
+    }
     if (TestFrame>=53&&TestFrame<=133&&(TestFrame-53)%20==0) Change((TestFrame-53)/20+1);
     if (TestFrame>=62&&TestFrame<=142&&(TestFrame-62)%20==0) Shot(TEXT("PartnerPage")+Num(Tab));
     if (TestFrame==64) {Click(967,210);}

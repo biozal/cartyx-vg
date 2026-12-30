@@ -1,0 +1,14 @@
+Create ONE extremely wide landscape sprite atlas aspect 3:1 consisting precisely of TWO rows and SIX columns with 12 individual isolated goblin heads on transparent background. Use ONLY two faces from the first reference image. Top row is the first male goblin in the top left of the reference, with deep brown short curls, yellow-green skin, massive ridged brows, short wide face, long knobby pointed hooked nose and two uneven upward fangs. Bottom row is the female goblin with copper red braided bun from row 3 column 4 of the first reference, olive green skin and menacing grin, warts, long bony hooked nose, sharp tusks and amber eyes. Other two references are for painting fidelity and warm upper-left lighting only. Tiny high detail hand painted pixel art miniature heads in rich natural light. Keep the same exact two faces and their unmistakable monstrous Goblin appearance and hairstyles throughout, each repeated six times. Ears are long and pointed on both, noses strongly hooked with flat nostrils, skin textured and coarse. No neck, no shoulders, no torso, no background shadows, no words letters or borders. Every head centered with transparent gutters all around, completely isolated.
+Every row follows the same sequence of six different views of ONE person from left to right:
+1. three-quarter towards the viewer's RIGHT, level gaze closed lips and visible tusks
+2. same angle turned RIGHT but mouth conspicuously OPEN speaking 'ah', eyebrows raised
+3. symmetrical FRONT FACING, staring directly at the observer, both ears visible, mouth closed
+4. three-quarter RIGHT, nodding down a little, eyes looking at hands
+5. pure SIDE profile facing screen RIGHT, one eye visible
+6. facing RIGHT bent sharply DOWN to the floor, pointed nose down, chin tucked and top of hair visible.
+All twelve heads must be fully visible, with no touching. Exactly six separate drawings per row.
+
+References
+art/review/harbor-v2/creator-goblin-fierce.png
+docs/character-art/ranger.png
+docs/character-art/cooper-mustache.png

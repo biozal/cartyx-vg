@@ -20,6 +20,10 @@ In the Boston creator, choosing Dwarf selects **Heavy** the first time. The othe
 
 Fit Dragonborn heads at the jaw hinge. Compare the size of the face below the horns across all 15 portraits on each body. A long muzzle or tall crest can hide an undersized skull.
 
+**Goblin candidates** have short, broad skulls, heavy brows, deep-set amber eyes and long hooked or bulbous noses. Vary underbites, ears, uneven fangs, warts, scars and expressions in both face sets. Check the [player jaws](http://127.0.0.1:4383/harbor?species=goblin#fit) from the ear to the chin. Keep the same features in a speaking pose and a downward glance. The nose tip gives a poor estimate of the neck position.
+
+**Body designs** give Robots and Turtlefolk distinct silhouettes for each selectable build. Draw a new chassis or shell and limbs for every design. Preserve the face proportions when changing bodies. Compare all four designs on the same head in [the wardrobe review](../art/review/README.md#wardrobe-review).
+
 **Catfolk and Lionfolk** should read differently in silhouette. Catfolk have tall pointed ears, fine muzzles, short coats, lean limbs, feline paws and long balancing tails. For both House and Wild Catfolk, check the width of the cheeks against the narrow shoulders and keep the chin in contact with the fur at the neck. Keep their markings consistent from cheek to tail. Give Lionfolk a deep muzzle, broader cheeks, rounded ears and a powerful build. Reserve the heavy mane for Lionfolk.
 
 **Crowfolk** have feathered upper arms and thighs, dark scaled fingers with curved claws, visible hocks and long, splayed toes ending in talons. Show the rear toe in profile. Keep the ends of trousers and capes above the hock. Leave the feet bare. Check both hands in speaking, listening and object handling poses. Keep these characters wingless.

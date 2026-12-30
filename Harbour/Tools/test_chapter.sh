@@ -32,9 +32,12 @@ else:
                 'CHAPTER Market Row closest pass','Boston entered at checkpoint 0', 'CHAPTER checks finished']
     if text.count('CHAPTER pass dt ') != 6:
         sys.exit('Missing pedestrian passing checks')
-    names = ['PartnerIdentity', 'PartnerGallery', 'PartnerArmor', 'PartnerFaces', 'PartnerClose', 'PartnerWhiskers', 'PartnerLeather', *[f'PartnerPage{i}' for i in range(1,6)]]
+    names = ['PartnerIdentity', 'PartnerGallery', 'PartnerArmor', 'PartnerDyes', 'PartnerFaces', 'PartnerClose', 'PartnerWhiskers', 'PartnerLeather', *[f'PartnerPage{i}' for i in range(1,6)]]
     names += ['Boston'+n for n in ('Start','Family','Freight','Map','Guide','Traveler','Joey','Sandra','Loft','Market','Square','Press',
                                    'Chapel','Coach','Landing','Workshop','Tavern','Printroom')]
+if '-CastStudy' in text:
+    messages.append('CHAPTER rendered 48 Catfolk class portraits and 48 gear views')
+    messages.append('CHAPTER rendered and restored 12 wardrobe studies')
 if '-HeadFit' in text:
     messages.append("CHAPTER checked %d exposed skin portraits" % (1408 if "-CastStudy" in text else 1376))
     messages.append('CHAPTER fit 19200 portraits, 161280 poses, 0 failed' if '-CastStudy' in text else

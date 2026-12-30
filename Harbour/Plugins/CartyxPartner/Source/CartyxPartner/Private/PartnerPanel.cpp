@@ -298,14 +298,15 @@ void SPartnerPanel::Draw(FPage& D)
     }
     if (P.Look.Boston&&!(Tab==1&&CloseUp))
     {
-        const FString Caption=Portrait?Title(P.CharacterClass)+TEXT(" portrait"):FString(FSheet::OutfitName(Sheet.Outfit()))+TEXT("   ·   Travel gear");
+        const FString Caption=!Sheet.HasWardrobe()?Title(P.Species)+TEXT("   ·   Body preview"):
+            Portrait?Title(P.CharacterClass)+TEXT(" portrait"):FString(FSheet::OutfitName(Sheet.Outfit()))+TEXT("   ·   Travel gear");
         D.Frame(181,126,278,35,Fade(Dark,.86f),Bronze);
         D.Label(181,144,Caption,12,Paper,1,278);
     }
     D.Button(66,647,48,42,TEXT("<"),[this]{ClassPortrait=false;Facing=(Facing+7)%8;Refresh();});
     if (P.Look.Boston)
         D.Button(123,647,110,42,TEXT("Portrait"),[this]{ClassPortrait=true;Preview=0;},Portrait,false,13);
-    const TCHAR* Modes[]={TEXT("Gear"),TEXT("Walk"),TEXT("Run")};
+    const TCHAR* Modes[]={Sheet.HasWardrobe()?TEXT("Gear"):TEXT("Idle"),TEXT("Walk"),TEXT("Run")};
     for (int I=0;I<3;++I)
         D.Button((P.Look.Boston?242:164)+I*(P.Look.Boston?94:108),647,P.Look.Boston?86:100,42,!P.Look.Boston&&!I?TEXT("Idle"):Modes[I],
             [this,I]{ClassPortrait=false;Preview=I;},!Portrait&&Preview==I,false,13);

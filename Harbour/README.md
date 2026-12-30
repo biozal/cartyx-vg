@@ -54,6 +54,10 @@ This is a single-player opening prototype. The current chapter ends in Boston. T
 
 ### Boston character art
 
+Open **Look → Armor dyes** for Upper, Pants / hem, Cloak / trim and Belt. Choose **Original** beside one piece to restore its natural finish. **Reset all dyes** clears the four overrides. The same selections follow the character through class changes, equipment changes, travel, conversations and saves. Catfolk coat color stays under **Colors**.
+
+In the **Cast Study** preview, choose Robot or Turtlefolk and open **Look → Body**. Select a chassis or shell independently of the head. **Body dyes** controls the finishes. Their equipment still counts on the sheet. The body drawings stay visible in every class.
+
 **Identity** shows the six new face profiles for your chosen species and body. Choose **All 15 faces**, **Look** or **Customize** to open the full gallery. The other nine faces retain their original save IDs. Choose hair separately from 24 cuts plus Bald. Male characters with facial hair have 39 options and a Clean shaven button. Dwarves have eight additional options on page five. Dragonborn retain their natural head shapes without hair or beards. **Colors** adjusts the palette. **Body** switches between Boston and Classic and sets proportions.
 
 **Portrait** shows the selected face on the approved class drawing. It is also used when the player speaks. The Build setting selects a slim, average, muscular or heavy cut. Cleric and Paladin share the Fighter's armor drawing. Choose **Gear**, **Walk**, **Run** or a rotation arrow to see the animated outfit worn in Boston. The class artwork currently has one standing angle.

@@ -193,6 +193,10 @@ void FSheet::RollAppearance()
     L.Face=Pick(Faces()); L.Hair=Pick(Styles()); L.Beard=Pick(Beards());
     L.Skin=Pick(Kind().Skin); L.HairColor=Pick(Data.Hair); L.EyeColor=Pick(Data.Eye); L.Cloth=Pick(Colors());
     L.Height=FMath::RandRange(90,110);
+    if(BodyDesigns()) Design()=FMath::RandRange(0,3);
+    const auto Swatches=Colors();
+    for(auto* Slot:{&L.UpperDye,&L.PantsDye,&L.CloakDye,&L.BeltDye})
+        *Slot=FMath::RandBool()?Pick(Swatches):FString();
     if(BostonDwarf()) L.DwarfBuild=FMath::RandRange(0,3);
     else L.Build=FMath::RandRange(92,110);
 }
@@ -353,6 +357,10 @@ bool FSheet::Valid() const
         L.Style<0||L.Style>1||L.Garb< -1||L.Garb>2||L.Height<90||L.Height>110||L.Build<92||L.Build>110||
         L.DwarfBuild<0||L.DwarfBuild>3||!SizeChoices().Contains(P.Size)||
         !(Kind().Lineages.IsEmpty()?P.Lineage.IsEmpty():Kind().Lineages.Contains(P.Lineage))) return false;
+    if(L.Chassis < -1||L.Chassis>3||L.Shell < -1||L.Shell>3) return false;
+    const auto Swatches=Colors();
+    for(const auto* Slot:{&L.UpperDye,&L.PantsDye,&L.CloakDye,&L.BeltDye})
+        if(!Slot->IsEmpty()&&!Swatches.Contains(*Slot)) return false;
     if (!Job().Gear.IsValidIndex(P.ClassKit)||!Origin().Gear.IsValidIndex(P.OriginKit)) return false;
     if (P.Base.Num()!=6||P.Bonus.Num()!=6) return false;
     if (P.Method==TEXT("Standard"))
