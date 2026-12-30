@@ -1,5 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {PNG} from 'pngjs'
 import {renderSheet,species} from './anchor-review.mjs'
 import {portraitAnchor,monkMale,monkFemale} from './portrait-anchors.mjs'
 
@@ -12,12 +14,36 @@ test(race+' '+sex+' has anchored jaws for every build and hair state',()=>{
  assert.equal(atlas.width,2400)
  assert.equal(ids.length,15)
  for(const [f,id] of ids.entries()){
-  const {pivot,nape,throat,jaw}=portraitAnchor(race,sex,id,f)
+  const {pivot,nape,throat,jaw,scale=1}=portraitAnchor(race,sex,id,f)
   assert.ok(nape[0]<pivot[0]&&pivot[0]<throat[0],id)
   assert.ok(jaw.every(([x],i)=>!i||x>jaw[i-1][0]),id)
   for(const [b,{socket}] of (female?monkFemale:monkMale).entries()){
    const unit=(female?264:b%2?266:259)/260
    const x=Math.floor(80+socket[0]*unit),y=Math.floor((female?114:b%2?112:119)+socket[1]*unit)
+   if(race==='gnome'){
+    // A pointed ear and both lenses must survive compositing. Compare to
+    // the actual bare portrait at this build's scale, including Slim.
+    const ratio=scale*(female?monkFemale:monkMale)[b].scale
+    const keep=(u,v)=>{
+     const px=Math.floor(80+socket[0]*unit+(u-pivot[0])*ratio)
+     const py=Math.floor((female?114:b%2?112:119)+socket[1]*unit+(v-pivot[1])*ratio)
+     const k=pixel(f,b,px,py)
+     assert.equal(atlas.data[k+3],255,id)
+     assert.equal(atlas.data.readUInt32BE(k),atlas.data.readUInt32BE(pixel(f,b+4,px,py)),[id,b,u,v].join(' '))
+    }
+    // Profile V's ear points higher, with the lower edge at (60,108).
+    const [earX,earY]=f<9?[73,102]:!female&&f===13?[64,91]:[60,102]
+    for(let u=earX;u<earX+10;u++)for(let v=earY;v<earY+7;v++)keep(u,v)
+    if(f===2){keep(123,59);keep(151,62)}
+    if(female&&f===5)keep(130,100)
+    if(!female&&f===7)keep(163,82)
+    if(female){
+     const top=Math.floor(114+socket[1]*unit-pivot[1]*ratio)
+     let above=0
+     for(let v=0;v<top;v++)for(let u=0;u<160;u++)above+=atlas.data[pixel(f,b+4,u,v)+3]>0
+     assert.ok(above>0,'Bun clipped at the top of '+id)
+    }
+   }
    for(const row of [b,b+4]){
     const k=pixel(f,row,x,y)
     assert.deepEqual([...marks.data.subarray(k,k+4)],[255,255,255,255],id)
@@ -27,6 +53,34 @@ test(race+' '+sex+' has anchored jaws for every build and hair state',()=>{
      assert.equal(atlas.data[p+3],255,id)
      assert.equal(marks.data.readUInt32BE(p),marks.data.readUInt32BE(pixel(f,b,u,v)),id)
      if(race==='human'&&!female)assert.equal(atlas.data.readUInt32BE(p),atlas.data.readUInt32BE(pixel(f,b,u,v)),id)
+    }
+   }
+  }
+ }
+})
+test('All gnome cuts fit the gallery and leave the near eye clear',()=>{
+ const eyes={
+  male:[[117,92],[123,88],[116,87],[118,91],[118,87],[117,85]],
+  female:[[115,91],[115,90],[117,91],[110,89],[118,87],[115,90]]
+ }
+ for(const sex of ['male','female']){
+  const locks=PNG.sync.read(readFileSync(new URL('harbor-v2/preview/review-hair-'+sex+'.png',import.meta.url)))
+  for(let style=0;style<24;style++){
+   const alpha=(x,y)=>locks.data[4*((256*Math.floor(style/6)+y)*locks.width+256*(style%6)+x)+3]
+   let minX=256,maxX=0,minY=256,maxY=0
+   for(let y=0;y<256;y++)for(let x=0;x<256;x++)if(alpha(x,y)>=160){
+    minX=Math.min(minX,x);maxX=Math.max(maxX,x)
+    minY=Math.min(minY,y);maxY=Math.max(maxY,y)
+   }
+   for(let face=0;face<15;face++){
+    const {left,up,width,edge,end}=globalThis.GnomeHair.fit(sex,face,style)
+    const label=[sex,face,style].join(' ')
+    assert.ok(minX<=maxX&&minY-up>=-32&&maxY-up<256,label)
+    assert.ok(left+minX*width/256>=-25&&left+(maxX+1)*width/256<=231,label)
+    const [cx,cy]=eyes[sex][face-9]??[130,sex==='male'?93:95]
+    for(let x=cx-5;x<=cx+5;x++)for(let y=cy-3;y<=cy+3;y++){
+     if(y>=edge[x]&&y<end[x])continue
+     assert.ok(alpha(Math.floor((x+.5-left)*256/width),y+up)<160,label)
     }
    }
   }

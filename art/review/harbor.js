@@ -153,14 +153,57 @@ function tile(c,key,n,cols,size,dx=0,dy=0,dim=size){
  const image=img(key)
  if(image.naturalWidth)c.drawImage(image,n%cols*size,Math.floor(n/cols)*size,size,size,dx,dy,dim,dim)
 }
+function gnomeCut(c,index,f,h,tint){
+ const {left,up,width,edge,end,omit}=window.GnomeHair.fit(sex,f,h)
+ function layer(name){
+  c.save()
+  c.translate(left,-up)
+  c.scale(width/256,1)
+  c.beginPath();c.rect(0,0,256,256)
+  for(const rect of omit)c.rect(...rect)
+  c.clip('evenodd')
+  c.filter=tint
+  tile(c,'review-'+name+'-'+sex,h,6,256)
+  c.restore()
+ }
+ layer('lining')
+ tile(c,'review-base-gnome',index,6,256)
+ layer('hair')
+ // Redraw just the pointed ears, far cheek and any eyewear above the locks.
+ c.save()
+ c.beginPath()
+ for(let x=0;x<256;x++)if(edge[x]<end[x])c.rect(x,edge[x],1,end[x]-edge[x])
+ c.clip()
+ tile(c,'review-base-gnome',index,6,256)
+ c.restore()
+}
+function gnomeBack(c,h,tint){
+ const {start,stop,bands}=window.GnomeHair.rear(sex,h)
+ // Register to the middle of the smaller rear skull at (128,100).
+ // The full back sheet includes a second, human pair of ears.
+ c.save()
+ c.imageSmoothingEnabled=false
+ c.translate(128,100);c.scale(.87,.86);c.translate(-128,-100)
+ c.beginPath();c.rect(0,start,256,stop-start);c.clip()
+ if(bands.length){
+  c.save();c.beginPath()
+  for(const band of bands)c.rect(...band)
+  c.clip();tile(c,'back-'+sex,h,6,256);c.restore()
+ }
+ c.filter=tint
+ tile(c,'review-rear-'+sex,h,6,256)
+ c.restore()
+}
 function head(c,person){
  const f=person.face??face, h=person.hair??haircut, b=person.beard??beard
  const index=Math.floor(f/3)*6+f%3+(sex==='male'?0:3)
  const tint='grayscale(1) sepia(1) brightness(.83)'
+ const gnome=race==='gnome'&&candidate&&!previous
  if(viewBack&&mode===4){
   const horns=race==='tiefling'&&candidate&&!previous
   const base=species.indexOf(horns?'human':race)*2+(sex==='male'?0:1)
   if(!previous&&candidate||h===24)tile(c,'bare',base,6,256)
+  if(gnome&&h<24)return gnomeBack(c,h,tint)
   if(h<24)tile(c,'back-'+sex,h,6,256)
   if(h<24&&candidate&&!previous){
    c.filter=tint
@@ -170,13 +213,21 @@ function head(c,person){
   if(horns)tile(c,'review-reverse-horns',index,6,256)
   return
  }
- if(candidate&&!previous&&h<24&&race!=='dragonborn'){
-  c.filter=tint;tile(c,'review-lining-'+sex,h,6,256,-12,-20);c.filter='none'
+ if(gnome){
+  // Leave room for crowns above the face and long locks behind the ear.
+  c.translate(25,32)
+  c.imageSmoothingEnabled=false
  }
- tile(c,prefix+'base-'+race,index,6,256)
+ if(gnome&&h<24)gnomeCut(c,index,f,h,tint)
+ else{
+  if(candidate&&!previous&&h<24&&race!=='dragonborn'){
+   c.filter=tint;tile(c,'review-lining-'+sex,h,6,256,-12,-20);c.filter='none'
+  }
+  tile(c,prefix+'base-'+race,index,6,256)
+ }
  if(race!=='dragonborn'){
   c.filter=tint
-  if(h<24)tile(c,(previous?'':prefix)+'hair-'+sex,h,6,256,-12,-20)
+  if(!gnome&&h<24)tile(c,(previous?'':prefix)+'hair-'+sex,h,6,256,-12,-20)
   if(sex==='male'&&b>0){
    if(originalFit)tile(c,prefix+'beards',b-1,6,256)
    else{
@@ -229,13 +280,16 @@ function paint(){
     c.imageSmoothingEnabled=false
     const key=candidate&&!previous&&!person.who?actorKey(sprite):(previous||sprite==='guide'?'':prefix)+sprite
     tile(c,key,frame(person),4,272,85-136*scale,228-228*scale,272*scale)
-  }else head(c,person)
+  }else{
+   c.save();head(c,person);c.restore()
+  }
  }
 }
 function add(person,title,detail){
  const figure=document.createElement('figure'),canvas=document.createElement('canvas')
  canvas.width=mode===8?160:ready()?194:mode<3?170:256
  canvas.height=mode===8?160:mode<3?246:256
+ if(mode>=3&&mode<=6&&race==='gnome'&&candidate&&!previous&&!viewBack)canvas.height+=32
  const cap=document.createElement('figcaption'),info=document.createElement('span')
  cap.textContent=title;info.textContent=detail;cap.append(info);figure.append(canvas,cap);figure.tabIndex=0;figure.role='button'
  const card={person,canvas}

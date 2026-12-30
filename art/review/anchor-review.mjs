@@ -4,6 +4,7 @@ import {readFileSync,writeFileSync,mkdirSync} from 'node:fs'
 import {pathToFileURL} from 'node:url'
 import {PNG} from 'pngjs'
 import {portraitAnchor,monkMale,monkFemale,openings} from './portrait-anchors.mjs'
+import './gnome-hair.js'
 const file=path=>new URL('../../Harbour/'+path,import.meta.url)
 const root='Plugins/CartyxPartner/Resources/'
 const load=name=>PNG.sync.read(readFileSync(file(root+'Quay/Boston/'+name+'.png')))
@@ -70,7 +71,14 @@ export function renderSheet(race,sex){
   const offset=(x,y)=>4*((cell*(build+styled*4)+y)*atlas.width+cell*face+x)
   const raw=(u,w)=>sample(heads,(index%6)*256+u,Math.floor(index/6)*256+w)
   const horn=(u,w)=>horns&&styled&&sample(horns,(index%6)*256+u,Math.floor(index/6)*256+w)
-  const cut=(sheet,u,w)=>styled&&!dragon&&sample(sheet,(style%6)*256+u+12,Math.floor(style/6)*256+w+20)
+  const fit=styled&&race==='gnome'?globalThis.GnomeHair.fit(sex,face,style):null
+  function cut(sheet,u,w){
+   if(!styled||dragon)return null
+   const x=fit?(Math.floor(u)+.5-fit.left)*256/fit.width:u+12,y=w+(fit?.up??20)
+   if(x<0||x>=256||y<0||y>=256)return null
+   if(fit&&fit.omit.some(([a,b,w,h])=>x>=a&&x<a+w&&y>=b&&y<b+h))return null
+   return sample(sheet,(style%6)*256+x,Math.floor(style/6)*256+y)
+  }
   const skin=[]
   for(let y=111;y<137;y++)for(let x=111;x<137;x++){
    const color=raw(x,y)
@@ -87,7 +95,8 @@ export function renderSheet(race,sex){
    let color=sample(shirt,384*build+192+dx*(1-flare),(female?60:444)+dy)
    if(color&&color[1]>color[0]+4&&color[1]>color[2]+6)color=dye(...color,[78,138,76],98)
    const inside=u>=0&&u<230&&w>=0&&w<220
-   const rear=inside&&cut(lining,u,w)
+   // The bun extends above the head tile. Bound hair in its own tile.
+   const rear=(inside||fit)&&cut(lining,u,w)
    // The last short lock ends at (93,160) on the hair tile. Tuck the
    // lining in behind it before drawing the skin over the back hair.
    if(rear&&(female||w<edge(shortEdge,u)))color=ink(rear)
@@ -109,10 +118,11 @@ export function renderSheet(race,sex){
     const luma=1.01-.35*side+.13*muscle-.40*shade-.14*(2*side-1)**2+grain
     color=(X<a+1||X>b-1||Y>lip-1)?[59,31,30]:tone.map((c,i)=>c*luma+(i===2?4*shade:0))
    }
-   if(inside){
+   if(inside||fit){
     const preserve=anchor.clean||(anchor.preserveRear&&u<jaw[0][0])||u>=jaw.at(-1)[0]
-    const facePixel=(preserve||Y<under)&&raw(u,w)
-    const pixel=horn(u,w)||cut(locks,u,w)||facePixel
+    const facePixel=inside&&(preserve||Y<under)&&raw(u,w)
+    const inFront=fit&&w>=fit.edge[Math.floor(u)]&&w<fit.end[Math.floor(u)]
+    const pixel=horn(u,w)||(inFront&&facePixel)||cut(locks,u,w)||facePixel
     if(pixel)color=ink(pixel)
    }
    if(color)atlas.data.set([...color.map(c=>Math.round(Math.min(255,c))),255],k)
