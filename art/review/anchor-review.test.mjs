@@ -42,9 +42,11 @@ test(race+' '+sex+' has anchored jaws for every build and hair state',()=>{
   const {pivot,nape,throat,jaw,scale=1}=portraitAnchor(race,sex,id,f)
   assert.ok(nape[0]<pivot[0]&&pivot[0]<throat[0],id)
   assert.ok(jaw.every(([x],i)=>!i||x>jaw[i-1][0]),id)
-  for(const [b,{socket}] of (female?monkFemale:monkMale).entries()){
-   const unit=(female?264:b%2?266:259)/260
-   const x=Math.floor(80+socket[0]*unit),y=Math.floor((female?114:b%2?112:119)+socket[1]*unit)
+  for(let b=0;b<4;b++){
+   const cut=race==='dwarf'?3:b
+   const {socket}=(female?monkFemale:monkMale)[cut]
+   const unit=(female?264:cut%2?266:259)/260
+   const x=Math.floor(80+socket[0]*unit),y=Math.floor((female?114:cut%2?112:119)+socket[1]*unit)
    if(race==='gnome'){
     // A pointed ear and both lenses must survive compositing. Compare to
     // the actual bare portrait at this build's scale, including Slim.
@@ -70,7 +72,7 @@ test(race+' '+sex+' has anchored jaws for every build and hair state',()=>{
     }
    }
    for(const row of [b,b+4]){
-    if(game)compareJoint(atlas,game,id,f,row,row,female?114:b%2?112:119,14)
+    if(game)compareJoint(atlas,game,id,f,row,row,female?114:cut%2?112:119,14)
     const k=pixel(f,row,x,y)
     assert.deepEqual([...marks.data.subarray(k,k+4)],[255,255,255,255],id)
     assert.equal(atlas.data[k+3],255,id)
@@ -134,3 +136,66 @@ test('Monk III–V have a continuous nape without a step below the ear',()=>{
   assert.ok(left[0]<left[1]&&left[0]<left[2],'Profile III needs more support at the collar')
  }
 })
+
+// Measure the actual rendered figures from Unreal. A short, narrow human
+// can have a sound neck joint and still fail every dwarf silhouette check.
+if(verifyUnreal)for(const sex of ['female','male']){
+ test(sex+' dwarf cuts are short, broad and planted on the human baseline',()=>{
+  const img=unreal('scale-'+sex)
+  assert.equal(img.height,5*400)
+  assert.ok(img.width===8*256||(img.width===6*256&&process.env.ANCHOR_CAST!=='1'))
+  for(let y=0;y<img.height;y++)for(let x=0;x<img.width;x+=256)
+   for(const edge of [x,x+255])if(img.data[4*(y*img.width+edge)+3])
+    assert.fail('Full figure clipped at '+[sex,edge,y].join(' '))
+  const measure=(col,row)=>{
+   const dwarf=col>0&&col<5
+   const collar=dwarf?204:128
+   let top=400,sole=-1,middle=0,head=0
+   for(let y=0;y<400;y++){
+    let count=0
+    for(let x=0;x<256;x++)if(img.data[4*((400*row+y)*img.width+256*col+x)+3])count++
+    if(count){top=Math.min(top,y);sole=y}
+    if(y<collar-5)head=Math.max(head,count)
+    if(y>collar+42&&y<collar+94)middle+=count
+   }
+   return {height:sole-top+1,sole,middle,head}
+  }
+  for(let row=0;row<5;row++){
+   const human=measure(0,row)
+   const dwarves=[1,2,3,4].map(col=>measure(col,row))
+   for(const [cut,dwarf] of dwarves.entries()){
+    const label=sex+' pose '+row+' cut '+cut
+    assert.equal(dwarf.sole,391,label)
+    assert.ok(dwarf.height/human.height>.73&&dwarf.height/human.height<.84,label)
+    assert.ok(dwarf.middle>human.middle*1.07,label)
+    assert.equal(dwarf.head,dwarves[0].head,label)
+   }
+   assert.ok(dwarves[3].middle>dwarves[0].middle)
+  }
+ })
+ test(sex+' Dragonborn profiles keep comparable head mass despite different horns',()=>{
+  const sheet=unreal('dragonborn-'+sex)
+  for(let b=0;b<4;b++){
+   const areas=[]
+   for(let f=0;f<15;f++){
+    let area=0
+    for(let y=0;y<96;y++)for(let x=0;x<160;x++)area+=sheet.data[pixel(f,b,x,y)+3]>0
+    areas.push(area)
+   }
+   assert.ok(Math.min(...areas)>.66*Math.max(...areas),sex+' cut '+b)
+  }
+ })
+ if(process.env.ANCHOR_CAST==='1')for(const race of ['catfolk','house'])
+ test(race+' '+sex+' heads fit the narrow shoulder line on all builds',()=>{
+  const sheet=unreal(race+'-'+sex)
+  for(let b=0;b<4;b++)for(let f=0;f<15;f++){
+   let width=0
+   for(let y=0;y<96;y++){
+    let span=0
+    for(let x=0;x<160;x++)span+=sheet.data[pixel(f,b,x,y)+3]>0
+    width=Math.max(width,span)
+   }
+   assert.ok(width>=48&&width<=74,[race,sex,b,f,width].join(' '))
+  }
+ })
+}

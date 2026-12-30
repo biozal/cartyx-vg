@@ -34,7 +34,6 @@ let mode=0,sex='male',race='human',action=0,face=0,haircut=14,beard=0,paused=fal
 let originalFit=false,previous=false,viewBack=false
 let worldScale=candidate
 if(candidate){modes.push('Conversation','Player fit','NPC library');tabs.push('talk','fit','library')}
-const builds=['Slim','Average','Muscular','Heavy']
 let build=0,styled=1,fitFace=0
 const chat=window.HarborTalk
 const params=new URLSearchParams(location.search)
@@ -52,6 +51,9 @@ const goblinCuts={
 if(species.includes(params.get('species')))race=params.get('species')
 if(params.get('body')==='female')sex='female'
 let fitView=params.get('view')==='anchors'?2:0
+let fullScale=params.get('view')==='scale',scalePose=0
+const scalePoses=['Ranger portrait','Travel gear','Walk','Run','Rear']
+const dwarfCuts=['Stout','Heavy','Burly','Massive']
 const rangerViews=['Portrait','Travel gear','Walk','Run']
 let ranger=params.get('view')==='ranger',pose=0
 if(ranger){sex='female';race='human'}
@@ -238,7 +240,7 @@ function paintedHead(c,f,index,back,xOffset=0){
  }else if(fullFigure&&roster.anatomy.includes(race)){
   const value=cat?coat||(house?roster.domesticColors[f]:roster.wildColors[Math.floor(f/3)]):0
   tile(c,'review-anchored-body-'+race+(value?'-'+value:''),(sex==='male'?0:12)+(back?8:0),4,272,-8,-6)
-  const scale=shell?.51:race==='crowfolk'?.48:.46
+  const scale=cat?.375:shell?.51:race==='crowfolk'?.48:.46
   const x=shell?158:128,y=shell?116:race==='crowfolk'?91:88
   tile(c,layer,index,6,256,x-(back?128:shell?98:117)*scale,y-158*scale,256*scale)
  }else tile(c,layer,index,6,256,-40,-12,336)
@@ -318,6 +320,14 @@ function paint(){
   const c=canvas.getContext('2d')
   c.clearRect(0,0,canvas.width,canvas.height)
   if(mode===8){
+    if(person.column!==undefined){
+     const sheet=img('HeadFit-scale-'+sex)
+     if(sheet.naturalWidth){
+      canvas.parentElement.hidden=person.column*256>=sheet.naturalWidth
+      c.drawImage(sheet,person.column*256,scalePose*400,256,400,0,0,256,400)
+     }
+     continue
+    }
     if(person.ranger){
      tile(c,'HeadFit-ranger-female',person.face+15*person.pose,15,160)
      continue
@@ -351,6 +361,7 @@ function add(person,title,detail){
  const figure=document.createElement('figure'),canvas=document.createElement('canvas')
  canvas.width=mode===8?160:ready()?194:mode<3||mode===9?170:256
  canvas.height=mode===8?160:mode<3||mode===9?246:256
+ if(person.column!==undefined){canvas.width=256;canvas.height=400}
  if(mode===4&&painted()){
   canvas.width=compareHair()?484:242
   if(race==='goblin')canvas.height=294
@@ -389,6 +400,17 @@ function render(){
  $('#pause').hidden=!inMotion()
  document.querySelectorAll('nav button').forEach((b,i)=>b.setAttribute('aria-pressed',b.textContent===modes[mode]))
  if(mode===8){
+  filter('Compare',['Face fit','Full figures'],+fullScale,v=>fullScale=!!v)
+  if(fullScale){
+   $('section').classList.remove('pairs')
+   filter('Body',['Male','Female'],+(sex==='female'),v=>sex=v?'female':'male')
+   filter('Pose',scalePoses,scalePose,v=>scalePose=v)
+   const names=['Human',...dwarfCuts.map(b=>'Dwarf · '+b),'Dragonborn','Wild Catfolk','House Catfolk']
+   for(const [column,title] of names.entries())add({column},title,scalePoses[scalePose])
+   $('#summary').textContent='Unreal figures on one floor line. Dwarves start on Heavy. Choose a pose to compare the same characters in travel gear.'
+   paint()
+   return
+  }
   filter('Species',species,species.indexOf(race),v=>{race=species[v];beard=0})
   filter('Body',['Male','Female'],+(sex==='female'),v=>{sex=v?'female':'male';beard=0})
   const names=houseCat()?roster.house:faces[sex][race],order=names.map((_,i)=>painted()?i:(i+9)%names.length)
@@ -407,6 +429,7 @@ function render(){
    }
   }
   const comparison=fitView===2&&!painted()
+  const builds=race==='dwarf'?dwarfCuts:['Slim','Average','Muscular','Heavy']
   $('section').classList.toggle('pairs',comparison)
   if(race==='catfolk')filter('Collection',['House cats','Wild cats'],house?0:1,v=>house=v===0)
   if(!painted()&&race!=='dragonborn')filter('Hair',['Bare',sex==='male'?'Short':'Bun'],styled,v=>styled=v)

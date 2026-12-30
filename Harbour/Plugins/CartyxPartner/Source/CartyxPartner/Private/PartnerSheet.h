@@ -84,6 +84,9 @@ struct FPartnerLook
     UPROPERTY() FString Cloth;
     UPROPERTY() int32 Height=100;
     UPROPERTY() int32 Build=100;
+    // A dwarf always starts on its own Heavy cut. Switching species
+    // preserves the independent build chosen for each body family.
+    UPROPERTY() int32 DwarfBuild=1;
 };
 
 USTRUCT()
@@ -144,6 +147,16 @@ namespace Crew
         void SetSex(FString Id);
         void Fit();
         void RollAppearance();
+        bool BostonDwarf() const { return P.Look.Boston&&P.Species==TEXT("dwarf"); }
+        int BuildIndex() const
+        {
+            const int B=P.Look.Build;
+            return BostonDwarf()?P.Look.DwarfBuild:B<97?0:B<103?1:B<107?2:3;
+        }
+        // In 544px design space the sole remains fixed at 456.
+        static constexpr int DwarfDrop=76;
+        int CollarDrop() const { return BostonDwarf()?DwarfDrop:0; }
+        float StrideScale() const { return BostonDwarf()?.88f:1.f; }
         void Train();
         void NormalizeSkills();
         void SuggestBonus();

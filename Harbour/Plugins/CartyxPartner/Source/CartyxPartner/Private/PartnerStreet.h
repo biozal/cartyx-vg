@@ -39,7 +39,7 @@ struct FWalker
     bool OnDeck=false,Carrying=false,Flipped=false;
     bool Roaming() const {return Speed>0;}
     bool HasGaits() const {return Costume>=20;}
-    float Height=272,DepthOffset=0;
+    float Height=272,DepthOffset=0,StrideScale=1;
     int Facing=0, LastFrame=-1, Breath=0;
     void Update(FVector2D Where,int Direction,bool Moving,bool Running,double Time);
 };

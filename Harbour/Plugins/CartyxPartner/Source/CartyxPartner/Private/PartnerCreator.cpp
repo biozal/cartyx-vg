@@ -163,7 +163,10 @@ void SPartnerPanel::Creator(FPage& D)
                 Cycle(D,X,412,296,Label,Choices,Value-Min,[this,&Value,Min](int I){Value=I+Min;Refresh();});
             };
             Gauge(684,TEXT("HEIGHT"),L.Height,90);
-            Gauge(1020,TEXT("BUILD"),L.Build,92);
+            if(Sheet.BostonDwarf())
+                Cycle(D,1020,412,296,TEXT("DWARF BUILD"),{TEXT("Stout"),TEXT("Heavy"),TEXT("Burly"),TEXT("Massive")},
+                    L.DwarfBuild,[this](int I){Sheet.P.Look.DwarfBuild=I;Refresh();});
+            else Gauge(1020,TEXT("BUILD"),L.Build,92);
             D.Label(684,515,TEXT("ART STYLE"),11,Grey,1);
             D.Button(684,533,295,46,TEXT("Boston"),[this]{SetArtStyle(true);},L.Boston);
             if (Sheet.Kind().Portraits.IsEmpty())

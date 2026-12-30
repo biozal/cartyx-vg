@@ -62,12 +62,14 @@ export function renderSheet(race,sex,{ranger=false}={}){
   const anchor=portraitAnchor(race,sex,id,face)
   const {pivot,nape,throat,jaw,opening}=anchor
   const ease=openings[opening]
-  const robe=(female?monkFemale:monkMale)[build]
+  // The fit sheet is centered at the collar, independent of leg length.
+  const dwarf=race==='dwarf',cutIndex=dwarf?3:build
+  const robe=(female?monkFemale:monkMale)[cutIndex]
   const {socket,scale:baseScale}=robe
   const grade=1+.04*build
   const {back,front,v}=ranger?{back:[-11*grade,4],front:[14*grade,8],v:[9*grade,14]}:robe
   const scale=baseScale*(anchor.scale??1)
-  const origin=[80,female?114:build%2?112:119],unit=(female?264:build%2?266:259)/260
+  const origin=[80,female?114:cutIndex%2?112:119],unit=(female?264:cutIndex%2?266:259)/260
   const garment=([x,y])=>[origin[0]+x*unit,origin[1]+y*unit]
   const pin=garment(socket)
   const head=([x,y])=>[pin[0]+(x-pivot[0])*scale,pin[1]+(y-pivot[1])*scale]
@@ -96,9 +98,15 @@ export function renderSheet(race,sex,{ranger=false}={}){
    const X=x+.5,Y=y+.5,u=pivot[0]+(X-pin[0])/scale,w=pivot[1]+(Y-pin[1])/scale
    const k=offset(x,y)
    // Match the in-game lapel adjustment. It ends before the shoulders.
-   const dx=(X-origin[0])/unit,dy=(Y-origin[1])/unit
+   let dx=(X-origin[0])/unit,dy=(Y-origin[1])/unit
+   if(dwarf&&dy>20){
+    // Only the shoulder panel is visible in this 160px crop.
+    dy=20+(dy-20)*53/39
+    const extra=smooth(20,47,dy)*((female?7:3)+mix([-2,1,7,8][build],[-2,3,1,9][build],smooth(48,90,dy)))
+    dx-=extra*Math.sign(dx)*clamp((Math.abs(dx)-9)/(38+extra))
+   }
    const flare=(1-1/ease)*(1-smooth(18,40,dy))*(1-smooth(19,42,Math.abs(dx)))
-   let color=sample(garmentSheet,384*build+192+dx*(1-flare),(female?60:444)+dy)
+   let color=sample(garmentSheet,384*cutIndex+192+dx*(1-flare),(female?60:444)+dy)
    if(color&&color[1]>color[0]+4&&color[2]>color[0]+2)color=dye(...color,[78,138,76],98)
    const inside=u>=0&&u<230&&w>=0&&w<220
    // The bun extends above the head tile. Bound hair in its own tile.

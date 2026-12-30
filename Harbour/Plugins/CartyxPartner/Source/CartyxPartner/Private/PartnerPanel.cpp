@@ -273,7 +273,7 @@ void SPartnerPanel::Draw(FPage& D)
     double Time=FPlatformTime::Seconds();
     const bool Running=Preview==2;
     double Pace=Running?FGait::Run:FGait::Walk;
-    double Phase=FMath::Frac(Time*Pace/FGait::Cycle(Running,Sheet.Kind().Scale*P.Look.Height*.01f));
+    double Phase=FMath::Frac(Time*Pace/FGait::Cycle(Running,Sheet.Kind().Scale*P.Look.Height*.01f*Sheet.StrideScale()));
     int Pose=Preview?FGait::Frame(Phase,Running):int64(Time*5.5)%8;
     const float Span=P.Look.Boston?.25f:.125f;
     float U=P.Look.Boston?(Preview?(int(Phase*4)&3)*Span:0.f):Pose%8*Span;
@@ -283,6 +283,7 @@ void SPartnerPanel::Draw(FPage& D)
     if (Tab==1 && CloseUp)
     {
         if (!P.Look.Boston) V+=(1-Sheet.Kind().Shape[1])*.154f;
+        V+=Sheet.CollarDrop()/1632.f;
         Art.Sprite.Brush.SetUVRegion(FBox2f({U+Span*.25f,V+.014f},{U+Span*.75f,V+.197f}));
         D.Box(105,139,430,470,Ink::White,&Art.Sprite.Brush);
     }

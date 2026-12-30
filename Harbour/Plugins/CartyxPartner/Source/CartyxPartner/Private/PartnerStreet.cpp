@@ -25,7 +25,7 @@ void FWalker::Update(FVector2D Where,int Direction,bool Moving,bool Running,doub
     }
     if (Moving)
     {
-        const double Cycle=HasGaits()?FGait::Cycle(Running,Height/272.f):
+        const double Cycle=HasGaits()?FGait::Cycle(Running,StrideScale*Height/272.f):
             Local?(Costume==14||Costume==9?166.:190.):FGait::Cycle(Running,Height/272.f);
         Phase=FMath::Frac(Phase+FVector2D::Distance(Where,Pos)/Cycle);
     }
@@ -198,6 +198,7 @@ bool FStreet::Start(UWorld* World,FSheet& Source)
         {
             if (Costume==22)
             {
+                W.StrideScale=Look.StrideScale();
                 if (!Art.Compose(Look,0,true)) return false;
             }
             else

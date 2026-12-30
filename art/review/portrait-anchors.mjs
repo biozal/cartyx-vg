@@ -209,6 +209,13 @@ const dragon={
  [117,127,91,123,145,150,[[89,166],[132,162],[176,165]]]]
 }
 
+// Match the cranium behind each muzzle, excluding the open spaces
+// between horns. The newer six profiles vary most in painted area.
+const dragonScale={
+ male:  [.96,.96,1,1,.96,.98,.96,.96,.96, .89,.92,.97,.90,1.04,.98],
+ female:[1.02,.96,1,.96,.96,.97,.96,1.01,.96, 1.14,.99,1.04,.91,.97,1.02]
+}
+
 export const monkFemale=[
  {socket:[-1,-16],back:[-9,4],front:[9,7],v:[5,14],scale:.56},
  {socket:[-1,-16],back:[-10,4],front:[9,7],v:[6,15],scale:.57},
@@ -219,7 +226,11 @@ export function portraitAnchor(race,sex,id,index){
  if(race==='human'&&sex==='male')return humanMale[id]
  if(race==='dragonborn'){
   const [x,y,a,b,c,d,path]=dragon[sex][index]
-  return {...head([x,y-(index>=9?7:3)],[a,b],[c,d],path,'full'),preserveRear:true,scale:index>=9?.86:.96}
+  const scale=dragonScale[sex][index]
+  // Keep the jaw hinge seated at the same height as the head grows.
+  const old=index>=9?.86:.96,oldPivot=y-(index>=9?7:3)
+  const hinge=Math.round(d-(d-oldPivot)*old/scale)
+  return {...head([x,hinge],[a,b],[c,d],path,'full'),preserveRear:true,scale}
  }
  const [ear,y,corner,angle,chin,bottom,flags='']=faces[race][sex][index]
  const female=sex==='female',full=flags.includes('f')

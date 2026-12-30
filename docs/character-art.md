@@ -16,7 +16,11 @@ These are the assembled standing poses from the approved head and collar pass. O
 
 Check the silhouette beside a human and a gnome with all three standing on one floor line. Cover the face, beard and tools. A dwarf should still read as distinctly short and broad. The gnome has a lighter frame. At the same camera distance a dwarf should be visibly wider through the middle than a human, even though the human is taller. Draw separate poses for walking, working, conversation and guard. Keep a natural stride, remeasure the collar and weapon grip, and check the transition between sets. Uniform scaling sets height only. Never widen the head, stretch a human sprite or rely on a beard to convey body shape.
 
-**Catfolk and Lionfolk** should read differently in silhouette. Catfolk have tall pointed ears, fine muzzles, short coats, lean limbs, feline paws and long balancing tails. Keep their markings consistent from cheek to tail. Give Lionfolk a deep muzzle, broader cheeks, rounded ears and a powerful build. Reserve the heavy mane for Lionfolk.
+In the Boston creator, choosing Dwarf selects **Heavy** the first time. The other cuts are Stout, Burly and Massive. These choices belong to the Dwarf body and survive switching species. Check the [full figures](http://127.0.0.1:4383/harbor?view=scale#fit) with both body selections. The player uses fitted class clothing and travel equipment. The working residents use the separate dwarf wardrobe.
+
+Fit Dragonborn heads at the jaw hinge. Compare the size of the face below the horns across all 15 portraits on each body. A long muzzle or tall crest can hide an undersized skull.
+
+**Catfolk and Lionfolk** should read differently in silhouette. Catfolk have tall pointed ears, fine muzzles, short coats, lean limbs, feline paws and long balancing tails. For both House and Wild Catfolk, check the width of the cheeks against the narrow shoulders and keep the chin in contact with the fur at the neck. Keep their markings consistent from cheek to tail. Give Lionfolk a deep muzzle, broader cheeks, rounded ears and a powerful build. Reserve the heavy mane for Lionfolk.
 
 **Crowfolk** have feathered upper arms and thighs, dark scaled fingers with curved claws, visible hocks and long, splayed toes ending in talons. Show the rear toe in profile. Keep the ends of trousers and capes above the hock. Leave the feet bare. Check both hands in speaking, listening and object handling poses. Keep these characters wingless.
 

@@ -117,9 +117,59 @@ struct FClip
     }
 };
 
+// Fit the garment panels to a dwarf skeleton, in collar-relative pixels.
+// The neckline, belt, crotch, ankle and sole stay registered independently.
+// The last third of the clothed body is leg and boot, as in dwarf-walk.
+struct FDwarfPattern
+{
+    int Build,Angle;
+    bool Male,Portrait;
+    int MotionTile;
+    float SourceY(float Y,float Scale) const
+    {
+        const float Ankle=260.f-FSheet::DwarfDrop/Scale-32.f;
+        if(Y<=20) return Y;
+        if(Y<=59) return 20+(Y-20)*53/39;
+        if(Y<=91) return 73+(Y-59)*34/32;
+        if(Y<=119) return 107+(Y-91)*49/28;
+        if(Y<=Ankle) return 156+(Y-119)*66/(Ankle-119);
+        return 222+(Y-Ankle)*38/32;
+    }
+    // Extra room on each side of the center seam. The arms travel
+    // out with the shoulder. Leave room for a projecting belly in profile.
+    float Allowance(float Y) const
+    {
+        constexpr float Chest[]={-2,1,7,8},Waist[]={-3,2,0,8};
+        const float Shoulder=FMath::SmoothStep(20.f,47.f,Y);
+        const float Belt=FMath::SmoothStep(48.f,90.f,Y);
+        const float Leg=FMath::SmoothStep(130.f,215.f,Y);
+        const float Size=(Portrait?3.f:9.f)+(Male?0.f:4.f)+(Angle==2?6.f:0.f);
+        const float Body=Size+FMath::Lerp(Chest[Build],Waist[Build]+1.f,Belt);
+        return Shoulder*FMath::Lerp(Body,3.f+Build,Leg);
+    }
+    float SourceX(float X,float Y,float Extra) const
+    {
+        if(Extra<=0) return X;
+        const float D=FMath::Abs(X);
+        const float Side=Angle==2?(X>0?1.3f:.7f):1.f;
+        const float Panel=Extra*Side;
+        const float Offset=Panel*FMath::Clamp((D-9)/(38+Panel),0.f,1.f);
+        const float Seam=X<0?X+Offset:X-Offset;
+        if(MotionTile<4||Angle!=2) return Seam;
+        // The two boots swing on either side of the pelvis. Shorten
+        // the gap at contact without narrowing the calves or toes.
+        const float Center=MotionTile>=16?-22.f:-10.f;
+        const float Limb=X-Center;
+        const float Gap=MotionTile%2?0.f:24.f*FMath::Clamp(Limb/23.f,-1.f,1.f);
+        const float Leg=Center+.86f*Limb+Gap;
+        const float Sleeve=FMath::Lerp(Seam,X,FMath::SmoothStep(28.f,106.f,D));
+        return FMath::Lerp(Sleeve,Leg,FMath::SmoothStep(146.f,212.f,Y));
+    }
+};
+
 static void Layer(FImage& Out,int Size,int Frame,const FImage& Source,FIntRect Crop,
     FVector2D Pivot,FVector2D At,float Scale,const FPalette& Palette,bool Head,bool Mirror,bool World,
-    float Width=1.f,float CollarScale=1.f,bool BlendHair=false,const FClip* Clip=nullptr)
+    float Width=1.f,float CollarScale=1.f,bool BlendHair=false,const FClip* Clip=nullptr,const FDwarfPattern* Pattern=nullptr)
 {
     // Work in a 544-unit design square. The travel atlas uses half that resolution.
     const float Ratio=544.f/Size;
@@ -133,7 +183,9 @@ static void Layer(FImage& Out,int Size,int Frame,const FImage& Source,FIntRect C
     const int B=FMath::Min(Size,1+int((At.Y+(Crop.Max.Y-Pivot.Y)*Scale)/Ratio));
     for (int Y=T;Y<B;++Y)
     {
-        const double SourceY=Pivot.Y+((Y+.5f)*Ratio-At.Y)/Scale;
+        const double Row=((Y+.5f)*Ratio-At.Y)/Scale;
+        const double SourceY=Pivot.Y+(Pattern?Pattern->SourceY(Row,Scale):Row);
+        const float Extra=Pattern?Pattern->Allowance(SourceY-Pivot.Y):0.f;
         int V=FMath::FloorToInt(SourceY);
         if (V<Crop.Min.Y||V>=Crop.Max.Y) continue;
         // Give a broad neck a matching opening. The adjustment ends at
@@ -142,6 +194,7 @@ static void Layer(FImage& Out,int Size,int Frame,const FImage& Source,FIntRect C
         for (int X=L;X<R;++X)
         {
             double Sample=((X+.5f)*Ratio-At.X)/ScaleX;
+            if(Pattern) Sample=Pattern->SourceX(Sample,SourceY-Pivot.Y,Extra);
             if(Ease>0) Sample*=1.f-Ease*(1.f-FMath::SmoothStep(19.f,42.f,float(FMath::Abs(Sample))));
             double SourceX=Pivot.X+Sample;
             const double SkullX=128+((X+.5f)*Ratio-At.X)/Scale;
@@ -192,6 +245,8 @@ struct FChoice
     bool Male;
     int Build;
     float GarmentWidth;
+    bool Dwarf() const {return Kind==2;}
+    int PortraitTile() const {return 4*int(Male)+(Dwarf()?3:Build);}
     int Raw() const {return Face/3*6+Face%3+(Male?0:3);}
     int Rear() const {return (Kind==7?0:Kind)*2+int(!Male);}
 };
@@ -215,7 +270,7 @@ struct FHeadFit
     float Scale;
     FColor Tone;
     FHeadFit(const FImage& Heads,FChoice C,const FPalette& Colors):
-        Skull(SkullFor(C)),Cut(Anchors::Cuts[int(C.Male)*4+C.Build]),
+        Skull(SkullFor(C)),Cut(Anchors::Cuts[C.PortraitTile()]),
         Face(Heads.AsBGRA8().GetData()+C.Raw()/6*256*Heads.SizeX+C.Raw()%6*256),
         Stride(Heads.SizeX)
     {
@@ -417,8 +472,8 @@ static void Outfit(FImage& Out,int Size,int Frame,const FArt& Art,FChoice Choice
     const bool Contact=(Tile%2)==0;
     float Height=Run?(Contact?249:263):Tile<4?264:Contact?259:266;
     float Sole=Run&&Contact?446:456;
-    FVector2D Collar(272+(Run&&Angle==2?20:0),Sole-Height);
-    const float Width=Portrait?1.f:Choice.GarmentWidth;
+    FVector2D Collar(272+(Run&&Angle==2?20:0),Sole-Height+(Choice.Dwarf()?FSheet::DwarfDrop:0));
+    const float Width=Portrait||Choice.Dwarf()?1.f:Choice.GarmentWidth;
     if(Art.StudyBody.SizeX>0)
     {
         const bool Shell=Choice.Kind==12,Back=Angle==3;
@@ -429,7 +484,9 @@ static void Outfit(FImage& Out,int Size,int Frame,const FArt& Art,FChoice Choice
         Layer(Out,Size,Frame,Art.StudyBody,{X,Y,X+272,Y+272},{double(X+136),double(Y+228)},
               Foot,BodyScale,Colors,true,Mirror,World,BodyWidth);
         const FVector2D Joint=Foot+FVector2D(Shell?30*BodyWidth*BodyScale:0.,(Shell?-115.:-140.)*BodyScale);
-        const float HS=Fit.Scale*1.30f;
+        // Feline ears and cheek ruffs sit above a much narrower shoulder
+        // line than the shell and machine bodies. Keep the jaw pin fixed.
+        const float HS=Fit.Scale*(Choice.Kind==9?1.06f:1.30f);
         const FVector2D Pin=Joint+FVector2D(Back?0.:Shell?19.:7.,Back?13.:Shell?15.:Choice.Kind==11?17.:11.);
         if(Check)
         {
@@ -467,8 +524,9 @@ static void Outfit(FImage& Out,int Size,int Frame,const FArt& Art,FChoice Choice
         Garment.Exposure=Portrait->Exposure.AsBGRA8().GetData()+Tile/4*210*640+Tile%4*160;
         Garment.Skin=Fit.Tone;
     }
+    const FDwarfPattern Pattern{Choice.Build,Angle,Choice.Male,Portrait!=nullptr,Portrait?0:Tile};
     Layer(Out,Size,Frame,Portrait?Portrait->Art:Art.Kit,{L,T,L+384,T+384},{double(L+192),double(T+60)},Collar,
-        SY,Garment,false,Mirror,World,Width,CollarScale);
+        SY,Garment,false,Mirror,World,Width,CollarScale,false,nullptr,Choice.Dwarf()?&Pattern:nullptr);
     const float Lean=Angle==2?(Run?.31f:.17f):(Angle==1&&!Portrait?.10f:0.f);
     const FVector2D Socket=Collar+FVector2D(Rear?0.:Fit.Cut.Socket.X*SY+17*Lean,Fit.Cut.Socket.Y*SY);
     const float Scale=Fit.Scale;
@@ -613,21 +671,32 @@ static bool CheckComplexions(FSheet Sheet,const TMap<FString,FClassGarment>& Cut
                     Look.Cloth=Monk?TEXT("4e8a4c"):TEXT("903e39");
                     FPalette Colors(Look);
                     Colors.Painted=Painted;
-                    const int Tile=Build+4*int(Male);
                     FChoice C{Kind,6,Kind>=8?24:Sheet.Styles().Find(Look.Hair),0,Male,Build,1.f};
+                    const int Tile=C.PortraitTile();
                     if(C.Hair<0) return false;
                     const FHeadFit Fit(Art.Heads,C,Colors);
                     FMemory::Memzero(Image.RawData.GetData(),Image.RawData.Num());
                     Outfit(Image,544,0,Art,C,Fit,1,Colors,false,false,false,0,Tile,&Garment,Cut);
                     auto Probe=[&](int X,int Y)
                     {
-                        const int Height=Male?(Build%2?266:259):264;
+                        const int Height=Male?(Tile%2?266:259):264;
                         const double Scale=Height/260.;
-                        const int U=FMath::FloorToInt(272+(X-80+.5)*Scale);
-                        const int V=FMath::FloorToInt(456-Height+(Y+.5)*Scale);
-                        const int I=FMath::FloorToInt(80+(U+.5-272)/Scale);
-                        const int J=FMath::FloorToInt((V+.5-456+Height)/Scale);
-                        const int L=Garment.Exposure.AsBGRA8()[(J+210*int(Male))*640+Build*160+I].R;
+                        const int Collar=456-Height+Sheet.CollarDrop();
+                        const FDwarfPattern Pattern{Build,1,Male,true,0};
+                        int U=FMath::FloorToInt(272+(X-80+.5)*Scale);
+                        int V=FMath::FloorToInt(Collar+(Y+.5)*Scale);
+                        if(C.Dwarf())
+                        {
+                            while(V>Collar&&Pattern.SourceY((V-.5-Collar)/Scale,Scale)>=Y) --V;
+                            const float Extra=Pattern.Allowance(Y);
+                            U=FMath::FloorToInt(272+(X-80+.5+Extra*FMath::Clamp((X-80+.5)/40.,-1.,1.))*Scale);
+                        }
+                        const float Row=(V+.5-Collar)/Scale;
+                        const float Source=C.Dwarf()?Pattern.SourceY(Row,Scale):Row;
+                        const float Local=(U+.5-272)/Scale;
+                        const int I=FMath::FloorToInt(80+(C.Dwarf()?Pattern.SourceX(Local,Source,Pattern.Allowance(Source)):Local));
+                        const int J=FMath::FloorToInt(Source);
+                        const int L=Garment.Exposure.AsBGRA8()[(J+210*int(Male))*640+Tile%4*160+I].R;
                         const auto P=Image.AsBGRA8()[V*544+U];
                         auto Matches=[&](int Actual,int Mid){ return FMath::Abs(Actual-FMath::Min(255.f,Mid*L/160.f))<6.f; };
                         return L&&P.A&&Matches(P.R,Fit.Tone.R)&&Matches(P.G,Fit.Tone.G)&&Matches(P.B,Fit.Tone.B);
@@ -688,6 +757,12 @@ bool FArt::CheckHeadFits(FSheet Sheet)
     // Reproduce the default Ranger from the creator, including the
     // ponytail, default complexion and real moving travel garments.
     FImage Ranger(Cell*FaceCount,Cell*4,ERawImageFormat::BGRA8,EGammaSpace::sRGB);
+    // Same floor line and camera for the player, four dwarf cuts,
+    // Dragonborn, and (in the study) Wild and House Catfolk.
+    constexpr int W=256,H=400;
+    const int Columns=CastStudy()?8:6;
+    FImage Figures[2];
+    for(auto& Image:Figures) Image=FImage(W*Columns,H*5,ERawImageFormat::BGRA8,EGammaSpace::sRGB);
     FPartnerLook Default;
     const auto* Job=Sheet.Data.Jobs.FindByPredicate([](const auto& J){return J.Id==TEXT("ranger");});
     if(!Job) return false;
@@ -745,7 +820,33 @@ bool FArt::CheckHeadFits(FSheet Sheet)
                 };
                 if(!Garb)
                 {
-                    const int Tile=int(Male)*4+Build;
+                    const int Tile=C.PortraitTile();
+                    if(Face==9&&(Kind==2||((Kind==0||Kind==8||Kind==9)&&Build==1)))
+                    {
+                        auto Model=C;
+                        Model.Hair=Hair;
+                        auto& SheetImage=Figures[int(Male)];
+                        const int Col=Kind==0?0:Kind==2?1+Build:Kind==8?5:6+Collection;
+                        constexpr int Tiles[]={0,1,8,21,3},Angles[]={1,1,2,2,3};
+                        for(int Row=0;Row<5;++Row)
+                        {
+                            auto& Image=Row?World:Preview;
+                            FMemory::Memzero(Image.RawData.GetData(),Image.RawData.Num());
+                            Outfit(Image,Image.SizeX,0,Art,Model,Fit,Angles[Row],Colors,Row==3,Row!=0,Row==3,0,
+                                Row?Tiles[Row]:Tile,Row?nullptr:&Cuts.FindChecked(TEXT("ranger")),TEXT("ranger"));
+                            const int Unit=544/Image.SizeX;
+                            // The cat's tail sweeps behind the planted foot. Pan
+                            // the review crop only, keeping the common scale.
+                            const int Center=Kind==9&&Row==2?244:272;
+                            for(int Y=0;Y<H;++Y)
+                            for(int X=0;X<W;++X)
+                            {
+                                auto Color=Image.AsBGRA8()[((64+Y)/Unit)*Image.SizeX+(Center-W/2+X)/Unit];
+                                if(Color.A) Color.A=255;
+                                SheetImage.AsBGRA8()[(Row*H+Y)*SheetImage.SizeX+Col*W+X]=Color;
+                            }
+                        }
+                    }
                     for(const auto& Cut:Cuts)
                     {
                         Verify(Preview,1,Tile,&Cut.Value,Cut.Key);
@@ -784,7 +885,7 @@ bool FArt::CheckHeadFits(FSheet Sheet)
                         Outfit(Preview,544,0,Art,Model,Fit,1,Colors,false,false,false,0,Tile,&Cuts.FindChecked(TEXT("monk")),TEXT("monk"));
                         for(int Y=0;Y<Cell;++Y)
                             FMemory::Memcpy(&Grid.AsBGRA8()[((Styled*4+Build)*Cell+Y)*Grid.SizeX+Face*Cell],
-                                &Preview.AsBGRA8()[(Y+(Kind==12?151:78))*544+(Kind==12?324:272)-Cell/2],Cell*sizeof(FColor));
+                                &Preview.AsBGRA8()[(Y+(Kind==12?151:78)+Sheet.CollarDrop())*544+(Kind==12?324:272)-Cell/2],Cell*sizeof(FColor));
                     }
                 }
                 for(int Tile=0;Tile<28;++Tile)
@@ -799,6 +900,11 @@ bool FArt::CheckHeadFits(FSheet Sheet)
         if(!FImageUtils::SaveImageByExtension(*(FPaths::ProjectSavedDir()/TEXT("Agent")/Name),Grid)) return false;
     }
     if(!FImageUtils::SaveImageByExtension(*(FPaths::ProjectSavedDir()/TEXT("Agent/HeadFit-ranger-female.png")),Ranger)) return false;
+    for(int I=0;I<2;++I)
+    {
+        const FString Name=I?TEXT("HeadFit-scale-male.png"):TEXT("HeadFit-scale-female.png");
+        if(!FImageUtils::SaveImageByExtension(*(FPaths::ProjectSavedDir()/TEXT("Agent")/Name),Figures[I])) return false;
+    }
     if (CastStudy())
     {
         // Check close-cut coverage on both face banks at creator and
@@ -865,7 +971,7 @@ bool FArt::Tailor(const FSheet& Sheet,int Facing,bool World)
         const int Index=Sheet.Harbor.Beards.Find(Name);
         return Index==INDEX_NONE?INDEX_NONE:Index+1;
     };
-    const int Build=Look.Build<97?0:Look.Build<103?1:Look.Build<107?2:3;
+    const int Build=Sheet.BuildIndex();
     FChoice Choice{Kind,Faces.Find(Look.Face),Kind>=8?24:Styles.Find(Look.Hair),
         BeardSlot(Look.Beard),Male,Build,float(Look.Build)/Look.Height};
     if(Faces.Num()!=FaceCount||Styles.Num()>25||Beards.Num()>MaxBeardChoices||Choice.Face<0||Choice.Hair<0||
@@ -972,7 +1078,7 @@ bool FArt::Tailor(const FSheet& Sheet,int Facing,bool World)
             if (!ClassKit.Load(Cut)) return false;
             CachedClass=Cut;
         }
-        Outfit(Atlas,Size,1,*this,Choice,Fit,1,Colors,false,false,false,0,4*int(Male)+Build,&ClassKit,Cut);
+        Outfit(Atlas,Size,1,*this,Choice,Fit,1,Colors,false,false,false,0,Choice.PortraitTile(),&ClassKit,Cut);
         // One draw call per thumbnail, with the actual selected skin, hair,
         // beard and face. Four columns match Layer's strip addressing.
         constexpr int Side=96;
@@ -1014,7 +1120,7 @@ bool FArt::Tailor(const FSheet& Sheet,int Facing,bool World)
         auto Pixels=Sample.AsBGRA8();
         // Turtlefolk have a forward shell opening 25 pixels below the
         // upright nape. Check the same 32 rows around their actual joint.
-        const int JoinStart=Kind==12?107:82;
+        const int JoinStart=Kind==12?107:82+Sheet.CollarDrop()/2;
         for (int I=0;I<28;++I)
         {
             int Foot=0;

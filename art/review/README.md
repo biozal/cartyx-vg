@@ -44,6 +44,10 @@ Use the stable shift and slot assignments in [cast-species.js](cast-species.js).
 
 ### Anchor review
 
+Open [Full figures](http://127.0.0.1:4383/harbor?view=scale#fit) after running the Unreal fit check with `-CastStudy`. Compare the Human, four Dwarf cuts, Dragonborn and both Catfolk collections on the same floor line. Change Body and Pose to check the portrait, gear, walk, run and rear view. These are single frames from Unreal. The head crops in Face fit center on each collar and cannot show stature.
+
+The Dwarf player uses the Heavy garment as the base for all four cuts. `FDwarfPattern` registers the collar, belt, hips, ankles and soles separately, leaving the face and neckline intact. Keep the build in `DwarfBuild` so switching species preserves the other body selection. Changes at the shoulder also belong in [the web comparison](anchor-review.mjs). Adjust individual Dragonborn profiles in [portrait-anchors.mjs](portrait-anchors.mjs) and rerun `node export-anchors.mjs` before compiling.
+
 In the [short facial hair comparison](http://127.0.0.1:4383/harbor?styles=short#beards), switch faces and compare the bare jaw, Designer stubble and Pyramid. **Show first fit** restores the former jaw overlays for both styles. Use [short-beards.mjs](short-beards.mjs) to measure the gap below the nose and the corners of the mouth. The rear edge of the stubble follows the ear and jaw in [portrait-anchors.mjs](portrait-anchors.mjs). Pyramid uses separate near and far spans. Check the Orc tusks and smiling faces before approving changes.
 
 After the portrait sheets exist, run `node build-harbor.mjs --anchors trims` to rebuild just these two styles in the browser and Unreal study. The two columns start at head coordinates (70, 88) and share a local pivot of (58, 70). Each row corresponds to one of 15 faces. In Unreal, blend the dyed bristles with the underlying skin and preserve the packed normal in the alpha channel. The `-CastStudy` fit check compares all 240 combinations with their bare faces at two scales.

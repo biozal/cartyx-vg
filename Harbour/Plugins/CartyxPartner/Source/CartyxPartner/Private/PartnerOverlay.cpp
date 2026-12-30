@@ -150,7 +150,8 @@ void SPartnerPanel::Overlay(FPage& D)
         {
             // Same portrait and custom head as the contract, cropped to the
             // same 112-unit bust as the companions in their half-size cells.
-            Art.Sprite.Brush.SetUVRegion(FBox2f({704.f/2176.f,84.f/1632.f},{928.f/2176.f,308.f/1632.f}));
+            const float Drop=Sheet.CollarDrop();
+            Art.Sprite.Brush.SetUVRegion(FBox2f({704.f/2176.f,(84.f+Drop)/1632.f},{928.f/2176.f,(308.f+Drop)/1632.f}));
             D.Box(162,149,192,192,Ink::White,&Art.Sprite.Brush);
         }
         else if (Portrait)
@@ -310,6 +311,26 @@ void SPartnerPanel::TestStep()
     };
     if (TestFrame==5&&FParse::Param(FCommandLine::Get(),TEXT("PartnerTest"))&&FParse::Param(FCommandLine::Get(),TEXT("HeadFit")))
     {
+        FSheet Body=Sheet;
+        Body.New();
+        Body.P.Name=TEXT("Body study");
+        Body.P.Look.Build=92;
+        Body.SetSpecies(2);
+        Verify(Body.BostonDwarf()&&Body.BuildIndex()==1,TEXT("slim human selects heavy dwarf"));
+        Body.P.Look.DwarfBuild=3;
+        Body.SetSex(TEXT("male"));
+        Body.SetClass(0);
+        FSheet Restored=Sheet;
+        Verify(Body.Save()&&Restored.Load()&&Restored.BostonDwarf()&&Restored.BuildIndex()==3,TEXT("saved dwarf build"));
+        Body.SetSpecies(0);
+        Verify(!Body.CollarDrop()&&!Body.BuildIndex(),TEXT("return to slim human"));
+        Body.SetSpecies(2);
+        Verify(Body.BuildIndex()==3,TEXT("return to massive dwarf"));
+        Body.P.Look.Boston=false;
+        Verify(!Body.CollarDrop()&&Body.StrideScale()==1,TEXT("classic uses its own dwarf shape"));
+        Body.P.Look.Boston=true;
+        Body.RollAppearance();
+        Verify(Body.BostonDwarf()&&Body.BuildIndex()>=0&&Body.BuildIndex()<=3&&Body.P.Look.Build==92,TEXT("random dwarf keeps human build"));
         Verify(FArt::CheckHeadFits(Sheet),TEXT("head, neck and collar registration"));
         if (CastStudy())
         {
