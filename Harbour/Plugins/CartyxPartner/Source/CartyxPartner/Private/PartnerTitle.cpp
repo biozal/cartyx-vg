@@ -63,6 +63,12 @@ void SPartnerPanel::DrawStoneBorder(FPage& D)
     const Ink TrimGold = Hex(TEXT("b78b50"));
 
     // Crisp gothic carved stone border inspired by the original Cartyx TTRPG crest frame.
+    // Mask overscan on ultrawide displays so backdrop art never bleeds past the outer frame.
+    D.Box(-1600, -900, 1600, 2650, Black);
+    D.Box(1360, -900, 1600, 2650, Black);
+    D.Box(-1600, -900, 4560, 900, Black);
+    D.Box(-1600, 850, 4560, 900, Black);
+
     D.Box(0, 0, 1360, 12, Outer);
     D.Box(0, 838, 1360, 12, Outer);
     D.Box(0, 0, 12, 850, Outer);
@@ -115,14 +121,17 @@ void SPartnerPanel::DrawEpisode1SeaBackdrop(FPage& D, bool Dimmed)
     D.Box(-1600, -900, 4560, 2650, Black);
     const double Time = FPlatformTime::Seconds();
 
-    // 1. Open ocean at night under moonlight and stars (zero land anywhere)
-    //    Positioned slightly up-right so the giant full moon floats majestically above Sandra & Joey
-    //    while the ship's mast and rigging rise cleanly all the way off the top frame border!
+    // 1. Unified full-bleed massive 1600s three-masted galleon sailing over open moonlit night sea
+    //    (zero land, zero alpha-cutout clipping through any character!).
+    const float DriftX = float(FMath::Sin(Time * 0.42) * 3.5);
+    const float DriftY = float(FMath::Sin(Time * 0.92) * 4.0 + FMath::Sin(Time * 1.65) * 1.2);
+    const float BgW = 1540.f, BgH = 866.f;
+    const float BgX = -88.f + DriftX;
+    const float BgY = -8.f + DriftY;
+
     if (Art.HasEp1TitleArt && Art.Ep1SeaBackdrop.Texture.IsValid())
     {
-        const float W = 1580.f, H = 888.f;
-        const float DriftX = float(FMath::Sin(Time * 0.08) * 4.0);
-        D.Box(-20.f + DriftX, -48.f, W, H, Ink::White, &Art.Ep1SeaBackdrop.Brush);
+        D.Box(BgX, BgY, BgW, BgH, Ink::White, &Art.Ep1SeaBackdrop.Brush);
     }
     else
     {
@@ -133,96 +142,7 @@ void SPartnerPanel::DrawEpisode1SeaBackdrop(FPage& D, bool Dimmed)
         }
     }
 
-    // 2. Soft circular breathing moonlight halo around the giant full moon (zero square edges)
-    const float MoonPulse = 0.018f + 0.010f * float(FMath::Sin(Time * 0.85));
-    const float MoonX = 1118.f, MoonY = 192.f;
-    for (int Ring = 0; Ring < 3; ++Ring)
-    {
-        const float R = 148.f + Ring * 46.f;
-        const Ink Halo = Fade(Hex(TEXT("dbe8ff")), MoonPulse * (1.f - Ring * 0.28f));
-        constexpr int Slices = 20;
-        for (int S = -Slices; S < Slices; ++S)
-        {
-            const float Y0 = float(S) / float(Slices);
-            const float Y1 = float(S + 1) / float(Slices);
-            const float Mid = 0.5f * (Y0 + Y1);
-            const float HalfW = FMath::Sqrt(FMath::Max(0.f, 1.f - Mid * Mid)) * R;
-            D.Box(MoonX - HalfW, MoonY + Y0 * R, HalfW * 2.f, (Y1 - Y0) * R, Halo);
-        }
-    }
-
-    // 3. Twinkling stars in the upper starry night sky
-    struct FStar { float X, Y, Size, Phase, Speed; bool Warm; };
-    static constexpr FStar Stars[] = {
-        {64, 52, 2.5f, 0.3f, 2.1f, false},  {122, 86, 2.0f, 1.7f, 1.6f, true},
-        {178, 42, 3.0f, 2.9f, 2.4f, false}, {244, 98, 2.0f, 4.1f, 1.8f, false},
-        {302, 60, 2.5f, 0.9f, 2.7f, true},  {368, 38, 2.0f, 3.4f, 1.5f, false},
-        {426, 82, 3.0f, 5.0f, 2.2f, false}, {496, 48, 2.0f, 1.2f, 2.9f, true},
-        {554, 96, 2.5f, 2.4f, 1.9f, false}, {622, 54, 2.0f, 4.6f, 2.3f, false},
-        {688, 78, 3.0f, 0.5f, 1.7f, true},  {746, 44, 2.0f, 3.1f, 2.6f, false},
-        {826, 62, 2.5f, 5.5f, 2.0f, false}, {912, 42, 3.0f, 1.8f, 2.5f, true},
-        {1152, 56, 3.0f, 0.7f, 2.2f, false},{1208, 94, 2.0f, 2.8f, 1.8f, true},
-        {1262, 48, 2.5f, 4.2f, 2.4f, false},{1312, 86, 2.0f, 1.1f, 2.0f, false},
-        {114, 152, 2.0f, 3.7f, 1.6f, false},{226, 178, 2.0f, 0.4f, 2.3f, true},
-        {344, 146, 2.5f, 2.1f, 1.9f, false},{468, 168, 2.0f, 4.9f, 2.1f, false},
-        {588, 142, 2.0f, 1.5f, 2.5f, true}, {664, 184, 2.5f, 3.8f, 1.7f, false},
-        {1196, 154, 2.5f, 0.2f, 2.2f, false},{1288, 168, 2.0f, 2.6f, 1.9f, true},
-    };
-    for (const auto& S : Stars)
-    {
-        const float Twinkle = 0.28f + 0.72f * (0.5f + 0.5f * float(FMath::Sin(Time * S.Speed + S.Phase)));
-        const Ink Color = S.Warm ? Hex(TEXT("ffefc4")) : Hex(TEXT("d8ebff"));
-        D.Box(S.X, S.Y, S.Size, S.Size, Fade(Color, Twinkle * 0.92f));
-        if (S.Size >= 2.8f && Twinkle > 0.72f)
-        {
-            const float Arm = (Twinkle - 0.72f) * 14.f;
-            D.Box(S.X - Arm, S.Y + S.Size * 0.35f, S.Size + Arm * 2.f, 1.f, Fade(Color, Twinkle * 0.55f));
-            D.Box(S.X + S.Size * 0.35f, S.Y - Arm, 1.f, S.Size + Arm * 2.f, Fade(Color, Twinkle * 0.55f));
-        }
-    }
-
-    // Subtle occasional shooting star
-    const double MeteorCycle = FMath::Fmod(Time, 13.0);
-    if (MeteorCycle > 1.4 && MeteorCycle < 2.15)
-    {
-        const float MT = float((MeteorCycle - 1.4) / 0.75);
-        const float MX = FMath::Lerp(540.f, 180.f, MT);
-        const float MY = FMath::Lerp(52.f, 188.f, MT);
-        const float Alpha = FMath::Sin(MT * PI) * 0.75f;
-        for (int Seg = 0; Seg < 8; ++Seg)
-        {
-            const float Back = Seg * 6.5f;
-            D.Box(MX + Back * 1.4f, MY - Back * 0.55f, 3.5f - Seg * 0.3f, 2.f,
-                  Fade(Hex(TEXT("eaf5ff")), Alpha * (1.f - Seg / 8.f)));
-        }
-    }
-
-    // 4. Live animated ocean ripples & moonlit shimmer moving across the open sea below the horizon
-    for (int I = 0; I < 16; ++I)
-    {
-        const float Depth = float(I) / 15.f;
-        const float Y = 540.f + Depth * Depth * 265.f;
-        const float Speed = 24.f + Depth * 78.f;
-        const float Span = 1520.f;
-        const float Phase = float(FMath::Frac(I * 0.317 + Time * double(Speed) / double(Span)));
-        const float X = 1440.f - Phase * Span;
-        const float WaveW = 68.f + Depth * 140.f;
-        const float WaveH = 2.f + Depth * 3.f;
-        D.Box(X, Y, WaveW, WaveH, Fade(Hex(TEXT("7fb4cc")), 0.10f + Depth * 0.10f));
-        D.Box(X + 14.f, Y + WaveH, WaveW * 0.7f, WaveH * 0.8f, Fade(Hex(TEXT("0b1c2e")), 0.16f + Depth * 0.10f));
-    }
-    // Shimmering vertical silver-gold moonlight path rippling on the open ocean
-    for (int I = 0; I < 14; ++I)
-    {
-        const float T = float(I) / 13.f;
-        const float Y = 542.f + T * 262.f;
-        const float Wobble = float(FMath::Sin(Time * (2.4 + T * 1.6) + I * 1.7)) * (16.f + T * 26.f);
-        const float GlowW = 28.f + T * 72.f + float(FMath::Cos(Time * 3.1 + I)) * 12.f;
-        const float Alpha = (0.14f + 0.12f * float(0.5 + 0.5 * FMath::Sin(Time * 3.5 + I * 2.1))) * (1.f - T * 0.25f);
-        D.Box(MoonX - GlowW * 0.5f + Wobble, Y, GlowW, 2.f + T * 2.f, Fade(Hex(TEXT("fff2cc")), Alpha));
-    }
-
-    // 5. Ship bow on the open sea with Adam, Sandra & Joey — choreographed gaze, blinks & hug!
+    // 2. Pixel-locked animated trio overlay on the front bow rail of the galleon:
     //    Loop (13.6s):
     //      0.0 -  4.0s : Look up at moonlight & stars (blinks at 1.60s & 3.35s)
     //      4.0 -  6.6s : Look down warmly at each other (blink at 5.25s)
@@ -239,22 +159,22 @@ void SPartnerPanel::DrawEpisode1SeaBackdrop(FPage& D, bool Dimmed)
         const double Cycle = FMath::Fmod(Time, 13.6);
         if (Cycle < 4.0)
         {
-            const bool Blink = (Cycle >= 1.60 && Cycle < 1.77) || (Cycle >= 3.35 && Cycle < 3.52);
+            const bool Blink = (Cycle >= 1.60 && Cycle < 1.78) || (Cycle >= 3.35 && Cycle < 3.53);
             Pose = Blink ? 1 : 0;
         }
         else if (Cycle < 6.6)
         {
-            const bool Blink = (Cycle >= 5.25 && Cycle < 5.42);
+            const bool Blink = (Cycle >= 5.25 && Cycle < 5.43);
             Pose = Blink ? 3 : 2;
         }
         else if (Cycle < 10.6)
         {
-            const bool Blink = (Cycle >= 7.65 && Cycle < 8.55) || (Cycle >= 9.85 && Cycle < 10.02);
+            const bool Blink = (Cycle >= 7.65 && Cycle < 8.55) || (Cycle >= 9.85 && Cycle < 10.03);
             Pose = Blink ? 5 : 4;
         }
         else if (Cycle < 12.1)
         {
-            const bool Blink = (Cycle >= 11.35 && Cycle < 11.52);
+            const bool Blink = (Cycle >= 11.35 && Cycle < 11.53);
             Pose = Blink ? 3 : 2;
         }
         else
@@ -263,60 +183,119 @@ void SPartnerPanel::DrawEpisode1SeaBackdrop(FPage& D, bool Dimmed)
         }
     }
 
-    if (Art.HasEp1TitleArt && Art.Ep1ShipBow[Pose].Texture.IsValid())
+    if (Pose > 0 && Art.HasEp1TitleArt && Art.Ep1ShipBow[Pose].Texture.IsValid())
     {
-        // Gentle ocean-swell heave & surge as the ship sails forward over dark open water.
-        // Full-height framing keeps the mast & rigging exiting cleanly past the top border!
-        const float HeaveY = float(FMath::Sin(Time * 1.15) * 6.5 + FMath::Sin(Time * 2.05) * 1.8);
-        const float SurgeX = float(FMath::Cos(Time * 0.80) * 3.0);
-        const float ShipW = 1476.f;
-        const float ShipH = 830.f;
-        const float ShipX = 48.f + SurgeX;
-        const float ShipY = -12.f + HeaveY;
+        // Exact source patch coordinates in 1344x756 GalleonBackdrop: origin (804, 298), size (240, 180)
+        const float PatchX = BgX + BgW * (804.f / 1344.f);
+        const float PatchY = BgY + BgH * (298.f / 756.f);
+        const float PatchW = BgW * (240.f / 1344.f);
+        const float PatchH = BgH * (180.f / 756.f);
+        D.Box(PatchX, PatchY, PatchW, PatchH, Ink::White, &Art.Ep1ShipBow[Pose].Brush);
+    }
 
-        D.Box(ShipX, ShipY, ShipW, ShipH, Ink::White, &Art.Ep1ShipBow[Pose].Brush);
+    // 3. Soft circular breathing moonlight halo around the full moon (upper-right sky)
+    const float MoonPulse = 0.018f + 0.010f * float(FMath::Sin(Time * 0.85));
+    const float MoonX = BgX + BgW * 0.858f;
+    const float MoonY = BgY + BgH * 0.165f;
+    for (int Ring = 0; Ring < 3; ++Ring)
+    {
+        const float R = 104.f + Ring * 42.f;
+        const Ink Halo = Fade(Hex(TEXT("dbe8ff")), MoonPulse * (1.f - Ring * 0.28f));
+        constexpr int Slices = 18;
+        for (int S = -Slices; S < Slices; ++S)
+        {
+            const float Y0 = float(S) / float(Slices);
+            const float Y1 = float(S + 1) / float(Slices);
+            const float Mid = 0.5f * (Y0 + Y1);
+            const float HalfW = FMath::Sqrt(FMath::Max(0.f, 1.f - Mid * Mid)) * R;
+            D.Box(MoonX - HalfW, MoonY + Y0 * R, HalfW * 2.f, (Y1 - Y0) * R, Halo);
+        }
+    }
 
-        // Soft warm breathing candlelight halo around the brass bow lantern
-        const float LanternX = ShipX + ShipW * 0.868f;
-        const float LanternY = ShipY + ShipH * 0.415f;
-        const float Flicker = 0.068f + 0.028f * float(FMath::Sin(Time * 6.3) * FMath::Cos(Time * 2.9));
-        for (int Ring = 0; Ring < 4; ++Ring)
+    // 4. Twinkling stars in the starry night sky
+    struct FStar { float X, Y, Size, Phase, Speed; bool Warm; };
+    static constexpr FStar Stars[] = {
+        {58, 48, 2.5f, 0.3f, 2.1f, false},  {118, 86, 2.0f, 1.7f, 1.6f, true},
+        {178, 42, 3.0f, 2.9f, 2.4f, false}, {244, 98, 2.0f, 4.1f, 1.8f, false},
+        {302, 60, 2.5f, 0.9f, 2.7f, true},  {110, 164, 2.0f, 3.4f, 1.5f, false},
+        {216, 182, 2.5f, 5.0f, 2.2f, false},{68, 232, 2.0f, 1.2f, 2.9f, true},
+        {162, 274, 2.5f, 2.4f, 1.9f, false},{1048, 52, 2.5f, 4.6f, 2.3f, false},
+        {1112, 74, 3.0f, 0.5f, 1.7f, true}, {1294, 62, 2.5f, 3.1f, 2.6f, false},
+        {1318, 128, 2.0f, 5.5f, 2.0f, false},{1272, 224, 3.0f, 1.8f, 2.5f, true},
+        {1162, 268, 2.5f, 0.7f, 2.2f, false},{1058, 232, 2.0f, 2.8f, 1.8f, true},
+    };
+    for (const auto& S : Stars)
+    {
+        const float Twinkle = 0.28f + 0.72f * (0.5f + 0.5f * float(FMath::Sin(Time * S.Speed + S.Phase)));
+        const Ink Color = S.Warm ? Hex(TEXT("ffefc4")) : Hex(TEXT("d8ebff"));
+        D.Box(S.X, S.Y, S.Size, S.Size, Fade(Color, Twinkle * 0.90f));
+        if (S.Size >= 2.8f && Twinkle > 0.72f)
         {
-            const float R = 24.f + Ring * 26.f;
-            const Ink Glow = Fade(Hex(TEXT("ffd47a")), Flicker * (1.f - Ring * 0.22f));
-            constexpr int Slices = 12;
-            for (int S = -Slices; S < Slices; ++S)
-            {
-                const float Y0 = float(S) / float(Slices);
-                const float Y1 = float(S + 1) / float(Slices);
-                const float Mid = 0.5f * (Y0 + Y1);
-                const float HalfW = FMath::Sqrt(FMath::Max(0.f, 1.f - Mid * Mid)) * R;
-                D.Box(LanternX - HalfW, LanternY + Y0 * R, HalfW * 2.f, (Y1 - Y0) * R, Glow);
-            }
+            const float Arm = (Twinkle - 0.72f) * 14.f;
+            D.Box(S.X - Arm, S.Y + S.Size * 0.35f, S.Size + Arm * 2.f, 1.f, Fade(Color, Twinkle * 0.55f));
+            D.Box(S.X + S.Size * 0.35f, S.Y - Arm, 1.f, S.Size + Arm * 2.f, Fade(Color, Twinkle * 0.55f));
         }
+    }
 
-        // Foreground ocean swells & bow-wave foam gliding past the waterline so the ship sits IN the sea
-        for (int Band = 0; Band < 5; ++Band)
+    // Occasional subtle shooting star gliding across the night sky
+    const double MeteorCycle = FMath::Fmod(Time, 13.5);
+    if (MeteorCycle > 1.4 && MeteorCycle < 2.15)
+    {
+        const float MT = float((MeteorCycle - 1.4) / 0.75);
+        const float MX = FMath::Lerp(420.f, 110.f, MT);
+        const float MY = FMath::Lerp(46.f, 168.f, MT);
+        const float Alpha = FMath::Sin(MT * PI) * 0.72f;
+        for (int Seg = 0; Seg < 8; ++Seg)
         {
-            const float Y = 796.f + Band * 12.f;
-            const float Shift = float(FMath::Fmod(Time * (62.0 + Band * 18.0) + Band * 190.0, 420.0));
-            D.Box(0, Y, 1360, 14.f, Fade(Hex(TEXT("0a1d2e")), 0.42f + Band * 0.11f));
-            for (int Crest = 0; Crest < 4; ++Crest)
-            {
-                const float CX = 1420.f - FMath::Fmod(Shift + Crest * 360.f, 1520.f);
-                const float CW = 90.f + Band * 28.f;
-                D.Box(CX, Y + 1.f, CW, 2.5f, Fade(Hex(TEXT("b7dce8")), 0.22f - Band * 0.02f));
-            }
+            const float Back = Seg * 6.5f;
+            D.Box(MX + Back * 1.4f, MY - Back * 0.55f, 3.5f - Seg * 0.3f, 2.f,
+                  Fade(Hex(TEXT("eaf5ff")), Alpha * (1.f - Seg / 8.f)));
         }
-        // Subtle silver-white sea spray glancing off the wooden prow on right
-        for (int Drop = 0; Drop < 6; ++Drop)
+    }
+
+    // 5. Subtle warm flickering glow on the galleon's deck & stern lanterns
+    struct FLamp { float U, V, Radius; float Phase; };
+    static constexpr FLamp Lamps[] = {
+        {0.585f, 0.512f, 24.f, 0.4f}, // Foredeck hanging lantern behind Adam
+        {0.372f, 0.598f, 18.f, 1.9f}, // Mid-deck cabin lantern
+        {0.277f, 0.440f, 16.f, 3.1f}, // Quarterdeck rail lantern
+        {0.205f, 0.422f, 16.f, 4.7f}, // Stern lantern
+    };
+    for (const auto& L : Lamps)
+    {
+        const float LX = BgX + BgW * L.U;
+        const float LY = BgY + BgH * L.V;
+        const float Flicker = 0.055f + 0.025f * float(FMath::Sin(Time * 5.8 + L.Phase) * FMath::Cos(Time * 2.7 + L.Phase));
+        const Ink Glow = Fade(Hex(TEXT("ffd276")), Flicker);
+        constexpr int Slices = 8;
+        for (int S = -Slices; S < Slices; ++S)
         {
-            const float Life = float(FMath::Frac(Time * 0.85 + Drop * 0.167));
-            const float SprayX = ShipX + ShipW * 0.84f - Life * 150.f;
-            const float SprayY = 804.f - FMath::Sin(Life * PI) * (18.f + (Drop % 3) * 10.f);
-            const float Alpha = FMath::Sin(Life * PI) * 0.48f;
-            D.Box(SprayX, SprayY, 5.f - Life * 2.f, 3.f, Fade(Hex(TEXT("d6eef7")), Alpha));
+            const float Y0 = float(S) / float(Slices);
+            const float Y1 = float(S + 1) / float(Slices);
+            const float Mid = 0.5f * (Y0 + Y1);
+            const float HalfW = FMath::Sqrt(FMath::Max(0.f, 1.f - Mid * Mid)) * L.Radius;
+            D.Box(LX - HalfW, LY + Y0 * L.Radius, HalfW * 2.f, (Y1 - Y0) * L.Radius, Glow);
         }
+    }
+
+    // 6. Subtle animated shimmering silver-gold moonlight ripples on the open sea right of the bow
+    for (int I = 0; I < 11; ++I)
+    {
+        const float T = float(I) / 10.f;
+        const float Y = 576.f + T * 240.f;
+        const float Wobble = float(FMath::Sin(Time * (2.2 + T * 1.5) + I * 1.8)) * (12.f + T * 22.f);
+        const float GlowW = 24.f + T * 62.f + float(FMath::Cos(Time * 3.0 + I)) * 10.f;
+        const float Alpha = (0.11f + 0.09f * float(0.5 + 0.5 * FMath::Sin(Time * 3.4 + I * 2.1))) * (1.f - T * 0.2f);
+        D.Box(MoonX - GlowW * 0.5f + Wobble, Y, GlowW, 2.f + T * 1.5f, Fade(Hex(TEXT("fff2cc")), Alpha));
+    }
+    // Subtle ocean sea-spray droplets glancing off the massive bow wake
+    for (int Drop = 0; Drop < 7; ++Drop)
+    {
+        const float Life = float(FMath::Frac(Time * 0.80 + Drop * 0.143));
+        const float SprayX = BgX + BgW * 0.72f - Life * 180.f;
+        const float SprayY = BgY + BgH * 0.875f - FMath::Sin(Life * PI) * (16.f + (Drop % 3) * 8.f);
+        const float Alpha = FMath::Sin(Life * PI) * 0.44f;
+        D.Box(SprayX, SprayY, 4.5f - Life * 2.f, 2.5f, Fade(Hex(TEXT("dff3fa")), Alpha));
     }
 
     if (Dimmed)
@@ -326,18 +305,17 @@ void SPartnerPanel::DrawEpisode1SeaBackdrop(FPage& D, bool Dimmed)
     else
     {
         // Soft seamless left-side gradient veil so the logo, subtitle & menu read effortlessly
-        // while keeping Adam, Sandra, Joey, the moon, and open sea vivid and unobstructed.
-        for (int Step = 0; Step < 62; ++Step)
+        for (int Step = 0; Step < 54; ++Step)
         {
-            const float T = Step / 62.f;
-            const float Alpha = 0.66f * (1.f - T) * (1.f - T);
+            const float T = Step / 54.f;
+            const float Alpha = 0.70f * (1.f - T) * (1.f - T);
             D.Box(Step * 10.f, 0, 10.f, 850, Fade(Black, Alpha));
         }
         // Soft seamless bottom footer vignette
         for (int Step = 0; Step < 20; ++Step)
         {
             const float T = Step / 20.f;
-            D.Box(0, 750.f + Step * 5.f, 1360, 5.f, Fade(Black, 0.54f * T));
+            D.Box(0, 750.f + Step * 5.f, 1360, 5.f, Fade(Black, 0.56f * T));
         }
     }
 

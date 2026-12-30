@@ -44,9 +44,9 @@ void SPartnerPanel::Construct(const FArguments& Args)
         !Art.Companion[2].Load(TEXT("Quay/Boston/portrait-sandra.png"))) return;
 
     const bool WordmarkOk=Art.TitleWordmark.Load(TEXT("Title/TitleWordmark.png"));
-    bool BowOk=Art.Ep1SeaBackdrop.Load(TEXT("Title/Episode1/SeaBackdrop.png"));
+    bool BowOk=Art.Ep1SeaBackdrop.Load(TEXT("Title/Episode1/GalleonBackdrop.png"));
     for (int I=0;I<6;++I)
-        BowOk=BowOk && Art.Ep1ShipBow[I].Load(FString::Printf(TEXT("Title/Episode1/ShipBow_%d.png"),I));
+        BowOk=BowOk && Art.Ep1ShipBow[I].Load(FString::Printf(TEXT("Title/Episode1/GalleonTrio_%d.png"),I));
     Art.HasEp1TitleArt=WordmarkOk && BowOk;
     Art.HasEp3TitleArt=WordmarkOk &&
                        Art.Ep3CastleBackdrop.Load(TEXT("Title/Episode3/TitleBackdrop.png")) &&
