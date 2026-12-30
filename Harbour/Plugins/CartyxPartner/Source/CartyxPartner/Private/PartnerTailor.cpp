@@ -44,7 +44,8 @@ struct FPalette
 };
 
 static void Layer(FImage& Out,int Size,int Frame,const FImage& Source,FIntRect Crop,
-    FVector2D Pivot,FVector2D At,float Scale,const FPalette& Palette,bool Head,bool Mirror,bool World,float Width=1.f)
+    FVector2D Pivot,FVector2D At,float Scale,const FPalette& Palette,bool Head,bool Mirror,bool World,
+    float Width=1.f,float CollarScale=1.f)
 {
     // Work in a 544-unit design square. The travel atlas uses half that resolution.
     const float Ratio=544.f/Size;
@@ -60,9 +61,14 @@ static void Layer(FImage& Out,int Size,int Frame,const FImage& Source,FIntRect C
     {
         int V=FMath::FloorToInt(Pivot.Y+((Y+.5f)*Ratio-At.Y)/Scale);
         if (V<Crop.Min.Y||V>=Crop.Max.Y) continue;
+        // Give a broad neck a matching opening. The adjustment ends at
+        // the upper lapel, leaving the shoulders and head unchanged.
+        const float Ease=CollarScale>1.f?(1.f-1.f/CollarScale)*(1.f-FMath::SmoothStep(18.f,40.f,float(V-Pivot.Y))):0.f;
         for (int X=L;X<R;++X)
         {
-            int U=FMath::FloorToInt(Pivot.X+((X+.5f)*Ratio-At.X)/ScaleX);
+            double Sample=((X+.5f)*Ratio-At.X)/ScaleX;
+            if(Ease>0) Sample*=1.f-Ease*(1.f-FMath::SmoothStep(19.f,42.f,float(FMath::Abs(Sample))));
+            int U=FMath::FloorToInt(Pivot.X+Sample);
             if (U<Crop.Min.X||U>=Crop.Max.X) continue;
             FColor C=Src[V*Source.SizeX+U];
             if (C.A<160) continue;
@@ -168,7 +174,7 @@ struct FJaw
 struct FHeadFit
 {
     const FJaw& Source;
-    float Scale,Radius,Fullness;
+    float Scale,Radius;
     FVector2D Offset;
     FHeadFit(const FJaw& Jaw,FChoice C):Source(Jaw)
     {
@@ -187,7 +193,6 @@ struct FHeadFit
         const float Extra=5.f*FMath::SmoothStep(90.f,95.f,Breadth)+.35f*FMath::Max(0.f,Breadth*Scale-Limit);
         const float Left=(Extra>0?Jaw.Nape:Jaw.Support.X)*Scale,Right=Jaw.Support.Y*Scale;
         Radius=FMath::Max(1.f,FMath::Min(Standard+Extra,.45f*(Right-Left)));
-        Fullness=FMath::Max(0.f,Radius-Standard);
         const float Spine=FMath::Clamp(Jaw.Pivot*Scale,Left+Radius,Right-Radius);
         Offset=FVector2D(128*Scale-Spine,(158-Jaw.Bottom)*Scale);
     }
@@ -230,22 +235,73 @@ static void HeadLayers(FImage& Out,int Size,int Frame,const FArt& Art,FChoice C,
     if(Tiefling&&Hair) Part(Art.Horns,Raw);
 }
 
+// The opening belongs to the garment. Trace the near lip, bottom of the
+// opening and far lip in the 384px tile relative to the (192,60) marker.
+// X runs from the nape to the chin, before the whole pose is mirrored.
+struct FNeckline
+{
+    float L,LY,Low,Depth,R,RY;
+    static FNeckline Portrait(const FString& Cut,int Tile)
+    {
+        const int Build=Tile%4;
+        // The Monk's narrow crossed lapels need a separate trace per cut.
+        if(Cut==TEXT("monk"))
+        {
+            static constexpr FNeckline Wrap[]={
+                {-9,4,5,14,9,7},{-10,4,6,15,9,7},{-11,4,6,15,9,7},{-11,4,6,15,10,7},
+                {-10,4,6,15,9,7},{-11,4,6,15,9,7},{-12,4,6,15,10,7},{-12,4,6,15,10,7}};
+            return Wrap[Tile];
+        }
+        FNeckline Neck={-11,4,7,12,12,7};
+        if(Cut==TEXT("barbarian")) Neck={-9,4,7,11,11,7};
+        else if(Cut==TEXT("bard")) Neck={-10,4,8,12,14,8};
+        else if(Cut==TEXT("druid")) Neck={-11,3,8,12,11,7};
+        else if(Cut==TEXT("fighter")) Neck={-10,4,6,13,13,8};
+        else if(Cut==TEXT("ranger")) Neck={-11,4,9,14,14,8};
+        else if(Cut==TEXT("rogue")) Neck={-11,4,10,14,14,8};
+        else if(Cut==TEXT("sorcerer")) Neck={-11,4,7,13,11,7};
+        else if(Cut==TEXT("warlock")) Neck={-10,8,8,17,11,11};
+        else if(Cut==TEXT("wizard")) Neck={-9,4,7,13,11,7};
+        const float Grade=1.f+Build*(Tile<4?.04f:.065f);
+        return {Neck.L*Grade,Neck.LY,Neck.Low*Grade,Neck.Depth,Neck.R*Grade,Neck.RY};
+    }
+    static FNeckline Gear(int Garb,int Angle,bool Male)
+    {
+        static constexpr FNeckline Openings[3][4]={
+            {{-13,6,0,12,13,6},{-11,3,10,12,16,8},{-11,3,15,10,17,8},{-13,1,0,3,13,1}},
+            {{-15,6,0,14,15,6},{-12,3,10,14,16,9},{-11,3,14,13,16,9},{-14,2,0,5,14,2}},
+            {{-13,6,1,15,14,7},{-11,3,11,13,15,8},{-11,2,15,10,17,8},{-13,1,0,4,13,1}}};
+        auto Neck=Openings[Garb][Angle];
+        if(!Male){Neck.L*=.86f;Neck.Low*=.86f;Neck.R*=.86f;}
+        return Neck;
+    }
+    float Lip(float X) const
+    {
+        // Round collars bow toward the sternum. The side and crossed
+        // collars instead show a diagonal overlapping lapel.
+        const float T=X<Low?(Low-X)/(Low-L):(X-Low)/(R-Low);
+        return FMath::Lerp(Depth,X<Low?LY:RY,Low==0?T*T:T);
+    }
+};
+
 // -HeadFit probes the actual raster, with accessories removed. Require a
 // continuous band of neck under the jaw and contact with the painted collar.
 struct FJoinCheck
 {
     TArray<const FColor*,TInlineAllocator<128>> Throat;
-    int Collar=0,NeckWidth=0;
+    int Collar=0,NeckWidth=0,Overhang=0;
+    bool Lapels=true;
     bool Valid(int Unit) const
     {
         int Covered=0;
         for (const auto* Pixel:Throat) Covered+=Pixel->A!=1;
-        return Throat.Num()*Unit*Unit>=32 && Covered>=.96f*Throat.Num() && Collar*Unit*Unit>=10;
+        return Throat.Num()*Unit*Unit>=32 && Covered>=.96f*Throat.Num() && Collar*Unit*Unit>=10 && !Overhang && Lapels;
     }
 };
 
 static void Outfit(FImage& Out,int Size,int Frame,const FArt& Art,FChoice Choice,const FHeadFit& Fit,int Angle,
-    const FPalette& Colors,bool Mirror,bool World,bool Run,int Garb,int Tile,const FImage* Portrait=nullptr,FJoinCheck* Check=nullptr)
+    const FPalette& Colors,bool Mirror,bool World,bool Run,int Garb,int Tile,const FImage* Portrait=nullptr,
+    const FString& Cut=FString(),FJoinCheck* Check=nullptr)
 {
     int L=Tile%4*384,T=Tile/4*384;
     const bool Contact=(Tile%2)==0;
@@ -253,53 +309,79 @@ static void Outfit(FImage& Out,int Size,int Frame,const FArt& Art,FChoice Choice
     float Sole=Run&&Contact?446:456;
     FVector2D Collar(272+(Run&&Angle==2?20:0),Sole-Height);
     const float Width=Portrait?1.f:Choice.GarmentWidth;
-    Layer(Out,Size,Frame,Portrait?*Portrait:Art.Kit,{L,T,L+384,T+384},{double(L+192),double(T+60)},Collar,
-        Height/260.f,Colors,false,Mirror,World,Width);
     // Fill the opening over the rear collar and stop at the curved front
     // seam. The jaw casts a cool shadow onto the same skin as the face.
     // Lean the neck towards the face with the running pose.
     int Unit=544/Size;
     float Lean=Angle==2?(Run?.31f:.17f):Angle==1?.10f:0.f;
-    int Depth=Angle==3?3:Angle==2?6:Angle==1?9:10;
-    if (Garb==1) Depth+=3;
-    if (Garb==2&&Angle<2) Depth+=2;
-    const float Standard=Fit.Radius-Fit.Fullness;
-    const float Base=Portrait?Standard:(Choice.Male?15.f:12.f)*Width;
+    const auto Opening=Portrait?FNeckline::Portrait(Cut,Tile):FNeckline::Gear(Garb,Angle,Choice.Male);
+    const float SY=Height/260.f;
+    const float CollarScale=FMath::Clamp(1.65f*Fit.Radius/((Opening.R-Opening.L)*SY*Width),1.f,1.42f);
+    const float SX=SY*Width*CollarScale;
+    Layer(Out,Size,Frame,Portrait?*Portrait:Art.Kit,{L,T,L+384,T+384},{double(L+192),double(T+60)},Collar,
+        SY,Colors,false,Mirror,World,Width,CollarScale);
     const float Chin=Angle==3?0.f:Portrait?-1.f:-5.f;
     // Register on the spine inside the jaw, 15 units above the collar.
     const FVector2D Socket=Collar+FVector2D((2+15)*Lean,Chin);
     const FVector2D Pin=Angle==3?Socket:Socket+Fit.Offset;
     const FColor Tone=Colors.Ink(Fit.Source.Tone,true);
     auto Dest=Out.AsBGRA8();
-    for (int Y=-34;Y<=Depth;Y+=Unit)
+    // At half resolution the edge of an animated collar can move by a
+    // couple of texels. Seat each column on the existing garment pixels.
+    auto PixelAt=[&](int U,int V)->FColor&
     {
-        int Center=FMath::RoundToInt((2-Y)*Lean);
-        // Carry the extra width down from the jaw, then taper inside the
-        // opening so the neck doesn't cover the front of the garment.
-        const float Shaft=FMath::Lerp(Standard,Base,FMath::Clamp((Y+9.f)/16.f,0.f,1.f));
-        const float Taper=FMath::SmoothStep(-1.f,float(Depth),float(Y));
-        int Half=FMath::RoundToInt(Shaft+Fit.Fullness*(1.f-.7f*Taper))+FMath::Max(0,Y-2)/4;
-        for (int X=-Half;X<=Half;X+=Unit)
+        return Dest[(V+Frame/4*Size)*Out.SizeX+(Mirror?Size-1-U:U)+Frame%4*Size];
+    };
+    constexpr int Margin=6;
+    float Seam[544]={};
+    for(int U=FMath::FloorToInt((Collar.X+Opening.L*SX)/Unit);U*Unit+.5f*Unit<Collar.X+Opening.R*SX;++U)
+    {
+        const float X=U*Unit+.5f*Unit-Collar.X;
+        const float Lip=Opening.Lip(X/SX)*SY;
+        float Edge=Lip;
+        while(Edge<Lip+Margin)
         {
-            float Side=float(X)/Half;
-            float Edge=Depth-5.f*Side*Side+(Angle==1||Angle==2?Side*3.f:0.f);
-            if (Y>Edge) continue;
-            int U=(int(Collar.X)+Center+X)/Unit,V=(int(Collar.Y)+Y)/Unit;
+            const int V=FMath::CeilToInt((Collar.Y+Edge)/Unit-.5)-1;
+            if(PixelAt(U,V).A&&PixelAt(U,V+1).A) break;
+            Edge+=Unit;
+        }
+        Seam[U]=Edge;
+    }
+    for (int Y=-34;Y<=Opening.Depth*SY+Margin;Y+=Unit)
+    {
+        // Blend above the collar, keeping the jaw wide. Use the traced
+        // bounds exactly once the neck enters the garment.
+        const float Center=(2-Y)*Lean;
+        const float Taper=FMath::SmoothStep(-12.f,0.f,float(Y));
+        const float Left=Y<0?FMath::Lerp(Center-Fit.Radius,Opening.L*SX,Taper):Opening.L*SX;
+        const float Right=Y<0?FMath::Lerp(Center+Fit.Radius,Opening.R*SX,Taper):Opening.R*SX;
+        const int V=(int(Collar.Y)+Y)/Unit;
+        for (int U=FMath::FloorToInt((Collar.X+Left)/Unit);U*Unit+.5f*Unit<Collar.X+Right;++U)
+        {
+            const float X=U*Unit+.5f*Unit-Collar.X;
+            if(X<Left) continue;
+            const float Side=2*(X-Left)/(Right-Left)-1.f;
+            const float Row=V*Unit+.5f*Unit-Collar.Y;
+            const float Edge=Y<0?0.f:Seam[U];
+            if (Y>=0&&Row>=Edge) continue;
             const int Column=FMath::Clamp(FMath::FloorToInt(128+(U*Unit+.5f*Unit-Pin.X)/Fit.Scale),0,255);
             const float Under=Angle==3?0.f:(Fit.Source.Contour[Column]-158)*Fit.Scale;
             const float Distance=V*Unit+.5f*Unit-Pin.Y-Under;
             const float Shadow=FMath::Clamp((7.f+Side*2.f-Distance)/7.f,0.f,1.f);
             const float Ridge=FMath::Max(0.f,1.f-4*FMath::Abs(Side+.4f+.03f*Y));
             const float Light=.94f-.18f*Side+.09f*Ridge-.29f*Shadow-.10f*Side*Side;
-            const bool Outline=FMath::Abs(X)>Half-2||Y>Edge-1;
+            const bool Outline=X<Left+1.5f||X>Right-1.5f||(Y>=0&&Row>Edge-1);
             FColor C=Outline?FColor(58,30,32):
                 FColor(Byte(Tone.R*Light),Byte(Tone.G*Light),Byte(Tone.B*Light+4*Shadow));
             if (World) C.A=134+FMath::RoundToInt(Side*3)*16;
-            auto& Pixel=Dest[(V+Frame/4*Size)*Out.SizeX+(Mirror?Size-1-U:U)+Frame%4*Size];
+            auto& Pixel=PixelAt(U,V);
             if (Check)
             {
                 if (Pixel.A&&Y>=0) ++Check->Collar;
-                if (Y==0) Check->NeckWidth+=Unit;
+                if (Y==-12) Check->NeckWidth+=Unit;
+                // Every column at the bottom seam must meet real fabric,
+                // even if most of the opening has plenty of overlap.
+                if (Y>=0&&Row+Unit>=Edge&&(!Pixel.A||!PixelAt(U,V+1).A)) ++Check->Overhang;
                 if (Y>=-17&&Y< -13&&FMath::Abs(Side)<.80f)
                 {
                     C.A=1; // Sentinel outside both preview and packed normal ranges.
@@ -310,6 +392,24 @@ static void Outfit(FImage& Out,int Size,int Frame,const FArt& Art,FChoice Choice
         }
     }
     HeadLayers(Out,Size,Frame,Art,Choice,Angle,Pin,Fit.Scale,Colors,Mirror,World);
+    if(Check&&Portrait&&Choice.Kind==0&&Cut==TEXT("monk"))
+    {
+        // Regression for slim male III–V. In the actual finished portrait,
+        // both ivory lapels must be visible beside the throat. Check all
+        // human faces and cuts independently of the fitted width or mask.
+        bool Near=false,Far=false;
+        for(int Y=6;Y<=7;++Y)
+        for(int X=-24;X<24;++X)
+        {
+            const FColor C=PixelAt(int(Collar.X)+X,int(Collar.Y)+Y);
+            if(C.A>160&&C.R>165&&C.G>145&&C.B>109&&C.R-C.G<58)
+            {
+                Near|=X< -2;
+                Far|=X>4;
+            }
+        }
+        Check->Lapels=Near&&Far;
+    }
 }
 
 static FString ClassCut(const FString& Job)
@@ -366,16 +466,16 @@ bool FArt::CheckHeadFits(FSheet Sheet)
                 // pencil-thin neck. Check the physical proportions as well.
                 const bool Sized=Jaw.Bottom>132&&Width>=32&&Width<=(Male?60:57)+2*Build+(Kind==8?5:0)
                     && 2*Fit.Radius>=Minimum*Width && 2*Fit.Radius<=.75f*Width;
-                auto Verify=[&](FImage& Image,int Angle,int Tile,const FImage* Portrait)
+                auto Verify=[&](FImage& Image,int Angle,int Tile,const FImage* Portrait,const FString& Cut)
                 {
                     FJoinCheck Check;
                     FMemory::Memzero(Image.RawData.GetData(),Image.RawData.Num());
-                    Outfit(Image,Image.SizeX,0,Art,C,Fit,Angle,Colors,!Portrait&&Tile%2,!Portrait,Tile>=16,Garb,Tile,Portrait,&Check);
+                    Outfit(Image,Image.SizeX,0,Art,C,Fit,Angle,Colors,!Portrait&&Tile%2,!Portrait,Tile>=16,Garb,Tile,Portrait,Cut,&Check);
                     if(!Sized||!Check.Valid(544/Image.SizeX)||(Angle!=3&&Check.NeckWidth+2<Minimum*Width))
                     {
-                        if(++Errors<=12||(Garb==0&&Tile<4))
-                            UE_LOG(LogTemp,Warning,TEXT("Fit %s %s face %d build %d portrait %d gear %d tile %d collar %d neck %d jaw %.1f bottom %.1f"),
-                                *Sheet.P.Species,*Look.Sex,Face,Build,int(Portrait!=nullptr),Garb,Tile,Check.Collar,Check.NeckWidth,Jaw.Breadth,Jaw.Bottom);
+                        if(++Errors<=12||(Kind==0&&Face==0&&(!Build||Portrait)))
+                            UE_LOG(LogTemp,Warning,TEXT("Fit %s %s face %d build %d %s gear %d tile %d collar %d neck %d overhang %d lapels %d"),
+                                *Sheet.P.Species,*Look.Sex,Face,Build,*Cut,Garb,Tile,Check.Collar,Check.NeckWidth,Check.Overhang,Check.Lapels);
                     }
                 };
                 if(!Garb)
@@ -383,7 +483,7 @@ bool FArt::CheckHeadFits(FSheet Sheet)
                     const int Tile=int(Male)*4+Build;
                     for(const auto& Cut:Cuts)
                     {
-                        Verify(Preview,1,Tile,&Cut.Value);
+                        Verify(Preview,1,Tile,&Cut.Value,Cut.Key);
                         ++PortraitsTested;
                     }
                     // Use a consistent garment in the visual comparison.
@@ -393,7 +493,7 @@ bool FArt::CheckHeadFits(FSheet Sheet)
                         FChoice Model=C;
                         if(Styled) Model.Hair=Hair;
                         FMemory::Memzero(Preview.RawData.GetData(),Preview.RawData.Num());
-                        Outfit(Preview,544,0,Art,Model,Fit,1,Colors,false,false,false,0,Tile,&Cuts.FindChecked(TEXT("monk")));
+                        Outfit(Preview,544,0,Art,Model,Fit,1,Colors,false,false,false,0,Tile,&Cuts.FindChecked(TEXT("monk")),TEXT("monk"));
                         for(int Y=0;Y<Cell;++Y)
                             FMemory::Memcpy(&Grid.AsBGRA8()[((Styled*4+Build)*Cell+Y)*Grid.SizeX+Face*Cell],
                                 &Preview.AsBGRA8()[(Y+78)*544+272-Cell/2],Cell*sizeof(FColor));
@@ -402,7 +502,7 @@ bool FArt::CheckHeadFits(FSheet Sheet)
                 for(int Tile=0;Tile<28;++Tile)
                 {
                     const int MotionAngles[]={0,2,3};
-                    Verify(World,Tile<4?Tile:MotionAngles[(Tile/4-1)%3],Tile,nullptr);
+                    Verify(World,Tile<4?Tile:MotionAngles[(Tile/4-1)%3],Tile,nullptr,FString());
                     ++Poses;
                 }
             }
@@ -508,7 +608,7 @@ bool FArt::Tailor(const FSheet& Sheet,int Facing,bool World)
             if (!Get(TEXT("Boston/class-")+Cut,ClassKit,4,2,384)) return false;
             CachedClass=Cut;
         }
-        Outfit(Atlas,Size,1,*this,Choice,Fit,1,Colors,false,false,false,0,4*int(Male)+Build,&ClassKit);
+        Outfit(Atlas,Size,1,*this,Choice,Fit,1,Colors,false,false,false,0,4*int(Male)+Build,&ClassKit,Cut);
         // One draw call per thumbnail, with the actual selected skin, hair,
         // beard and face. Four columns match Layer's strip addressing.
         constexpr int Side=96;
