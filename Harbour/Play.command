@@ -60,7 +60,7 @@ if [[ " $* " == *" -DockFit "* ]]; then
   echo "Long Wharf character study. F cycles faces, T cycles dyes, N compares original residents."
   echo "P toggles detail, H compares head sizes, B changes build, Z changes view."
 elif [[ "$map" == /Game/Study/BostonChapter || "$map" == /Game/Study/TitleScreen ]]; then
-  echo "Cartyx — Episode 1: Gaa-wanishingig Abinoojiinyag."
+  echo "Cartyx — Episode 1: Âmes Perdues."
   echo "Use the Title Screen to start a New Game, Continue or Load a saved journey, adjust Settings, or view Credits."
 elif [[ "$map" != /Game/Study/HarbourPlugin ]]; then echo "Press R to switch between calm and rough water."; fi
 sound_flag=()
