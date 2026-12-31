@@ -9,7 +9,8 @@ const root=new URL('../../Harbour/Plugins/CartyxPartner/Resources/Quay/Boston/',
 const load=path=>readFileSync(new URL(path,root))
 const sprite=name=>PNG.sync.read(load(name+'.png'))
 test('Only the shared player layers and Boston runtime art ship in Quay',()=>{
-  const layers=['bare',...['male','female'].flatMap(sex=>['back-'+sex,sex+'-0',sex+'-1',sex+'-2','sit-'+sex+'-0','sit-'+sex+'-1','sit-'+sex+'-2'])]
+  const layers=['bare','front-bare','front-beards',...['male','female'].flatMap(sex=>[
+    'back-'+sex,'front-hair-'+sex,sex+'-0',sex+'-1',sex+'-2','mid-'+sex+'-0','mid-'+sex+'-1','mid-'+sex+'-2','sit-'+sex+'-0','sit-'+sex+'-1','sit-'+sex+'-2'])]
   for(const {id} of JSON.parse(load('../../Catalog.json')).species){
     if(!['dwarf','dragonborn'].includes(id))layers.push('jaw-'+id)
   }

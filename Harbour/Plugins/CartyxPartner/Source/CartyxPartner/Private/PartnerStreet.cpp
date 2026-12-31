@@ -415,8 +415,8 @@ static int WhichRoom(double Y)
 }
 int FStreet::Room() const {return WhichRoom(Player.Y);}
 static const TCHAR* HouseNames[]={TEXT(""),TEXT("Sail loft"),TEXT("Crown and Anchor"),TEXT("Printing office"),TEXT("Boston Church")};
-static const FVector2D Outside[]={{0,0},{-65,3450},{143,6602},{265,10702},{160,13747}};
-static const FVector2D Shopkeep[]={{0,0},{91,3449},{367,6602},{523,10702},{330,13747}};
+static const FVector2D Outside[]={{0,0},{-65,3450},{143,6602},{265,10702},{680,13747}};
+static const FVector2D Shopkeep[]={{0,0},{91,3449},{367,6602},{523,10702},{840,13747}};
 FStop FStreet::Host() const
 {
     const int I=Room();
@@ -728,7 +728,9 @@ bool FStreet::Walkable(FVector2D P)
             for (int At=-960;At<=960;At+=240) if (Block(-202,Section+At,22,22)) return false;
         return true;
     }
-    if (X< -570 || X> (Y<5910?372:Y<7190?727:Y<8040?435:Y<9070?871:Y<10143?1051:Y<11270?793:Y<12030?523:Y<12950?430:Y<14509?723:487)) return false;
+    // Allow walking right through the open wrought-iron churchyard gate up the flagstone path to the church doors!
+    if (Y>=13630 && Y<=13864 && X>=420 && X<=860) return true;
+    if (X< -570 || X> (Y<5910?372:Y<7190?727:Y<8040?435:Y<9070?871:Y<10143?1051:Y<11270?793:Y<12030?523:Y<12950?430:Y<14509?520:487)) return false;
     // Solid footprints are expanded by the radius of the character's feet.
     static const int R[][4]={
         {412,14718,91,110},{412,15841,91,109},{412,16287,91,112},{579,11344,76,94},{481,11770,67,67},
@@ -963,7 +965,7 @@ static const TArray<FStop> Stops={
     {TEXT("Customs"),{94,836}},{TEXT("Sailmaker"),{91,3449}},{TEXT("Fishmonger"),{109,4934}},
     {TEXT("Innkeeper"),{367,6602}},{TEXT("Town House"),{761,9356}},{TEXT("Well"),{28,9620}},
     {TEXT("Printing office"),{523,10702}},{TEXT("Apothecary"),{167,12328}},{TEXT("Minister"),{181,13810}},
-    {TEXT("Boston Church"),{330,13747},260.f},
+    {TEXT("Boston Church"),{840,13747},260.f},
     {TEXT("Coachman"),{127,14938}},{TEXT("Derrick"),{170,2220}}};
 FStop FStreet::Nearby() const
 {

@@ -504,6 +504,56 @@ function compileBack(){
     draw(bald,p,tile.x+128-p.w*scale*.5,tile.y+158-p.h*scale,scale,null,tile)
   })
   save('bare',bald)
+  // Straight-ahead front-facing species heads (6x3 = 18 cells, matching bald-back order)
+  const frontBare=blank(1536,768)
+  cells('v2/front-bare',6,3).forEach((p,i)=>{
+    const tile=square(i,6,256)
+    // Tieflings (indices 14,15) have horns above the crown; give them extra height so the face matches humans
+    const targetH=(i===14||i===15)?128:(i===16||i===17)?118:110
+    const scale=targetH/p.h
+    draw(frontBare,p,tile.x+128-p.w*scale*.5,tile.y+158-p.h*scale,scale,null,tile,3)
+  })
+  save('front-bare',frontBare)
+  // Straight-ahead front-facing hairstyles (6x4 = 24 cuts per sex, extracted from peach mannequins)
+  for(const body of ['male','female']){
+    const dst=blank(6*256,4*256)
+    cells('v2/front-hair-'+body,6,4).forEach((p,i)=>{
+      const tile=square(i,6,256)
+      const skin=box(p.pic,p,peach)
+      if(!skin)throw Error('Missing front hair mannequin '+body+' '+i)
+      // Align mannequin face center to x=128 and chin to y=158 (matching front-bare)
+      const scale=(body==='male'?94:90)/skin.w
+      const faceCx=skin.x+skin.w*.5-p.x
+      const faceChin=skin.y+skin.h-p.y
+      draw(dst,p,tile.x+128-faceCx*scale,tile.y+158-faceChin*scale,scale,ink,tile,2)
+      // Remove any loose curls leaking from the row above into the top gutter.
+      if((body==='male'&&i===18)||(body==='female'&&[17].includes(i))){
+        const bounds=largestComponent({pic:dst,...tile})
+        for(let y=tile.y;y<bounds.y-2;y++)
+          dst.data.fill(0,pixels(dst,tile.x,y),pixels(dst,tile.x+tile.w,y))
+      }
+    })
+    save('front-hair-'+body,dst)
+  }
+  // Straight-ahead front-facing beard archetypes (4x2 = 8 archetypes, extracted from peach mannequins)
+  const frontBeards=blank(4*256,2*256)
+  cells('v2/front-beards',4,2).forEach((p,i)=>{
+    const tile=square(i,4,256)
+    const skin=box(p.pic,p,peach)
+    if(!skin)throw Error('Missing front beard mannequin '+i)
+    const scale=94/skin.w
+    const faceCx=skin.x+skin.w*.5-p.x
+    const faceTop=skin.y-p.y
+    const y0=tile.y+48
+    draw(frontBeards,p,tile.x+128-faceCx*scale,y0-faceTop*scale,scale,(r,g,b,u,v)=>{
+      const rel=(v*p.h-faceTop)*scale
+      if(rel<48)return null
+      // Preserve brass clasps on braided dwarf beard (index 7) without catching chin skin
+      if(i===7&&rel>124&&!peach(r,g,b)&&r>110&&g>80&&b<95)return [r,g,b]
+      return ink(r,g,b)
+    },tile,2)
+  })
+  save('front-beards',frontBeards)
 }
 // A peg sometimes has a dark border or a glint that survives a chroma
 // test. Register the connected garment so no detached mark can move the
@@ -600,6 +650,30 @@ function compileClothes(){
         (r,g,b)=>marker(r,g,b)?null:[r,g,b],tile)
     })
     save('sit-'+key,sitKit)
+    // Also compile TRUE hand-painted 8-frame Walk & Run breakdown poses (4x6 = 24 tiles at 384x384):
+    // Rows 0..2 = Walk Down/Recoil & High/Push-Off (Front, Side, Rear)
+    // Rows 3..5 = Run Down/Absorb & Airborne/Flight (Front, Side, Rear)
+    const midMarker=(r,g,b)=>marker(r,g,b)||(r>135&&b>135&&r>g+14&&b>g+10)
+    const midKit=blank(384*4,384*6)
+    const midParts=[...cells('v2/walk-mid-'+key,4,3),...cells('v2/run-mid-'+key,4,3)]
+    midParts.forEach((part,i)=>{
+      const tile=square(i,4,384),{pic}=part
+      const top=rect(part.x,part.y,part.w,Math.floor(part.h*.22))
+      const peg=box(pic,top,midMarker)
+      const figure=largestComponent(part)
+      if(figure.h<part.h*.60)throw Error('No continuous mid garment on '+key+' '+i)
+      while(figure.h>part.h*.60){
+        const edge=box(pic,rect(figure.x,figure.y,figure.w,1),(r,g,b)=>!midMarker(r,g,b))
+        if(edge?.n>=20)break
+        figure.y++;figure.h--
+      }
+      const line=box(pic,rect(figure.x,figure.y,figure.w,Math.round(figure.h*.04)))
+      const collar=peg&&Math.abs(peg.x-line.x)<part.w*.38?peg:line
+      const anchor=collar.x+collar.w/2
+      draw(midKit,{pic,...figure},tile.x+192-(anchor-figure.x)*260/figure.h,tile.y+60,260/figure.h,
+        (r,g,b)=>midMarker(r,g,b)?null:[r,g,b],tile)
+    })
+    save('mid-'+key,midKit)
   }
 }
 // Independent, hand-drawn upper-body and head poses. The six gestures

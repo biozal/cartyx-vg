@@ -1133,9 +1133,8 @@ void SPartnerPanel::TestStep()
     if (TestFrame==1040)
     {
         Street.Leave();
-        // Enter the Boston Church sanctuary (Room 4), walk to the hero pew and sit down;
-        // verify Adam, Sandra and Joey walk fluently up the aisle and sit down beside the player!
-        Street.Jump({260,13747});
+        // Enter the Boston Church sanctuary (Room 4) from the flagstone church walkway!
+        Street.Jump({740,13747});
         Street.Act();
         Verify(Street.Room()==4,TEXT("entered Boston Church"));
         Street.Jump({-62,-28900-155});

@@ -147,10 +147,11 @@ if church_mesh:
             E.save_loaded_asset(church_mesh,False)
     except Exception as exc:
         u.log_warning(f'Church nanite_settings note: {exc}')
-    cs=13.5
+    cs=10.4
     b=church_mesh.get_bounding_box()
-    # Ground at Z=0; Yaw=+90 puts the twin-spire grand front portal facing -X directly onto Boston street!
-    church_actor=actors.spawn_actor_from_class(u.StaticMeshActor,u.Vector(760.+b.max.y*cs,13747.,(-b.min.z)*cs-12.))
+    # Ground at Z=6 on the churchyard turf; Yaw=+90 puts the twin-spire grand front portal at X=940
+    # facing -X down the flagstone walkway, with 300+ cm of open churchyard lawn, shrubs & trees on every side!
+    church_actor=actors.spawn_actor_from_class(u.StaticMeshActor,u.Vector(940.+b.max.y*cs,13747.,(-b.min.z)*cs-4.))
     church_actor.set_actor_label('Chapter_KlostersChurch')
     church_actor.set_actor_rotation(u.Rotator(0.,0.,90.),False)
     church_actor.set_actor_scale3d(u.Vector(cs,cs,cs))

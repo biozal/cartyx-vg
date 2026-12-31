@@ -54,7 +54,7 @@ struct FArt
     bool HasEp1TitleArt=false,HasEp3TitleArt=false;
     FAtlas Body,Head;
     FClassGarment ClassKit;
-    FImage Heads,Kit,SitKit,HairLayer,RearHair,Lining,RearFill,Horns,RearHorns,Bare,Whiskers,ExtraWhiskers;
+    FImage Heads,Kit,MidKit,SitKit,HairLayer,RearHair,Lining,RearFill,Horns,RearHorns,Bare,FrontBare,FrontHair,FrontBeards,Whiskers,ExtraWhiskers;
     FImage StudyRear,StudyBody,StudyTrims;
     int CachedTrims=-1;
     FString CachedStudy;

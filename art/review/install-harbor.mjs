@@ -32,7 +32,8 @@ if(!study){
 const {species,jobs}=JSON.parse(readFileSync(new URL('../Catalog.json',quay)))
 // Shared travel layers and the original beard sockets still used by
 // PartnerTailor. Dwarves use the revised sockets under Boston instead.
-const shared=['bare',...['female','male'].flatMap(sex=>['back-'+sex,sex+'-0',sex+'-1',sex+'-2','sit-'+sex+'-0','sit-'+sex+'-1','sit-'+sex+'-2']),
+const shared=['bare','front-bare','front-beards',...['female','male'].flatMap(sex=>[
+  'back-'+sex,'front-hair-'+sex,sex+'-0',sex+'-1',sex+'-2','mid-'+sex+'-0','mid-'+sex+'-1','mid-'+sex+'-2','sit-'+sex+'-0','sit-'+sex+'-1','sit-'+sex+'-2']),
   ...species.filter(({id})=>id!=='dwarf'&&id!=='dragonborn').map(({id})=>'jaw-'+id)]
 for(const key of shared)copyFileSync(new URL(key+'.png',preview),new URL(key+'.png',quay))
 packClassPortraits(out,jobs)

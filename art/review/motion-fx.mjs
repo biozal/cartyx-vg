@@ -1,6 +1,6 @@
-// Crisp nearest-neighbor 8-frame gait synthesis and secondary motion
-// (head bob/pitch, trailing hair bounce, and travelling cape/cloak wave)
-// for Cartyx - Name We Carry sprite atlases. Zero alpha blur or ghosting.
+// Crisp nearest-neighbor 8-frame gait synthesis and HD-2D secondary motion
+// (grounded 1px walk / 2px run vertical bounce with 1-frame head follow-through,
+// ZERO pixel-distorting face rotation, trailing hair bounce, and travelling cape wave).
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 const smoothstep = (a, b, x) => {
@@ -8,56 +8,19 @@ const smoothstep = (a, b, x) => {
   return t * t * (3 - 2 * t)
 }
 
-// 8-frame biomechanical stride curves (0=L-Contact, 1=L-Down, 2=L-Pass, 3=L-High,
-// 4=R-Contact, 5=R-Down, 6=R-Pass, 7=R-High).
-export const RUN_BODY_DY = [0, 3.5, -1.0, -5.0, 0, 3.5, -1.0, -5.0]
-export const WALK_BODY_DY = [0, 1.8, -1.2, -2.6, 0, 1.8, -1.2, -2.6]
+// Grounded Octopath/HD-2D 8-frame stride curves (in 272px tile pixels):
+// Walk: subtle 1px rise/fall so the character never bounces like a trampoline.
+// Run: athletic 2px weight-load & airborne flight lift.
+export const WALK_BODY_DY = [0.5, 1.2, 0.0, -1.0, 0.5, 1.2, 0.0, -1.0]
+export const RUN_BODY_DY = [0.0, 2.0, -0.5, -2.5, 0.0, 2.0, -0.5, -2.5]
 
-// Phase-lagged head vertical offset (lags torso bounce by ~1/8 cycle).
-export const RUN_HEAD_LAG_Y = [-2.0, 2.4, 1.6, -2.6, -2.0, 2.4, 1.6, -2.6]
-export const WALK_HEAD_LAG_Y = [-0.6, 1.0, 0.5, -1.0, -0.6, 1.0, 0.5, -1.0]
-
-// Head pitch (side view) and roll/sway (front & rear views) in degrees.
-export const RUN_HEAD_PITCH = [-1.8, -5.2, -1.5, 3.2, -1.8, -5.2, -1.5, 3.2]
-export const WALK_HEAD_PITCH = [-0.7, -1.9, -0.5, 1.2, -0.7, -1.9, -0.5, 1.2]
-export const RUN_HEAD_ROLL = [-2.4, -3.2, -0.8, 1.5, 2.4, 3.2, 0.8, -1.5]
-export const WALK_HEAD_ROLL = [-0.9, -1.2, -0.3, 0.6, 0.9, 1.2, 0.3, -0.6]
-export const RUN_HEAD_SWAY_X = [-2.0, -2.6, -0.9, 1.1, 2.0, 2.6, 0.9, -1.1]
-export const WALK_HEAD_SWAY_X = [-0.7, -1.0, -0.3, 0.4, 0.7, 1.0, 0.3, -0.4]
-
-// Rotate a 64x64 registered head tile crisply around its neck socket (headX, headY)
-// without blurring pixels, so NPC heads visibly bob and pitch while running/walking.
-export function tiltHeadTile(src, angleDeg, dy = 0, dx = 0, pivotX = 32, pivotY = 47) {
-  if (Math.abs(angleDeg) < 0.05 && Math.abs(dy) < 0.1 && Math.abs(dx) < 0.1) return src
-  const out = new src.constructor({width: src.width, height: src.height})
-  const rad = angleDeg * Math.PI / 180
-  const c = Math.cos(rad), s = Math.sin(rad)
-  const w = src.width, h = src.height
-  const a = src.data, b = out.data
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      // Keep the lowest throat peg pixels anchored so the neck never separates.
-      const blend = smoothstep(pivotY + 6, pivotY - 4, y)
-      const rx = (x - dx * blend) - pivotX
-      const ry = (y - dy * blend) - pivotY
-      const localRad = rad * blend
-      const lc = blend === 1 ? c : Math.cos(localRad)
-      const ls = blend === 1 ? s : Math.sin(localRad)
-      const sx = Math.round(pivotX + rx * lc + ry * ls)
-      const sy = Math.round(pivotY - rx * ls + ry * lc)
-      if (sx < 0 || sx >= w || sy < 0 || sy >= h) continue
-      const si = (sy * w + sx) * 4
-      if (a[si + 3] < 128) continue
-      const di = (y * w + x) * 4
-      b[di] = a[si]; b[di + 1] = a[si + 1]; b[di + 2] = a[si + 2]; b[di + 3] = a[si + 3]
-    }
-  }
-  return out
-}
+// 1-frame lagged head vertical elasticity (crisp integer-scale vertical bob, ZERO rotation!).
+export const WALK_HEAD_LAG_Y = [-0.5, 0.5, 0.5, -0.5, -0.5, 0.5, 0.5, -0.5]
+export const RUN_HEAD_LAG_Y = [-1.0, 1.2, 1.0, -1.5, -1.0, 1.2, 1.0, -1.5]
 
 // Synthesize an animated 272x272 tile from a registered source tile in `src`
-// with anatomical stride interpolation (for odd in-between frames), real-life
-// running head pitch/bob, trailing hair bounce, and travelling cape/cloak wave.
+// with grounded HD-2D bounce, crisp upright head follow-through, trailing hair
+// bounce, and overlapping cape/cloak cloth wave.
 export function animateTile(src, srcFrame, dst, dstFrame, {
   cols = 4,
   size = 272,
@@ -81,121 +44,94 @@ export function animateTile(src, srcFrame, dst, dstFrame, {
   const stridePhase = step * Math.PI / 4 // 1 full L/R cycle per 8 frames
 
   const bodyDy = (run ? RUN_BODY_DY[step] : WALK_BODY_DY[step]) * (isResident ? 0.85 : 1.0)
-  // For even frames, the source art already includes some contact/passing bounce;
-  // apply delta bounce so we don't double-bounce key frames while giving odd frames full curve.
-  const effBodyDy = odd ? bodyDy : bodyDy * 0.45
-  const lean = dir === 1
-    ? (run ? (odd ? (step % 4 === 3 ? 0.048 : 0.032) : 0.015) : (odd ? 0.016 : 0.0))
-    : 0
-  const headLagY = (run ? RUN_HEAD_LAG_Y[step] : WALK_HEAD_LAG_Y[step]) * (isResident ? 0.9 : 1.0)
-  const headAngle = (dir === 1
-    ? (run ? RUN_HEAD_PITCH[step] : WALK_HEAD_PITCH[step])
-    : (run ? RUN_HEAD_ROLL[step] : WALK_HEAD_ROLL[step])) * Math.PI / 180
-  const headSwayX = dir === 1 ? 0 : (run ? RUN_HEAD_SWAY_X[step] : WALK_HEAD_SWAY_X[step])
+  const effBodyDy = odd ? bodyDy : bodyDy * 0.4
+  const headLagY = (run ? RUN_HEAD_LAG_Y[step] : WALK_HEAD_LAG_Y[step]) * (isResident ? 0.85 : 1.0)
+  // Subtle forward head lead (1px) on sprint drive frames — NO rotation!
+  const headLeadX = (dir === 1 && run && (step % 4 === 2 || step % 4 === 3)) ? 1.0 : 0.0
 
-  // Odd-frame lower-body stride progression so 8 frames show smooth leg & hip motion.
+  // Distinct odd-frame leg progression for companions/residents (down/absorb vs high/push-off)
   const pushOff = (step % 4) === 3
-  const absorb = (step % 4) === 1
   const legShear = odd && dir === 1
-    ? (run ? (pushOff ? 0.055 : -0.042) : (pushOff ? 0.028 : -0.022))
+    ? (run ? (pushOff ? 0.065 : -0.048) : (pushOff ? 0.036 : -0.028))
     : 0
   const legStretch = odd
-    ? (run ? (pushOff ? 1.032 : 0.972) : (pushOff ? 1.015 : 0.986))
+    ? (run ? (pushOff ? 1.036 : 0.968) : (pushOff ? 1.018 : 0.984))
     : 1.0
+  const lean = dir === 1 && run ? (pushOff ? 0.036 : 0.018) : 0
 
   const a = src.data, b = dst.data
   const sw = src.width, dw = dst.width
 
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
-      // Base coordinates relative to character center and floor
       let ux = x
       let uy = y - effBodyDy
 
-      // Keep feet grounded during stance absorb, allow slight flight lift on run push-off
       if (y > hipY) {
         const legT = smoothstep(hipY, soleY, y)
-        const groundPin = run && pushOff ? 0.35 : 0.85
+        const groundPin = run && pushOff ? 0.25 : 0.88
         uy = y - effBodyDy * (1 - legT * groundPin)
-        // Subtle knee-bend compression / push-off extension on odd frames
         if (odd) {
           uy = hipY + (uy - hipY) / legStretch
           ux -= (uy - hipY) * legShear * legT
         }
       }
 
-      // Upper-body forward running lean pivoted at the waist
       if (lean !== 0 && uy < hipY) {
         const torsoT = smoothstep(hipY + 8, headY, uy)
         ux -= (hipY - uy) * lean * torsoT
       }
 
-      // Head bob, pitch (side view), and sway/roll (front & rear views)
-      const wHead = smoothstep(headY + 9, headY - 7, uy)
+      // Crisp upright head follow-through (vertical lag + 1px run lead; ZERO face rotation!)
+      const wHead = smoothstep(headY + 8, headY - 6, uy)
       if (wHead > 0) {
-        const localAngle = headAngle * wHead
-        const c = Math.cos(localAngle), s = Math.sin(localAngle)
-        const rx = (ux - headSwayX * wHead) - cx
-        const ry = (uy - headLagY * wHead) - headY
-        ux = cx + rx * c + ry * s
-        uy = headY - rx * s + ry * c
+        uy -= headLagY * wHead
+        ux -= headLeadX * wHead
       }
 
-      // Trailing hair bounce & wind sweep while running (strictly anchored at forehead/crown)
+      // Overlapping trailing hair bounce & wind sweep while running (1.5 frames behind torso)
       if (hasHair && run) {
         if (dir === 1) {
-          // Behind the ear/crown on side view (character faces +X right, hair trails -X left)
-          const backHair = smoothstep(cx - 1, cx - 18, ux) * smoothstep(headY + 34, headY - 6, uy) * smoothstep(headY - 56, headY - 30, uy)
+          const backHair = smoothstep(cx - 2, cx - 18, ux) * smoothstep(headY + 34, headY - 6, uy) * smoothstep(headY - 56, headY - 30, uy)
           if (backHair > 0.01) {
             const dist = Math.hypot(ux - cx, uy - (headY - 22))
-            const hPhase = phase - 1.15 - dist * 0.085
-            const sweepX = -(2.4 + 2.6 * Math.sin(hPhase)) * backHair
-            const bounceY = (2.6 * Math.cos(hPhase) - 1.3) * backHair
-            ux -= sweepX
-            uy -= bounceY
+            const hPhase = phase - 1.25 - dist * 0.08
+            ux += (2.4 + 2.4 * Math.sin(hPhase)) * backHair
+            uy -= (2.4 * Math.cos(hPhase) - 1.0) * backHair
           }
         } else {
-          // Outer hair locks on front & rear views
           const sideDist = Math.abs(ux - cx)
           const outerHair = smoothstep(10, 26, sideDist) * smoothstep(headY + 26, headY - 8, uy) * smoothstep(headY - 56, headY - 24, uy)
           if (outerHair > 0.01) {
-            const hPhase = phase - 1.1 - sideDist * 0.07
-            const sway = (Math.sin(stridePhase - 0.8) * 2.4 + Math.sign(ux - cx) * 1.4 * Math.sin(hPhase)) * outerHair
-            const lift = (2.2 * Math.cos(hPhase) - 1.0) * outerHair
-            ux -= sway
-            uy -= lift
+            const hPhase = phase - 1.2 - sideDist * 0.07
+            ux -= (Math.sin(stridePhase - 0.9) * 2.0 + Math.sign(ux - cx) * 1.2 * Math.sin(hPhase)) * outerHair
+            uy -= (2.0 * Math.cos(hPhase) - 0.8) * outerHair
           }
         }
       }
 
-      // Travelling cloak / cape / coat-tail billow wave (anchored at shoulders headY+4)
+      // Overlapping travelling cape / cloak / coat-tail wave (anchored cleanly at shoulders)
       if (hasCape) {
         const belowCollar = smoothstep(headY + 4, headY + 36, uy) * smoothstep(soleY - 6, soleY - 32, uy)
         if (belowCollar > 0.01) {
           const dist = Math.hypot(ux - cx, uy - (headY + 6))
-          const amp = run ? 1.0 : 0.34
+          const amp = run ? 1.0 : 0.30
           if (dir === 1) {
-            // Trailing behind torso (-X side of character facing right)
             const trailMask = smoothstep(cx + 2, cx - 22, ux) * belowCollar
             if (trailMask > 0.01) {
-              const wPhase = phase - dist * 0.075
-              const dx = -(3.2 + 4.4 * Math.sin(wPhase)) * trailMask * amp
-              const dy = -(1.8 + 2.8 * Math.cos(wPhase)) * trailMask * amp
-              ux -= dx
-              uy -= dy
+              const wPhase = phase - 1.0 - dist * 0.075
+              ux += (3.0 + 4.2 * Math.sin(wPhase)) * trailMask * amp
+              uy += (1.6 + 2.6 * Math.cos(wPhase)) * trailMask * amp
             }
           } else {
-            // Billowing outward flare & side-to-side wave on front & rear views
             const edgeMask = smoothstep(14, 38, Math.abs(ux - cx)) * belowCollar
             const lowerHem = smoothstep(hipY + 8, soleY - 24, uy) * smoothstep(soleY - 8, soleY - 28, uy)
-            const capeMask = Math.max(edgeMask, lowerHem * 0.65)
+            const capeMask = Math.max(edgeMask, lowerHem * 0.6)
             if (capeMask > 0.01) {
-              const wPhase = phase - dist * 0.068
+              const wPhase = phase - 1.0 - dist * 0.068
               const sign = ux >= cx ? 1 : -1
-              const dx = (sign * (1.8 + 2.2 * Math.sin(wPhase)) + 2.2 * Math.sin(stridePhase - dist * 0.04)) * capeMask * amp
-              const dy = -(1.6 + 2.2 * Math.cos(wPhase)) * capeMask * amp
-              ux -= dx
-              uy -= dy
+              ux -= (sign * (1.6 + 2.0 * Math.sin(wPhase)) + 2.0 * Math.sin(stridePhase - dist * 0.04)) * capeMask * amp
+              uy += (1.4 + 2.0 * Math.cos(wPhase)) * capeMask * amp
             }
           }
         }
