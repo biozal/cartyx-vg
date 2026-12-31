@@ -1,4 +1,4 @@
-# Cartyx - Les Noms Que Nous Proposons
+# Cartyx - âmes perdues
 
 A single-player RPG prototype built in Unreal Engine 5.9 set in the world of Cartyx - an alternative version of Earth but with magic, dragons, and more.
 
