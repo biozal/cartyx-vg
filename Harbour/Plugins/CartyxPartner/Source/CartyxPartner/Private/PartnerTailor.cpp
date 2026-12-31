@@ -313,9 +313,23 @@ struct FDwarfPattern
     }
 };
 
+// Secondary motion parameters for 8-frame walk/run head bob & pitch,
+// trailing hair bounce & wind sweep, and travelling cloak/cape billow wave.
+struct FLayerMotion
+{
+    int GaitStep=-1;
+    bool Running=false;
+    int Angle=0;
+    float HeadAngleRad=0.f;
+    bool IsHair=false;
+    bool IsCape=false;
+    bool OddFrame=false;
+};
+
 static void Layer(FImage& Out,int Size,int Frame,const FImage& Source,FIntRect Crop,
     FVector2D Pivot,FVector2D At,float Scale,const FPalette& Palette,bool Head,bool Mirror,bool World,
-    float Width=1.f,float CollarScale=1.f,bool BlendHair=false,const FClip* Clip=nullptr,const FDwarfPattern* Pattern=nullptr)
+    float Width=1.f,float CollarScale=1.f,bool BlendHair=false,const FClip* Clip=nullptr,const FDwarfPattern* Pattern=nullptr,
+    const FLayerMotion* Motion=nullptr)
 {
     // Work in a 544-unit design square. The travel atlas uses half that resolution.
     const float Ratio=544.f/Size;
@@ -323,27 +337,147 @@ static void Layer(FImage& Out,int Size,int Frame,const FImage& Source,FIntRect C
     auto Src=Source.AsBGRA8();
     auto Dest=Out.AsBGRA8();
     const float ScaleX=Scale*Width;
-    const int L=FMath::Max(0,int((At.X+(Crop.Min.X-Pivot.X)*ScaleX)/Ratio));
-    const int R=FMath::Min(Size,1+int((At.X+(Crop.Max.X-Pivot.X)*ScaleX)/Ratio));
-    const int T=FMath::Max(0,int((At.Y+(Crop.Min.Y-Pivot.Y)*Scale)/Ratio));
-    const int B=FMath::Min(Size,1+int((At.Y+(Crop.Max.Y-Pivot.Y)*Scale)/Ratio));
+    const int Pad=Motion&&(Motion->IsHair||Motion->IsCape||FMath::Abs(Motion->HeadAngleRad)>0.001f)?18:0;
+    const int L=FMath::Max(0,int((At.X+(Crop.Min.X-Pivot.X)*ScaleX)/Ratio)-Pad);
+    const int R=FMath::Min(Size,1+int((At.X+(Crop.Max.X-Pivot.X)*ScaleX)/Ratio)+Pad);
+    const int T=FMath::Max(0,int((At.Y+(Crop.Min.Y-Pivot.Y)*Scale)/Ratio)-Pad);
+    const int B=FMath::Min(Size,1+int((At.Y+(Crop.Max.Y-Pivot.Y)*Scale)/Ratio)+Pad);
+    const float HeadAng=Head&&Motion?Motion->HeadAngleRad:0.f;
+    const bool HasHeadRot=FMath::Abs(HeadAng)>0.001f;
+    const float CosH=HasHeadRot?FMath::Cos(HeadAng):1.f;
+    const float SinH=HasHeadRot?FMath::Sin(HeadAng):0.f;
+    const bool HairFx=Head&&Motion&&Motion->IsHair&&Motion->Running&&Motion->GaitStep>=0;
+    const bool GarmentFx=!Head&&Motion&&Motion->GaitStep>=0;
+    const float GaitPhase=Motion&&Motion->GaitStep>=0?Motion->GaitStep*UE_PI*.5f:0.f;
+    const float StridePhase=Motion&&Motion->GaitStep>=0?Motion->GaitStep*UE_PI*.25f:0.f;
     for (int Y=T;Y<B;++Y)
     {
-        const double Row=((Y+.5f)*Ratio-At.Y)/Scale;
-        const double SourceY=Pivot.Y+(Pattern?Pattern->SourceY(Row,Scale):Row);
-        const float Extra=Pattern?Pattern->Allowance(SourceY-Pivot.Y):0.f;
-        int V=FMath::FloorToInt(SourceY);
-        if (V<Crop.Min.Y||V>=Crop.Max.Y) continue;
-        // Give a broad neck a matching opening. The adjustment ends at
-        // the upper lapel, leaving the shoulders and head unchanged.
-        const float Ease=CollarScale>1.f?(1.f-1.f/CollarScale)*(1.f-FMath::SmoothStep(18.f,40.f,float(V-Pivot.Y))):0.f;
+        const double BaseRow=((Y+.5f)*Ratio-At.Y)/Scale;
         for (int X=L;X<R;++X)
         {
+            double Row=BaseRow;
             double Sample=((X+.5f)*Ratio-At.X)/ScaleX;
+            if (HasHeadRot)
+            {
+                // Rotate head & accessories crisply around the skull/jaw pivot.
+                const double RX=Sample*Width;
+                const double RY=Row;
+                Sample=(RX*CosH+RY*SinH)/Width;
+                Row=-RX*SinH+RY*CosH;
+            }
+            if (HairFx)
+            {
+                // Trailing hair bounce & wind sweep when running; strictly anchored
+                // to the forehead, crown and ears (Loose==0 near scalp).
+                const float SX=float(Sample*Width);
+                const float SY=float(Row+62.0); // relative to crown center
+                const float Dist=FMath::Sqrt(SX*SX+SY*SY);
+                float Loose=FMath::SmoothStep(24.f,76.f,Dist);
+                if (Motion->Angle==2)
+                {
+                    // Emphasize trailing locks behind the ear/nape on side view
+                    const float Back=FMath::SmoothStep(6.f,-18.f,SX);
+                    const float Hang=FMath::SmoothStep(8.f,44.f,SY);
+                    Loose*=FMath::Max(Back,Hang*.85f);
+                    if (Loose>0.01f)
+                    {
+                        const float HPhase=GaitPhase-1.15f-Dist*.042f;
+                        const float SweepX=-(4.8f+5.0f*FMath::Sin(HPhase))*Loose;
+                        const float BounceY=(4.8f*FMath::Cos(HPhase)-2.2f)*Loose;
+                        Sample-=SweepX/Width;
+                        Row-=BounceY;
+                    }
+                }
+                else
+                {
+                    const float Outer=FMath::SmoothStep(18.f,44.f,FMath::Abs(SX));
+                    const float Hang=FMath::SmoothStep(12.f,48.f,SY);
+                    Loose*=FMath::Max(Outer,Hang*.8f);
+                    if (Loose>0.01f)
+                    {
+                        const float HPhase=GaitPhase-1.10f-Dist*.038f;
+                        const float Sign=SX>=0.f?1.f:-1.f;
+                        const float SwayX=(4.2f*FMath::Sin(StridePhase-.8f)+Sign*2.4f*FMath::Sin(HPhase))*Loose;
+                        const float BounceY=(4.4f*FMath::Cos(HPhase)-2.0f)*Loose;
+                        Sample-=SwayX/Width;
+                        Row-=BounceY;
+                    }
+                }
+            }
+            if (GarmentFx)
+            {
+                // Odd-frame stride absorb/push-off synthesis & forward run lean.
+                const bool PushOff=(Motion->GaitStep%4)==3;
+                if (Motion->OddFrame)
+                {
+                    if (Row>96.0)
+                    {
+                        const float LegT=FMath::SmoothStep(96.f,248.f,float(Row));
+                        const float Stretch=Motion->Running?(PushOff?1.032f:.972f):(PushOff?1.014f:.986f);
+                        Row=96.0+(Row-96.0)/Stretch;
+                        if (Motion->Angle==2)
+                        {
+                            const float Shear=Motion->Running?(PushOff?.052f:-.040f):(PushOff?.024f:-.020f);
+                            Sample-=(Row-96.0)*Shear*LegT;
+                        }
+                    }
+                    else if (Motion->Angle==2&&Row>4.0)
+                    {
+                        const float Lean=Motion->Running?(PushOff?.044f:.028f):.014f;
+                        const float TorsoT=FMath::SmoothStep(96.f,10.f,float(Row));
+                        Sample-=(96.0-Row)*Lean*TorsoT;
+                    }
+                }
+                // Travelling cape / cloak / coat-tail billow wave anchored at the collar.
+                if (Motion->IsCape&&Row>14.0&&Row<244.0)
+                {
+                    const float U=float(Sample);
+                    const float V=float(Row);
+                    const float Below=FMath::SmoothStep(14.f,58.f,V)*FMath::SmoothStep(246.f,206.f,V);
+                    const float Dist=FMath::Sqrt(U*U+V*V);
+                    const float Amp=Motion->Running?1.0f:.34f;
+                    if (Motion->Angle==2)
+                    {
+                        // Trailing cloak/cape behind torso (-X side facing right)
+                        const float Trail=FMath::SmoothStep(2.f,-26.f,U)*Below;
+                        if (Trail>0.01f)
+                        {
+                            const float WPhase=GaitPhase-Dist*.048f;
+                            const float DX=-(5.2f+6.8f*FMath::Sin(WPhase))*Trail*Amp;
+                            const float DY=-(2.8f+4.4f*FMath::Cos(WPhase))*Trail*Amp;
+                            Sample-=DX;
+                            Row-=DY;
+                        }
+                    }
+                    else
+                    {
+                        // Outer cloak flare & hem sway on front and rear views
+                        const float Edge=FMath::SmoothStep(22.f,56.f,FMath::Abs(U))*Below;
+                        const float Hem=FMath::SmoothStep(126.f,184.f,V)*FMath::SmoothStep(246.f,208.f,V);
+                        const float Mask=FMath::Max(Edge,Hem*.55f);
+                        if (Mask>0.01f)
+                        {
+                            const float WPhase=GaitPhase-Dist*.044f;
+                            const float Sign=U>=0.f?1.f:-1.f;
+                            const float DX=(Sign*(2.8f+3.4f*FMath::Sin(WPhase))+3.4f*FMath::Sin(StridePhase-Dist*.025f))*Mask*Amp;
+                            const float DY=-(2.4f+3.4f*FMath::Cos(WPhase))*Mask*Amp;
+                            Sample-=DX;
+                            Row-=DY;
+                        }
+                    }
+                }
+            }
+            const double SourceY=Pivot.Y+(Pattern?Pattern->SourceY(Row,Scale):Row);
+            const float Extra=Pattern?Pattern->Allowance(SourceY-Pivot.Y):0.f;
+            int V=FMath::FloorToInt(SourceY);
+            if (V<Crop.Min.Y||V>=Crop.Max.Y) continue;
+            // Give a broad neck a matching opening. The adjustment ends at
+            // the upper lapel, leaving the shoulders and head unchanged.
+            const float Ease=CollarScale>1.f?(1.f-1.f/CollarScale)*(1.f-FMath::SmoothStep(18.f,40.f,float(V-Pivot.Y))):0.f;
             if(Pattern) Sample=Pattern->SourceX(Sample,SourceY-Pivot.Y,Extra);
             if(Ease>0) Sample*=1.f-Ease*(1.f-FMath::SmoothStep(19.f,42.f,float(FMath::Abs(Sample))));
             double SourceX=Pivot.X+Sample;
-            const double SkullX=128+((X+.5f)*Ratio-At.X)/Scale;
+            const double SkullX=128+Sample*Width;
             if(Clip&&Clip->HairFit)
             {
                 // Snap on the skull grid first. Sampling directly in
@@ -461,7 +595,7 @@ struct FHeadFit
 };
 
 static void Locks(FImage& Out,int Size,int Frame,const FImage& Sheet,FChoice C,FVector2D Pin,
-    float Scale,const FPalette& Colors,bool Mirror,bool World,bool Behind)
+    float Scale,const FPalette& Colors,bool Mirror,bool World,bool Behind,const FLayerMotion* Motion=nullptr)
 {
     const int X=256*(C.Hair%6),Y=256*(C.Hair/6);
     FClip Clip;
@@ -476,27 +610,31 @@ static void Locks(FImage& Out,int Size,int Frame,const FImage& Sheet,FChoice C,F
         Up=Clip.Lock->Up+(C.Face>=9?4:0);
     }
     Clip.ShortLining=Behind&&C.Male&&C.Hair==14;
+    FLayerMotion HairM=Motion?*Motion:FLayerMotion{};
+    if(Motion&&Motion->Running&&C.Kind!=4) HairM.IsHair=true;
     Layer(Out,Size,Frame,Sheet,{X,Y,X+256,Y+256},{X+(128-Left)/Width,Y+158+Up},
-        Pin,Scale,Colors,true,Mirror,World,Width,1.f,false,&Clip);
+        Pin,Scale,Colors,true,Mirror,World,Width,1.f,false,&Clip,nullptr,Motion?&HairM:nullptr);
 }
 
 static void HeadLayers(FImage& Out,int Size,int Frame,const FArt& Art,FChoice C,
-    int Angle,FVector2D Pin,float Scale,const FPalette& Colors,bool Mirror,bool World)
+    int Angle,FVector2D Pin,float Scale,const FPalette& Colors,bool Mirror,bool World,const FLayerMotion* Motion=nullptr)
 {
     const bool BackView=Angle==3;
     const bool Dragon=C.Kind==8;
-    auto Part=[&](const FImage& Sheet,int Index,const FClip* Clip=nullptr)
+    auto Part=[&](const FImage& Sheet,int Index,const FClip* Clip=nullptr,bool HairPart=false)
     {
         if(Index<0) return;
         const int X=256*(Index%6),Y=256*(Index/6);
-        Layer(Out,Size,Frame,Sheet,{X,Y,X+256,Y+256},FVector2D(X+128,Y+158),Pin,Scale,Colors,true,Mirror,World,1.f,1.f,false,Clip);
+        FLayerMotion Local=Motion?*Motion:FLayerMotion{};
+        Local.IsHair=HairPart&&Motion&&Motion->Running;
+        Layer(Out,Size,Frame,Sheet,{X,Y,X+256,Y+256},FVector2D(X+128,Y+158),Pin,Scale,Colors,true,Mirror,World,1.f,1.f,false,Clip,nullptr,Motion?&Local:nullptr);
     };
     const int Raw=C.Raw();
     FClip FaceClip;
     FaceClip.Skull=SkullFor(C);
     if(Colors.Painted)
     {
-        Part(BackView?Art.StudyRear:Art.Heads,Raw,BackView?nullptr:&FaceClip);
+        Part(BackView?Art.StudyRear:Art.Heads,Raw,BackView?nullptr:&FaceClip,BackView);
         return;
     }
     const bool Hair=C.Hair<24&&!Dragon;
@@ -504,14 +642,14 @@ static void HeadLayers(FImage& Out,int Size,int Frame,const FArt& Art,FChoice C,
     if(BackView)
     {
         Part(Art.Bare,C.Rear());
-        if(Hair) {Part(Art.RearHair,C.Hair);Part(Art.RearFill,C.Hair);}
+        if(Hair) {Part(Art.RearHair,C.Hair,nullptr,true);Part(Art.RearFill,C.Hair,nullptr,true);}
         if(Tiefling) Part(Art.RearHorns,Raw);
         return;
     }
     Part(Art.Heads,Raw,&FaceClip);
     if(Hair)
     {
-        Locks(Out,Size,Frame,Art.HairLayer,C,Pin,Scale,Colors,Mirror,World,false);
+        Locks(Out,Size,Frame,Art.HairLayer,C,Pin,Scale,Colors,Mirror,World,false,Motion);
         if(C.Kind==4)
         {
             FaceClip.Foreground=&Anchors::Gnome[int(C.Male)][C.Face];
@@ -530,13 +668,13 @@ static void HeadLayers(FImage& Out,int Size,int Frame,const FArt& Art,FChoice C,
         {
             const int X=Trim*112,Y=C.Face*72;
             Layer(Out,Size,Frame,Art.StudyTrims,{X,Y,X+112,Y+72},FVector2D(X+58,Y+70),
-                Pin,Scale,Colors,true,Mirror,World,1.f,1.f,true);
+                Pin,Scale,Colors,true,Mirror,World,1.f,1.f,true,nullptr,nullptr,Motion);
         }
         else
         {
             const int X=(C.Face%3*6+Index%6)*160,Y=(C.Face%9/3*8+Index/6)*168;
             Layer(Out,Size,Frame,C.Face>=9?Art.ExtraWhiskers:Art.Whiskers,{X,Y,X+160,Y+168},FVector2D(X+66,Y+69),
-                Pin,Scale,Colors,true,Mirror,World);
+                Pin,Scale,Colors,true,Mirror,World,1.f,1.f,false,nullptr,nullptr,Motion);
         }
     }
     if(Tiefling&&Hair) Part(Art.Horns,Raw);
@@ -731,13 +869,69 @@ struct FCatRuff
 
 static void Outfit(FImage& Out,int Size,int Frame,const FArt& Art,FChoice Choice,const FHeadFit& Fit,int Angle,
     const FPalette& Colors,bool Mirror,bool World,bool Run,int Garb,int Tile,const FClassGarment* Portrait=nullptr,
-    const FString& Cut=FString(),FJoinCheck* Check=nullptr)
+    const FString& Cut=FString(),FJoinCheck* Check=nullptr,int GaitStep=-1,int SitTile=-1)
 {
-    int L=Tile%4*384,T=Tile/4*384;
+    const bool Sitting=SitTile>=0&&Art.SitKit.SizeX>0;
+    int L=(Sitting?SitTile:Tile)%4*384,T=(Sitting?SitTile:Tile)/4*384;
     const bool Contact=(Tile%2)==0;
     float Height=Run?(Contact?249:263):Tile<4?264:Contact?259:266;
     float Sole=Run&&Contact?446:456;
-    FVector2D Collar(272+(Run&&Angle==2?20:0),Sole-Height+(Choice.Dwarf()?FSheet::DwarfDrop:0));
+    // 8-frame biomechanical height/bounce curve and real-life running head bob & pitch.
+    FLayerMotion Motion;
+    Motion.GaitStep=GaitStep;
+    Motion.Running=Run;
+    Motion.Angle=Angle;
+    Motion.OddFrame=GaitStep>=0&&(GaitStep&1)!=0;
+    Motion.IsCape=!Portrait&&!Sitting&&GaitStep>=0;
+    FVector2D HeadOffset=FVector2D::ZeroVector;
+    if (GaitStep>=0&&!Portrait&&!Sitting)
+    {
+        static constexpr float RunBodyH[]={250.f,252.f,262.f,266.f,250.f,252.f,262.f,266.f};
+        static constexpr float RunSole[]={448.f,452.f,456.f,446.f,448.f,452.f,456.f,446.f};
+        static constexpr float WalkBodyH[]={259.f,256.f,266.f,268.f,259.f,256.f,266.f,268.f};
+        static constexpr float WalkSole[]={456.f,457.f,456.f,453.f,456.f,457.f,456.f,453.f};
+        static constexpr float RunHeadLagY[]={-3.5f,4.5f,2.8f,-4.8f,-3.5f,4.5f,2.8f,-4.8f};
+        static constexpr float WalkHeadLagY[]={-1.0f,1.6f,.8f,-1.6f,-1.0f,1.6f,.8f,-1.6f};
+        static constexpr float RunHeadPitch[]={-1.8f,-5.2f,-1.5f,3.2f,-1.8f,-5.2f,-1.5f,3.2f};
+        static constexpr float WalkHeadPitch[]={-.7f,-1.8f,-.5f,1.1f,-.7f,-1.8f,-.5f,1.1f};
+        static constexpr float RunHeadRoll[]={-2.4f,-3.2f,-.8f,1.5f,2.4f,3.2f,.8f,-1.5f};
+        static constexpr float WalkHeadRoll[]={-.8f,-1.2f,-.3f,.6f,.8f,1.2f,.3f,-.6f};
+        static constexpr float RunHeadSwayX[]={-3.2f,-4.4f,-1.4f,1.8f,3.2f,4.4f,1.4f,-1.8f};
+        static constexpr float WalkHeadSwayX[]={-1.0f,-1.4f,-.4f,.6f,1.0f,1.4f,.4f,-.6f};
+        const int S=GaitStep&7;
+        Height=Run?RunBodyH[S]:WalkBodyH[S];
+        Sole=Run?RunSole[S]:WalkSole[S];
+        const float LagY=Run?RunHeadLagY[S]:WalkHeadLagY[S];
+        const float SwayX=Angle==2?0.f:(Run?RunHeadSwayX[S]:WalkHeadSwayX[S]);
+        const float Deg=Angle==2?(Run?RunHeadPitch[S]:WalkHeadPitch[S]):(Run?RunHeadRoll[S]:WalkHeadRoll[S]);
+        HeadOffset=FVector2D(SwayX,LagY);
+        Motion.HeadAngleRad=FMath::DegreesToRadians(Deg);
+    }
+    int SitFootH=260;
+    const float SitScale=Choice.Dwarf()?(260.f-FSheet::DwarfDrop)/260.f:1.0f;
+    if (Sitting)
+    {
+        // Measure the exact sole row in SitKit so boots stay planted at Sole=456
+        // while torso/head smoothly lower from standing onto a chair or pew.
+        const auto SitPx=Art.SitKit.AsBGRA8();
+        int FootRow=250;
+        for (int Y=370;Y>=80;--Y)
+        {
+            bool Found=false;
+            for (int X=40;X<344;++X)
+                if (SitPx[(T+Y)*Art.SitKit.SizeX+L+X].A>=160) {Found=true;break;}
+            if (Found) {FootRow=Y;break;}
+        }
+        SitFootH=FMath::Clamp(FootRow-60,150,262);
+        Sole=456.f;
+        Height=float(SitFootH)*SitScale;
+        // Subtle attentive head glance on pew neighbor-look poses
+        if (SitTile==5) Motion.HeadAngleRad=FMath::DegreesToRadians(2.5f);
+        else if (SitTile==6) HeadOffset=FVector2D(4.0,3.0);
+        else if (SitTile==15) Motion.HeadAngleRad=FMath::DegreesToRadians(-3.0f);
+    }
+    const FLayerMotion* ActiveMotion=(GaitStep>=0||Sitting)?&Motion:nullptr;
+    FVector2D Collar(272+(Run&&Angle==2?20:0),Sole-Height+(Choice.Dwarf()&&!Sitting?FSheet::DwarfDrop:0));
     const float Width=Portrait||Choice.Dwarf()?1.f:Choice.GarmentWidth;
     const int Unit=544/Size;
     auto Dest=Out.AsBGRA8();
@@ -748,7 +942,7 @@ static void Outfit(FImage& Out,int Size,int Frame,const FArt& Art,FChoice Choice
     if(Art.StudyBody.SizeX>0)
     {
         const bool Cat=Choice.Kind==9,Shell=Choice.Kind==12,Back=Angle==3;
-        const int Pose=Back?2:Tile<4||Portrait?0:1;
+        const int Pose=Back?2:Tile<4||Portrait||Sitting?0:1;
         const int Design=Choice.Design<0?int(!Choice.Male):Choice.Design;
         const int X=Tile%4*272,Y=(Design%2*3+Pose)*272;
         const float BodyScale=(Height/140.f)*(Shell?.96f:1.f);
@@ -762,12 +956,12 @@ static void Outfit(FImage& Out,int Size,int Frame,const FArt& Art,FChoice Choice
         Anatomy.Step=Tile%4;
         Anatomy.Design=Design;
         Layer(Out,Size,Frame,Art.StudyBody,{X,Y,X+272,Y+272},{double(X+136),double(Y+228)},
-              Foot,BodyScale,Anatomy,false,Mirror,World,BodyWidth,1.f,false,Cat?&Base:nullptr);
+              Foot,BodyScale,Anatomy,false,Mirror,World,BodyWidth,1.f,false,Cat?&Base:nullptr,nullptr,ActiveMotion);
         const FVector2D Joint=Foot+FVector2D(Shell?30*BodyWidth*BodyScale:0.,(Shell?-115.:-140.)*BodyScale);
         if(Cat)
         {
             FPalette OutfitColors=Colors;
-            OutfitColors.Fabric(Portrait,Tile,Garb);
+            OutfitColors.Fabric(Portrait,Sitting?1:Tile,Garb);
             OutfitColors.Painted=false;
             if(!Portrait&&Garb!=1) OutfitColors.Plate=FPalette::EPlate::Plain;
             if(Portrait&&Portrait->Exposure.SizeX)
@@ -784,27 +978,27 @@ static void Outfit(FImage& Out,int Size,int Frame,const FArt& Art,FChoice Choice
             // Both source sets share the (192,60) collar. The animated
             // equipment follows the same step as the underlying paws.
             const float Grade=Portrait?(Choice.Build==3?.87f:.97f):BodyWidth;
-            const auto& Fabric=Portrait?Portrait->Art:Art.Kit;
+            const auto& Fabric=Portrait?Portrait->Art:Sitting?Art.SitKit:Art.Kit;
             const FVector2D Seat=Joint+FVector2D(0,BodyScale*6);
-            const float SY=BodyScale*.51f,SX=SY*Grade;
+            const float SY=Sitting?1.f:BodyScale*.51f,SX=SY*Grade;
             Layer(Out,Size,Frame,Fabric,{L,T,L+384,T+384},{double(L+192),double(T+60)},
-                Seat,SY,OutfitColors,false,Mirror,World,Grade,1.f,false,&Clothes);
-            const auto Opening=Portrait?FNeckline::Portrait(Cut,Tile):FNeckline::Gear(Garb,Angle,Choice.Male,Tile);
+                Seat,SY,OutfitColors,false,Mirror,World,Grade,1.f,false,Sitting?nullptr:&Clothes,nullptr,ActiveMotion);
+            const auto Opening=Portrait?FNeckline::Portrait(Cut,Tile):FNeckline::Gear(Garb,Angle,Choice.Male,Sitting?1:Tile);
             const FCatRuff Ruff(Back?Art.StudyRear:Art.Heads,Choice.Raw(),Back);
             const float HS=Fit.Scale*1.06f;
             // The pose sets the head position. Changing a lapel should
             // move only the lower ends of the two fur seams.
             const float Reach=Back?0.f:Angle==2?(Run?11.f:8.f):Angle==0?2.f:4.f;
-            const FVector2D Socket=Seat+FVector2D(Reach*SX,-2*SY-16*HS);
+            const FVector2D Socket=Seat+FVector2D(Reach*SX,-2*SY-16*HS)+HeadOffset;
             const FVector2D Half((Ruff.Right-Ruff.Left)*.5f*HS,0);
             const FVector2D Pin=Socket+FVector2D(128-.5*(Ruff.Left+Ruff.Right),16)*HS;
             JoinNeck(Unit,World,Mirror,Opening,Seat,SX,SY,Socket,Socket-Half,Socket+Half,Check,PixelAt,
                 [&](double,double Y,float Side,bool Outline){return Ruff.Shade(Side,Y-Pin.Y,HS,Outline);});
-            HeadLayers(Out,Size,Frame,Art,Choice,Angle,Pin,HS,Colors,Mirror,World);
+            HeadLayers(Out,Size,Frame,Art,Choice,Angle,Pin,HS,Colors,Mirror,World,ActiveMotion);
             return;
         }
         const float HS=Fit.Scale*1.30f;
-        const FVector2D Pin=Joint+FVector2D(Back?0.:Shell?19.:7.,Back?13.:Shell?15.:Choice.Kind==11?17.:11.);
+        const FVector2D Pin=Joint+FVector2D(Back?0.:Shell?19.:7.,Back?13.:Shell?15.:Choice.Kind==11?17.:11.)+HeadOffset;
         if(Check)
         {
             // Use the same physical contact patch at portrait and world resolution.
@@ -815,7 +1009,7 @@ static void Outfit(FImage& Out,int Size,int Frame,const FArt& Art,FChoice Choice
                 if(C.A){C.A=1;Check->Throat.Add(&C);}
             }
         }
-        HeadLayers(Out,Size,Frame,Art,Choice,Angle,Pin,HS,Colors,Mirror,World);
+        HeadLayers(Out,Size,Frame,Art,Choice,Angle,Pin,HS,Colors,Mirror,World,ActiveMotion);
         if(Check)
         {
             Check->PaintedOverlap=0;
@@ -828,29 +1022,40 @@ static void Outfit(FImage& Out,int Size,int Frame,const FArt& Art,FChoice Choice
     const bool Rear=Angle==3;
     check(Fit.Skull);
     const auto& Skull=*Fit.Skull;
-    const auto Opening=Portrait?FNeckline::Portrait(Cut,Tile):FNeckline::Gear(Garb,Angle,Choice.Male,Tile);
-    const float SY=Height/260.f;
+    const auto Opening=Portrait?FNeckline::Portrait(Cut,Tile):FNeckline::Gear(Garb,Angle,Choice.Male,Sitting?Angle:Tile);
+    // For sitting poses, keep SY=SitScale so torso width stays constant while knees bend and collar lowers!
+    const float SY=Sitting?SitScale:Height/260.f;
     const float CollarScale=Rear?1.f:Skull.Opening/100.f;
     const float SX=SY*Width*CollarScale;
     FPalette Garment=Colors;
-    Garment.Fabric(Portrait,Tile,Garb);
+    Garment.Fabric(Portrait,Sitting?Angle:Tile,Garb);
     if(Portrait&&Portrait->Exposure.SizeX)
     {
         Garment.Exposure=Portrait->Exposure.AsBGRA8().GetData()+Tile/4*210*640+Tile%4*160;
         Garment.Skin=Fit.Tone;
     }
-    const FDwarfPattern Pattern{Choice.Build,Angle,Choice.Male,Portrait!=nullptr,Portrait?0:Tile};
-    Layer(Out,Size,Frame,Portrait?Portrait->Art:Art.Kit,{L,T,L+384,T+384},{double(L+192),double(T+60)},Collar,
-        SY,Garment,false,Mirror,World,Width,CollarScale,false,nullptr,Choice.Dwarf()?&Pattern:nullptr);
-    const float Lean=Angle==2?(Run?.31f:.17f):(Angle==1&&!Portrait?.10f:0.f);
-    const FVector2D Socket=Collar+FVector2D(Rear?0.:Fit.Cut.Socket.X*SY+17*Lean,Fit.Cut.Socket.Y*SY);
+    const FDwarfPattern Pattern{Choice.Build,Angle,Choice.Male,Portrait!=nullptr,Portrait||Sitting?0:Tile};
+    const FImage& ClothSheet=Portrait?Portrait->Art:Sitting?Art.SitKit:Art.Kit;
+    Layer(Out,Size,Frame,ClothSheet,{L,T,L+384,T+384},{double(L+192),double(T+60)},Collar,
+        SY,Garment,false,Mirror,World,Width,CollarScale,false,nullptr,Choice.Dwarf()&&!Sitting?&Pattern:nullptr,ActiveMotion);
+    const float Lean=Angle==2?(Run?.31f:Sitting?.12f:.17f):(Angle==1&&!Portrait?.10f:0.f);
+    const FVector2D Socket=Collar+FVector2D(Rear?0.:Fit.Cut.Socket.X*SY+17*Lean,Fit.Cut.Socket.Y*SY)+HeadOffset;
     const float Scale=Fit.Scale;
-    const FVector2D Pin=Rear?Collar:Socket+FVector2D(128-Skull.Pivot.X,158-Skull.Pivot.Y)*Scale;
-    auto Project=[&](Anchors::FMark P){return Pin+FVector2D(P.X-128,P.Y-158)*Scale;};
+    const FVector2D Pin=Rear?Collar+HeadOffset:Socket+FVector2D(128-Skull.Pivot.X,158-Skull.Pivot.Y)*Scale;
+    auto Project=[&](Anchors::FMark P)
+    {
+        FVector2D D=FVector2D(P.X-128,P.Y-158)*Scale;
+        if (FMath::Abs(Motion.HeadAngleRad)>0.001f)
+        {
+            const float C=FMath::Cos(Motion.HeadAngleRad),S=FMath::Sin(Motion.HeadAngleRad);
+            D=FVector2D(D.X*C-D.Y*S,D.X*S+D.Y*C);
+        }
+        return Pin+D;
+    };
     const FVector2D Nape=Rear?Socket-FVector2D(14,0):Project(Skull.Nape);
     const FVector2D Throat=Rear?Socket+FVector2D(14,0):Project(Skull.Throat);
     if(!Rear&&Choice.Hair<24&&Choice.Kind<8)
-        Locks(Out,Size,Frame,Art.Lining,Choice,Pin,Scale,Colors,Mirror,World,true);
+        Locks(Out,Size,Frame,Art.Lining,Choice,Pin,Scale,Colors,Mirror,World,true,ActiveMotion);
 
     JoinNeck(Unit,World,Mirror,Opening,Collar,SX,SY,Socket,Nape,Throat,Check,PixelAt,
         [&](double X,double Y,float Side,bool Outline)
@@ -867,7 +1072,7 @@ static void Outfit(FImage& Out,int Size,int Frame,const FArt& Art,FChoice Choice
         return Outline?FColor(59,31,30):
             FColor(Byte(Tone.R*Light),Byte(Tone.G*Light),Byte(Tone.B*Light+4*Shade));
     });
-    HeadLayers(Out,Size,Frame,Art,Choice,Angle,Pin,Scale,Colors,Mirror,World);
+    HeadLayers(Out,Size,Frame,Art,Choice,Angle,Pin,Scale,Colors,Mirror,World,ActiveMotion);
     if(Check&&Portrait&&Choice.Kind==0&&Cut==TEXT("monk"))
     {
         // Regression for slim male III–V. In the actual finished portrait,
@@ -1411,6 +1616,7 @@ bool FArt::Tailor(const FSheet& Sheet,int Facing,bool World,FImage* Proof)
     {
         CachedKit=-1;
         if(!Get(Look.Sex+TEXT("-")+FString::FromInt(Garb),Kit,4,7,384))return false;
+        if(!Get(TEXT("sit-")+Look.Sex+TEXT("-")+FString::FromInt(Garb),SitKit,4,4,384))return false;
         CachedKit=Garb+int(Male)*3;
     }
     const int Page=(Kind+1)/2;
@@ -1420,18 +1626,69 @@ bool FArt::Tailor(const FSheet& Sheet,int Facing,bool World,FImage* Proof)
     if(Kind==9) Colors.SetPlate(Sheet.P.CharacterClass);
     const FHeadFit Fit(Heads,Choice,Colors);
     int Size=World?272:544;
-    FImage Atlas(4*Size,(World?7:3)*Size,ERawImageFormat::BGRA8,EGammaSpace::sRGB);
+    // World atlas: 17 rows (68 frames):
+    //   0..3   Idle (4)
+    //   4..15  Walk even (12)    | 28..39 Walk odd (12) -> 8-frame Walk!
+    //  16..27  Run even (12)     | 40..51 Run odd (12)  -> 8-frame Run with head/hair/cape physics!
+    //  52..67  Sitting & sit-down (16) -> 3/4 pew, side chair, front & rear!
+    // Preview atlas: 6 rows (24 frames): 0=Gear, 1=Portrait, 4..11=8f Walk, 12..19=8f Run, 20..23=Sit-down!
+    FImage Atlas(4*Size,(World?PlayerWorldRows:PlayerPreviewRows)*Size,ERawImageFormat::BGRA8,EGammaSpace::sRGB);
     FMemory::Memzero(Atlas.RawData.GetData(),Atlas.RawData.Num());
     int View=FMath::Min(Facing,8-Facing);
-    for (int Frame=0;Frame<(World?28:12);++Frame)
+    if (World)
     {
-        int Col=Frame%4;
-        bool Run=Frame>=(World?16:8);
-        if (!World&&Frame>0&&Frame<4) continue;
-        int Row=Frame<4?0:World?1+(Frame/4-1)%3:View==0?1:View>=3?3:2;
-        int Angle=Row==0?(World?Col:FMath::Min(View,3)):Row==1?0:Row==2?2:3;
-        const int Tile=Row?Row*4+Col+(Run?12:0):Angle;
-        Outfit(Atlas,Size,Frame,*this,Choice,Fit,Angle,Colors,!World&&Facing>=5,World,Run,Garb,Tile);
+        // Rows 0..6: Idle + Walk even + Run even
+        for (int Frame=0;Frame<28;++Frame)
+        {
+            const int Col=Frame%4;
+            const bool Run=Frame>=16;
+            const int Row=Frame<4?0:1+(Frame/4-1)%3;
+            const int Angle=Row==0?Col:Row==1?0:Row==2?2:3;
+            const int Tile=Row?Row*4+Col+(Run?12:0):Angle;
+            const int GaitStep=Frame<4?-1:Col*2;
+            Outfit(Atlas,Size,Frame,*this,Choice,Fit,Angle,Colors,false,true,Run,Garb,Tile,nullptr,FString(),nullptr,GaitStep,-1);
+        }
+        // Rows 7..9: Walk odd (frames 28..39) & Rows 10..12: Run odd (frames 40..51)
+        for (int RunIdx=0;RunIdx<2;++RunIdx)
+        for (int Dir=0;Dir<3;++Dir)
+        for (int Col=0;Col<4;++Col)
+        {
+            const bool Run=RunIdx==1;
+            const int Frame=(Run?PlayerRunOdd:PlayerWalkOdd)+Dir*4+Col;
+            const int Angle=Dir==0?0:Dir==1?2:3;
+            const int Tile=(Dir+1)*4+Col+(Run?12:0);
+            const int GaitStep=Col*2+1;
+            Outfit(Atlas,Size,Frame,*this,Choice,Fit,Angle,Colors,false,true,Run,Garb,Tile,nullptr,FString(),nullptr,GaitStep,-1);
+        }
+        // Rows 13..16: 16 Sitting & Sit-Down poses (frames 52..67)
+        for (int SitIdx=0;SitIdx<16;++SitIdx)
+        {
+            const int Angle=SitIdx<8?1:SitIdx<12?2:SitIdx<14?0:3;
+            Outfit(Atlas,Size,PlayerSit+SitIdx,*this,Choice,Fit,Angle,Colors,false,true,false,Garb,Angle,nullptr,FString(),nullptr,-1,SitIdx);
+        }
+    }
+    else
+    {
+        const bool Mir=Facing>=5;
+        const int IdleAngle=FMath::Min(View,3);
+        const int Row=View==0?1:View>=3?3:2;
+        const int DirAngle=Row==1?0:Row==2?2:3;
+        // Cell 0: Gear idle
+        Outfit(Atlas,Size,0,*this,Choice,Fit,IdleAngle,Colors,Mir,false,false,Garb,IdleAngle);
+        // Cells 4..11: 8-frame Walk preview
+        for (int S=0;S<8;++S)
+            Outfit(Atlas,Size,4+S,*this,Choice,Fit,DirAngle,Colors,Mir,false,false,Garb,Row*4+(S/2),nullptr,FString(),nullptr,S,-1);
+        // Cells 12..19: 8-frame Run preview (with live head, hair & cape physics!)
+        for (int S=0;S<8;++S)
+            Outfit(Atlas,Size,12+S,*this,Choice,Fit,DirAngle,Colors,Mir,false,true,Garb,Row*4+(S/2)+12,nullptr,FString(),nullptr,S,-1);
+        // Cells 20..23: 4-frame Sit-Down -> Seated preview
+        static constexpr int PreviewSit[4][4]={{12,12,13,13},{0,1,2,3},{8,9,10,11},{14,14,15,15}};
+        for (int K=0;K<4;++K)
+        {
+            const int SitIdx=PreviewSit[IdleAngle][K];
+            const int SitAngle=SitIdx<8?1:SitIdx<12?2:SitIdx<14?0:3;
+            Outfit(Atlas,Size,20+K,*this,Choice,Fit,SitAngle,Colors,Mir,false,false,Garb,SitAngle,nullptr,FString(),nullptr,-1,SitIdx);
+        }
     }
     if (!World)
     {
@@ -1489,8 +1746,9 @@ bool FArt::Tailor(const FSheet& Sheet,int Facing,bool World,FImage* Proof)
         // Turtlefolk have a forward shell opening 25 pixels below the
         // upright nape. Check the same 32 rows around their actual joint.
         const int JoinStart=Kind==12?107:82+Sheet.CollarDrop()/2;
-        for (int I=0;I<28;++I)
+        for (int I=0;I<68;++I)
         {
+            const bool SitFrame=I>=PlayerSit;
             int Foot=0;
             for (int Y=0;Y<Size;++Y)
             {
@@ -1502,9 +1760,10 @@ bool FArt::Tailor(const FSheet& Sheet,int Facing,bool World,FImage* Proof)
                     if (C.A) {++Width;Foot=Y;}
                     if (C.A&&C.R>180&&C.B>155&&C.G<65) {UE_LOG(LogTemp,Error,TEXT("Tailor marker %s %d %d %d %d"),*Look.Sex,Garb,I,X,Y);return false;}
                 }
-                if (Y>=JoinStart&&Y<JoinStart+32&&Width<4) {UE_LOG(LogTemp,Error,TEXT("Tailor join %s %s %d %d %d"),*Sheet.P.Species,*Look.Sex,Garb,I,Y);return false;}
+                if (!SitFrame&&Y>=JoinStart&&Y<JoinStart+32&&Width<4) {UE_LOG(LogTemp,Error,TEXT("Tailor join %s %s %d %d %d"),*Sheet.P.Species,*Look.Sex,Garb,I,Y);return false;}
             }
-            if (Foot<219||Foot>229) {UE_LOG(LogTemp,Error,TEXT("Tailor sole %s %d %d %d"),*Look.Sex,Garb,I,Foot);return false;}
+            const int MinFoot=(I>=PlayerRunOdd||(I>=16&&I<28))?214:218;
+            if (Foot<MinFoot||Foot>232) {UE_LOG(LogTemp,Error,TEXT("Tailor sole %s %d %d %d"),*Look.Sex,Garb,I,Foot);return false;}
         }
         FString File=FString::Printf(TEXT("Tailor-%s-%d-%d.png"),*Sheet.P.Species,Style,Garb);
         FImageUtils::SaveImageByExtension(*(FPaths::ProjectSavedDir()/TEXT("Agent")/File),Sample);

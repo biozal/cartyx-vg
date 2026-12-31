@@ -130,8 +130,35 @@ place('Customs',customs_geom,town_mat)
 for name,fn in [('Wharf',ward.harbour),('Streets',ward.street),('Market',ward.market),('Square',ward.square),
                 ('Common',ward.common),('Hillside',ward.hillside)]:
     place(name,fn(),mat)
-for i,name in enumerate(['Loft','Inn','Printer']):
+for i,name in enumerate(['Loft','Inn','Printer','Church']):
     place(name,workrooms.interior(i),mat)
+# Mount the imported Meshy Klosters Church Deep Relief on Boston Common (Y = 13747),
+# replacing the procedural brick Meeting House so its twin spires face the Boston street (-X).
+church_mesh_path='/Game/Study/Church/Meshy_AI_Klosters_Church_Deep_Relief_20261103_image-to-3d-texture/StaticMeshes/Meshy_AI_Klosters_Church_Deep_R_ef_20261103_image-to-3d-texture'
+church_mesh=E.load_asset(church_mesh_path)
+if church_mesh:
+    # Disable Nanite on the imported GLB mesh so its standard PBR material renders cleanly without usage-flag warnings.
+    try:
+        ns=church_mesh.get_editor_property('nanite_settings')
+        if ns.enabled:
+            ns.enabled=False
+            church_mesh.set_editor_property('nanite_settings',ns)
+            church_mesh.build(False)
+            E.save_loaded_asset(church_mesh,False)
+    except Exception as exc:
+        u.log_warning(f'Church nanite_settings note: {exc}')
+    cs=13.5
+    b=church_mesh.get_bounding_box()
+    # Ground at Z=0; Yaw=+90 puts the twin-spire grand front portal facing -X directly onto Boston street!
+    church_actor=actors.spawn_actor_from_class(u.StaticMeshActor,u.Vector(760.+b.max.y*cs,13747.,(-b.min.z)*cs-12.))
+    church_actor.set_actor_label('Chapter_KlostersChurch')
+    church_actor.set_actor_rotation(u.Rotator(0.,0.,90.),False)
+    church_actor.set_actor_scale3d(u.Vector(cs,cs,cs))
+    cc=church_actor.static_mesh_component
+    cc.set_static_mesh(church_mesh)
+    cc.set_cast_shadow(True)
+    cc.set_collision_enabled(u.CollisionEnabled.NO_COLLISION)
+    u.log(f'Mounted Klosters Church at X={church_actor.get_actor_location().x:.1f} Y=13747 Z={church_actor.get_actor_location().z:.1f} scale={cs}')
 place('Signs',signs.faces,signs.material(tools))
 place('Leaves',ward.leaves,foliage())
 place('Chimneys',ward.smoke,boston.material('M_ChapterVapour','Smoke',glass=True,sky_mpc=sky_mpc),lit=False)

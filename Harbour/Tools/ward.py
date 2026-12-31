@@ -360,8 +360,7 @@ def square():
 def common():
     m=Ward(1690)
     m.home(509,12480,891,3,BRICK,'APOTHECARY',SAGE,False,door=(D_GLAZED,C_GREEN))
-    m.home(1115,13747,1390,2,BRICK,'',GREEN,False,door=(D_GEORGIAN_W,C_OXBLOOD))
-    m.tower(947,13747,door=(D_ARCHED,C_BLACK))
+    # Boston Church / Meeting House exterior is mounted from the Meshy Klosters Church 3D relief in chapter.py.
     for y in (12962,13315,14190,14563): m.tree(511,y,.84+m.rand.random()*.24)
     m.fixture(510,13550)
     m.fixture(510,13944)

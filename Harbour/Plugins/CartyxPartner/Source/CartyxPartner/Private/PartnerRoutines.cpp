@@ -15,6 +15,7 @@ void FStreet::DirectResidents()
     // Feet are in chapter centimetres. Walking cues finish on arrival, never
     // on an elapsed timer. A delayed visitor still has to reach the counter.
     auto Go=[](double X,double Y,double Z=0.){return FCue{EAct::Walk,{X,Y,Z},0};};
+    auto Hurry=[](double X,double Y,double Z=0.){return FCue{EAct::Run,{X,Y,Z},0};};
     auto Do=[](double Seconds,int Face=2){return FCue{EAct::Work,{},Seconds,Face};};
     auto Look=[](double Seconds,int Face){return FCue{EAct::Look,{},Seconds,Face};};
     auto Ask=[](int Who,const TCHAR* A,const TCHAR* B){return FCue{EAct::Talk,{},4.75,Who,A,B};};
@@ -51,9 +52,9 @@ void FStreet::DirectResidents()
     Set(17,{Do(2.75,6),Look(1,2),Do(2.45),Look(1.6,2)});
     Set(18,{Do(1.9),Look(1,6),Do(2.8,6),Look(1.3,2)});
     // A sealed parcel goes via the side gate to the printing office.
-    Set(19,{Go(100,10200),Go(144,10680),Go(378,10701),
+    Set(19,{Hurry(100,10200),Go(144,10680),Go(378,10701),
         Ask(9,TEXT("Is the morning edition set?"),TEXT("Still waiting for the tide list.")),
-        Go(148,10701),Go(112,11480),Look(2,2),Go(-46,10110)});
+        Go(148,10701),Go(112,11480),Look(2,2),Hurry(-46,10110)});
     Set(20,{Do(2.1,2),Look(1.6,6),Do(2.4,6),Look(1.7,2)});
     // Meeting house, apothecary and coach yard.
     Set(21,{Go(32,13844),Ask(13,TEXT("Will you ring for the coach?"),TEXT("One bell at dusk.")),
@@ -67,8 +68,8 @@ void FStreet::DirectResidents()
     Set(25,{Do(1.9,2),Look(1.4,6),Do(2.6,6),Look(1.25,2)});
     Set(26,{Do(2.9,6),Look(1.15,2),Do(2.1),Look(1.45,6)});
     // Wharf clerk checks the notice and then reports to the sailor.
-    Set(27,{Go(28,195),Ask(26,TEXT("How many cases came in?"),TEXT("Six dry. Two took water.")),
-        Go(28,-324),Do(2.6,6),Go(28,411),Do(2)});
+    Set(27,{Hurry(28,195),Ask(26,TEXT("How many cases came in?"),TEXT("Six dry. Two took water.")),
+        Go(28,-324),Do(2.6,6),Hurry(28,411),Do(2)});
     // Keep both delivery routes clear of the four people posing for the study.
     if (DockPreview)
     {
@@ -120,9 +121,13 @@ void FStreet::MoveResidents(double Dt)
             const int Beat=FMath::Clamp(int(T*24),0,23);
             W.Pose=Art.Social+Motion::Social[int(Speaker()==I)][(Exchanges+I+int(Reply))%4][Beat];
         }
-        else if (Cue.Act==EAct::Walk && Dt>0)
+        else if ((Cue.Act==EAct::Walk||Cue.Act==EAct::Run) && Dt>0)
         {
+            const bool Jog=Cue.Act==EAct::Run;
+            const double SavedSpeed=W.Speed;
+            if (Jog) W.Speed*=1.48;
             Finish=WalkResident(I,Dt,Next,Facing);
+            W.Speed=SavedSpeed;
         }
         else if (Dt>0)
         {
@@ -179,7 +184,8 @@ void FStreet::MoveResidents(double Dt)
             W.Cue=(W.Cue+1)%W.Script.Num();
             ++W.Visits;
         }
-        W.Update(Next,Facing,Next!=W.Pos,false,Clock+W.Delay);
+        const bool Running=Cue.Act==EAct::Run&&Next!=W.Pos;
+        W.Update(Next,Facing,Next!=W.Pos,Running,Clock+W.Delay,CastShift);
     }
 }
 

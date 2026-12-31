@@ -4,7 +4,8 @@ from ward import Ward, lamps, OAK, IRON, BRICK, BARK, STONE, PAPER, RED, BLUE, G
 from timber_mesh import Z
 import signs
 # Staged off the waterfront, beyond the edge of the water grid.
-CENTRES=(-15400,-19900,-24400)
+# 0 = Sail loft, 1 = Crown and Anchor Inn, 2 = Printing office, 3 = Boston Church sanctuary.
+CENTRES=(-15400,-19900,-24400,-28900)
 
 class Room(Ward):
     def candle(self,x,y,z,power=18):
@@ -17,6 +18,38 @@ class Room(Ward):
                 self.box((x+i*(d*.5-9),y+j*(w*.5-10),z*.5),(12,12,z),OAK)
         self.box((x,y,z-12),(d-12,w-13,12),BARK)
         self.box((x,y,z-4),(d,w,8),OAK)
+    def chair(self,x,y,face_y=1):
+        # Colonial oak tavern/pub chair (seat z=48, backrest on -face_y side).
+        for i in (-1,1):
+            for j in (-1,1):
+                self.box((x+i*18,y+j*18,24),(7,7,48),OAK)
+        self.box((x,y,47),(44,44,6),BARK)
+        by=y-face_y*20
+        for i in (-1,1):
+            self.box((x+i*18,by,74),(7,7,54),OAK)
+        self.box((x,by,96),(42,6,11),BARK)
+        self.box((x,by,76),(36,5,10),OAK)
+    def pew_wide(self,x,cy,span_y=540):
+        # Horizontal colonial church pew running left-to-right along Y (facing -X toward the nave & camera)
+        # so seated characters sit side-by-side in full view with the carved oak backrest behind them at x+26!
+        half=span_y*.5
+        # Solid seat plank & recessed apron (seat z=48)
+        self.box((x,cy,45),(42,span_y-12,6),OAK)
+        self.box((x+4,cy,36),(34,span_y-16,12),BARK)
+        # Support legs along the pew length
+        for ly in (cy-half+12,cy-half*.35,cy+half*.35,cy+half-12):
+            self.box((x+2,ly,22),(36,10,44),BARK)
+        # Panelled oak backrest behind seated characters (at x+26)
+        self.box((x+26,cy,52),(10,span_y-8,100),OAK)
+        self.box((x+26,cy,104),(14,span_y+4,7),BARK)
+        self.box((x+26,cy,54),(12,span_y-24,72),BARK)
+        # Carved pew end cheek panels at the left and right ends (never blocking anyone's view!)
+        for side in (-1,1):
+            ey=cy+side*half
+            self.box((x+6,ey,54),(56,12,108),OAK)
+            self.box((x+6,ey,110),(60,15,7),BARK)
+        # Low hymnal ledge on the back of the pew
+        self.box((x+35,cy,66),(10,span_y-22,5),OAK)
     def hearth(self,y):
         self.box((439,y,314),(136,321,628),BRICK)
         self.box((352,y,99),(43,350,198),STONE)
@@ -123,7 +156,7 @@ class Room(Ward):
 def interior(index):
     y=CENTRES[index]
     m=Room(1713+index)
-    m.shell(y,[BLUE,RED,GREEN][index])
+    m.shell(y,[BLUE,RED,GREEN,RED][index])
     if index==0:
         signs.mount_interior_rope(m,376,y,320,164,104,'sail_loft_interior',beam_z=430)
         for side in [-1,1]:
@@ -166,12 +199,15 @@ def interior(index):
             cy=y+side*579
             m.bench(141,cy,88,312,129)
             m.bench(11,cy,51,271,53)
+            # Add wooden pub chairs beside each inn table so characters can sit at tables
+            m.chair(-72,cy-72,face_y=1)
+            m.chair(-72,cy+72,face_y=-1)
             m.candle(118,cy,88)
             for dy in (-101,96):
                 m.spar((137,cy+dy,89),(137,cy+dy,95),22,PAPER,25,10)
                 m.spar((104,cy+dy,89),(104,cy+dy,116),9,BARK,n=8)
             m.cask(329,y+side*322)
-    else:
+    elif index==2:
         m.rack(y-701,True)
         m.rack(y+706,True)
         m.press(246,y+506)
@@ -185,5 +221,38 @@ def interior(index):
                 m.box((253-k*6,y+49*j,89.5+h),(2,31,1),IRON)
         for dy in [-191,191]: m.candle(199,y+dy,89,33)
         m.crate(161,y-319,0,85)
+    else:
+        # Boston Church sanctuary (Room 4, Y = -28900):
+        # Quiet colonial timber-and-brick nave with warm candlelight, raised chancel dais
+        # and oak pulpit on the right (+Y), wide center aisle on the camera side (-X),
+        # and four rows of dark oak pews facing +Y so seated characters face 3/4 toward the camera.
+        # Raised oak chancel dais on the right (+Y)
+        m.box((45,y+745,11),(680,420,22),OAK)
+        m.box((45,y+528,6),(680,32,12),BARK)
+        # Carved colonial oak pulpit & reading lectern
+        m.box((125,y+675,72),(112,118,108),OAK)
+        m.box((125,y+675,129),(126,132,10),BARK)
+        m.box((96,y+675,137),(62,84,6),OAK)
+        m.box((96,y+675,142),(44,62,4),PAPER)
+        # Flanking brass sanctuary candelabras
+        for dx,dy in [(240,595),(240,755),(35,610),(35,740)]:
+            m.spar((dx,y+dy,22),(dx,y+dy,138),5,GOLD,3,8)
+            m.spar((dx,y+dy,22),(dx,y+dy,30),16,GOLD,12,8)
+            m.candle(dx,y+dy,138,24)
+        # Warm stone & oak altar rail at chancel edge
+        m.box((155,y+515,44),(240,12,88),OAK)
+        m.box((155,y+515,90),(252,18,7),BARK)
+        # Two long rows of horizontal wooden church pews running left-to-right along Y
+        # so the player, Adam, Sandra and Joey sit side-by-side in full unobstructed camera view!
+        # Front hero pew at X=+36 (Y = -280..+280), back pew at X=+230 (Y = -310..+310).
+        m.pew_wide(36,y,560)
+        m.pew_wide(230,y,620)
+        # Warm sanctuary wall sconces along the back nave wall
+        for sy in (-560,-280,0,280,560):
+            m.candle(395,y+sy,176,22)
+        # Quiet red-and-linen nave runner down the wide front aisle (X = -175)
+        m.box((-175,y-30,1.2),(140,1420,.5),RED)
+        m.box((-175,y-30,1.6),(116,1390,.4),LINEN)
+        m.box((-175,y-30,1.9),(102,1376,.4),RED)
     return m
 

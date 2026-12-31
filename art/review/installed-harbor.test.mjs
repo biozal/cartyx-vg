@@ -9,7 +9,7 @@ const root=new URL('../../Harbour/Plugins/CartyxPartner/Resources/Quay/Boston/',
 const load=path=>readFileSync(new URL(path,root))
 const sprite=name=>PNG.sync.read(load(name+'.png'))
 test('Only the shared player layers and Boston runtime art ship in Quay',()=>{
-  const layers=['bare',...['male','female'].flatMap(sex=>['back-'+sex,sex+'-0',sex+'-1',sex+'-2'])]
+  const layers=['bare',...['male','female'].flatMap(sex=>['back-'+sex,sex+'-0',sex+'-1',sex+'-2','sit-'+sex+'-0','sit-'+sex+'-1','sit-'+sex+'-2'])]
   for(const {id} of JSON.parse(load('../../Catalog.json')).species){
     if(!['dwarf','dragonborn'].includes(id))layers.push('jaw-'+id)
   }
@@ -64,21 +64,25 @@ test('Every class has four separately drawn builds for both bodies, aligned to t
 test('The three dialogue portraits sample the corresponding full figure on every speech and reaction frame',()=>{
   for(const id of ['guide','joey','sandra']){
     const body=sprite(id),head=sprite('portrait-'+id)
-    cells(body,52,id)
+    cells(body,92,id)
     for(let i=0;i<23;i++){
       const dst=new PNG({width:112,height:112})
       PNG.bitblt(body,dst,i%4*272+80,(7+Math.floor(i/4))*272+42,112,112,0,0)
       assert.ok(dst.data.equals(tile(head,i,112)),id+' gesture '+i)
       assert.ok(dst.data.some(value=>value!==0))
     }
+    // Verify 8-frame walk/run in-betweens (52..75) and 16 sitting/sit-down frames (76..91) are populated
+    for(let i=52;i<92;i++){
+      assert.ok(tile(body,i).some(value=>value!==0),id+' extra motion/sit frame '+i)
+    }
   }
 })
-test('Both compiled shifts have separate gestures, planted boots, and independent sailor equipment',()=>{
+test('Both compiled shifts have separate gestures, planted boots, 8-frame gaits, and independent sailor equipment',()=>{
   let centers=0,sailors=0
   for(const shift of [0,1])for(let slot=4;slot<34;slot++){
     const key='cast-'+shift+'-'+slot,pic=sprite(key),first=slot===15?24:20
     const crew=crewSlots.includes(slot)
-    const regular=first+12+(crew?12:0)
+    const regular=first+12+(crew?12:0)+12
     const front=pic.height===68*(regular+4)
     cells(pic,regular+(front?4:0),key)
     if(front)centers++
@@ -90,11 +94,16 @@ test('Both compiled shifts have separate gestures, planted boots, and independen
     }
     if(crew){
       sailors++
-      const start=pic.height/68-12
+      const start=pic.height/68-24
       for(let i=start;i<start+4;i++){
         const hand=tile(pic,i),cutlass=tile(pic,i+4),dagger=tile(pic,i+8)
         assert.ok(!cutlass.equals(dagger)&&!cutlass.equals(hand)&&!dagger.equals(hand),key+' weapon '+i)
       }
+    }
+    // Verify appended 12 frames (4 odd walk + 8 run frames)
+    const gaitStart=pic.height/68-12
+    for(let i=gaitStart;i<gaitStart+12;i++){
+      assert.ok(tile(pic,i).some(value=>value!==0),key+' gait frame '+i)
     }
   }
   assert.equal(centers,6)
