@@ -25,19 +25,22 @@ class FCartyxPartner : public IModuleInterface
         return MapName.EndsWith(TEXT("TitleScreen")) || MapName.EndsWith(TEXT("BostonChapter"));
     }
 
-    bool ShouldShieldBostonStartup() const
+    bool ShouldShieldStartup() const
     {
         if (IsRunningCommandlet()||FParse::Param(FCommandLine::Get(),TEXT("DockFit"))) return false;
         const FString Cmd(FCommandLine::Get());
-        // TitleScreen renders the real 3D open-sea scene from frame 0; only shield direct BostonChapter launches.
-        return Cmd.Contains(TEXT("BostonChapter")) && !Cmd.Contains(TEXT("TitleScreen")) && !Cmd.Contains(TEXT("--editor"));
+        // Cover BOTH TitleScreen and BostonChapter from the very first frame with a clean midnight
+        // curtain until the 3D scene has finished streaming/warming up — zero partial-ship flash!
+        return !Cmd.Contains(TEXT("--editor"));
     }
 
     void ShieldViewport()
     {
-        if (!ShouldShieldBostonStartup()||!GEngine||!GEngine->GameViewport) return;
+        if (!ShouldShieldStartup()||!GEngine||!GEngine->GameViewport) return;
         View=GEngine->GameViewport;
-        View->bDisableWorldRendering=true;
+        const FString Cmd(FCommandLine::Get());
+        if (Cmd.Contains(TEXT("BostonChapter")) && !Cmd.Contains(TEXT("TitleScreen")))
+            View->bDisableWorldRendering=true;
         if (!StartupCover.IsValid()&&!Panel.IsValid())
         {
             StartupCover=SNew(SColorBlock).Color(FLinearColor::FromSRGBColor(FColor::FromHex(TEXT("070d18"))));

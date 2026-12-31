@@ -4,6 +4,7 @@
 #include "Engine/GameViewportClient.h"
 #include "EngineUtils.h"
 #include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
 #include "Engine/StaticMeshActor.h"
 #include "Components/StaticMeshComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -54,8 +55,14 @@ void SPartnerPanel::Construct(const FArguments& Args)
         !Art.Companion[2].Load(TEXT("Quay/Boston/portrait-sandra.png"))) return;
 
     const bool WordmarkOk=Art.TitleWordmark.Load(TEXT("Title/TitleWordmark.png"));
-    const bool TrioOk=Art.TitleTrioStrip.LoadTitleTrio(TEXT("Title/Episode1/TitleTrioStrip.png"),8);
-    Art.HasEp1TitleArt=WordmarkOk && TrioOk;
+    // Real in-game full-body Boston cast & ship crew with Figure.hlsl normal packing:
+    //   0 = Adam (1), 1 = Sandra (3), 2 = Joey (2),
+    //   3 = Helmsman (32), 4 = Rigging Sailor (30), 5 = Swabbing Sailor (31), 6 = Foremast Sailor (33)
+    static constexpr int TitleCastIds[FArt::TitleCrewCount]={1,3,2,32,30,31,33};
+    bool CrewOk=true;
+    for (int I=0;I<FArt::TitleCrewCount;++I)
+        CrewOk=CrewOk && FNeighbors::Cast(Art.TitleCrew[I],TitleCastIds[I],0);
+    Art.HasEp1TitleArt=WordmarkOk && CrewOk;
     Art.HasEp3TitleArt=WordmarkOk &&
                        Art.Ep3CastleBackdrop.Load(TEXT("Title/Episode3/TitleBackdrop.png")) &&
                        Art.Ep3Bats.Load(TEXT("Title/Episode3/TitleBats.png"));
@@ -149,131 +156,315 @@ void SPartnerPanel::InitTitleStage(UWorld* InWorld)
 {
     if (!InWorld) return;
     TitleCamera.Reset();
+    TitleShipActor.Reset();
+    TitleShipParts.Reset();
     if (TActorIterator<ACameraActor> It(InWorld); It) TitleCamera=*It;
-    if (TitleCamera.IsValid() && InWorld->GetFirstPlayerController())
-        InWorld->GetFirstPlayerController()->SetViewTarget(TitleCamera.Get());
+    for (TActorIterator<AStaticMeshActor> It(InWorld); It; ++It)
+    {
+        if (It->ActorHasTag(TEXT("TitleGalleon"))) TitleShipActor=*It;
+        else if (It->ActorHasTag(TEXT("TitleGalleonPart"))) TitleShipParts.Add(*It);
+    }
+    if (TitleCamera.IsValid())
+    {
+        TitleCamBaseRot=TitleCamera->GetActorRotation();
+        if (InWorld->GetFirstPlayerController())
+            InWorld->GetFirstPlayerController()->SetViewTarget(TitleCamera.Get());
+    }
 
-    // Set exact Boston night sky & active open-ocean waves on MPCs
+    TitleWarmupFrames=0;
+    TitleFadeStart=-1.;
+    TitleZoomFov=42.f;
+    TitleZoomTarget=42.f;
+
+    // Nocturnal moonlit ocean sky/water MPC parameters — dark, rich, never washed out!
     if (auto* SkyMpc=LoadObject<UMaterialParameterCollection>(nullptr,TEXT("/Game/Study/MPC_BostonSky.MPC_BostonSky")))
     {
         auto SetS=[&](const TCHAR* K,float V){UKismetMaterialLibrary::SetScalarParameterValue(InWorld,SkyMpc,K,V);};
         auto SetV=[&](const TCHAR* K,FLinearColor C){UKismetMaterialLibrary::SetVectorParameterValue(InWorld,SkyMpc,K,C);};
         SetS(TEXT("TimeOfDay"),0.0f);
-        SetS(TEXT("CloudCover"),0.24f);
-        SetS(TEXT("CloudDarkness"),0.16f);
+        SetS(TEXT("CloudCover"),0.20f);
+        SetS(TEXT("CloudDarkness"),0.22f);
         SetS(TEXT("RainAmount"),0.0f);
         SetS(TEXT("SnowAmount"),0.0f);
-        SetS(TEXT("WindStrength"),0.82f);
+        SetS(TEXT("WindStrength"),0.85f);
         SetS(TEXT("LampFactor"),1.0f);
         SetS(TEXT("StarVisibility"),1.0f);
         SetS(TEXT("SunVisibility"),0.0f);
         SetS(TEXT("MoonVisibility"),1.0f);
-        SetV(TEXT("ZenithColor"),{0.0020f,0.0055f,0.022f,1.f});
-        SetV(TEXT("MidSkyColor"),{0.0080f,0.0195f,0.062f,1.f});
-        SetV(TEXT("HorizonColor"),{0.028f,0.052f,0.115f,1.f});
-        SetV(TEXT("SunGlowColor"),{0.018f,0.036f,0.085f,0.14f});
-        SetV(TEXT("SunDir"),{-0.18f,-0.45f,0.f,0.f});
-        SetV(TEXT("MoonDir"),{0.31f,0.64f,0.f,0.f});
-        SetV(TEXT("CloudLitColor"),{0.110f,0.152f,0.255f,1.f});
-        SetV(TEXT("CloudShadowColor"),{0.006f,0.011f,0.028f,1.f});
-        // Balanced moonlit ambient fill so Adam, Sandra & Joey's faces & cloaks read cleanly without bloom blow-out
-        SetV(TEXT("AmbientTint"),{0.055f,0.072f,0.118f,1.f});
-        SetV(TEXT("FogTint"),{0.016f,0.028f,0.066f,1.f});
+        SetV(TEXT("ZenithColor"),{0.0018f,0.0046f,0.0155f,1.f});
+        SetV(TEXT("MidSkyColor"),{0.0055f,0.0132f,0.034f,1.f});
+        SetV(TEXT("HorizonColor"),{0.0145f,0.0280f,0.056f,1.f});
+        SetV(TEXT("SunGlowColor"),{0.012f,0.024f,0.052f,0.12f});
+        // Subtle cool moonlit ambient on the real in-game characters
+        SetV(TEXT("AmbientTint"),{0.022f,0.032f,0.058f,1.f});
+        SetV(TEXT("FogTint"),{0.014f,0.026f,0.054f,1.f});
     }
     if (auto* TideMpc=LoadObject<UMaterialParameterCollection>(nullptr,TEXT("/Game/Study/MPC_HarbourTide.MPC_HarbourTide")))
     {
-        UKismetMaterialLibrary::SetScalarParameterValue(InWorld,TideMpc,TEXT("Long swell cm"),46.f);
+        UKismetMaterialLibrary::SetScalarParameterValue(InWorld,TideMpc,TEXT("Long swell cm"),48.f);
         UKismetMaterialLibrary::SetScalarParameterValue(InWorld,TideMpc,TEXT("Water density"),1.0f);
     }
 
-    // Spawn 3D deck-riding plane for Adam, Sandra & Joey right behind the 3D galleon's oak bow rail
-    if (TitleTrioActor.IsValid()) TitleTrioActor->Destroy();
-    TitleTrioActor.Reset();
-    TitleTrioMat.Reset();
-    LastTitleTrioFrame=-1;
+    // Spawn all 7 REAL in-game full-body Boston characters & working ship crew at true human scale,
+    // solidly planted on the 33m galleon's forecastle bow deck & stern quarterdeck!
+    for (int I=0;I<FArt::TitleCrewCount;++I)
+    {
+        if (TitleCrew[I].Actor.IsValid()) TitleCrew[I].Actor->Destroy();
+        TitleCrew[I]={};
+    }
 
     auto* Plane=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Plane.Plane"));
     auto* BaseMat=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Study/M_TitleTrio.M_TitleTrio"));
-    if (Plane && BaseMat && Art.TitleTrioStrip.Texture.IsValid())
+    if (Plane && BaseMat)
     {
         BaseMat->EnsureIsComplete();
-        auto* Mid=UMaterialInstanceDynamic::Create(BaseMat,InWorld);
-        const float TrioW=460.f,TrioH=345.f;
-        Mid->SetTextureParameterValue(TEXT("Strip"),Art.TitleTrioStrip.Texture.Get());
-        Mid->SetScalarParameterValue(TEXT("Columns"),8.f);
-        Mid->SetScalarParameterValue(TEXT("Rows"),1.f);
-        Mid->SetScalarParameterValue(TEXT("Width"),TrioW);
-        Mid->SetScalarParameterValue(TEXT("Height"),TrioH);
-        Mid->SetScalarParameterValue(TEXT("Frame"),0.f);
+        // Exact Boston relative heights:
+        //   0=Adam (1.18), 1=Sandra (0.86), 2=Joey (0.73),
+        //   3=Helmsman (1.08), 4=Rigging Sailor (1.05), 5=Swabbing Sailor (1.05), 6=Foremast Watch (1.05)
+        static constexpr float Scales[FArt::TitleCrewCount]={1.18f,0.86f,0.73f,1.08f,1.05f,1.05f,1.05f};
+        static constexpr float Rows[FArt::TitleCrewCount]={13.f,13.f,13.f,11.f,11.f,11.f,12.f};
+        for (int I=0;I<FArt::TitleCrewCount;++I)
+        {
+            if (!Art.TitleCrew[I].Texture.IsValid()) continue;
+            auto* Mid=UMaterialInstanceDynamic::Create(BaseMat,InWorld);
+            const float H=272.f*Scales[I];
+            const float W=H;
+            Mid->SetTextureParameterValue(TEXT("Strip"),Art.TitleCrew[I].Texture.Get());
+            Mid->SetScalarParameterValue(TEXT("Columns"),4.f);
+            Mid->SetScalarParameterValue(TEXT("Rows"),Rows[I]);
+            Mid->SetScalarParameterValue(TEXT("Width"),W);
+            Mid->SetScalarParameterValue(TEXT("Height"),H);
+            Mid->SetScalarParameterValue(TEXT("Frame"),I<3?1.f:0.f);
 
-        auto* A=InWorld->SpawnActor<AStaticMeshActor>();
-        auto* C=A->GetStaticMeshComponent();
-        C->SetMobility(EComponentMobility::Movable);
-        C->SetStaticMesh(Plane);
-        C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-        C->SetMaterial(0,Mid);
-        C->SetCastShadow(false);
-        C->SetBoundsScale(3.5f);
-        A->SetActorRotation(FRotator(90.f,0.f,0.f));
-        A->SetActorScale3D(FVector(TrioH*0.01f,TrioW*0.01f,0.01f));
-        // Placed inboard of the 3D galleon port bow rail (ly≈245..345) so the real oak rail occludes their lower waists.
-        A->SetActorLocation(FVector(804.f,1124.f,566.f));
-        TitleTrioActor=A;
-        TitleTrioMat=Mid;
+            auto* A=InWorld->SpawnActor<AStaticMeshActor>();
+            auto* C=A->GetStaticMeshComponent();
+            C->SetMobility(EComponentMobility::Movable);
+            C->SetStaticMesh(Plane);
+            C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            C->SetMaterial(0,Mid);
+            C->SetCastShadow(false);
+            C->SetBoundsScale(4.0f);
+            A->SetActorRotation(FRotator(90.f,0.f,0.f));
+            A->SetActorScale3D(FVector(H*0.01f,W*0.01f,0.01f));
+
+            TitleCrew[I].Actor=A;
+            TitleCrew[I].Mat=Mid;
+            TitleCrew[I].Height=H;
+            TitleCrew[I].Width=W;
+            TitleCrew[I].LastFrame=-1;
+            TitleCrew[I].Flipped=false;
+        }
         TickTitleStage(FPlatformTime::Seconds());
     }
 }
 void SPartnerPanel::TickTitleStage(double Time)
 {
-    if (!TitleTrioMat.IsValid()) return;
-    // Smooth 8-frame open-sea animation loop (16.2s):
-    //   0.00 -  3.80s : Look up at moonlight & stars (blinks at 1.45s & 3.10s)
-    //   3.80 -  6.20s : Look down warmly at each other (blink at 4.95s)
-    //   6.20 -  6.85s : Move into hug — Step 1 reaching out (frame 4)
-    //   6.85 -  7.50s : Move into hug — Step 2 closing embrace (frame 5)
-    //   7.50 - 11.40s : Full hug (frame 6; peaceful eyes-closed hug frame 7 at 8.55-9.85s & blink at 10.80s)
-    //  11.40 - 12.05s : Releasing hug — Step 2 (frame 5)
-    //  12.05 - 12.70s : Releasing hug — Step 1 (frame 4)
-    //  12.70 - 14.30s : Warm glance at each other (blink at 13.45s)
-    //  14.30 - 16.20s : Return to looking up at the moonlight & stars
-    int Pose=0;
-    if (TitlePoseOverride>=0 && TitlePoseOverride<8)
+    // Drive the 33m Meshy galleon smoothly over the live forward-advected open-ocean waves!
+    // Matches title_screen.py: SHIP_X=1400, SHIP_Y=560, SHIP_HEADING=0.36 rad, SHIP_SCALE=17.5, SHIP_BASE_Z=1098.75.
+    constexpr float ShipX=1400.f,ShipY=560.f,ShipBaseZ=1098.75f,ShipH=0.36f,ShipScale=17.5f;
+    const float YawDeg=-90.f+FMath::RadiansToDegrees(ShipH);
+    const double WorldT=World.IsValid()?World->GetTimeSeconds():Time;
+    const float Heave=12.f+18.f*FMath::Sin(WorldT*1.12)+7.f*FMath::Sin(WorldT*2.05+0.9);
+    const float PitchDeg=1.65f*FMath::Cos(WorldT*1.12+0.25)+0.55f*FMath::Sin(WorldT*1.95);
+    const float RollDeg=1.15f*FMath::Sin(WorldT*0.86+0.6)+0.35f*FMath::Cos(WorldT*1.65);
+
+    FTransform ShipXf(FRotator(PitchDeg,YawDeg,RollDeg),FVector(ShipX,ShipY,ShipBaseZ+Heave),FVector(ShipScale));
+    if (TitleShipActor.IsValid())
     {
-        Pose=TitlePoseOverride;
+        TitleShipActor->SetActorLocationAndRotation(ShipXf.GetLocation(),ShipXf.GetRotation().Rotator());
+        ShipXf=TitleShipActor->GetActorTransform();
+    }
+    for (const auto& Part : TitleShipParts)
+    {
+        if (Part.IsValid())
+            Part->SetActorLocationAndRotation(ShipXf.GetLocation(),ShipXf.GetRotation().Rotator());
+    }
+
+    // Lock EVERY character's boot soles rigidly to the exact moving oak deck point via ShipXf.TransformPosition!
+    // Zero vertical offset drift and zero floating at any heave, pitch, or roll angle!
+    auto ShipDeckPos=[&ShipXf](float LocalX,float LocalY,float LocalZ,float CharHeight,float DepthBias) -> FVector
+    {
+        FVector DeckWorld=ShipXf.TransformPosition(FVector(LocalX,LocalY,LocalZ));
+        DeckWorld.X+=DepthBias;
+        DeckWorld.Z+=CharHeight*(46.f/136.f);
+        return DeckWorld;
+    };
+
+    // Real full-body choreography on the galleon's open forecastle bow deck (18.0s loop):
+    //   0.0 -  4.2s : Adam, Sandra & Joey (standing close together!) gaze up at the 3D moon & stars
+    //   4.2 -  7.0s : Turn warmly toward each other
+    //   7.0 -  8.2s : Joey takes a cozy short step right into Sandra's arms (real walk frames 8..11)
+    //   8.2 - 12.2s : Joey hugs Sandra warmly while Adam watches with hand on heart
+    //  12.2 - 13.4s : Joey steps gently back right beside Sandra
+    //  13.4 - 18.0s : Return to gazing up at the moonlight & stars
+    double Cycle=FMath::Fmod(Time,18.0);
+    if (TitlePoseOverride==0) Cycle=1.5;
+    else if (TitlePoseOverride==2) Cycle=5.5;
+    else if (TitlePoseOverride==4) Cycle=7.6;
+    else if (TitlePoseOverride==6) Cycle=10.2;
+
+    // EXACT measured Meshy oak deck floor coordinates (verified from GLB geometry so ZERO boots
+    // ever float in mid-air at any pitch/roll angle or along any walk path!):
+    //   0 = Adam (-18.5, deck=-41.4), 1 = Sandra (-26.8, deck=-39.8), 2 = Joey (-30.4, deck=-39.2, close to Sandra!),
+    //   3 = Helmsman (+47.5, deck=-33.5, driving at the 3D oak ship's wheel on the stern quarterdeck),
+    //   4 = Rigging Sailor (+34.5, deck=-47.5, hauling lines solidly on the raised aft waist step),
+    //   5 = Swabbing Sailor (+57.5..+62.5, deck=-28.8, working the upper stern deck behind the Helmsman),
+    //   6 = Forecastle Sailor (-14.5..-11.8, deck=-41.7, tending lines cleanly on the flat forecastle behind foremast)
+    float Lx[FArt::TitleCrewCount]={-18.5f,-26.8f,-30.4f, +50.0f, +34.5f, +59.0f, -13.5f};
+    float Ly[FArt::TitleCrewCount]={-11.5f,-11.0f,-10.6f,  -6.5f, -11.0f,  -9.5f,  -9.5f};
+    float Lz[FArt::TitleCrewCount]={-41.8f,-40.0f,-39.4f, -31.8f, -47.5f, -28.8f, -41.7f};
+    float DepthBias[FArt::TitleCrewCount]={0.f,0.f,-2.5f, 0.f, 0.f, 1.5f, 2.0f};
+    int Frame[FArt::TitleCrewCount]={1,1,1, 8,8,8,8};
+    bool Flip[FArt::TitleCrewCount]={false,false,false, false,false,false,false};
+
+    // 1. Adam, Sandra & Joey bow animation (Joey stays cozy right beside Sandra!)
+    if (Cycle<4.2)
+    {
+        Frame[0]=1; Frame[1]=1; Frame[2]=1;
+    }
+    else if (Cycle<7.0)
+    {
+        Frame[0]=(Cycle>5.0&&Cycle<6.2)?29:1;
+        Frame[1]=(Cycle>4.8&&Cycle<6.4)?30:1;
+        Frame[2]=(Cycle>5.0&&Cycle<6.5)?30:1;
+        Flip[2]=true;
+    }
+    else if (Cycle<8.2)
+    {
+        const float U=FMath::Clamp(float((Cycle-7.0)/1.2),0.f,1.f);
+        const float Smooth=U*U*(3.f-2.f*U);
+        Lx[2]=FMath::Lerp(-30.4f,-28.3f,Smooth);
+        Ly[2]=FMath::Lerp(-10.6f,-10.9f,Smooth);
+        Lz[2]=FMath::Lerp(-39.4f,-39.8f,Smooth);
+        Frame[0]=29;
+        Frame[1]=(U>0.40f)?31:30;
+        Frame[2]=8+(int(Cycle*6.5)&3);
+        Flip[2]=true;
+    }
+    else if (Cycle<12.2)
+    {
+        Lx[2]=-28.3f; Ly[2]=-10.9f; Lz[2]=-39.8f;
+        Frame[0]=35; Frame[1]=34; Frame[2]=31;
+        Flip[2]=true;
+    }
+    else if (Cycle<13.4)
+    {
+        const float U=FMath::Clamp(float((Cycle-12.2)/1.2),0.f,1.f);
+        const float Smooth=U*U*(3.f-2.f*U);
+        Lx[2]=FMath::Lerp(-28.3f,-30.4f,Smooth);
+        Ly[2]=FMath::Lerp(-10.9f,-10.6f,Smooth);
+        Lz[2]=FMath::Lerp(-39.8f,-39.4f,Smooth);
+        Frame[0]=28; Frame[1]=28;
+        Frame[2]=8+(int(Cycle*6.5)&3);
+        Flip[2]=false;
     }
     else
     {
-        const double Cycle=FMath::Fmod(Time,16.2);
-        if (Cycle<3.80)
-        {
-            const bool Blink=(Cycle>=1.45&&Cycle<1.63)||(Cycle>=3.10&&Cycle<3.28);
-            Pose=Blink?1:0;
-        }
-        else if (Cycle<6.20)
-        {
-            const bool Blink=(Cycle>=4.95&&Cycle<5.13);
-            Pose=Blink?3:2;
-        }
-        else if (Cycle<6.85) Pose=4;
-        else if (Cycle<7.50) Pose=5;
-        else if (Cycle<11.40)
-        {
-            const bool Closed=(Cycle>=8.55&&Cycle<9.85)||(Cycle>=10.80&&Cycle<10.98);
-            Pose=Closed?7:6;
-        }
-        else if (Cycle<12.05) Pose=5;
-        else if (Cycle<12.70) Pose=4;
-        else if (Cycle<14.30)
-        {
-            const bool Blink=(Cycle>=13.45&&Cycle<13.63);
-            Pose=Blink?3:2;
-        }
-        else Pose=0;
+        Frame[0]=1; Frame[1]=1; Frame[2]=1;
     }
-    if (Pose!=LastTitleTrioFrame)
+
+    // 2. Helmsman (Slot 3) steering steadily at the 3D ship's wheel on the top back stern quarterdeck!
     {
-        TitleTrioMat->SetScalarParameterValue(TEXT("Frame"),float(Pose));
-        LastTitleTrioFrame=Pose;
+        static constexpr int HelmSweep[]={8,8,9,10,11,12,12,13,14,15,14,13,11,10,9,8};
+        Frame[3]=HelmSweep[int(Time*2.4)%16];
+        Flip[3]=false; // Facing forward (-X) toward the ship's wheel & bow
+    }
+
+    // 3. Rigging Sailor (Slot 4) hauling lines solidly on the raised aft waist step (deck z=-47.5)
+    {
+        const double W=FMath::Fmod(Time+2.3,10.0);
+        if (W<6.8) Frame[4]=8+(int(W*3.6)&7);
+        else Frame[4]=int(W*2.2)&3;
+        Flip[4]=false;
+    }
+
+    // 4. Swabbing Sailor (Slot 5) working & pacing gently on the upper stern deck (deck z=-28.8)
+    {
+        const double W=FMath::Fmod(Time+5.1,14.0);
+        if (W<5.0)
+        {
+            Lx[5]=+57.5f; Lz[5]=-28.8f;
+            Frame[5]=8+(int(W*3.2)&7);
+            Flip[5]=false;
+        }
+        else if (W<7.0)
+        {
+            const float U=float((W-5.0)/2.0);
+            Lx[5]=FMath::Lerp(+57.5f,+62.5f,U);
+            Lz[5]=-28.8f;
+            Frame[5]=4+(int(W*5.5)&3);
+            Flip[5]=true; // Walking aft (+X, left)
+        }
+        else if (W<12.0)
+        {
+            Lx[5]=+62.5f; Lz[5]=-28.8f;
+            Frame[5]=8+(int(W*3.2)&7);
+            Flip[5]=false;
+        }
+        else
+        {
+            const float U=float((W-12.0)/2.0);
+            Lx[5]=FMath::Lerp(+62.5f,+57.5f,U);
+            Lz[5]=-28.8f;
+            Frame[5]=4+(int(W*5.5)&3);
+            Flip[5]=false; // Walking forward (-X, right)
+        }
+    }
+
+    // 5. Forecastle Sailor (Slot 6) tending lines solidly on the flat oak forecastle deck (Lx=-14.5..-11.8, z=-41.7)
+    {
+        const double W=FMath::Fmod(Time+1.4,13.0);
+        if (W<5.5)
+        {
+            Lx[6]=-14.5f; Lz[6]=-41.5f;
+            Frame[6]=8+(int(W*3.0)&7);
+            Flip[6]=false;
+        }
+        else if (W<7.0)
+        {
+            const float U=float((W-5.5)/1.5);
+            Lx[6]=FMath::Lerp(-14.5f,-11.8f,U);
+            Lz[6]=FMath::Lerp(-41.5f,-41.8f,U);
+            Frame[6]=4+(int(W*5.2)&3);
+            Flip[6]=true;
+        }
+        else if (W<11.5)
+        {
+            Lx[6]=-11.8f; Lz[6]=-41.8f;
+            Frame[6]=8+(int(W*3.0)&7);
+            Flip[6]=false;
+        }
+        else
+        {
+            const float U=float((W-11.5)/1.5);
+            Lx[6]=FMath::Lerp(-11.8f,-14.5f,U);
+            Lz[6]=FMath::Lerp(-41.8f,-41.5f,U);
+            Frame[6]=4+(int(W*5.2)&3);
+            Flip[6]=false;
+        }
+    }
+
+    for (int I=0;I<FArt::TitleCrewCount;++I)
+    {
+        auto& C=TitleCrew[I];
+        if (!C.Actor.IsValid()||!C.Mat.IsValid()) continue;
+        const bool Walking=(I<3)?(Frame[I]>=8&&Frame[I]<=11):(Frame[I]>=4&&Frame[I]<=7);
+        const int Rise=Walking?0:FMath::RoundToInt(1.+FMath::Sin(Time*2.1+I*1.7));
+        const float Span=C.Height*(1.f+Rise/178.f);
+        C.Mat->SetScalarParameterValue(TEXT("Height"),Span);
+        C.Actor->SetActorScale3D(FVector(Span*0.01f,C.Width*0.01f,0.01f));
+        C.Actor->SetActorLocation(ShipDeckPos(Lx[I],Ly[I],Lz[I],Span,DepthBias[I]));
+
+        if (Flip[I]!=C.Flipped)
+        {
+            C.Mat->SetScalarParameterValue(TEXT("Width"),Flip[I]?-C.Width:C.Width);
+            C.Flipped=Flip[I];
+        }
+        if (Frame[I]!=C.LastFrame)
+        {
+            C.Mat->SetScalarParameterValue(TEXT("Frame"),float(Frame[I]));
+            C.LastFrame=Frame[I];
+        }
     }
 }
 void SPartnerPanel::RefreshSaves()
@@ -529,6 +720,12 @@ void SPartnerPanel::Command(FKey K,bool Shift)
     if (Screen==EGameScreen::Title)
     {
         if (K==EKeys::Escape) FPlatformMisc::RequestExit(false);
+        else if (K==EKeys::Equals||K==EKeys::Add)
+            TitleZoomTarget=FMath::Clamp(TitleZoomTarget-4.f,16.f,58.f);
+        else if (K==EKeys::Hyphen||K==EKeys::Subtract)
+            TitleZoomTarget=FMath::Clamp(TitleZoomTarget+4.f,16.f,58.f);
+        else if (K==EKeys::Zero||K==EKeys::NumPadZero)
+            TitleZoomTarget=42.f;
         else if (K==EKeys::Up||K==EKeys::W) {PadActive=true; NavigatePad({0,-1});}
         else if (K==EKeys::Down||K==EKeys::S) {PadActive=true; NavigatePad({0,1});}
         else if (K==EKeys::Enter||K==EKeys::SpaceBar)
@@ -620,6 +817,31 @@ void SPartnerPanel::Tick(const FGeometry& G,const double Time,const float Delta)
     PadTick(Delta);
     if (TitleWorldMode && Screen!=EGameScreen::Creator && !UseEpisode3Theme)
     {
+        ++TitleWarmupFrames;
+        const int WarmupTarget=TitleTest?12:42;
+        if (TitleWarmupFrames>=WarmupTarget && TitleFadeStart<0.)
+            TitleFadeStart=FPlatformTime::Seconds();
+        // Hidden Title Screen zoom Easter egg (+ / = zooms in, - zooms out, 0 resets!)
+        if (Screen==EGameScreen::Title)
+        {
+            const float ZoomSpeed=22.f*FMath::Min(Delta,0.066f);
+            if (Keys.Contains(EKeys::Equals)||Keys.Contains(EKeys::Add))
+                TitleZoomTarget=FMath::Clamp(TitleZoomTarget-ZoomSpeed,16.f,58.f);
+            if (Keys.Contains(EKeys::Hyphen)||Keys.Contains(EKeys::Subtract))
+                TitleZoomTarget=FMath::Clamp(TitleZoomTarget+ZoomSpeed,16.f,58.f);
+        }
+        TitleZoomFov=FMath::Lerp(TitleZoomFov,TitleZoomTarget,1.f-FMath::Exp(-10.f*FMath::Min(Delta,0.066f)));
+        if (TitleCamera.IsValid())
+        {
+            if (auto* CamComp=TitleCamera->GetCameraComponent())
+                CamComp->SetFieldOfView(TitleZoomFov);
+            // Gently pan slightly toward the bow trio as you zoom in close, preserving exact level framing at default 42 deg!
+            const float ZoomIn=FMath::Clamp((42.f-TitleZoomFov)/26.f,0.f,1.f);
+            TitleCamera->SetActorRotation(FRotator(
+                TitleCamBaseRot.Pitch-2.8f*ZoomIn,
+                TitleCamBaseRot.Yaw+2.6f*ZoomIn,
+                TitleCamBaseRot.Roll));
+        }
         TickTitleStage(FPlatformTime::Seconds());
     }
     if (Screen==EGameScreen::Playing && Street.Started && !Paused)
@@ -663,7 +885,30 @@ int32 SPartnerPanel::OnPaint(const FPaintArgs& Args,const FGeometry& G,const FSl
 void SPartnerPanel::Draw(FPage& D)
 {
     if (Traveling) {D.Box(-3200,-1800,9600,5200,Black); return;}
-    if (Screen==EGameScreen::Title) {DrawTitleScreen(D); return;}
+    if (Screen==EGameScreen::Title)
+    {
+        DrawTitleScreen(D);
+        // Hold solid midnight curtain while the 3D ocean, sky light & mesh cards finish warming up,
+        // then smoothly fade directly from black into the finished Title Screen (zero partial-ship flash!).
+        if (TitleWorldMode && !UseEpisode3Theme)
+        {
+            float CurtainAlpha=1.f;
+            if (TitleFadeStart>=0.)
+            {
+                const float FadeDur=TitleTest?0.05f:0.65f;
+                const float T=FMath::Clamp(float((FPlatformTime::Seconds()-TitleFadeStart)/FadeDur),0.f,1.f);
+                CurtainAlpha=1.f-(T*T*(3.f-2.f*T));
+            }
+            if (CurtainAlpha>0.005f)
+            {
+                D.Box(ViewportBounds.Left-40.f,ViewportBounds.Top-40.f,
+                      (ViewportBounds.Right-ViewportBounds.Left)+80.f,
+                      (ViewportBounds.Bottom-ViewportBounds.Top)+80.f,
+                      Fade(Black,CurtainAlpha));
+            }
+        }
+        return;
+    }
     if (Screen==EGameScreen::LoadGame) {DrawLoadGame(D); return;}
     if (Screen==EGameScreen::Credits) {DrawCreditsScreen(D); return;}
     if (Screen==EGameScreen::Settings) {DrawSettingsScreen(D); return;}

@@ -164,11 +164,23 @@ private:
     EGameScreen Screen=EGameScreen::Title;
     EGameScreen ReturnScreen=EGameScreen::Title;
     bool Paused=false,TitleTest=false,UseEpisode3Theme=false,TitleWorldMode=false,Traveling=false;
-    int TitlePoseOverride=-1,LastTitleTrioFrame=-1;
+    int TitlePoseOverride=-1,TitleWarmupFrames=0;
+    double TitleFadeStart=-1.;
+    float TitleZoomFov=42.f,TitleZoomTarget=42.f;
+    FRotator TitleCamBaseRot=FRotator(5.4f,0.f,0.f);
     FSlateRect ViewportBounds=FSlateRect(0.f,0.f,1360.f,850.f);
     TWeakObjectPtr<ACameraActor> TitleCamera;
-    TWeakObjectPtr<AStaticMeshActor> TitleTrioActor;
-    TWeakObjectPtr<UMaterialInstanceDynamic> TitleTrioMat;
+    TWeakObjectPtr<AStaticMeshActor> TitleShipActor;
+    TArray<TWeakObjectPtr<AStaticMeshActor>> TitleShipParts;
+    struct FTitleCrewMember
+    {
+        TWeakObjectPtr<AStaticMeshActor> Actor;
+        TWeakObjectPtr<UMaterialInstanceDynamic> Mat;
+        float Height=272.f,Width=272.f;
+        int LastFrame=-1;
+        bool Flipped=false;
+    };
+    FTitleCrewMember TitleCrew[FArt::TitleCrewCount]; // 0..2 = Adam/Sandra/Joey, 3 = Helmsman, 4..6 = Working Sailors
     int SettingsTab=0,CreditsTab=0,LoadPage=0,KeyPage=0;
     int RebindKeyAction=-1,RebindPadAction=-1;
     FString DeleteConfirmId,StatusBanner;

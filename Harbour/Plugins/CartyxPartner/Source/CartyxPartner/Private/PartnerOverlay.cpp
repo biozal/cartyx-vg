@@ -221,8 +221,9 @@ void SPartnerPanel::TitleTestStep()
     {
         if (TestFrame==18)
         {
-            Verify(TitleWorldMode && Screen==EGameScreen::Title && TitleTrioActor.IsValid() &&
-                   Art.HasEp1TitleArt && Art.HasEp3TitleArt,TEXT("3D title screen loaded with Ep1 trio & Ep3 artwork"));
+            Verify(TitleWorldMode && Screen==EGameScreen::Title &&
+                   TitleCrew[0].Actor.IsValid() && TitleCrew[1].Actor.IsValid() && TitleCrew[2].Actor.IsValid() &&
+                   Art.HasEp1TitleArt && Art.HasEp3TitleArt,TEXT("3D title screen loaded with real in-game Adam, Sandra & Joey"));
             Verify(Saves.IsEmpty(),TEXT("fresh title has no saves"));
             TitlePoseOverride=0; // Looking up at moonlight & stars
             TickTitleStage(FPlatformTime::Seconds());
