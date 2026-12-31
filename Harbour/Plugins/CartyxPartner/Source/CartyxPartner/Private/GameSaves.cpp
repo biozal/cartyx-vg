@@ -83,6 +83,13 @@ FString FSaveStore::ChapterSummary(int32 Step)
     return TEXT("Boston Chapter Complete");
 }
 
+static FString NormalizeEpisode(const FString& Raw)
+{
+    if (Raw.IsEmpty() || Raw.StartsWith(TEXT("Episode 1")))
+        return TEXT("Episode 1 - \u00C2mes Perdues");
+    return Raw;
+}
+
 static bool TrySummarize(const FString& Path, bool bLegacy, const FSheet& ValidatorTemplate, FSaveSlotSummary& Out)
 {
     FSheet Check = ValidatorTemplate;
@@ -98,7 +105,7 @@ static bool TrySummarize(const FString& Path, bool bLegacy, const FSheet& Valida
     Out.Species = Rec.Species;
     Out.CharacterClass = Rec.CharacterClass;
     Out.Background = Rec.Background;
-    Out.Episode = Rec.Episode.IsEmpty() ? TEXT("Episode 1 - Gaa-wanishingig Abinoojiinyag") : Rec.Episode;
+    Out.Episode = NormalizeEpisode(Rec.Episode);
     Out.MapId = Rec.MapId.IsEmpty() ? TEXT("BostonChapter") : Rec.MapId;
     Out.LocationName = Rec.LocationName.IsEmpty() ? TEXT("Long Wharf") : Rec.LocationName;
     Out.SavedAtUtc = Rec.SavedAtUtc;
@@ -164,8 +171,7 @@ bool FSaveStore::LoadSlot(const FString& FilePath, FSheet& OutSheet)
     }
     if (OutSheet.P.SaveId.IsEmpty())
         OutSheet.P.SaveId = FPaths::GetBaseFilename(FilePath);
-    if (OutSheet.P.Episode.IsEmpty())
-        OutSheet.P.Episode = TEXT("Episode 1 - Gaa-wanishingig Abinoojiinyag");
+    OutSheet.P.Episode = NormalizeEpisode(OutSheet.P.Episode);
     if (OutSheet.P.MapId.IsEmpty())
         OutSheet.P.MapId = TEXT("BostonChapter");
     return true;
@@ -175,7 +181,7 @@ bool FSaveStore::SaveSlot(FSheet& Sheet, const FString& LocationName, int32 Extr
 {
     if (!Sheet.Valid()) return false;
     if (Sheet.P.SaveId.IsEmpty()) Sheet.P.SaveId = MakeSaveId(Sheet.P.Name);
-    if (Sheet.P.Episode.IsEmpty()) Sheet.P.Episode = TEXT("Episode 1 - Gaa-wanishingig Abinoojiinyag");
+    Sheet.P.Episode = NormalizeEpisode(Sheet.P.Episode);
     if (Sheet.P.MapId.IsEmpty()) Sheet.P.MapId = TEXT("BostonChapter");
     if (!LocationName.IsEmpty()) Sheet.P.LocationName = LocationName;
     Sheet.P.PlaySeconds = FMath::Max(0, Sheet.P.PlaySeconds + FMath::Max(0, ExtraPlaySeconds));

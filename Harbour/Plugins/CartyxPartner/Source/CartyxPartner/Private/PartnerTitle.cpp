@@ -46,7 +46,7 @@ void SPartnerPanel::LoadCreditsData()
     {
         FCreditsSection Fallback;
         Fallback.Tab = TEXT("How It Was Made");
-        Fallback.Title = TEXT("Cartyx — Episode 1: Gaa-wanishingig Abinoojiinyag");
+        Fallback.Title = TEXT("Cartyx — Episode 1: \u00C2mes Perdues");
         Fallback.Entries.Add({TEXT("Created for Tabletop & Screen"),
             TEXT("Adapted from the Cartyx tabletop RPG into an Unreal Engine 5.9 party RPG featuring full-color pixel art, dynamic lighting, and custom C++ Slate systems.")});
         Fallback.Entries.Add({TEXT("Open Rules License"), License});
@@ -385,7 +385,7 @@ void SPartnerPanel::DrawTitleScreen(FPage& D)
     D.Box(354, 206, 176, 1, Bronze);
 
     // Episode 1 subtitle — exact requested title
-    D.Label(64, 238, TEXT("Episode 1 - Gaa-wanishingig Abinoojiinyag"), 20, Gold, 2, 480, 480);
+    D.Label(64, 238, TEXT("Episode 1 - \u00C2mes Perdues"), 20, Gold, 2, 480, 480);
     D.Label(64, 268, TEXT("A  DARK  FANTASY  ROLE-PLAYING  GAME"), 10, Grey, 1, 480);
 
     // Main Menu stack
@@ -612,7 +612,7 @@ void SPartnerPanel::DrawPauseMenu(FPage& D)
 
     D.Label(430, 168, TEXT("PAUSED"), 12, Gold, 1, 500);
     D.Label(430, 206, TEXT("Cartyx"), 30, Paper, 2, 500);
-    D.Label(430, 238, TEXT("Episode 1 - Gaa-wanishingig Abinoojiinyag"), 12, Gold, 2, 500, 460);
+    D.Label(430, 238, TEXT("Episode 1 - \u00C2mes Perdues"), 12, Gold, 2, 500, 460);
     D.Box(476, 260, 408, 1, LineColor);
     D.Label(430, 282, Sheet.P.Name + TEXT("   ·   ") + Street.District(), 13, Teal, 1, 500, 460);
 

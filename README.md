@@ -1,12 +1,9 @@
-# Cartyx - âmes perdues
+# Cartyx - Âmes Perdues
 
 A single-player RPG prototype built in Unreal Engine 5.9 set in the world of Cartyx - an alternative version of Earth but with magic, dragons, and more.
 
 <p align="center">
-  <img src="docs/character-art/print-seller.png" width="21%" alt="Print seller holding a broadsheet">
-  <img src="docs/character-art/druid.png" width="21%" alt="Druid in a green tunic">
-  <img src="docs/character-art/ranger.png" width="21%" alt="Ranger in a traveling cloak">
-  <img src="docs/character-art/cooper.png" width="21%" alt="Cooper in a work apron">
+  <img src="docs/title-screen.png" width="100%" alt="Cartyx — Episode 1: Âmes Perdues title screen showing a moonlit 17th-century galleon on the open sea">
 </p>
 
 ## Play on a Mac

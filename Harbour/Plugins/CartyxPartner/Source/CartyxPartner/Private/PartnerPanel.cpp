@@ -930,7 +930,7 @@ void SPartnerPanel::Draw(FPage& D)
     D.Label(0,48,TEXT("CARTYX"),28,Paper,2,640);
     D.Box(112,84,84,1,Bronze);D.Box(444,84,84,1,Bronze);
     D.Jewel(206,84,4,Gold);D.Jewel(434,84,4,Gold);
-    D.Label(0,84,TEXT("Episode 1 - Gaa-wanishingig Abinoojiinyag"),11,Gold,1,640,220);
+    D.Label(0,84,TEXT("Episode 1 - \u00C2mes Perdues"),11,Gold,1,640,220);
     if (Tab==1 && CloseUp)
     {
         D.Frame(103,137,434,474,Fade(Dark,.85),Bronze);

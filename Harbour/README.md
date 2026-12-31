@@ -1,4 +1,4 @@
-# Cartyx — Episode 1: Gaa-wanishingig Abinoojiinyag
+# Cartyx — Episode 1: Âmes Perdues
 
 For player and NPC artwork, start with the [illustrated character guide](../docs/character-art.md) and [character art skill](../.agents/skills/cartyx-character-art/SKILL.md). Use [Preview Dock.command](Preview%20Dock.command) for the four approved standing poses. The [Cast Study](../art/review/README.md#prepare-the-cast-study) adds six preview species in a separate save slot.
 
@@ -6,7 +6,7 @@ For player and NPC artwork, start with the [illustrated character guide](../docs
 
 Open **[Play Cartyx.command](../Play%20Cartyx.command)** (or [Harbour/Play Cartyx.command](Play%20Cartyx.command) / [Play Name We Carry.command](Play%20Name%20We%20Carry.command)) in Finder. This Mac launcher uses Unreal Engine 5.9, Xcode and the Boston Performance profile, rebuilding the C++ plugin when needed. With external monitors attached, run `./"Play Cartyx.command" --laptop` for fullscreen on the built-in display.
 
-The game opens on the animated **Cartyx** Title Screen (*Episode 1 - Gaa-wanishingig Abinoojiinyag*):
+The game opens on the animated **Cartyx** Title Screen (*Episode 1 - Âmes Perdues*):
 
 - **Continue** — Appears whenever a saved character exists and jumps directly back to their saved location and checkpoint.
 - **New Game** — Launches the SRD 5.2.1 Character Creator, then enters Boston on Long Wharf and creates a dedicated save slot.
