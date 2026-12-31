@@ -4,7 +4,7 @@
 
 ## What the player signs
 
-The player creates the hired partner who answers a public notice on Long Wharf. The job is real. Load, guard and deliver Boston trade goods to Nashville. The employer is the man in the black cloak. He is trying to get Sandra and her younger brother Joey, both born with magic, out of the Echor Empire and safely to Atlanta. Bounty hunters know three faces. The player is the stranger who can still move through the crowd.
+The player creates the hired partner who answers a public notice on Long Wharf. The job is real. Load, guard and deliver Boston trade goods to Nashville. The employer is Adam Paquette, the guide in the black cloak. His name is a creator decision for the game. He is trying to get Sandra and her younger brother Joey, both born with magic, out of the Echor Empire and safely to Atlanta. Bounty hunters know three faces. The player is the stranger who can still move through the crowd.
 
 The guide lost custody of his own children in a divorce. His former wife believed the authorities would help them. She let the authorities take them and the Empire killed them. Sandra and Joey are a different family. Their mother has arranged their escape. Preserve the distinction when writing memories, letters or arguments. Who ordered the deaths and whether the guide can forgive his former wife remain open.
 
