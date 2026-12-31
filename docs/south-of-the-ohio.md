@@ -10,7 +10,7 @@ The first name the player writes is their own, on a public freight contract. On 
 
 ## The two contracts
 
-The player creates the partner who answers a freight notice in Boston. The black-cloaked father is the guide who posted it. He and the player take two of the four party slots. Sandra and her younger brother Joey travel under their protection. Sandra wears a brass comb and carries a satchel. Joey wears a blue coat with a burn on the sleeve.
+The player creates the partner who answers a freight notice in Boston. Adam Paquette, the guide in the black cloak, posted it. He and the player take two of the four party slots. Sandra and her younger brother Joey travel under their protection. Sandra wears a brass comb and carries a satchel. Joey wears a blue coat with a burn on the sleeve.
 
 The first contract pays for the transport of trade goods to Nashville, Tennessee. The guide’s private mission is to get two children born with magic all the way to Atlanta. In Kentucky the party discovers how the Empire is turning towns against the families who help them. In Nashville the freight contract ends. The party takes the train to Atlanta with the children.
 
