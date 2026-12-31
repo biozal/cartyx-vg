@@ -1,6 +1,6 @@
-# Cartyx - Name We Carry
+# Cartyx - Les Noms Que Nous Proposons
 
-A single-player RPG prototype built in Unreal Engine 5.9. Create a level 1 character, take a freight contract and explore Boston’s Long Wharf. The playable opening includes a working waterfront, conversations, skill checks and two ways to reach the coach yard. This prototype ends in Boston and does not yet include combat.
+A single-player RPG prototype built in Unreal Engine 5.9 set in the world of Cartyx - an alternative version of Earth but with magic, dragons, and more.
 
 <p align="center">
   <img src="docs/character-art/print-seller.png" width="21%" alt="Print seller holding a broadsheet">
