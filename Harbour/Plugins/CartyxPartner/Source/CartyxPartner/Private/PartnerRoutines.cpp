@@ -41,11 +41,11 @@ void FStreet::DirectResidents()
     Set(14,{Go(61,7465),Look(1.6,6),Go(210,7020),Look(2.3,2),Go(98,6620),Go(216,6103),
         Look(2.8,6),Go(60,5590),Go(68,5384),Look(2.5,6),Go(62,5760),Go(76,7320),Go(104,8210)});
     // The porter's route is reversible. One visible crate, two real drop points.
-    // Each load is set down while the porter checks the tally before returning.
-    Set(15,{Go(45,-1096),{EAct::Lift,{},1.12,2},Go(74,-1199),Go(188,-1199,11),
-        Go(581,-1199,174),Go(708,-1199,164),Go(708,-1306,164),{EAct::Lower,{},1.08,6},
-        Go(760,-1210,161),Look(1.2,6),Go(708,-1306,164),{EAct::Lift,{},1.14,6},
-        Go(708,-1199,164),Go(581,-1199,174),Go(188,-1199,11),Go(74,-1199),Go(45,-1096),
+    // Each load is set down on the real oak waist deck (Z = 102 cm) before returning.
+    Set(15,{Go(45,-1096),{EAct::Lift,{},1.12,2},Go(74,-1199),Go(188,-1199,7),
+        Go(581,-1199,104),Go(708,-1199,102),Go(708,-1306,102),{EAct::Lower,{},1.08,6},
+        Go(760,-1210,102),Look(1.2,6),Go(708,-1306,102),{EAct::Lift,{},1.14,6},
+        Go(708,-1199,102),Go(581,-1199,104),Go(188,-1199,7),Go(74,-1199),Go(45,-1096),
         {EAct::Lower,{},1.1,2},Go(-8,-1140),Look(1.3,2)});
     Set(16,{Do(2.1,6),Look(1.7,6),Do(3.35),Look(1,2)});
     Set(17,{Do(2.75,6),Look(1,2),Do(2.45),Look(1.6,2)});
@@ -82,14 +82,16 @@ void FStreet::DirectResidents()
     Set(29,{Go(7,7560),Ask(18,TEXT("Are the hoops ready?"),TEXT("One more to fit.")),
         Go(-48,6760),Look(2.4,6),Go(-47,7170),Go(43,7815),Look(1.9,2)});
 
-    // The sailors stand on the local slope of the deck. Positions and the
-    // gangway endpoints are tied to the two masts in Tools/berth.py.
-    Set(30,{Go(582,-1539,166),Look(.6,2),Do(2.5,6),Go(568,-1686,174),Do(2.3,6)});
-    Set(31,{Go(599,-1441,159),Ask(30,TEXT("How’s that stern line?"),TEXT("Tight. Give it a little slack.")),
-        Go(610,-1326,157),Do(2.25,2),Go(597,-1388,158),Do(1.65,6)});
-    Set(32,{Go(776,-949,176),Ask(33,TEXT("All clear forward?"),TEXT("Clear to haul!")),
-        Go(735,-1081,164),Do(2.55,6),Go(759,-983,170),Do(1.8,2)});
-    Set(33,{Go(810,-865,187),Do(2.6,6),Go(839,-746,207),Look(1.1,2),Go(832,-783,199),Do(2.15,6)});
+    // The sailors stand on the exact measured Meshy oak quarterdeck, sunken waist, and bow forecastle!
+    // Coordinates match ship_world(lx,ly,lz) in Tools/berth.py (BERTH_WATERLINE = -71.5, SCALE = 11.8).
+    // Keep Sailor 30 safely inboard behind the 3D helm wheel on the solid stern quarterdeck (Lx = +50..+54),
+    // and Sailor 31 on the port side of the sunken waist (X ~ 622..628), well clear of Porter's X = 708..760 lane!
+    Set(30,{Go(648,-1670,355),Look(.6,2),Do(2.5,6),Go(638,-1716,368),Do(2.3,6)});
+    Set(31,{Go(625,-1375,101),Ask(30,TEXT("How’s that stern line?"),TEXT("Tight. Give it a little slack.")),
+        Go(622,-1292,101),Do(2.25,2),Go(628,-1336,101),Do(1.65,6)});
+    Set(32,{Go(771,-953,252),Ask(33,TEXT("All clear forward?"),TEXT("Clear to haul!")),
+        Go(790,-873,261),Do(2.55,6),Go(780,-913,256),Do(1.8,2)});
+    Set(33,{Go(814,-794,272),Do(2.6,6),Go(836,-727,285),Look(1.1,2),Go(825,-760,278),Do(2.15,6)});
 }
 
 void FStreet::MoveResidents(double Dt)

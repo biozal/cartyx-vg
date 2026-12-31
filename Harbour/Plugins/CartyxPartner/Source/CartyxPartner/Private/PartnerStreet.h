@@ -36,7 +36,7 @@ struct FWalker
     double NextSearch=0;
     double Elapsed=0,Blocked=0,Delay=0,Speed=0,HeightAtFeet=0;
     int Cue=0,Pose=-1,Visits=0;
-    bool OnDeck=false,Carrying=false,Flipped=false;
+    bool OnDeck=false,CanBoard=false,Carrying=false,Flipped=false;
     bool Roaming() const {return Speed>0;}
     bool HasGaits() const {return Costume>=20;}
     float Height=272,DepthOffset=0,StrideScale=1;
@@ -79,6 +79,7 @@ struct FStreet
     FVector2D Player,Focus;
     FSheet* Sheet=nullptr;
     bool Start(UWorld* World,FSheet& Source);
+    void Stop(UWorld* World);
     void Step(FVector2D Axis,bool Sprint,double Dt);
     void Jump(FVector2D Place);
     bool ChangeOutfit();

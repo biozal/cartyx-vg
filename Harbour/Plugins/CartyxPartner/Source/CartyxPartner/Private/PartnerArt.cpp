@@ -37,6 +37,30 @@ bool FPicture::Load(const FString& Path)
     Upload(Image);
     return true;
 }
+bool FPicture::LoadTitleTrio(const FString& Path,int Columns)
+{
+    FImage Image;
+    if (!Decode(Path,Image)||Columns<=0||Image.SizeX%Columns!=0||Image.SizeY<=0) return false;
+    const int CellW=Image.SizeX/Columns,CellH=Image.SizeY;
+    auto Ink=Image.AsBGRA8();
+    // Pack gentle 3D lighting normals for Figure.hlsl (alpha 0 = cutout, 136+NX*16+NY = lit opaque).
+    for (int Y=0;Y<CellH;++Y)
+    for (int X=0;X<Image.SizeX;++X)
+    {
+        auto& C=Ink[Y*Image.SizeX+X];
+        if (C.A<128) {C.A=0; continue;}
+        const float LocalU=float(X%CellW)/float(CellW);
+        const float LocalV=float(Y)/float(CellH);
+        // Three characters across the cell (Adam left, Sandra center, Joey right):
+        // gently round horizontal normal within each figure and angle softly upward to catch moonlight.
+        const float SubU=FMath::Frac(LocalU*3.f)-0.5f;
+        const int NX=FMath::Clamp(FMath::RoundToInt(SubU*5.5f),-4,4);
+        const int NY=FMath::Clamp(FMath::RoundToInt((0.52f-LocalV)*5.5f),-1,4);
+        C.A=uint8(136+NX*16+NY);
+    }
+    Upload(Image);
+    return true;
+}
 bool FAtlas::Load(const FString& Path,bool Outfit)
 {
     if (File==Path) return true;

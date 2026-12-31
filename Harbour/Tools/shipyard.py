@@ -341,3 +341,62 @@ def ship(style,size,loading=False):
             furled=(z not in (280,573)) if style==0 else (z!=475)
             m.canvas(y,z,w,h,-.64 if style==0 else -.54,loading or furled,1. if style==0 else 0.)
     return m
+
+
+def galleon(size=3.55):
+    """Massive 1600s three-masted ocean-going galleon built for the Episode 1 3D Title Screen.
+    Full unfurled sails on all three masts, high two-tier lantern-lit stern castle, and open bow."""
+    m=Vessel(1642)
+    m.size=size
+    m.style=2
+    m.loading=False
+    m.hull()
+    m.cabin()
+    # Second-tier high poop deck / quarterdeck gallery on the stern to give authentic 1600s galleon height.
+    floor1=126.
+    opening=216/size
+    eave1=floor1+opening+8
+    roof1=eave1+14
+    tier2_h=opening*.86
+    eave2=roof1+tier2_h
+    m.box((0,-296,(roof1+eave2)*.5),(126,112,tier2_h),OAK)
+    for z,w,d,h,kind in [(roof1+4,136,120,7,WALE),(eave2-2,136,120,4,BRASS),(eave2+6,144,128,9,WALE),(eave2+13,138,124,5,TEAK)]:
+        m.box((0,-296,z),(w,d,h),kind)
+    win2=roof1+tier2_h*.56
+    for normal,along,base in [(PORT,Y,(-64,-296,win2)),(X,Y,(64,-296,win2)),((0,-1,0),X,(0,-353,win2))]:
+        m.gallery(normal,along,base)
+    roof2=eave2+13
+    rail2=roof2+94/size
+    for s in [-1,1]:
+        for i in range(5):
+            m.spar((s*68,-354+28*i,roof2),(s*68,-354+28*i,rail2),2.6,TAR)
+        m.spar((s*68,-355,rail2),(s*68,-242,rail2),3.2,BRASS)
+        m.lantern(s*64,-351,roof2+2)
+    m.lantern(0,-354,roof2+12)
+    m.spar((-68,-354,rail2),(68,-354,rail2),3.2,BRASS)
+
+    # Three towering masts (mizzen, grand mainmast, foremast) with full unfurled billowing sails!
+    m.mast(-242,578,False)
+    m.mast(-18,742,True)
+    m.mast(186,625,False)
+    m.jib()
+
+    # Running stays connecting all three masts and bowsprit
+    m.line((0,-345,roof2),(0,-242,566),2.2,8)
+    m.line((0,-242,566),(0,-18,730),2.2,14)
+    m.line((0,-242,420),(0,-18,540),1.7,18)
+    m.line((0,-18,732),(0,186,618),2.2,16)
+    m.line((0,-18,510),(0,186,618),1.8,20)
+    m.line((0,186,618),(0,551,265),2.2,6)
+    m.line((0,186,448),(0,468,232),1.8,10)
+
+    # Seven unfurled billowing square sails braced gently to catch the ocean beam wind
+    # (foremast course starts high enough so the forecastle bow deck & trio stay clear and visible!)
+    sail_angle=-0.42
+    for y,z,w,h in [
+        (-242,506,162,102), (-242,358,188,116),
+        (-18, 658,218,128), (-18, 492,262,158), (-18, 304,274,142),
+        (186, 548,188,118), (186, 396,216,126),
+    ]:
+        m.canvas(y,z,w,h,sail_angle,False,0.)
+    return m

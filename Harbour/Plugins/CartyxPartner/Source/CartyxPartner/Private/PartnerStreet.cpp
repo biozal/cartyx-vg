@@ -1,5 +1,6 @@
 #include "PartnerStreet.h"
 #include "PartnerMotion.inl"
+#include "GameSaves.h"
 #include "Misc/Crc.h"
 #include "EngineUtils.h"
 #include "Engine/TargetPoint.h"
@@ -9,6 +10,61 @@
 
 namespace Crew
 {
+// Exact moored Meshy galleon geometry shared with Tools/berth.py:
+//   BERTH_X = 866.0, BERTH_Y = -1121.0, HEADING = -0.227 rad, BERTH_SCALE = 11.8, WL = -68.5
+//   Yaw = -103.006 deg -> cos = -0.2250504, sin = -0.9743471
+static void BerthShipLocal(FVector2D P,double& Lx,double& Ly)
+{
+    constexpr double BX=866.0,BY=-1121.0,S=11.8;
+    constexpr double C=-0.2250504,Sn=-0.9743471;
+    const double Dx=(P.X-BX)/S,Dy=(P.Y-BY)/S;
+    Lx=C*Dx+Sn*Dy;
+    Ly=-Sn*Dx+C*Dy;
+}
+static bool OnBerthGangplank(FVector2D P)
+{
+    return P.X>128. && P.X<=596. && FMath::Abs(P.Y+1200.8)<=42.;
+}
+static bool OnBerthShipDeck(FVector2D P)
+{
+    if (P.X<=520. || P.Y>-560. || P.Y<-1900.) return false;
+    double Lx,Ly;
+    BerthShipLocal(P,Lx,Ly);
+    if (Lx>=2. && Lx<=22. && Ly>=-24. && Ly<=-14.) return true;  // Port gangplank entry into waist
+    if (Lx>=-6. && Lx<=38. && Ly>=-16.5 && Ly<=12.0) return true; // Main waist deck
+    if (Lx>=-36. && Lx<-6. && Ly>=-13.5 && Ly<=10.5) return true; // Forecastle bow deck
+    if (Lx>38. && Lx<=58. && Ly>=-13.0 && Ly<=10.0) return true;  // Raised stern quarterdeck
+    return false;
+}
+static double BerthDeckZ(FVector2D P)
+{
+    if (P.Y>=-550. || P.Y<=-1950. || P.X<=188.) return 0.;
+    // Exact piecewise measured Meshy hull interior deck floor (BERTH_WATERLINE = -71.5, SCALE = 11.8):
+    //   Waist floor (Lx in [2, 30]) = -54.5 (Z = +100.6 cm), stairs up to forecastle (-41.5 -> -38.0)
+    //   and up to aft waist step (-47.2) -> stern quarterdeck (-33.5 -> -28.0)!
+    if (OnBerthShipDeck(P))
+    {
+        double Lx,Ly;
+        BerthShipLocal(P,Lx,Ly);
+        double Lz=-54.5;
+        if (Lx< -10.)
+            Lz=FMath::Lerp(-41.5,-38.0,FMath::Clamp((-10.-Lx)/28.,0.,1.));
+        else if (Lx<2.)
+            Lz=FMath::Lerp(-54.5,-41.5,FMath::Clamp((2.-Lx)/12.,0.,1.));
+        else if (Lx<=30.)
+            Lz=-54.5;
+        else if (Lx<=41.)
+            Lz=FMath::Lerp(-54.5,-47.2,FMath::Clamp((Lx-30.)/4.,0.,1.));
+        else if (Lx<=50.)
+            Lz=FMath::Lerp(-47.2,-33.0,FMath::Clamp((Lx-41.)/7.,0.,1.));
+        else
+            Lz=FMath::Lerp(-33.0,-28.2,FMath::Clamp((Lx-50.)/8.,0.,1.));
+        return -100.0+11.8*(Lz-(-71.5));
+    }
+    if (OnBerthGangplank(P))
+        return 7.0+97.0*FMath::Clamp((P.X-188.)/393.,0.,1.);
+    return 0.;
+}
 static int FaceMove(FVector2D Move)
 {
     return (FMath::RoundToInt(FMath::Atan2(Move.Y,-Move.X)*4./UE_DOUBLE_PI)+8)%8;
@@ -69,11 +125,14 @@ void FWalker::Update(FVector2D Where,int Direction,bool Moving,bool Running,doub
     if (Where!=Pos || LastFrame<0 || Rise!=Breath)
     {
         Breath=Rise;
+        if (CanBoard) HeightAtFeet=BerthDeckZ(Where);
         Body->SetActorLocation(FVector(Where.X+DepthOffset,Where.Y,Span*46./136.+1.1+HeightAtFeet));
-        if (Costume==12)
+        if (Costume==12 || CanBoard)
         {
-            Material->SetScalarParameterValue(TEXT("Ride"),FMath::Clamp(float((Where.X-188.)/393.),0.f,1.f));
-            Shadow->SetActorHiddenInGame(Where.X>188);
+            const bool AtShip=(Where.Y<-550. && Where.Y>-1950. && Where.X>188.);
+            const float RideAmt=AtShip?FMath::Clamp(float((Where.X-188.)/393.),0.f,1.f):0.f;
+            Material->SetScalarParameterValue(TEXT("Ride"),RideAmt);
+            Shadow->SetActorHiddenInGame(AtShip);
         }
         Shadow->SetActorLocation(FVector(Where,3.2));
     }
@@ -115,6 +174,26 @@ bool FStreet::ChangeOutfit()
     W.Strips[0].Reset(Art.Sprite.Texture.Get());
     W.Material->SetTextureParameterValue(TEXT("Strip"),W.Strips[0].Get());
     return true;
+}
+
+void FStreet::Stop(UWorld* World)
+{
+    for (const auto& Entry : People)
+    {
+        if (Entry->Body.IsValid()) Entry->Body->Destroy();
+        if (Entry->Shadow.IsValid()) Entry->Shadow->Destroy();
+    }
+    People.Reset();
+    Trail.Reset();
+    Cancel();
+    Chat = {};
+    Started = false;
+    SaveFailed = false;
+    Clock = 0;
+    Transfers = 0;
+    Exchanges = 0;
+    FreightSide = 0;
+    Sheet = nullptr;
 }
 
 bool FStreet::Start(UWorld* World,FSheet& Source)
@@ -171,6 +250,7 @@ bool FStreet::Start(UWorld* World,FSheet& Source)
         W.Phase=FMath::Frac(People.Num()*.37);
         W.Costume=Costume;
         W.OnDeck=Deck!=0;
+        W.CanBoard=!DockPreview && People.Num()<=4;
         W.Delay=People.Num()*1.723;
         W.HeightAtFeet=Deck;
         W.Speed=Speed;
@@ -218,7 +298,8 @@ bool FStreet::Start(UWorld* World,FSheet& Source)
             if (!Art.Compose(Look,I,true)) return false;
             W.Strips[I].Reset(Art.Sprite.Texture.Get());
         }
-        W.Material=UMaterialInstanceDynamic::Create((Deck||Costume==12)?Sailor:Paint,World);
+        W.Material=UMaterialInstanceDynamic::Create((Deck||Costume==12||W.CanBoard)?Sailor:Paint,World);
+        if (W.CanBoard) W.Material->SetScalarParameterValue(TEXT("Ride"),0.f);
         W.Material->SetScalarParameterValue(TEXT("Columns"),W.ReviewResident()?1.f:Costume>=0?4.f:8.f);
         W.Material->SetScalarParameterValue(TEXT("Rows"),Costume<0?3.f:W.ReviewPose()?Art.Sprite.Texture->GetSizeY()/136.f:Art.Sprite.Texture->GetSizeY()/272.f);
         W.Height=Scale*2.72f*(Costume>=0&&Costume!=22?100:Look.P.Look.Height);
@@ -228,9 +309,9 @@ bool FStreet::Start(UWorld* World,FSheet& Source)
         W.Body=Spawn(W.Width,W.Height,W.Material.Get(),false);
         W.Shadow=Spawn(98*Scale,86*Scale,Shade,true);
         W.Update(At,Facing,false,false,0);
-        if (Deck||Costume==12)
+        if (Deck||Costume==12||W.CanBoard)
         {
-            W.Body->GetStaticMeshComponent()->SetBoundsScale(2.f);
+            W.Body->GetStaticMeshComponent()->SetBoundsScale(W.CanBoard?3.f:2.f);
             W.Shadow->SetActorHiddenInGame(Deck!=0);
         }
         return true;
@@ -334,6 +415,8 @@ bool FStreet::Walkable(FVector2D P)
     if (Y< -4010 || Y>16168) return false;
     if (Y<4416)
     {
+        // Allow walking cleanly across the Long Wharf gangplank and onto the moored galleon's decks!
+        if (OnBerthGangplank(P) || OnBerthShipDeck(P)) return true;
         if (X< -155||X>128) return false;
         // Test the foot position, not the transparent margins of the billboard.
         // All dimensions below are half extents in cm before adding clearance.
@@ -520,16 +603,18 @@ void FStreet::Step(FVector2D Axis,bool Sprint,double Dt)
         return;
     }
     const float Land=FMath::SmoothStep(3010.f,5360.f,float(Focus.Y));
+    const float Aboard=FMath::SmoothStep(180.f,620.f,float(Focus.X))*(1.f-FMath::SmoothStep(-600.f,-300.f,float(Focus.Y)));
     float Square=1-FMath::SmoothStep(393.f,1585.f,float(FMath::Abs(Focus.Y-9610)));
     float Church=1-FMath::SmoothStep(315.f,1375.f,float(FMath::Abs(Focus.Y-13747)));
-    Camera->GetCameraComponent()->SetFieldOfView(47.5f+Land*2.5f+Square*2.5f+Church*5.f);
-    Camera->SetActorLocationAndRotation({-2940+Focus.X*.75-Land*118.,Focus.Y,1230+Land*183.},
-                                         FRotator(-13.48-4.51*Land+Square*1.6+Church*3.51,0.,0.));
+    Camera->GetCameraComponent()->SetFieldOfView(47.5f+Land*2.5f+Square*2.5f+Church*5.f+Aboard*4.f);
+    Camera->SetActorLocationAndRotation({-2940+Focus.X*.75-Land*118.-Aboard*180.,Focus.Y,1230+Land*183.+Aboard*165.},
+                                         FRotator(-13.48-4.51*Land+Square*1.6+Church*3.51-Aboard*1.2,0.,0.));
     Sky.Tick(Camera->GetWorld(),Clock,float(Dt),Focus.Y,false);
 }
 FString FStreet::District() const
 {
     if (Room()) return HouseNames[Room()];
+    if (Player.X>420. && Player.Y< -550. && Player.Y> -1950.) return TEXT("Aboard Ship");
     if (Player.Y< -1390) return TEXT("The Landing");
     if (Player.Y<2580) return TEXT("Long Wharf");
     if (Player.Y<4380) return TEXT("The Sail Loft");
@@ -589,7 +674,9 @@ bool FStreet::Save()
     if (DockPreview) return true;
     Sheet->P.North=Player.X;
     Sheet->P.East=Player.Y;
-    SaveFailed=!Sheet->Save();
+    Sheet->P.LocationName=District();
+    if (Sheet->P.MapId.IsEmpty()) Sheet->P.MapId=TEXT("BostonChapter");
+    SaveFailed=!FSaveStore::SaveSlot(*Sheet,District());
     return !SaveFailed;
 }
 void FStreet::Cancel()

@@ -1,12 +1,29 @@
-# Cartyx - Name We Carry
+# Cartyx — Episode 1: Gaa-wanishingig Abinoojiinyag
 
-For player and NPC artwork, start with the [illustrated character guide](../docs/character-art.md) and [character art skill](../.agents/skills/cartyx-character-art/SKILL.md). Use [Preview Dock.command](Preview%20Dock.command) for the four approved standing poses. For the playable creator and animated residents, use the Boston chapter below. The [Cast Study](../art/review/README.md#prepare-the-cast-study) adds six preview species in a separate save slot.
+For player and NPC artwork, start with the [illustrated character guide](../docs/character-art.md) and [character art skill](../.agents/skills/cartyx-character-art/SKILL.md). Use [Preview Dock.command](Preview%20Dock.command) for the four approved standing poses. The [Cast Study](../art/review/README.md#prepare-the-cast-study) adds six preview species in a separate save slot.
+
+## Launch Cartyx
+
+Open **[Play Cartyx.command](../Play%20Cartyx.command)** (or [Harbour/Play Cartyx.command](Play%20Cartyx.command) / [Play Name We Carry.command](Play%20Name%20We%20Carry.command)) in Finder. This Mac launcher uses Unreal Engine 5.9, Xcode and the Boston Performance profile, rebuilding the C++ plugin when needed. With external monitors attached, run `./"Play Cartyx.command" --laptop` for fullscreen on the built-in display.
+
+The game opens on the animated **Cartyx** Title Screen (*Episode 1 - Gaa-wanishingig Abinoojiinyag*):
+
+- **Continue** — Appears whenever a saved character exists and jumps directly back to their saved location and checkpoint.
+- **New Game** — Launches the SRD 5.2.1 Character Creator, then enters Boston on Long Wharf and creates a dedicated save slot.
+- **Load Game** — Appears when one or more saved characters exist under `Saved/SaveGames/Slots/` (legacy `Saved/SaveGames/Partner.json` saves are detected automatically). Shows character name, species/class, location, progress, playtime, and last saved time, with Load and Delete actions.
+- **Settings** — Accessible from both the Title Screen and the in-game Pause Menu (`Esc` / **Menu**), persisted to `Saved/Config/CartyxSettings.json`:
+  - **Video** — Display mode (Fullscreen / Borderless / Windowed), Resolution, Hardware Ray Tracing (On/Off), Render Scale, VSync, Frame Rate Limit, and FPS counter.
+  - **Graphics** — Overall Quality presets (Low / Medium / High / Epic / Performance) plus individual View Distance, Shadows, Global Illumination, Reflections, Anti-Aliasing, Textures, Effects, and Post Processing levels.
+  - **Audio** — Mute All, Master / Music / Sound Effects / World Ambience / Dialogue & Voice volumes, and Subtitles.
+  - **Keyboard** — Live key rebinding for all gameplay actions with automatic conflict swapping.
+  - **Controller** — Enable/disable gamepad, prompt style (Auto / Xbox / PlayStation / Nintendo), stick deadzone & sensitivity, invert axes, vibration, and live controller button rebinding.
+- **Credits** — Explains how Cartyx was created, its tabletop world origins, art & engine architecture, and open licenses (editable in [Resources/Title/Credits.json](Plugins/CartyxPartner/Resources/Title/Credits.json)).
+
+During play, press **Esc** (or click **Menu**) to open the **Pause Menu** to Resume, Save Game, Load Game, adjust Settings live, Return to the Title Screen, or Save & Quit. Run `./Tools/test_title.sh -RenderOffscreen` to verify the Title Screen, Settings persistence, Credits, Pause Menu, and Save/Load flow automatically.
 
 ## Play the Boston opening
 
-Open **[Play Name We Carry.command](Play%20Name%20We%20Carry.command)** in Finder. This Mac launcher uses Unreal Engine 5.9, Xcode and the Boston Performance profile. It builds the C++ plugin when needed. With external monitors attached, run `./"Play Name We Carry.command" --laptop` from Harbour for fullscreen on the built-in display. The first launch can take a little longer while Unreal compiles shaders. To inspect the scenery in Unreal Editor, run `./Play.command --chapter --editor`. The standalone launcher adds the game controls and story.
-
-Name the partner who answers a freight notice for a job from Boston to Nashville. Choose a species and class, adjust the rest of the sheet, then sign the notice. To start quickly, choose **Suggest a name**, **Review contract with these choices**, then **Sign and enter**. Choose **Customize** to edit appearance, background, equipment, scores and skills. Use the arrows under the character to rotate it and **Portrait**, **Gear**, **Walk** or **Run** to compare the class portrait and travel poses. Head right past Customs to the man in the black cloak by the red awning.
+From **New Game**, name the partner who answers a freight notice for a job from Boston to Nashville. Choose a species and class, adjust the rest of the sheet, then sign the notice. To start quickly, choose **Suggest a name**, **Review contract with these choices**, then **Sign and enter**. Choose **Customize** to edit appearance, background, equipment, scores and skills. Use the arrows under the character to rotate it and **Portrait**, **Gear**, **Walk** or **Run** to compare the class portrait and travel poses. Head right past Customs to the man in the black cloak by the red awning.
 
 | Control | In Boston |
 | --- | --- |

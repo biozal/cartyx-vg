@@ -16,8 +16,21 @@ FReply SPartnerPanel::OnPreviewKeyDown(const FGeometry&,const FKeyEvent& E)
 {
     const FKey K=E.GetKey();
     if (!K.IsGamepadKey()) return FReply::Unhandled();
+    if (!Settings.Data.Controller.Enabled && !(Screen==EGameScreen::Settings && SettingsTab==4))
+        return FReply::Handled();
     if (!E.IsRepeat()&&!Keys.Contains(K))
     {
+        if (Screen==EGameScreen::Settings && RebindPadAction>=0)
+        {
+            if (K!=EKeys::Gamepad_DPad_Up && K!=EKeys::Gamepad_DPad_Down &&
+                K!=EKeys::Gamepad_DPad_Left && K!=EKeys::Gamepad_DPad_Right)
+            {
+                Settings.SetPadKey(static_cast<EPadAction>(RebindPadAction),K);
+                RebindPadAction=-1;
+                ShowStatus(TEXT("Controller button updated — click Apply & Save."));
+            }
+            return FReply::Handled();
+        }
         if (NameBox->HasKeyboardFocus()) FSlateApplication::Get().SetKeyboardFocus(SharedThis(this));
         PadActive=true;
         Keys.Add(K);
@@ -30,24 +43,30 @@ FReply SPartnerPanel::OnAnalogValueChanged(const FGeometry&,const FAnalogInputEv
 {
     const FKey K=E.GetKey();
     if (!K.IsGamepadKey()) return FReply::Unhandled();
+    if (!Settings.Data.Controller.Enabled) {Stick=FVector2D::ZeroVector; return FReply::Handled();}
     // World +X is inland (stick up), world +Y is screen right.
-    if (K==EKeys::Gamepad_LeftY) Stick.X=E.GetAnalogValue();
-    else if (K==EKeys::Gamepad_LeftX) Stick.Y=E.GetAnalogValue();
-    if (Stick.SizeSquared()>.25*.25) PadActive=true;
+    const float InvY=Settings.Data.Controller.InvertY?-1.f:1.f;
+    const float InvX=Settings.Data.Controller.InvertX?-1.f:1.f;
+    if (K==EKeys::Gamepad_LeftY) Stick.X=E.GetAnalogValue()*InvY;
+    else if (K==EKeys::Gamepad_LeftX) Stick.Y=E.GetAnalogValue()*InvX;
+    const double Dead=FMath::Clamp(Settings.Data.Controller.DeadzonePercent/100.,0.10,0.45);
+    if (Stick.SizeSquared()>Dead*Dead) PadActive=true;
     return FReply::Handled();
 }
 
 FVector2D SPartnerPanel::MoveAxis() const
 {
-    auto Down=[this](FKey Letter,FKey Arrow,FKey Pad)
-    {
-        return int(Keys.Contains(Letter)||Keys.Contains(Arrow)||Keys.Contains(Pad));
-    };
-    int Forward=Down(EKeys::W,EKeys::Up,EKeys::Gamepad_DPad_Up)-Down(EKeys::S,EKeys::Down,EKeys::Gamepad_DPad_Down);
-    int Right=Down(EKeys::D,EKeys::Right,EKeys::Gamepad_DPad_Right)-Down(EKeys::A,EKeys::Left,EKeys::Gamepad_DPad_Left);
+    const bool PadOn=Settings.Data.Controller.Enabled;
+    int Forward=int(Settings.IsActionHeld(EGameAction::MoveNorth,Keys)||(PadOn&&Keys.Contains(EKeys::Gamepad_DPad_Up)))
+               -int(Settings.IsActionHeld(EGameAction::MoveSouth,Keys)||(PadOn&&Keys.Contains(EKeys::Gamepad_DPad_Down)));
+    int Right=int(Settings.IsActionHeld(EGameAction::MoveEast,Keys)||(PadOn&&Keys.Contains(EKeys::Gamepad_DPad_Right)))
+             -int(Settings.IsActionHeld(EGameAction::MoveWest,Keys)||(PadOn&&Keys.Contains(EKeys::Gamepad_DPad_Left)));
     if (Forward||Right) return FVector2D(Forward,Right).GetSafeNormal();
+    if (!PadOn) return FVector2D::ZeroVector;
+    const double Dead=FMath::Clamp(Settings.Data.Controller.DeadzonePercent/100.,0.10,0.45);
+    const double Sens=FMath::Clamp(Settings.Data.Controller.SensitivityPercent/100.,0.50,2.00);
     // Radial dead zone keeps diagonal motion smooth and filters resting drift.
-    return Stick.GetSafeNormal()*FMath::Clamp((Stick.Size()-.24)/.68,0.,1.);
+    return Stick.GetSafeNormal()*FMath::Clamp(((Stick.Size()-Dead)/FMath::Max(0.1,0.92-Dead))*Sens,0.,1.);
 }
 
 void SPartnerPanel::PadTick(float Delta)
@@ -57,13 +76,14 @@ void SPartnerPanel::PadTick(float Delta)
     if (Attached!=PadAttached)
     {
         PadAttached=Attached;
-        PadActive=Attached;
+        PadActive=Attached&&Settings.Data.Controller.Enabled;
         ClearInput();
         UE_LOG(LogTemp,Display,TEXT("Boston gamepad %s"),Attached?TEXT("connected"):TEXT("disconnected"));
     }
     if (!Test&&!App.IsActive()) {ClearInput();return;}
     if (!Street.Choosing) PadChoice=0;
-    if (!PadActive||(Street.Started&&!Street.Map&&!Street.Dialog()&&!Street.DockPreview)) return;
+    const bool InMenu = Screen!=EGameScreen::Playing || Paused || Street.Map || Street.Dialog() || Street.DockPreview;
+    if (!PadActive||!InMenu) return;
     FIntPoint Dir=FIntPoint::ZeroValue;
     Dir.X=int(Keys.Contains(EKeys::Gamepad_DPad_Right))-int(Keys.Contains(EKeys::Gamepad_DPad_Left));
     Dir.Y=int(Keys.Contains(EKeys::Gamepad_DPad_Down))-int(Keys.Contains(EKeys::Gamepad_DPad_Up));
@@ -90,6 +110,8 @@ int SPartnerPanel::FocusedHit() const
     FVector2D At=PadFocus;
     if (At.X<0)
     {
+        if (Screen==EGameScreen::Title || Screen==EGameScreen::LoadGame ||
+            Screen==EGameScreen::Credits || Screen==EGameScreen::Settings || Paused) return 0;
         if (PadNaming||Street.Started) return 0;
         if (Credits||Confirm) return Hits.Num()-1; // default to Back on a replacement
         if (Tab==0&&!Section) At=Existing?FVector2D(897,788):FVector2D(1226,227);
@@ -110,7 +132,7 @@ int SPartnerPanel::FocusedHit() const
 
 void SPartnerPanel::NavigatePad(FIntPoint Dir)
 {
-    if (Street.Dialog()&&!Street.Map)
+    if (Screen==EGameScreen::Playing && !Paused && Street.Dialog() && !Street.Map)
     {
         if (Street.Choosing&&Street.Line==Street.Lines.Num()-1) PadChoice=Dir.X+Dir.Y>0?1:0;
         return;
@@ -127,8 +149,6 @@ void SPartnerPanel::NavigatePad(FIntPoint Dir)
         if (Along<3) continue;
         // Favor the same row/column, including the full span of wide buttons.
         double Gap=Dir.X?FMath::Max(B.Top-From.Y,From.Y-B.Bottom):FMath::Max(B.Left-From.X,From.X-B.Right);
-        // A narrow tab just above the current row must not win over
-        // the name field or a wide control directly beside the cursor.
         double Cost=Along+(Gap>0?150.+Gap*4.:0.)+.18*FMath::Abs(Dir.X?To.Y:To.X);
         if (Cost<Score) {Score=Cost;PadFocus=Point;}
     }
@@ -156,16 +176,16 @@ void SPartnerPanel::PadPress(FKey K)
     {
         // Keep the D-pad available for walking, menus and replies. Consume
         // only weather chords so a held direction cannot move the party.
-        if (Street.Started&&!Street.DockPreview&&!Street.Map&&!Street.Dialog()&&Keys.Contains(EKeys::Gamepad_LeftTrigger))
+        if (Screen==EGameScreen::Playing && !Paused && Street.Started && !Street.DockPreview && !Street.Map && !Street.Dialog() &&
+            Keys.Contains(Settings.GetPadKey(EPadAction::WeatherMod)))
         {
             Keys.Remove(K);
             if (K==EKeys::Gamepad_DPad_Up) Command(EKeys::PageUp);
             if (K==EKeys::Gamepad_DPad_Down) Command(EKeys::PageDown);
-            if (K==EKeys::Gamepad_DPad_Left) Command(EKeys::C);
-            if (K==EKeys::Gamepad_DPad_Right) Command(EKeys::F);
+            if (K==EKeys::Gamepad_DPad_Left) Command(Settings.GetKey(EGameAction::SkyClouds));
+            if (K==EKeys::Gamepad_DPad_Right) Command(Settings.GetKey(EGameAction::SkyWeather));
             return;
         }
-        // A quick tap can begin and end between consecutive ticks.
         LastDirection=FIntPoint::ZeroValue;
         PadTick(0);
         return;
@@ -174,33 +194,69 @@ void SPartnerPanel::PadPress(FKey K)
     {
         if (Back) {ExitPreview();return;}
     }
-    else if (Street.Started)
+    else if (Screen==EGameScreen::Title)
     {
-        if (Back)
+        if (Back) return;
+    }
+    else if (Screen==EGameScreen::LoadGame)
+    {
+        if (Back) {DeleteConfirmId.Empty(); OpenScreen(ReturnScreen,EGameScreen::Title); return;}
+    }
+    else if (Screen==EGameScreen::Credits)
+    {
+        if (Back) {OpenScreen(ReturnScreen,EGameScreen::Title); return;}
+        if ((L||R) && !CreditSections.IsEmpty())
         {
-            if (Street.Map||Street.Dialog()) Street.Cancel();
-            else if (Street.Room()) Street.Leave();
-            PadChoice=0;
+            CreditsTab=(CreditsTab+(R?1:CreditSections.Num()-1))%CreditSections.Num();
+            PadFocus={-1,-1};
             return;
         }
-        if (Street.Dialog())
+    }
+    else if (Screen==EGameScreen::Settings)
+    {
+        if (Back) {OpenScreen(ReturnScreen,EGameScreen::Title); return;}
+        if (L||R) {SettingsTab=(SettingsTab+(R?1:4))%5; PadFocus={-1,-1}; return;}
+    }
+    else if (Screen==EGameScreen::Playing && Street.Started)
+    {
+        if (Paused)
         {
-            if (Accept)
+            if (Back || Settings.MatchesPad(EPadAction::PauseMenu,K)) {Paused=false; ClearInput(); return;}
+        }
+        else
+        {
+            if (Settings.MatchesPad(EPadAction::Back,K))
             {
-                Street.Act(Street.Choosing&&Street.Line==Street.Lines.Num()-1?PadChoice+1:0);
+                if (Street.Map||Street.Dialog()) Street.Cancel();
+                else if (Street.Room()) Street.Leave();
                 PadChoice=0;
+                return;
             }
-            return;
-        }
-        if (Start||X) {PadFocus={-1,-1};Command(EKeys::M);return;}
-        if (Select) {Command(EKeys::F5);return;}
-        if (!Street.Map)
-        {
-            if (Accept) Street.Act();
-            if (Y) Command(EKeys::V);
-            if (L) Command(EKeys::R);
-            if (K==EKeys::Gamepad_RightThumbstick) Command(EKeys::G);
-            return;
+            if (Street.Dialog())
+            {
+                if (Settings.MatchesPad(EPadAction::Interact,K))
+                {
+                    Street.Act(Street.Choosing&&Street.Line==Street.Lines.Num()-1?PadChoice+1:0);
+                    PadChoice=0;
+                }
+                return;
+            }
+            if (Settings.MatchesPad(EPadAction::PauseMenu,K))
+            {
+                if (Test && !TitleTest) {PadFocus={-1,-1}; Command(Settings.GetKey(EGameAction::Map));}
+                else {Paused=true; ClearInput(); PadFocus={-1,-1};}
+                return;
+            }
+            if (Settings.MatchesPad(EPadAction::Map,K)) {PadFocus={-1,-1}; Command(Settings.GetKey(EGameAction::Map)); return;}
+            if (Settings.MatchesPad(EPadAction::QuickSave,K)) {Command(Settings.GetKey(EGameAction::QuickSave)); return;}
+            if (!Street.Map)
+            {
+                if (Settings.MatchesPad(EPadAction::Interact,K)) Street.Act();
+                if (Settings.MatchesPad(EPadAction::CycleOutfit,K)) Command(Settings.GetKey(EGameAction::CycleOutfit));
+                if (Settings.MatchesPad(EPadAction::ToggleWaves,K)) Command(Settings.GetKey(EGameAction::ToggleWaves));
+                if (K==EKeys::Gamepad_RightThumbstick) Command(EKeys::G);
+                return;
+            }
         }
     }
     else if (PadNaming)
@@ -209,13 +265,14 @@ void SPartnerPanel::PadPress(FKey K)
         if (X&&!PadName.IsEmpty()) PadName.LeftChopInline(1);
         if (Y) PadUpper=!PadUpper;
     }
-    else
+    else // Character Creator
     {
         if (Back)
         {
             if (Credits||Confirm) Change(Tab);
             else if (Section) {Section=0; PadFocus={-1,-1};}
             else if (Tab) Change(Tab-1);
+            else if (!Test||TitleTest) ReturnToTitle(false);
             return;
         }
         if (!Confirm&&!Credits)

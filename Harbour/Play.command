@@ -18,6 +18,7 @@ software=false
 original=false
 while [[ $# -gt 0 ]]; do
   case "$1" in
+    --title) map=/Game/Study/TitleScreen ;;
     --boston) map=/Game/Study/BostonWharf ;;
     --chapter) map=/Game/Study/BostonChapter ;;
     --plugin) map=/Game/Study/HarbourPlugin ;;
@@ -28,6 +29,9 @@ while [[ $# -gt 0 ]]; do
   esac
   shift
 done
+if [[ "$map" == /Game/Study/TitleScreen && ! -f Content/Study/TitleScreen.umap ]]; then
+  Tools/generate.sh title_screen
+fi
 if [[ "$map" == /Game/Study/HarbourPlugin && ! -f Content/Study/HarbourPlugin.umap ]]; then
   Tools/generate.sh plugin_water
 fi
@@ -37,7 +41,7 @@ fi
 if [[ "$map" == /Game/Study/BostonChapter && ! -f Content/Study/BostonChapter.umap ]]; then
   Tools/generate.sh chapter
 fi
-if [[ "$map" == /Game/Study/Boston* && "$original" == false ]]; then
+if [[ ( "$map" == /Game/Study/Boston* || "$map" == /Game/Study/TitleScreen ) && "$original" == false ]]; then
   echo "Using Boston Performance lighting"
   set -- -SystemSettings=Performance "$@"
 fi
@@ -55,9 +59,10 @@ echo "Launching $map fullscreen at $size"
 if [[ " $* " == *" -DockFit "* ]]; then
   echo "Long Wharf character study. F cycles faces, T cycles dyes, N compares original residents."
   echo "P toggles detail, H compares head sizes, B changes build, Z changes view."
-elif [[ "$map" == /Game/Study/BostonChapter ]]; then
-  echo "Cartyx - Name We Carry. Use WASD to walk, Shift to run, E to interact and M for the map."
-  echo "Sky & weather shortcuts: D-Pad Up/Down (or NumPad 8/2, PgUp/PgDn) cycles presets; T time, C/D-Pad Left clouds, F/D-Pad Right rain/snow, U live cycle."
+elif [[ "$map" == /Game/Study/BostonChapter || "$map" == /Game/Study/TitleScreen ]]; then
+  echo "Cartyx — Episode 1: Gaa-wanishingig Abinoojiinyag."
+  echo "Use the Title Screen to start a New Game, Continue or Load a saved journey, adjust Settings, or view Credits."
 elif [[ "$map" != /Game/Study/HarbourPlugin ]]; then echo "Press R to switch between calm and rough water."; fi
-echo "Press Esc to quit the preview and return to the desktop."
-exec "$editor" "$PWD/CartyxHarbour.uproject" "$map" -game -fullscreen -ResX="${size%x*}" -ResY="${size#*x}" -enablehighdpi -sm6 -NoSplash -NoSound -NoP4 "-ini:EditorPerProjectUserSettings:[/Script/ModelContextProtocol.ModelContextProtocolSettings]:bAutoStartServer=False" "$@"
+sound_flag=()
+if [[ " $* " == *" -unattended "* || " $* " == *" -RenderOffscreen "* ]]; then sound_flag=(-NoSound); fi
+exec "$editor" "$PWD/CartyxHarbour.uproject" "$map" -game -fullscreen -ResX="${size%x*}" -ResY="${size#*x}" -enablehighdpi -sm6 -NoSplash ${sound_flag[@]+"${sound_flag[@]}"} -NoP4 "-ini:EditorPerProjectUserSettings:[/Script/ModelContextProtocol.ModelContextProtocolSettings]:bAutoStartServer=False" "$@"
