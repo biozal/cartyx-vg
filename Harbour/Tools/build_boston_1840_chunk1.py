@@ -335,6 +335,7 @@ def main():
         white_tex = E.load_asset('/Engine/EngineResources/WhiteSquareTexture')
         mr_tex = E.load_asset('/Game/Study/TitleShip/Meshy_AI_Medieval_ship_1_20260426_texture/Textures/Meshy_AI_Medieval_ship_1_20260426_texture_texture_1')
         norm_tex = E.load_asset('/Game/Study/TitleShip/Meshy_AI_Medieval_ship_1_20260426_texture/Textures/Meshy_AI_Medieval_ship_1_20260426_texture_texture_2')
+        salt_oak = E.load_asset(root + '/T_SaltOak')
 
         bc = sn('TextureSampleParameter2D', -1040, -360, parameter_name='BaseColorTex',
                 texture=white_tex, sampler_type=u.MaterialSamplerType.SAMPLERTYPE_COLOR)
@@ -344,15 +345,21 @@ def main():
                 texture=mr_tex, sampler_type=u.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
         em = sn('TextureSampleParameter2D', -1040, 480, parameter_name='EmissiveTex',
                 texture=white_tex, sampler_type=u.MaterialSamplerType.SAMPLERTYPE_COLOR)
+        grain_n = sn('TextureObject', -1040, 740, texture=salt_oak)
 
-        em_amt = sn('ScalarParameter', -1040, 740, parameter_name='EmissiveAmt', default_value=0.0)
-        hull_lift = sn('ScalarParameter', -1040, 860, parameter_name='HullLift', default_value=0.0)
-        sail_bleach = sn('ScalarParameter', -1040, 980, parameter_name='SailBleach', default_value=0.0)
-        hull_tint = sn('VectorParameter', -1040, 1100, parameter_name='HullTint',
+        em_amt = sn('ScalarParameter', -1040, 960, parameter_name='EmissiveAmt', default_value=0.0)
+        hull_lift = sn('ScalarParameter', -1040, 1080, parameter_name='HullLift', default_value=0.0)
+        sail_bleach = sn('ScalarParameter', -1040, 1200, parameter_name='SailBleach', default_value=0.0)
+        hull_tint = sn('VectorParameter', -1040, 1320, parameter_name='HullTint',
                        default_value=u.LinearColor(1.0, 0.96, 0.90, 1.0))
 
-        pos_n = sn('WorldPosition', -1040, 1300)
-        clock_n = sn('Time', -1040, 1440)
+        pos_n = sn('WorldPosition', -1380, 1480)
+        lpos_n = sn('TransformPosition', -1040, 1480,
+                    transform_source_type=u.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_WORLD,
+                    transform_type=u.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_LOCAL)
+        assert M.connect_material_expressions(pos_n, '', lpos_n, '')
+        snorm_n = sn('VertexNormalWS', -1040, 1620)
+        clock_n = sn('Time', -1040, 1740)
         sky_args = sky.bind_mpc(m, sn, sky_mpc_in, [
             ('AmbientTint', 'AmbientTint'),
             ('HorizonCol', 'HorizonColor'),
@@ -365,50 +372,113 @@ def main():
         vec = u.CustomMaterialOutputType.CMOT_FLOAT3
         one = u.CustomMaterialOutputType.CMOT_FLOAT1
         ship_code = (
-            "// 1. Painterly 1840s Boston color & tone harmonization (kills crushed AI black & plastic look!)\n"
+            "// 1. Base color harmonization & region masks (wood hull/deck vs brass/iron vs cloth sails)\n"
             "float3 col = max(RawBase, 0.0005);\n"
-            "// Lift overly dark / pitch-black AI hulls into warm weathered New England tarred oak\n"
             "float luma = dot(col, float3(0.299, 0.587, 0.114));\n"
             "float darkMask = 1.0 - smoothstep(0.02, 0.24, luma);\n"
-            "float3 oakLift = float3(0.115, 0.082, 0.056) * (0.35 + 0.85 * HullLift);\n"
-            "col = lerp(col, pow(col, 0.78) * 0.82 + oakLift, darkMask * (0.55 + 0.45 * HullLift));\n"
-            "// Warm salt-weathered canvas harmony for overly goth-crimson / dark sails above deck\n"
-            "float isSailZ = smoothstep(230.0, 340.0, Pos.z);\n"
-            "float redDominance = saturate((col.r - max(col.g, col.b)) * 3.2);\n"
-            "float3 warmCanvas = float3(0.56, 0.48, 0.37) * (0.68 + 0.32 * luma);\n"
-            "col = lerp(col, warmCanvas, isSailZ * SailBleach * saturate(0.45 + redDominance * 0.65));\n"
-            "// Gently unify saturation & warm maritime tint so ships match handcrafted wharves & brick\n"
-            "float l2 = dot(col, float3(0.299, 0.587, 0.114));\n"
-            "col = lerp(float3(l2, l2, l2), col, 0.82) * HullTint.rgb;\n"
-            "// Subtle snow dusting on upper decks/yards during snow weather\n"
-            "col = lerp(col, float3(0.84, 0.87, 0.92), SnowAmt * 0.28 * smoothstep(140.0, 420.0, Pos.z));\n"
+            "float3 oakLift = float3(0.105, 0.072, 0.048) * (0.35 + 0.85 * HullLift);\n"
+            "col = lerp(col, pow(col, 0.80) * 0.84 + oakLift, darkMask * (0.55 + 0.45 * HullLift));\n"
             "\n"
-            "// 2. Natural harbor waterline integration: soaked oak, subtle tide moss, animated foam collar & underwater tint\n"
+            "// Separate sails (all cloth above deck, even dark shadowed folds!) vs metal fittings vs shipwright timber!\n"
+            "float isAboveDeck = smoothstep(240.0, 295.0, Pos.z);\n"
+            "float sailMask = isAboveDeck * smoothstep(0.03, 0.11, max(RawBase.r, max(RawBase.g, RawBase.b)));\n"
+            "float metalMask = smoothstep(0.38, 0.72, RawMR.b) * (1.0 - sailMask);\n"
+            "float woodMask = saturate((1.0 - sailMask) * (1.0 - metalMask * 0.75));\n"
+            "\n"
+            "// 2. RAZOR-SHARP MULTI-COLORED SHIPWRIGHT TIMBER PLANKING (exact Timber.hlsl T_SaltOak DNA welded in LocalPos!)\n"
+            "float upDeck = smoothstep(0.48, 0.74, abs(SurfNorm.z));\n"
+            "float pU = lerp(LocalPos.x + LocalPos.y * 0.28, LocalPos.x, upDeck);\n"
+            "float pV = lerp(LocalPos.z, LocalPos.y, upDeck);\n"
+            "float pW = lerp(1.42, 1.28, upDeck);\n"
+            "float pL = lerp(19.0, 15.5, upDeck);\n"
+            "float row = floor(pV / pW);\n"
+            "float colIdx = floor((pU + row * 7.31) / pL);\n"
+            "float seed = frac(sin(dot(float2(row, colIdx), float2(127.1, 311.7))) * 43758.5453);\n"
+            "float seed2 = frac(sin(dot(float2(row * 1.7 + 3.1, colIdx * 2.3), float2(269.5, 183.3))) * 43758.5453);\n"
+            "float fv = frac(pV / pW);\n"
+            "float fu = frac((pU + row * 7.31) / pL);\n"
+            "float edgeV = min(fv, 1.0 - fv);\n"
+            "float edgeU = min(fu, 1.0 - fu);\n"
+            "\n"
+            "// Sample shared Retina T_SaltOak grain texture + high-res gradient normals (zero blur next to dock!)\n"
+            "float2 gUV = float2(pU * (0.092 + seed * 0.022) + seed * 3.7, pV * 0.26 + seed2 * 5.1);\n"
+            "float3 oak = Texture2DSample(Grain, GrainSampler, gUV).rgb;\n"
+            "float gx = Texture2DSample(Grain, GrainSampler, gUV + float2(0.0045, 0.0)).r;\n"
+            "float gy = Texture2DSample(Grain, GrainSampler, gUV + float2(0.0, 0.0045)).r;\n"
+            "float2 gGrad = clamp(oak.r - float2(gx, gy), -0.26, 0.26);\n"
+            "\n"
+            "// Crisp tarred caulking plank seams & warm bleached board edges (just like Timber.hlsl!)\n"
+            "float contact = smoothstep(0.022, 0.105, edgeV) * smoothstep(0.005, 0.024, edgeU);\n"
+            "float abrasion = (1.0 - smoothstep(0.045, 0.175, edgeV + (0.21 - oak.r) * 0.20)) * contact;\n"
+            "// Rich multi-color board palette: cool salt-bleached grey-oak -> chestnut -> warm honey-amber oak!\n"
+            "float3 boardTone = lerp(float3(0.50, 0.56, 0.68), float3(1.12, 0.90, 0.72), seed);\n"
+            "boardTone = lerp(boardTone, float3(0.76, 0.50, 0.34), smoothstep(0.58, 0.95, seed2) * 0.55);\n"
+            "float3 patina = lerp(oak, float3(0.21, 0.105, 0.052), 0.24) * boardTone * 1.42;\n"
+            "// Modulate ship's sculpted base shading with crisp multi-colored T_SaltOak boards\n"
+            "float3 baseWood = lerp(col * (0.68 + 0.65 * boardTone) * lerp(0.70, 1.34, saturate((oak.r - 0.08) * 3.1)),\n"
+            "                       patina * (0.55 + 1.35 * luma), 0.44);\n"
+            "baseWood += abrasion * float3(0.088, 0.060, 0.036);\n"
+            "baseWood *= lerp(0.24, 1.0, contact);\n"
+            "\n"
+            "// Damp harbor weather pools & lively specular sheen (matches Timber.hlsl Rough 0.16..0.60!)\n"
+            "float pool = sin(LocalPos.x * 0.26 + sin(LocalPos.y * 0.52)) + sin(LocalPos.z * 0.34 + LocalPos.x * 0.11);\n"
+            "float wetPool = saturate(smoothstep(-0.68, 0.42, pool + seed * 1.18 - 0.12 + (0.24 - oak.r) * 6.5) + RainAmt * 0.72);\n"
+            "baseWood *= lerp(1.0, 0.72, wetPool * 0.72);\n"
+            "\n"
+            "// 3. Crisp stitched multi-panel woven sailcloth (replaces blurry AI sails!)\n"
+            "float redDominance = saturate((col.r - max(col.g, col.b)) * 3.2);\n"
+            "float3 warmCanvas = float3(0.62, 0.53, 0.40) * (0.66 + 0.36 * luma);\n"
+            "float3 sailCol = lerp(col, warmCanvas, SailBleach * saturate(0.45 + redDominance * 0.65));\n"
+            "float sPanel = floor((LocalPos.x + LocalPos.y * 0.7) / 2.65);\n"
+            "float sSeed = frac(sin(sPanel * 91.7) * 43758.5453);\n"
+            "float sFrac = frac((LocalPos.x + LocalPos.y * 0.7) / 2.65);\n"
+            "float sSeam = smoothstep(0.015, 0.055, min(sFrac, 1.0 - sFrac));\n"
+            "float weave = sin(LocalPos.x * 38.0) * sin(LocalPos.z * 38.0) * 0.035 + (oak.r - 0.24) * 0.18;\n"
+            "sailCol = sailCol * lerp(float3(0.86, 0.84, 0.80), float3(1.10, 1.04, 0.94), sSeed) * (0.94 + weave);\n"
+            "sailCol *= lerp(0.68, 1.0, sSeam);\n"
+            "\n"
+            "// Combine wood, metal trim & stitched canvas sails\n"
+            "col = lerp(col, baseWood, woodMask);\n"
+            "col = lerp(col, sailCol, sailMask);\n"
+            "col *= HullTint.rgb;\n"
+            "col = lerp(col, float3(0.84, 0.87, 0.92), SnowAmt * 0.32 * smoothstep(140.0, 420.0, Pos.z) * (0.4 + 0.6 * upDeck));\n"
+            "\n"
+            "// 4. Natural harbor waterline integration: soaked timber, subtle tide moss, animated foam collar & underwater tint\n"
             "float waveZ = -100.0 + 4.5 * sin(Pos.x * 0.015 + Clock * 1.8) + 2.8 * cos(Pos.y * 0.022 - Clock * 1.35);\n"
             "float dzW = Pos.z - waveZ;\n"
-            "float wetBand = 1.0 - smoothstep(-8.0, 52.0, dzW);\n"
+            "float wetBand = 1.0 - smoothstep(-8.0, 56.0, dzW);\n"
             "float mossBand = exp(-pow((dzW + 6.0) / 18.0, 2.0));\n"
             "float foamRip = 0.55 + 0.45 * sin(Pos.x * 0.048 - Clock * 2.6 + sin(Pos.y * 0.04) * 2.0);\n"
             "float foamCollar = exp(-pow((dzW - 1.5) / 7.5, 2.0)) * smoothstep(0.35, 0.88, foamRip);\n"
             "float underWater = 1.0 - smoothstep(-14.0, 2.0, dzW);\n"
-            "col *= lerp(1.0, 0.52, wetBand);\n"
-            "col = lerp(col, col * float3(0.76, 0.92, 0.72), mossBand * 0.42);\n"
-            "col = lerp(col, lerp(float3(0.06, 0.14, 0.17), col * float3(0.55, 0.82, 0.86), 0.65), underWater * 0.65);\n"
-            "float3 foamCol = lerp(float3(0.58, 0.68, 0.70), HorizonCol.rgb * 1.05 + 0.12, 0.45);\n"
+            "col *= lerp(1.0, 0.50, wetBand);\n"
+            "col = lerp(col, col * float3(0.76, 0.92, 0.72), mossBand * 0.45);\n"
+            "col = lerp(col, lerp(float3(0.06, 0.15, 0.18), col * float3(0.58, 0.84, 0.88), 0.68), underWater * 0.62);\n"
+            "float3 foamCol = lerp(float3(0.60, 0.70, 0.72), HorizonCol.rgb * 1.05 + 0.12, 0.45);\n"
             "col = lerp(col, foamCol, foamCollar * 0.72);\n"
             "\n"
-            "// 3. Matte painterly roughness & restrained metallic (kills glossy AI plastic sheen!)\n"
-            "float rough = clamp(lerp(0.68, 0.93, RawMR.g) - RainAmt * 0.24 - wetBand * 0.46 + foamCollar * 0.22, 0.22, 0.95);\n"
-            "float metal = RawMR.b * 0.22 * (1.0 - foamCollar);\n"
+            "// 5. Lively Timber.hlsl-matched roughness & crisp wood-grain normal relief!\n"
+            "float woodRough = clamp(lerp(0.45, 0.15, saturate(wetPool + wetBand)) + (0.21 - oak.r) * 0.66, 0.13, 0.60);\n"
+            "float sailRough = clamp(0.82 - RainAmt * 0.18, 0.58, 0.92);\n"
+            "float metalRough = clamp(lerp(0.28, 0.48, RawMR.g) - RainAmt * 0.10, 0.18, 0.55);\n"
+            "float rough = lerp(metalRough, woodRough, woodMask);\n"
+            "rough = lerp(rough, sailRough, sailMask);\n"
+            "rough = clamp(rough + foamCollar * 0.25, 0.13, 0.92);\n"
             "OutRough = rough;\n"
-            "OutMetal = metal;\n"
-            "OutNorm = normalize(lerp(float3(0.0, 0.0, 1.0), RawNorm, 0.74));\n"
+            "OutMetal = lerp(0.0, RawMR.b * 0.65, metalMask) * (1.0 - foamCollar);\n"
+            "float3 grainBump = normalize(float3(gGrad * float2(1.25, 1.55) * lerp(1.0, 0.82, wetPool) + float2(0.0, (1.0 - contact) * -0.35), 1.0));\n"
+            "float3 sailBump = normalize(float3(float2(sin(LocalPos.x * 38.0) * 0.12, (1.0 - sSeam) * 0.22), 1.0));\n"
+            "float3 detailNorm = lerp(RawNorm, normalize(float3(RawNorm.xy * 0.72 + grainBump.xy * 0.92, RawNorm.z)), woodMask);\n"
+            "detailNorm = lerp(detailNorm, normalize(float3(RawNorm.xy * 0.68 + sailBump.xy * 0.45, RawNorm.z)), sailMask);\n"
+            "OutNorm = normalize(detailNorm);\n"
             "\n"
-            "// 4. Subtle Boston sky/ambient bounce so shaded sides match M_ChapterDeck & M_Boston1840_Ward\n"
-            "float3 skyBounce = col * (AmbientTint.rgb * 0.18 + HorizonCol.rgb * 0.07) * (1.0 - underWater * 0.7);\n"
+            "// 6. Authentic Boston sky & dock-matched specular sky bounce on damp upper planks!\n"
+            "float skyRefl = smoothstep(-0.08, 0.09, grainBump.x + 0.01) * wetPool * contact * woodMask * (0.35 + 0.65 * upDeck);\n"
+            "float3 skyBounce = col * AmbientTint.rgb * 0.45 * (1.0 - underWater * 0.72)\n"
+            "                 + HorizonCol.rgb * (0.055 + 0.09 * RainAmt) * skyRefl;\n"
             "OutEmissive = RawEmissive * EmissiveAmt + skyBounce + foamCol * foamCollar * 0.10;\n"
             "\n"
-            "// 5. Boarded ship sail & rigging cutaway above deck rail height\n"
+            "// 7. Boarded ship sail & rigging cutaway above deck rail height\n"
             "float mask = 1.0;\n"
             "if (ShipCut.w > 0.01) {\n"
             "    float2 d = abs(Pos.xy - ShipCut.xy);\n"
@@ -428,11 +498,14 @@ def main():
             ('RawNorm', nm, 'RGB'),
             ('RawMR', mr, 'RGB'),
             ('RawEmissive', em, 'RGB'),
+            ('Grain', grain_n, ''),
             ('EmissiveAmt', em_amt, ''),
             ('HullLift', hull_lift, ''),
             ('SailBleach', sail_bleach, ''),
             ('HullTint', hull_tint, ''),
             ('Pos', pos_n, ''),
+            ('LocalPos', lpos_n, ''),
+            ('SurfNorm', snorm_n, ''),
             ('Clock', clock_n, ''),
             ('ShipCut', sc_n, ''),
         ] + [(k, v, '') for k, v in sky_args.items()]
