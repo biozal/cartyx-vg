@@ -1320,7 +1320,7 @@ public:
                     if (!BS.Actor.IsValid()) continue;
                     FBox ShipBox = BS.Actor->GetComponentsBoundingBox(true);
                     if (!ShipBox.IsValid) continue;
-                    ShipBox = ShipBox.ExpandBy(FVector(120.0, 280.0, 180.0));
+                    ShipBox = ShipBox.ExpandBy(FVector(100.0, 150.0, 150.0));
                     if (ShipBox.Min.X >= Pos.X - 40.0) continue;
                     bool BlocksParty = false;
                     for (const auto& Member : Party)
@@ -1347,18 +1347,6 @@ public:
                 }
             }
 
-            // Also hide any NPCs standing on cut-away South streets so they never float over dissolved buildings!
-            for (auto& N : Townsfolk)
-            {
-                const bool HideNPC = (EffectiveCutX > -9000.0) && (N.ShipDeckIdx < 0) && (N.Pos.X < EffectiveCutX);
-                if (N.HiddenByRowCut != HideNPC)
-                {
-                    N.HiddenByRowCut = HideNPC;
-                    if (N.Body.IsValid()) N.Body->SetActorHiddenInGame(HideNPC);
-                    if (N.Shadow.IsValid()) N.Shadow->SetActorHiddenInGame(HideNPC);
-                }
-            }
-
             for (auto It = HiddenOccluders.CreateIterator(); It; ++It)
             {
                 if (!It->IsValid()) { It.RemoveCurrent(); continue; }
@@ -1374,6 +1362,43 @@ public:
                 {
                     B->SetActorHiddenInGame(true);
                     HiddenOccluders.Add(B);
+                }
+            }
+
+            // Keep every ship's gangplank AND onboard crew strictly synced with their owning ship's visibility
+            // so a gangplank or sailor NEVER appears floating over water while its ship is hidden!
+            for (const auto& GP : Gangplanks)
+            {
+                if (!GP.Actor.IsValid() || !Ships.IsValidIndex(GP.ShipIdx) || !Ships[GP.ShipIdx].Actor.IsValid()) continue;
+                const bool ShipHidden = Ships[GP.ShipIdx].Actor->IsHidden();
+                if (GP.Actor->IsHidden() != ShipHidden)
+                {
+                    GP.Actor->SetActorHiddenInGame(ShipHidden);
+                }
+            }
+            for (auto& N : Townsfolk)
+            {
+                bool HideNPC = false;
+                if (N.ShipDeckIdx >= 0)
+                {
+                    for (const auto& GP : Gangplanks)
+                    {
+                        if (GP.DeckIdx == N.ShipDeckIdx && Ships.IsValidIndex(GP.ShipIdx) && Ships[GP.ShipIdx].Actor.IsValid())
+                        {
+                            HideNPC = Ships[GP.ShipIdx].Actor->IsHidden();
+                            break;
+                        }
+                    }
+                }
+                else
+                {
+                    HideNPC = (EffectiveCutX > -9000.0) && (N.Pos.X < EffectiveCutX);
+                }
+                if (N.HiddenByRowCut != HideNPC)
+                {
+                    N.HiddenByRowCut = HideNPC;
+                    if (N.Body.IsValid()) N.Body->SetActorHiddenInGame(HideNPC);
+                    if (N.Shadow.IsValid()) N.Shadow->SetActorHiddenInGame(HideNPC);
                 }
             }
         }
