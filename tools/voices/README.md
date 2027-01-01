@@ -116,3 +116,13 @@ fixed source takes because the timing of each pause is specific to that WAV.
 - Joey's retake uses seed 733 with “I did it! I did it!” and the original
   French transcript and language setting. Only the first exclamation is used.
 - Both scared recordings are retained unchanged.
+
+### Joey with VoxCPM2
+
+Run `sibling_edits.py` first, then run
+`.audition/venv/bin/python -B tools/voices/joey_vox.py`.
+Only VoxCPM2 is needed for inference. This test uses the selected English
+Qwen WAVs directly as separate happy and scared references. In
+`.audition/siblings/joey-vox/Joey-comparison.wav` each Qwen reading precedes
+its VoxCPM2 counterpart, happy first. The separate `Joey-Long-Wharf.wav`
+tests the quieter reference on both existing Joey lines. These are review takes.
