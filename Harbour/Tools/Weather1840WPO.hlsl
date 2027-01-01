@@ -123,10 +123,10 @@ float wy = originY + (frac((worldYRaw - originY) / spanY + 0.5) - 0.5) * spanY;
 // Compute local terrain height so rain & snow cleanly reach ground level from harbor (Z=-96) all the way up Beacon Hill (Z=+420..+980)!
 float surfZ = -96.0;
 if (wx >= -20.0) {
-    if (wx <= 1000.0) surfZ = 4.0;
-    else if (wx <= 10600.0) surfZ = 420.0 * ((wx - 1000.0) / 9600.0) + 4.0;
+    if (wx <= 5600.0) surfZ = 4.0;
+    else if (wx <= 15200.0) surfZ = 420.0 * ((wx - 5600.0) / 9600.0) + 4.0;
     else {
-        float t = min(1.0, (wx - 10600.0) / 3400.0);
+        float t = min(1.0, (wx - 15200.0) / 5600.0);
         surfZ = 420.0 + 560.0 * (t * t) + 4.0;
     }
 }

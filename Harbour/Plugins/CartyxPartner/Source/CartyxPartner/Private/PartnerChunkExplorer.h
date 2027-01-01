@@ -140,18 +140,18 @@ public:
             {-2150,  3550,    0,  3550, true},  // City Wharf
             {-3500, -2350,    0, -2350, true},  // Central Wharf
             {-2900, -4700,    0, -4700, true},  // India Wharf
-            {    0,     0, 9100,     0, false}, // State St. -> Old State House
+            {    0,     0, 9550,     0, false}, // State St. -> Old State House
             {  480, -6800,  480,  5800, false}, // Commercial / India St.
             { 3850, -6200, 3850,  5600, false}, // Merchants Row / Broad St.
             { 5700, -6000, 5700,  5600, false}, // Kilby / Exchange St.
-            { 8700, -6000, 8700,  4600, false}, // Washington St. / Dock Sq.
-            {14300, -7400,14300,  2800, false}, // Tremont St.
+            { 9100, -6400, 9100,  4600, false}, // Washington St. / Dock Sq.
+            {15000, -7600,15000,  2800, false}, // Tremont St.
             {  480,  1820, 6200,  1820, false}, // South Market St.
             {  480,  4300, 6200,  4300, false}, // North Market St.
-            {  480, -3950, 8900, -3950, false}, // Milk St.
-            { 3850, -1450, 8900, -1450, false}, // Water St.
-            { 8700,  1150,14300,  1150, false}, // Court St.
-            { 8700, -5100,14300, -5100, false}, // School St.
+            {  480, -3950, 9300, -3950, false}, // Milk St.
+            { 3850, -1450, 9300, -1450, false}, // Water St.
+            { 9100,  1150,15000,  1150, false}, // Court St.
+            { 9100, -5100,15000, -5100, false}, // School St.
         };
         for (const auto& S : SegsList)
         {
@@ -199,20 +199,20 @@ public:
             { 5700,  1100, TEXT("Exchange"),     false},
             { 3200,  1820, TEXT("S. Market"),    false},
             { 3200,  4300, TEXT("N. Market"),    false},
-            { 8700, -2400, TEXT("Washington"),   false},
-            { 8700,  2200, TEXT("Dock Sq"),      false},
-            {10600, -1480, TEXT("Court Sq"),     false},
-            {10600, -5100, TEXT("School St"),    false},
-            {14300, -3200, TEXT("Tremont St"),   false},
+            { 9100, -2400, TEXT("Washington"),   false},
+            { 9100,  2600, TEXT("Dock Sq"),      false},
+            {10850, -1480, TEXT("Court Sq"),     false},
+            {11200, -5100, TEXT("School St"),    false},
+            {15000, -3200, TEXT("Tremont St"),   false},
             // Hero Landmarks
             { 2265, -2050, TEXT("Custom Ho."),   true},
             { 3295,  3046, TEXT("Quincy Mkt"),   true},
             { 7360,  3046, TEXT("Faneuil Hall"), true},
-            { 9650,     0, TEXT("Old State"),    true},
-            {12050, -1480, TEXT("Court Ho."),    true},
-            {12350, -3520, TEXT("King's Chapel"),true},
-            {12550, -6480, TEXT("Tremont Thtr"), true},
-            {15450, -4750, TEXT("Tremont Ho."),  true},
+            {10100,     0, TEXT("Old State"),    true},
+            {12350, -1480, TEXT("Court Ho."),    true},
+            {12800, -3520, TEXT("King's Chapel"),true},
+            {12850, -6480, TEXT("Tremont Thtr"), true},
+            {16250, -4750, TEXT("Tremont Ho."),  true},
         };
         for (const auto& L : Labels)
         {
@@ -232,7 +232,7 @@ public:
         }
 
         // 6. King's Chapel teal objective beacon clamped to bezel when off-compass + player chevron at center
-        const FVector2D ChapelP = ClampDisc(ToMap(12350.0, -3520.0), 12.f);
+        const FVector2D ChapelP = ClampDisc(ToMap(12800.0, -3520.0), 12.f);
         FSlateDrawElement::MakeBox(Out, Layer + 5,
             G.ToPaintGeometry(FVector2D(8.f, 8.f), FSlateLayoutTransform(ChapelP - FVector2D(4.f, 4.f))),
             White, ESlateDrawEffect::None, FLinearColor(0.24f, 0.96f, 0.78f, 1.f));
@@ -479,6 +479,7 @@ public:
     TArray<FBobbingShip> Ships;    // Moored tall ships bobbing continuously in calm & storm waves!
     TArray<FHingedGangplank> Gangplanks; // Hinged gangplanks pivoting at wharf edge & riding smoothly with each ship!
     TArray<TPair<TWeakObjectPtr<AActor>, TWeakObjectPtr<AActor>>> HeroPads; // Exact ground footprint pads paired 1:1 with each Hero Landmark!
+    TArray<TPair<TWeakObjectPtr<AActor>, TWeakObjectPtr<AActor>>> HeroAddons; // 3D civic doors synced 1:1 with each Hero Landmark's visibility!
     TArray<FChunkBuildingInfo> Buildings; // Single-source-of-truth building catalog loaded from chunk1_buildings.tsv!
     TSharedPtr<SChunkMiniMap> MiniMap;
     TSharedPtr<SBuildingLabelsLayer> LabelsLayer;
@@ -513,9 +514,9 @@ public:
             { TEXT("2. T Wharf & Harbor Slips"),             FVector(-2100.0,  1850.0,   8.0) },
             { TEXT("3. Custom House & India St."),           FVector(  620.0, -2050.0,   4.0) },
             { TEXT("4. Quincy Market & Faneuil Hall"),       FVector( 5680.0,  2050.0,   4.0) },
-            { TEXT("5. State Street -> Old State House"),    FVector( 8200.0,     0.0, 126.0) },
-            { TEXT("6. School St., Court Sq. & King's Chapel"),FVector(10350.0, -5100.0, 212.0) },
-            { TEXT("7. Tremont St., Chapel & Tremont House"), FVector(14300.0, -4750.0, 385.0) },
+            { TEXT("5. State Street -> Old State House"),    FVector( 8650.0,     0.0, 142.0) },
+            { TEXT("6. School St., Court Sq. & King's Chapel"),FVector(10800.0, -5100.0, 232.0) },
+            { TEXT("7. Tremont St., Chapel & Tremont House"), FVector(15000.0, -4750.0, 415.0) },
         };
         return Pts;
     }
@@ -877,11 +878,11 @@ public:
             { 10, 0.98f,  2780,  1640,  2780,  1640,   0.0, ENPCActivity::Converse, 2, 0 },
             { 12, 1.00f,  2780,  1765,  2780,  1765,   0.0, ENPCActivity::Converse, 6, 1 },
             // Pair 4: Bankers conversing on State St. approaching Old State House
-            { 18, 1.00f,  8250,   240,  8250,   240,   0.0, ENPCActivity::Converse, 2, 0 },
-            { 19, 0.97f,  8250,   365,  8250,   365,   0.0, ENPCActivity::Converse, 6, 1 },
+            { 18, 1.00f,  8650,   240,  8650,   240,   0.0, ENPCActivity::Converse, 2, 0 },
+            { 19, 0.97f,  8650,   365,  8650,   365,   0.0, ENPCActivity::Converse, 6, 1 },
             // Pair 5: Parishioners talking by King's Chapel portico on School & Tremont St.
-            { 21, 0.97f, 10550, -3750, 10550, -3750,   0.0, ENPCActivity::Converse, 2, 0 },
-            { 27, 0.99f, 10550, -3625, 10550, -3625,   0.0, ENPCActivity::Converse, 6, 1 },
+            { 21, 0.97f, 11050, -3750, 11050, -3750,   0.0, ENPCActivity::Converse, 2, 0 },
+            { 27, 0.99f, 11050, -3625, 11050, -3625,   0.0, ENPCActivity::Converse, 6, 1 },
 
             // --- D) VERIFIED OPEN-CORRIDOR STROLLERS (4-direction sheets on North/South avenues, zero clipping!) ---
             {  6, 1.01f, -1950,   360, -1950,  1720, 128.0, ENPCActivity::Patrol,   2, 0 }, // T Wharf Neck (open Y pier)
@@ -889,11 +890,11 @@ public:
             {  9, 0.99f,   360,  1250,   360,  4500, 136.0, ENPCActivity::Patrol,   2, 0 }, // Commercial St. North (open waterfront road)
             { 13, 0.98f,  1550,  1740,  5550,  1740, 138.0, ENPCActivity::Patrol,   2, 0 }, // South Market St. open south lane!
             { 17, 1.00f,  1550,  4320,  5850,  4320, 136.0, ENPCActivity::Patrol,   2, 0 }, // North Market St. (100% clear!)
-            { 20, 1.00f,  1300,  -160,  8050,  -160, 146.0, ENPCActivity::Patrol,   2, 0 }, // State St. uphill (100% clear!)
+            { 20, 1.00f,  1300,  -160,  8450,  -160, 146.0, ENPCActivity::Patrol,   2, 0 }, // State St. uphill (100% clear!)
             { 22, 0.97f,  5700, -4800,  5700,  1650, 134.0, ENPCActivity::Patrol,   2, 0 }, // Kilby / Exchange St. (strictly in X=5700 open roadway!)
-            { 25, 0.99f,  8680, -4850,  8680,  1950, 142.0, ENPCActivity::Patrol,   2, 0 }, // Washington St. (strictly in X=8680 open lane clear of Old State House!)
-            { 28, 0.96f,  9350, -5100, 13900, -5100, 136.0, ENPCActivity::Patrol,   2, 0 }, // School St. uphill between King's Chapel & Tremont Theatre!
-            { 29, 1.00f, 14300, -6400, 14300, -2450, 130.0, ENPCActivity::Patrol,   2, 0 }, // Tremont St. right in front of Tremont House!
+            { 25, 0.99f,  9100, -4850,  9100,  2650, 142.0, ENPCActivity::Patrol,   2, 0 }, // Washington St. / Dock Sq. (1,287 cm open plaza!)
+            { 28, 0.96f,  9800, -5100, 14650, -5100, 136.0, ENPCActivity::Patrol,   2, 0 }, // School St. uphill between King's Chapel & Tremont Theatre!
+            { 29, 1.00f, 15000, -6800, 15000, -2450, 130.0, ENPCActivity::Patrol,   2, 0 }, // Tremont St. right in front of Tremont House!
         };
         // Onboard Working Ship Crew: Sailors actively HAULING ROPES, WORKING RIGGING & STANDING LOOKOUT on ALL 5 ships!
         struct FShipCrewSpec { int32 DeckIdx; int32 CastIdx; double OffAX, OffAY, OffBX, OffBY, Speed; ENPCActivity Act; int32 FixFace; };
@@ -1037,8 +1038,9 @@ public:
                 }
             }
         }
-        // Pass 3: Pair every Hero Landmark (Boston1840Hero) 1:1 with its dedicated ground footprint pad (Boston1840HeroPad)!
+        // Pass 3: Pair every Hero Landmark (Boston1840Hero) 1:1 with its dedicated ground footprint pad & 3D civic door!
         HeroPads.Reset();
+        HeroAddons.Reset();
         TMap<FName, AActor*> KeyToHero;
         for (TActorIterator<AStaticMeshActor> It(InWorld); It; ++It)
         {
@@ -1050,13 +1052,16 @@ public:
         }
         for (TActorIterator<AStaticMeshActor> It(InWorld); It; ++It)
         {
-            if (!It->ActorHasTag(FName(TEXT("Boston1840HeroPad")))) continue;
-            It->SetActorHiddenInGame(true);
+            const bool IsPad = It->ActorHasTag(FName(TEXT("Boston1840HeroPad")));
+            const bool IsAddon = It->ActorHasTag(FName(TEXT("Boston1840HeroAddon")));
+            if (!IsPad && !IsAddon) continue;
+            if (IsPad) It->SetActorHiddenInGame(true);
             for (const FName& T : It->Tags)
             {
                 if (AActor** FoundHero = KeyToHero.Find(T))
                 {
-                    HeroPads.Add(TPair<TWeakObjectPtr<AActor>, TWeakObjectPtr<AActor>>(*FoundHero, *It));
+                    if (IsPad) HeroPads.Add(TPair<TWeakObjectPtr<AActor>, TWeakObjectPtr<AActor>>(*FoundHero, *It));
+                    if (IsAddon) HeroAddons.Add(TPair<TWeakObjectPtr<AActor>, TWeakObjectPtr<AActor>>(*FoundHero, *It));
                     break;
                 }
             }
@@ -1357,8 +1362,8 @@ public:
 
         const double TryGround = SampleWalkableGroundZ(TryPos.X, TryPos.Y, FromPos.Z);
         if (TryGround - FromPos.Z > 48.0) return false; // Too tall to step up (wall / counter)
-        // Stay cleanly inside the curbed waterfront & city chunk bounds (never walk off seawall extremes!)
-        if (TryPos.Y < -7600.0 || TryPos.Y > 6200.0 || TryPos.X > 16400.0) return false;
+        // Stay cleanly inside the curbed waterfront & full Chunk #1 bounds (through Tremont St., Tremont Theatre & Tremont House!)
+        if (TryPos.Y < -7800.0 || TryPos.Y > 6200.0 || TryPos.X > 17400.0) return false;
 
         FCollisionQueryParams Params(SCENE_QUERY_STAT(ChunkWalk), true);
         AddIgnoredSprites(Params);
@@ -1366,10 +1371,11 @@ public:
         const FVector Delta = TryPos - FromPos;
         const FVector Dir2D = FVector(Delta.X, Delta.Y, 0.0).GetSafeNormal();
 
-        // Low knee-height curb/apron guard: when Adam is NOT climbing onto a walkable stair/apron
-        // (TryGround <= FromPos.Z + 4 cm), block vertical 20-60 cm stone aprons & ledges so Adam NEVER
-        // clips through a building's raised sidewalk apron!
-        if (TryGround <= FromPos.Z + 4.0)
+        // Low knee-height curb/apron guard: ONLY fire when neither the target spot NOR 24 cm ahead is a walkable
+        // staircase tread! That lets Adam stride smoothly up Tremont Theatre / Court House / King's Chapel / Custom
+        // House granite steps while still blocking unwalkable raised sidewalk aprons & stone walls!
+        const double AheadGround = SampleWalkableGroundZ(TryPos.X + Dir2D.X * 24.0, TryPos.Y + Dir2D.Y * 24.0, FromPos.Z);
+        if (TryGround <= FromPos.Z + 4.0 && AheadGround <= FromPos.Z + 5.0)
         {
             FHitResult LowHit;
             const FVector LowStart(FromPos.X, FromPos.Y, FromPos.Z + 30.0);
@@ -1506,20 +1512,20 @@ public:
         {
             LocationLabel = (Pos.Y >= 0.0) ? TEXT("Exchange Street") : TEXT("Kilby Street");
         }
-        else if (Pos.X < 8950.0)
+        else if (Pos.X < 9400.0)
         {
-            LocationLabel = (Pos.Y >= 0.0) ? TEXT("Devonshire Street") : TEXT("Congress Street");
+            LocationLabel = (Pos.Y >= 1450.0) ? TEXT("Dock Square") : ((Pos.Y >= 0.0) ? TEXT("Devonshire Street") : TEXT("Congress Street"));
         }
-        else if (Pos.X < 10300.0)
+        else if (Pos.X < 10750.0)
         {
             if (FMath::Abs(Pos.Y) < 700.0) LocationLabel = TEXT("Washington St. · Old State House");
             else if (Pos.Y < -4400.0) LocationLabel = TEXT("Washington St. & School St.");
             else LocationLabel = TEXT("Washington Street");
         }
-        else if (Pos.X < 13800.0)
+        else if (Pos.X < 14350.0)
         {
             if (Pos.Y > 400.0) LocationLabel = TEXT("Court Street");
-            else if (Pos.Y > -2400.0) LocationLabel = TEXT("Court Square");
+            else if (Pos.Y > -2450.0) LocationLabel = TEXT("Court Square");
             else LocationLabel = TEXT("School Street");
         }
         else
@@ -1563,11 +1569,11 @@ public:
 
         // Full-Street South Cutaway: cleanly hides ENTIRE procedural street rows the INSTANT you step behind
         // their back wall (multi-row Hero Landmarks stay solid via RealBox.Max.X >= Pos.X - 30 until passed!).
-        // Exact back walls: Row 1 (1750), Row 2 (4930), Row 3 (6880), Row 4 + Old State House (10182), Row 5 (11930).
-        static const double RowEnterX[5] = { 1790.0, 4970.0, 6920.0, 10200.0, 12050.0 };
-        static const double RowCutX[6]   = { -99999.0, 1840.0, 5020.0, 6970.0, 10260.0, 12120.0 };
+        // Exact back walls: Row 1 (1750), Row 2 (4930), Row 3 (6880), Row 4 + Old State House (10632), Row 5 (12380), Tremont East (14256).
+        static const double RowEnterX[6] = { 1790.0, 4970.0, 6920.0, 10650.0, 12500.0, 14320.0 };
+        static const double RowCutX[7]   = { -99999.0, 1840.0, 5020.0, 6970.0, 10710.0, 12570.0, 14380.0 };
         int32 TargetRow = 0;
-        for (int32 r = 0; r < 5; ++r)
+        for (int32 r = 0; r < 6; ++r)
         {
             const double Thresh = RowEnterX[r] + ((CurrentStreetRow > r) ? -65.0 : 25.0);
             if (Pos.X >= Thresh) TargetRow = r + 1;
@@ -1728,7 +1734,7 @@ public:
             }
 
             // Reveal each Hero Landmark's dark cross-hatched architectural footprint pad on the exact frame the
-            // landmark is cut away, and hide it cleanly whenever the landmark is visible!
+            // landmark is cut away, and keep every 3D civic door addon strictly synced with its landmark!
             for (const auto& Pair : HeroPads)
             {
                 if (!Pair.Key.IsValid() || !Pair.Value.IsValid()) continue;
@@ -1736,6 +1742,15 @@ public:
                 if (Pair.Value->IsHidden() == ShowPad)
                 {
                     Pair.Value->SetActorHiddenInGame(!ShowPad);
+                }
+            }
+            for (const auto& Pair : HeroAddons)
+            {
+                if (!Pair.Key.IsValid() || !Pair.Value.IsValid()) continue;
+                const bool HideAddon = Pair.Key->IsHidden();
+                if (Pair.Value->IsHidden() != HideAddon)
+                {
+                    Pair.Value->SetActorHiddenInGame(HideAddon);
                 }
             }
 
@@ -1948,8 +1963,8 @@ public:
             const FVector StepVec = MoveDir * Speed * Dt;
             auto ClampBounds = [](FVector P)
             {
-                P.X = FMath::Clamp(P.X, -3850.0, 11400.0);
-                P.Y = FMath::Clamp(P.Y, -6200.0, 5200.0);
+                P.X = FMath::Clamp(P.X, -3850.0, 17400.0);
+                P.Y = FMath::Clamp(P.Y, -7800.0, 6200.0);
                 return P;
             };
             const FVector TryFull = ClampBounds(Pos + StepVec);

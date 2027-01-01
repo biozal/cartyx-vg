@@ -170,6 +170,187 @@ def main():
         assert E.save_loaded_asset(m, False)
         return m
 
+    def build_hero_door_mat(sky_mpc_in):
+        """Build M_Boston1840_HeroDoor: exact 2048x2048 hand-painted T_BostonDoors civic door material
+        WITHOUT StreetCut row dissolution — synced strictly to its owning Hero Landmark's visibility!"""
+        dname = 'M_Boston1840_HeroDoor'
+        dpath = root + '/' + dname
+        if E.does_asset_exist(dpath):
+            m = E.load_asset(dpath)
+            M.delete_all_material_expressions(m)
+        else:
+            m = u.AssetToolsHelpers.get_asset_tools().create_asset(dname, root, u.Material, u.MaterialFactoryNew())
+        props(m, two_sided=True, blend_mode=u.BlendMode.BLEND_OPAQUE)
+        def dnode(kind, x, y, **kwargs):
+            return props(M.create_material_expression(m, getattr(u, 'MaterialExpression' + kind), x, y), **kwargs)
+        dargs = dict(
+            Pos=dnode('WorldPosition', -1020, 450),
+            Clock=dnode('Time', -1020, 620),
+            Viewer=dnode('CameraPositionWS', -1020, 817),
+            SurfNorm=dnode('VertexNormalWS', -1020, 970),
+            Stone=dnode('TextureObject', -1020, -240, texture=E.load_asset(root + '/T_Greystone')),
+            Oak=dnode('TextureObject', -1020, -490, texture=E.load_asset(root + '/T_SaltOak')),
+            Doors=dnode('TextureObject', -1020, -740, texture=boston.import_doors()),
+        )
+        for i, k in enumerate(['Tile', 'Dimensions', 'Finish']):
+            dargs[k] = dnode('TextureCoordinate', -1020, i * 145, coordinate_index=i)
+        dargs.update(sky.bind_mpc(m, dnode, sky_mpc_in, [
+            ('AmbientTint', 'AmbientTint'),
+            ('FogTint', 'FogTint'),
+            ('HorizonCol', 'HorizonColor'),
+            ('LampAmt', 'LampFactor'),
+            ('RainAmt', 'RainAmount'),
+            ('SnowAmt', 'SnowAmount'),
+        ], x=-1380, y=420, dy=105))
+        vec = u.CustomMaterialOutputType.CMOT_FLOAT3
+        one = u.CustomMaterialOutputType.CMOT_FLOAT1
+        outputs = [
+            ('Light', vec, 'EMISSIVE_COLOR'),
+            ('Relief', vec, 'NORMAL'),
+            ('FinishRoughness', one, 'ROUGHNESS'),
+        ]
+        code = (tools / 'Boston1840.hlsl').read_text()
+        start = code.index('// A tiny room')
+        end = code.index('} else if(id==8.)', start)
+        code = code[:start] + (tools / 'Shops.hlsl').read_text() + code[end:]
+        cut_i = code.index('// Full-Street South Cutaway:')
+        code = code[:cut_i] + 'return col;\n'
+        n = dnode('Custom', -550, 0, code=code, description='Boston1840HeroDoor', output_type=vec,
+                  inputs=[props(u.CustomInput(), input_name=k) for k in dargs],
+                  additional_outputs=[props(u.CustomOutput(), output_name=k, output_type=t) for k, t, _ in outputs])
+        for key, val in dargs.items():
+            assert M.connect_material_expressions(val, '', n, key)
+        for pin, _, dest in [('', vec, 'BASE_COLOR'), *outputs]:
+            assert M.connect_material_property(n, pin, getattr(u.MaterialProperty, 'MP_' + dest))
+        M.layout_material_expressions(m)
+        assert E.save_loaded_asset(m, False)
+        return m
+
+    def build_landmark_mat(sky_mpc_in):
+        """Build /Game/Study/M_Boston1840_Landmark: 4K Retina world-space architectural shader for all 7 Meshy
+        Hero Landmarks (weathered 1840s Boston Flemish-bond brick matching Boston1840.hlsl, coursed Quincy &
+        warm Braintree granite ashlar, bright New England ivory trim, crisp multi-pane windows & slate roofs!)."""
+        mname = 'M_Boston1840_Landmark'
+        mpath = root + '/' + mname
+        if E.does_asset_exist(mpath):
+            m = E.load_asset(mpath)
+            M.delete_all_material_expressions(m)
+        else:
+            m = u.AssetToolsHelpers.get_asset_tools().create_asset(mname, root, u.Material, u.MaterialFactoryNew())
+        props(m, two_sided=True, used_with_nanite=True, blend_mode=u.BlendMode.BLEND_OPAQUE)
+        def ln(kind, x, y, **kwargs):
+            return props(M.create_material_expression(m, getattr(u, 'MaterialExpression' + kind), x, y), **kwargs)
+
+        white_tex = E.load_asset('/Engine/EngineResources/WhiteSquareTexture')
+        norm_tex = E.load_asset('/Game/Study/Boston1840/CustomHouse1840/custom_house_1840s/Textures/normal')
+        mr_tex = E.load_asset('/Game/Study/Boston1840/CustomHouse1840/custom_house_1840s/Textures/Image_1')
+        grey_stone = E.load_asset(root + '/T_Greystone')
+        salt_oak = E.load_asset(root + '/T_SaltOak')
+
+        bc = ln('TextureSampleParameter2D', -1040, -360, parameter_name='BaseColorTex',
+                texture=white_tex, sampler_type=u.MaterialSamplerType.SAMPLERTYPE_COLOR)
+        nm = ln('TextureSampleParameter2D', -1040, -80, parameter_name='NormalTex',
+                texture=norm_tex, sampler_type=u.MaterialSamplerType.SAMPLERTYPE_NORMAL)
+        mr = ln('TextureSampleParameter2D', -1040, 200, parameter_name='MetalRoughTex',
+                texture=mr_tex, sampler_type=u.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
+        stone_n = ln('TextureObject', -1040, 480, texture=grey_stone)
+        oak_n = ln('TextureObject', -1040, 720, texture=salt_oak)
+
+        brick_mode = ln('ScalarParameter', -1040, 960, parameter_name='BrickMode', default_value=0.0)
+        kc_mode = ln('ScalarParameter', -1040, 1080, parameter_name='KingsChapelMode', default_value=0.0)
+        win_th = ln('ScalarParameter', -1040, 1200, parameter_name='WindowThresh', default_value=0.14)
+        copper_d = ln('ScalarParameter', -1040, 1320, parameter_name='CopperDome', default_value=0.0)
+        b_seed = ln('ScalarParameter', -1040, 1440, parameter_name='BrickSeed', default_value=0.35)
+        pane_sc = ln('VectorParameter', -1040, 1560, parameter_name='PaneScale',
+                     default_value=u.LinearColor(32.0, 40.0, 0.0, 1.0))
+        muntin_c = ln('VectorParameter', -1040, 1700, parameter_name='MuntinCol',
+                      default_value=u.LinearColor(0.72, 0.70, 0.65, 1.0))
+        gran_t = ln('VectorParameter', -1040, 1840, parameter_name='GraniteTint',
+                    default_value=u.LinearColor(1.0, 0.99, 0.96, 1.0))
+
+        pos_n = ln('WorldPosition', -1380, 1300)
+        snorm_n = ln('VertexNormalWS', -1380, 1440)
+        clock_n = ln('Time', -1380, 1580)
+        sky_args = sky.bind_mpc(m, ln, sky_mpc_in, [
+            ('AmbientTint', 'AmbientTint'),
+            ('HorizonCol', 'HorizonColor'),
+            ('LampAmt', 'LampFactor'),
+            ('RainAmt', 'RainAmount'),
+            ('SnowAmt', 'SnowAmount'),
+        ], x=-1380, y=560, dy=105)
+
+        vec = u.CustomMaterialOutputType.CMOT_FLOAT3
+        one = u.CustomMaterialOutputType.CMOT_FLOAT1
+        lm_code = (tools / 'Landmark1840.hlsl').read_text()
+        c_inputs = [
+            ('RawBase', bc, 'RGB'),
+            ('RawNorm', nm, 'RGB'),
+            ('RawMR', mr, 'RGB'),
+            ('Stone', stone_n, ''),
+            ('Oak', oak_n, ''),
+            ('BrickMode', brick_mode, ''),
+            ('KingsChapelMode', kc_mode, ''),
+            ('WindowThresh', win_th, ''),
+            ('CopperDome', copper_d, ''),
+            ('BrickSeed', b_seed, ''),
+            ('PaneScale', pane_sc, ''),
+            ('MuntinCol', muntin_c, ''),
+            ('GraniteTint', gran_t, ''),
+            ('Pos', pos_n, ''),
+            ('SurfNorm', snorm_n, ''),
+            ('Clock', clock_n, ''),
+        ] + [(k, v, '') for k, v in sky_args.items()]
+        c_outputs = [
+            ('OutNorm', vec, 'NORMAL'),
+            ('OutRough', one, 'ROUGHNESS'),
+            ('OutEmissive', vec, 'EMISSIVE_COLOR'),
+        ]
+        cn = ln('Custom', -420, 200, code=lm_code, description='Boston1840LandmarkRetina',
+                output_type=vec,
+                inputs=[props(u.CustomInput(), input_name=k) for k, _, _ in c_inputs],
+                additional_outputs=[props(u.CustomOutput(), output_name=k, output_type=t) for k, t, _ in c_outputs])
+        for k, node_expr, pin in c_inputs:
+            assert M.connect_material_expressions(node_expr, pin, cn, k), k
+        for pin, _, dest in [('', vec, 'BASE_COLOR'), *c_outputs]:
+            assert M.connect_material_property(cn, pin, getattr(u.MaterialProperty, 'MP_' + dest)), dest
+        M.layout_material_expressions(m)
+        assert E.save_loaded_asset(m, False)
+        return m
+
+    def build_landmark_mi(lm_parent, mi_name, src_mesh, brick_mode=0.0, kc_mode=0.0, win_thresh=0.14,
+                          copper_dome=0.0, brick_seed=0.35, pane_scale=(32.0, 40.0),
+                          muntin_col=(0.74, 0.72, 0.67), granite_tint=(1.0, 0.99, 0.96)):
+        """Create per-landmark MaterialInstanceConstant copying exact glTF textures onto M_Boston1840_Landmark."""
+        mipath = root + '/' + mi_name
+        if E.does_asset_exist(mipath):
+            mi = E.load_asset(mipath)
+        else:
+            mi = u.AssetToolsHelpers.get_asset_tools().create_asset(
+                mi_name, root, u.MaterialInstanceConstant, u.MaterialInstanceConstantFactoryNew())
+        M.set_material_instance_parent(mi, lm_parent)
+        orig_mi = src_mesh.static_materials[0].material_interface if src_mesh.static_materials else None
+        tex_map = {}
+        if isinstance(orig_mi, u.MaterialInstance):
+            for tp in orig_mi.texture_parameter_values:
+                if tp.parameter_value:
+                    tex_map[str(tp.parameter_info.name)] = tp.parameter_value
+        if 'BaseColorTexture' in tex_map:
+            M.set_material_instance_texture_parameter_value(mi, 'BaseColorTex', tex_map['BaseColorTexture'])
+        if 'NormalTexture' in tex_map:
+            M.set_material_instance_texture_parameter_value(mi, 'NormalTex', tex_map['NormalTexture'])
+        if 'MetallicRoughnessTexture' in tex_map:
+            M.set_material_instance_texture_parameter_value(mi, 'MetalRoughTex', tex_map['MetallicRoughnessTexture'])
+        M.set_material_instance_scalar_parameter_value(mi, 'BrickMode', brick_mode)
+        M.set_material_instance_scalar_parameter_value(mi, 'KingsChapelMode', kc_mode)
+        M.set_material_instance_scalar_parameter_value(mi, 'WindowThresh', win_thresh)
+        M.set_material_instance_scalar_parameter_value(mi, 'CopperDome', copper_dome)
+        M.set_material_instance_scalar_parameter_value(mi, 'BrickSeed', brick_seed)
+        M.set_material_instance_vector_parameter_value(mi, 'PaneScale', u.LinearColor(pane_scale[0], pane_scale[1], 0.0, 1.0))
+        M.set_material_instance_vector_parameter_value(mi, 'MuntinCol', u.LinearColor(*muntin_col, 1.0))
+        M.set_material_instance_vector_parameter_value(mi, 'GraniteTint', u.LinearColor(*granite_tint, 1.0))
+        assert E.save_loaded_asset(mi, False)
+        return mi
+
     def build_signs_mat(cam_mpc_in):
         """Build M_B1840_Signs for building trade signs with occlusion cutaway."""
         col_tex = E.load_asset(root + '/T_BostonSigns')
@@ -719,6 +900,8 @@ def main():
     sky_mpc = load_or(root + '/MPC_BostonSky', sky.sky_state)
     cam_mpc = build_cam_mpc()
     ship_cut_mat = build_ship_cut_mat(sky_mpc, cam_mpc)
+    landmark_mat = build_landmark_mat(sky_mpc)
+    hero_door_mat = build_hero_door_mat(sky_mpc)
     sky_dome_mat = sky.sky_dome_material(sky_mpc)
     sun_mat = sky.sun_material(sky_mpc)
     moon_mat = sky.moon_material(sky_mpc)
@@ -788,7 +971,7 @@ def main():
 
     def place_meshy(label, mesh_path, center_xy, yaw_deg, target_length_cm=None, z_off=0.0, tag='Boston1840Hero',
                     collide=True, target_height_cm=None, scale_xyz=None, stamp_footprint=True, add_steps=False,
-                    plinth_target=None):
+                    plinth_target=None, mat_override=None):
         mesh = E.load_asset(mesh_path)
         if not mesh:
             return None
@@ -820,7 +1003,7 @@ def main():
             base_z = ground_z(cx, cy) + z_off
         lz = base_z - b.min.z * sz - 2.0
         tags_list = [tag, f'HeroKey:{label}'] if (tag == 'Boston1840Hero') else ([tag] if tag else None)
-        a, _ = spawn_mesh(label, mesh, None, (cx, cy, lz), rot=(0, 0, yaw_deg),
+        a, _ = spawn_mesh(label, mesh, mat_override, (cx, cy, lz), rot=(0, 0, yaw_deg),
                           scale=(sx, sy, sz), shadow=True, collide=collide, ch0=True, ch1=True, bounds=1.8,
                           tags=tags_list)
         if plinth_target is not None and (gz_back - gz_front) > 3.0:
@@ -984,11 +1167,11 @@ def main():
     ground_w.box((560,  6600, -45.0), (1280, 120, 140), STONE)
 
     # Continuous graded gritty cobblestone ground deck following exact ground_z(x) across Chunk #1 + Beacon Hill!
-    x_strips = list(range(0, 22401, 400))
+    x_strips = list(range(0, 23601, 400))
     for i in range(len(x_strips) - 1):
         xa, xb = float(x_strips[i]), float(x_strips[i + 1])
         za, zb = ground_z(xa, 0), ground_z(xb, 0)
-        y0, y1 = -8200.0, 6600.0
+        y0, y1 = -8600.0, 6600.0
         ground_w.face(
             [(xa, y0, za), (xb, y0, zb), (xb, y1, zb), (xa, y1, za)],
             [(0, 0), (xb - xa, 0), (xb - xa, y1 - y0), (0, y1 - y0)],
@@ -1028,16 +1211,16 @@ def main():
         (1120, -6540, -4910), (1120, 540, 1430), (1120, 4700, 5600),
         (4300, -6050, -4300), (4300, -3390, -1620), (4300, -1150, -490), (4300, 550, 1410), (4300, 4700, 5600),
         (6250, -5750, -3960), (6250, -3090, -2210), (6250, -1150, -490), (6250, 540, 1430), (6250, 4700, 5600),
-        (9300, -6300, -5400), (9300, -4180, -3320), (9300, 1750, 4600),
-        (11300, 1660, 2540), (15000, 950, 2850),
+        (9750, -6300, -5400), (9750, -4180, -3320), (9750, 1750, 4600),
+        (11750, 1660, 2540), (15750, 950, 2850),
     ]:
         add_sidewalk_strip(x_f, y0, y1)
 
     # King's Chapel Burying Ground — immediately North of King's Chapel along Tremont St. (exact 1840 map!)
-    add_lawn_patch(13460, 14120, -2520, -850, GRASS, curb=True)
-    add_lawn_patch(13560, 14020, -2380, -990, SOIL,  curb=False)
+    add_lawn_patch(14050, 14480, -2450, -920, GRASS, curb=True)
+    add_lawn_patch(14120, 14410, -2340, -1030, SOIL,  curb=False)
     # Boston Common border grass behind Tremont House & Park St. (exact 1840 map!)
-    add_lawn_patch(15200, 17000, -7800, -6200, GRASS, curb=True)
+    add_lawn_patch(16050, 17850, -8100, -6550, GRASS, curb=True)
 
     # =========================================================================
     # 4. HANDCRAFTED 1840s BUILDINGS ALONG THE REAL BOSTON MAP STREETS!
@@ -1189,8 +1372,7 @@ def main():
     ]
     for bspec in t1_buildings:
         build_home_grounded(*bspec)
-    # Clean, uncluttered Commercial St. stand & cargo carts (plenty of walking room!)
-    city.stall(860,   980, RED,  True)
+    # Clean, uncluttered Commercial St. cargo carts (Long Wharf Tavern doorway 100% open & unobstructed!)
     city.cart(460,  -4150, False)
     city.cart(460,   1450, True)
 
@@ -1206,7 +1388,7 @@ def main():
     ]
     for bspec in r2_buildings:
         build_home_grounded(*bspec)
-    for sx, hue in [(2250, RED), (3650, BLUE)]:
+    for sx, hue in [(2950, RED), (3800, BLUE)]:
         city.stall(sx, 1920, hue, True)
     for ax in (2050, 3150):
         city.fixture(ax, -460, 0, 54)
@@ -1223,28 +1405,28 @@ def main():
     ]
     for bspec in r3_buildings:
         build_home_grounded(*bspec)
-    build_at_z(ground_z(5650, 0), lambda m: m.stall(5650, 1020, BLUE, True))
+    # Clean Exchange St. without stray stall blocking Exchange Tavern!
     build_at_z(ground_z(5550, 0), lambda m: m.cart(5550, -3450, True))
     for ax in (4950, 5800):
         az = ground_z(ax, 0)
         build_at_z(az, lambda m, ax_=ax: (m.fixture(ax_, -460, 0, 54), m.fixture(ax_, 460, 0, 54)))
 
-    # --- E) BLOCK ROW 4: WASHINGTON STREET, OLD STATE HOUSE, OLD CORNER BOOKSTORE & OPEN COURT SQUARE (X = 9300) ---
+    # --- E) BLOCK ROW 4: WASHINGTON STREET, OLD STATE HOUSE, OLD CORNER BOOKSTORE & SPACIOUS DOCK SQUARE (X = 9750) ---
     r4_buildings = [
-        (9300, -5850, 860, 3, BRICK, 'COACH OFFICE',    RED,   False, (D_GEORGIAN_W, C_OXBLOOD), 'R4-1', 'WASHINGTON COACH',     'Washington St.'),
-        (9300, -3750, 820, 2, BRICK, 'PRINTING OFFICE', BLUE,  True,  (D_GLAZED_W, C_OXBLOOD),   'R4-2', 'OLD CORNER BOOKSTORE', 'Washington & School St.'),
-        (9300,  2180, 840, 3, BRICK, 'THE CROWN AND ANCHOR', GREEN, False, (D_TAVERN_W, C_NATIVE), 'R4-3', 'DOCK SQ. TAVERN',    'Washington St.'),
-        (9300,  3150, 840, 2, WOOD,  'BAKER',           RED,   True,  (D_GLAZED_W, C_OXBLOOD),   'R4-4', 'DOCK SQ. BAKER',       'Washington St.'),
-        (9300,  4150, 860, 3, BRICK, 'SILVER',          SAGE,  False, (D_HERO_WALNUT, C_NATIVE), 'R4-5', 'WASHINGTON SILVER',    'Washington St.'),
+        (9750, -5850, 860, 3, BRICK, 'COACH OFFICE',    RED,   False, (D_GEORGIAN_W, C_OXBLOOD), 'R4-1', 'WASHINGTON COACH',     'Washington St.'),
+        (9750, -3750, 820, 2, BRICK, 'PRINTING OFFICE', BLUE,  True,  (D_GLAZED_W, C_OXBLOOD),   'R4-2', 'OLD CORNER BOOKSTORE', 'Washington & School St.'),
+        (9750,  2180, 840, 3, BRICK, 'THE CROWN AND ANCHOR', GREEN, False, (D_TAVERN_W, C_NATIVE), 'R4-3', 'DOCK SQ. TAVERN',    'Washington St.'),
+        (9750,  3150, 840, 2, WOOD,  'BAKER',           RED,   True,  (D_GLAZED_W, C_OXBLOOD),   'R4-4', 'DOCK SQ. BAKER',       'Washington St.'),
+        (9750,  4150, 860, 3, BRICK, 'SILVER',          SAGE,  False, (D_HERO_WALNUT, C_NATIVE), 'R4-5', 'WASHINGTON SILVER',    'Washington St.'),
     ]
     for bspec in r4_buildings:
         build_home_grounded(*bspec)
-    # Iconic Town House / Old State House at X = 9150..10182, Y = -405..+405 (aligned cleanly with Row 4 so RowCutX
+    # Iconic Town House / Old State House at X = 9600..10632, Y = -405..+405 (aligned cleanly with Row 4 so RowCutX
     # dissolves 100% of it including its back wall, and with legacy floating side stairs stripped cleanly!)
-    add_footprint_pad(9160.0, 10172.0, -395.0, 395.0)
+    add_footprint_pad(9610.0, 10622.0, -395.0, 395.0)
     osh_scale = 2.15
-    osh_front_z = ground_z(9150.0, 0.0)
-    osh_back_z = ground_z(10182.0, 0.0)
+    osh_front_z = ground_z(9600.0, 0.0)
+    osh_back_z = ground_z(10632.0, 0.0)
     def build_osh(m):
         hall = Ward(1774)
         boston_mesh.state_house(hall, 0, 0)
@@ -1256,7 +1438,7 @@ def main():
                 continue
             keep_tris.append(t_)
         for p in hall.pts:
-            p.x = p.x * osh_scale + 9150.0
+            p.x = p.x * osh_scale + 9600.0
             p.y = p.y * osh_scale + 0.0
             p.z = (p.z - 8.0) * osh_scale
         for p in hall.uv + hall.dims:
@@ -1272,47 +1454,47 @@ def main():
             m.tri.append(u.IntVector(t_.x + base_i, t_.y + base_i, t_.z + base_i))
         # Granite retaining foundation down to Washington St. level so Old State House sits level with ZERO burial!
         rise = osh_back_z - osh_front_z
-        m.box((9666.0, 0.0, -rise * 0.5 - 10.0), (1030.0, 800.0, rise + 30.0), STONE)
+        m.box((10116.0, 0.0, -rise * 0.5 - 10.0), (1030.0, 800.0, rise + 30.0), STONE)
     build_at_z(osh_back_z, build_osh)
-    mount_wall_plaque(9095.0, 0.0, osh_back_z + 300.0, 'OLD STATE HOUSE', w=240.0, h=86.0)
-    building_catalog.append(('B04', 'OLD STATE HOUSE', 'State & Washington St.', 9150.0, 10182.0, -405.0, 405.0, osh_back_z, osh_back_z + 1350.0))
+    mount_wall_plaque(9545.0, 0.0, osh_back_z + 300.0, 'OLD STATE HOUSE', w=240.0, h=86.0)
+    building_catalog.append(('B04', 'OLD STATE HOUSE', 'State & Washington St.', 9600.0, 10632.0, -405.0, 405.0, osh_back_z, osh_back_z + 1350.0))
     for side in (-1, 1):
-        build_at_z(ground_z(8820, side * 210), lambda m, s_=side: m.fixture(8820, s_ * 210, 0, 52))
-    for ax in (7450, 8250):
+        build_at_z(ground_z(9270, side * 210), lambda m, s_=side: m.fixture(9270, s_ * 210, 0, 52))
+    for ax in (7450, 8450):
         az = ground_z(ax, 0)
         build_at_z(az, lambda m, ax_=ax: (m.fixture(ax_, -460, 0, 54), m.fixture(ax_, 460, 0, 54)))
 
     # --- F) COURT ST. NORTH & TREMONT ST. NORTH (EXACT 1840 MAP: KING'S CHAPEL & THEATRE OWN SCHOOL/TREMONT!) ---
     r5_buildings = [
-        (11300,  2100, 840, 3, BRICK, 'PRINTING OFFICE', BLUE,  False, (D_GLAZED_W, C_NAVY),      'R5-1', 'COURT ST. PRESS',     'Court St.'),
-        (15000,  1400, 860, 3, BRICK, 'DRY GOODS',       BLUE,  False, (D_GLAZED_W, C_NAVY),      'R5-2', 'TREMONT DRY GOODS',   'Tremont St.'),
-        (15000,  2400, 840, 3, BRICK, 'SILVER',          SAGE,  False, (D_HERO_WALNUT, C_NATIVE), 'R5-3', 'TREMONT SILVERSMITH', 'Tremont St.'),
+        (11750,  2100, 840, 3, BRICK, 'PRINTING OFFICE', BLUE,  False, (D_GLAZED_W, C_NAVY),      'R5-1', 'COURT ST. PRESS',     'Court St.'),
+        (15750,  1400, 860, 3, BRICK, 'DRY GOODS',       BLUE,  False, (D_GLAZED_W, C_NAVY),      'R5-2', 'TREMONT DRY GOODS',   'Tremont St.'),
+        (15750,  2400, 840, 3, BRICK, 'SILVER',          SAGE,  False, (D_HERO_WALNUT, C_NATIVE), 'R5-3', 'TREMONT SILVERSMITH', 'Tremont St.'),
     ]
     for bspec in r5_buildings:
         build_home_grounded(*bspec)
     # School St., King's Chapel & Tremont House warm amber approach lamps (each grounded at its own exact ground_z!)
     for lx, ly, lp in [
-        (10620, -3520 - 340, 62), (10620, -3520 + 340, 62),
-        (10350, -5100 - 440, 56), (10350, -5100 + 440, 56),
-        (14450, -4750 - 540, 62), (14450, -4750 + 540, 62),
+        (11120, -3520 - 340, 62), (11120, -3520 + 340, 62),
+        (10480, -5100 - 440, 56), (10480, -5100 + 440, 56),
+        (15250, -4750 - 540, 62), (15250, -4750 + 540, 62),
     ]:
         build_at_z(ground_z(lx, ly), lambda m, lx_=lx, ly_=ly, lp_=lp: m.fixture(lx_, ly_, 0, lp_))
-    # Wrought-iron Burying Ground fence fronting Tremont St. (East edge along X = 14120, Y = -2500..-860)
-    bg_z = ground_z(14120, 0)
+    # Wrought-iron Burying Ground fence fronting Tremont St. (West edge along X = 14480, Y = -2430..-930)
+    bg_z = ground_z(14480, 0)
     def build_bg_fence(m):
-        for fy in range(-2500, -860, 175):
-            m.box((14120, fy, 26), (34, 175, 52), STONE)
-            m.spar((14120, fy, 52), (14120, fy, 142), 4.5, IRON, n=6)
+        for fy in range(-2430, -930, 175):
+            m.box((14480, fy, 26), (34, 175, 52), STONE)
+            m.spar((14480, fy, 52), (14480, fy, 142), 4.5, IRON, n=6)
     build_at_z(bg_z, build_bg_fence)
 
     # =========================================================================
-    # 5. DECLUTTERED CORNER STREET SIGNPOSTS (1 COMPACT POST PER MAJOR INTERSECTION — ~60% FEWER POSTS!)
+    # 5. DECLUTTERED CORNER STREET SIGNPOSTS (1 COMPACT POST PER MAJOR INTERSECTION, 100% CLEAR OF TREES!)
     # =========================================================================
     street_sign_placements = [
-        # Waterfront spine (1 clean post per major junction!)
+        # Waterfront spine (1 clean post per major junction — >= 600 cm clear of all trees!)
         (  640,   490, 'STATE ST.'),
-        (  640, -4150, 'INDIA ST.'),
-        (  640,  1620, 'SOUTH MARKET ST.'),
+        (  640, -4450, 'INDIA ST.'),
+        (  640,  2080, 'SOUTH MARKET ST.'),
         (  640,  4320, 'NORTH MARKET ST.'),
         # Broad St. / Merchants Row
         ( 3850,   490, 'MERCHANTS ROW'),
@@ -1321,18 +1503,18 @@ def main():
         ( 5700,   490, 'EXCHANGE ST.'),
         ( 5700, -3600, 'KILBY ST.'),
         # Washington St., Court Square & School St.
-        ( 8620,  -520, 'WASHINGTON ST.'),
-        (10250, -1480, 'COURT SQUARE'),
-        ( 8620, -4450, 'SCHOOL ST.'),
-        # Tremont St.
-        (14300, -4550, 'TREMONT ST.'),
+        ( 9060,  -520, 'WASHINGTON ST.'),
+        (10780, -2420, 'COURT SQUARE'),
+        ( 9060, -4480, 'SCHOOL ST.'),
+        # Wide-open Tremont St.
+        (14920, -4750, 'TREMONT ST.'),
     ]
     for sx, sy, slabel in street_sign_placements:
         mount_street_sign(sx, sy, slabel, yaw_deg=0.0)
 
     # =========================================================================
-    # 6. HIGH-DEFINITION 3D TREES IN NATURAL CARVED SOIL & GRASS TREE PITS!
-    #    (ZERO blocky voxel trees; NEVER growing out of brick or cobbles!)
+    # 6. HIGH-DEFINITION 3RD-STORY 3D TREES IN NATURAL CARVED SOIL & GRASS TREE PITS!
+    #    (Mature 1,080-1,340 cm Boston elms reaching the 3rd floor; ZERO sign-to-branch collisions!)
     # =========================================================================
     tree_keys = [k for k in ('Tree_Verdant', 'Tree_Elm', 'Tree_Pine') if k in prop_cat and E.does_asset_exist(prop_cat[k]['mesh'])]
     if not tree_keys and 'Tree_Elm' in prop_cat:
@@ -1344,14 +1526,12 @@ def main():
         k = kind_key if (kind_key and kind_key in tree_keys) else tree_keys[idx % len(tree_keys)]
         gz = ground_z(tx, ty)
         if not in_lawn:
-            # Carved-out granite-curbed dirt & grass tree pit so trees NEVER grow out of brick/cobbles!
-            pr = 128.0
-            # Outer granite curb frame
+            # Carved-out granite-curbed dirt & grass tree pit sized for 3rd-story elms so roots sit cleanly inside!
+            pr = 166.0
             ground_w.box((tx - pr, ty, gz + 8), (18, pr * 2 + 18, 18), STONE)
             ground_w.box((tx + pr, ty, gz + 8), (18, pr * 2 + 18, 18), STONE)
             ground_w.box((tx, ty - pr, gz + 8), (pr * 2 + 18, 18, 18), STONE)
             ground_w.box((tx, ty + pr, gz + 8), (pr * 2 + 18, 18, 18), STONE)
-            # Patchy grass ring inside the curb
             g0, g1 = pr - 10.0, pr - 10.0
             ground_w.face(
                 [(tx - g0, ty - g1, gz + 4.0), (tx + g0, ty - g1, gz + 4.0),
@@ -1359,8 +1539,7 @@ def main():
                 [(0, 0), (2 * g0, 0), (2 * g0, 2 * g1), (0, 2 * g1)],
                 (2 * g0, 2 * g1), GRASS, 0.5, (0, 0, 1),
             )
-            # Rich dark damp soil directly around the trunk & roots!
-            s0 = pr * 0.62
+            s0 = pr * 0.64
             ground_w.face(
                 [(tx - s0, ty - s0, gz + 5.5), (tx + s0, ty - s0, gz + 5.5),
                  (tx + s0, ty + s0, gz + 5.5), (tx - s0, ty + s0, gz + 5.5)],
@@ -1373,47 +1552,99 @@ def main():
         b = mesh.get_bounding_box()
         mh = max(1.0, b.max.z - b.min.z)
         sc = height_cm / mh
-        lz = gz - b.min.z * sc - 8.0
+        lz = gz - b.min.z * sc - 22.0
         yaw = rng.uniform(0.0, 360.0)
         spawn_mesh(f'Tree_{idx:02d}_{k}', mesh, None, (tx, ty, lz), rot=(0, 0, yaw),
                    scale=(sc, sc, sc), shadow=True, collide=True, ch0=True, ch1=True, bounds=1.8,
                    tags=['Boston1840Tree'])
 
     tree_spots = [
-        # King's Chapel Burying Ground (immediately North of King's Chapel along Tremont St.!)
-        (13680, -2220, 820, 'Tree_Verdant', True),
-        (13900, -1620, 880, 'Tree_Elm',     True),
-        (13700, -1120, 820, 'Tree_Pine',    True),
-        # Boston Common border trees (West of Tremont St., South of Tremont House!)
-        (15650, -6650, 940, 'Tree_Verdant', True),
-        (16250, -7200, 900, 'Tree_Elm',     True),
-        (15550, -7550, 920, 'Tree_Pine',    True),
-        # Historic street trees in carved granite-curbed dirt/grass pits (never out of brick!)
-        (  820,  1650, 720, 'Tree_Verdant', False),
-        (  820, -4050, 740, 'Tree_Elm',     False),
-        ( 5700,  1720, 760, 'Tree_Verdant', False),
-        ( 8720,  1920, 780, 'Tree_Elm',     False),
-        ( 8720, -2350, 740, 'Tree_Verdant', False),
-        (10450, -4550, 760, 'Tree_Elm',     False),
-        (12350,   880, 780, 'Tree_Verdant', False),
+        # King's Chapel Burying Ground (mature 3rd-story+ churchyard trees!)
+        (14240, -2180, 1180, 'Tree_Verdant', True),
+        (14280, -1580, 1280, 'Tree_Elm',     True),
+        (14220, -1100, 1160, 'Tree_Pine',    True),
+        # Boston Common border trees (tall historic elms West of Tremont St.!)
+        (16500, -6950, 1340, 'Tree_Verdant', True),
+        (17150, -7500, 1260, 'Tree_Elm',     True),
+        (16400, -7800, 1320, 'Tree_Pine',    True),
+        # Historic street trees in carved granite-curbed dirt/grass pits (3rd-story height & >= 600 cm from ALL signs!)
+        ( 2150,  1600, 1140, 'Tree_Verdant', False),
+        ( 2200, -4250, 1160, 'Tree_Elm',     False),
+        ( 5700,  1720, 1180, 'Tree_Verdant', False),
+        ( 9080,  1960, 1220, 'Tree_Elm',     False),
+        ( 9080, -2350, 1160, 'Tree_Verdant', False),
+        (10850, -4580, 1180, 'Tree_Elm',     False),
+        (12850,   880, 1200, 'Tree_Verdant', False),
     ]
+    # Automated sign-to-tree clearance guard: NEVER allow any street sign inside tree branches!
+    for sx, sy, slabel in street_sign_placements:
+        for tx, ty, th, tk, _ in tree_spots:
+            d_st = math.hypot(sx - tx, sy - ty)
+            assert d_st >= 600.0, f'Sign {slabel} ({sx},{sy}) too close ({d_st:.0f}cm) to tree ({tx},{ty})!'
     for tidx, (tx, ty, th, tk, in_lawn) in enumerate(tree_spots):
         place_tree_with_pit(tidx, tx, ty, th, tk, in_lawn)
 
     # Place gravestones inside King's Chapel Burying Ground lawn!
     if 'Burying_Gravestones' in prop_cat and E.does_asset_exist(prop_cat['Burying_Gravestones']['mesh']):
         for gidx, (gx, gy, gyaw) in enumerate([
-            (13620, -2300, 0), (13880, -2060, 12), (13660, -1820, -8),
-            (13900, -1480, 5), (13680, -1320, -10), (13880, -1050, 6),
+            (14180, -2280, 0), (14340, -2040, 12), (14180, -1800, -8),
+            (14340, -1480, 5), (14200, -1300, -10), (14330, -1060, 6),
         ]):
             place_meshy(f'Burying_Stones_{gidx:02d}', prop_cat['Burying_Gravestones']['mesh'], (gx, gy), gyaw, 220.0, tag=None, collide=False)
 
     # =========================================================================
-    # 7. TRUE 1840s HERO LANDMARKS — TRUE 1:1 DOOR-HEIGHT SCALE + MOUNTED BRASS PLAQUES + 1840 MAP CORNERS!
+    # 7. TRUE 1840s HERO LANDMARKS — 4K RETINA LANDMARK SHADER + CRISP 3D CIVIC DOORS + BRASS PLAQUES!
     # =========================================================================
-    def place_hero_with_plaque(bid, label, plaque, street, mesh_path, center_xy, yaw_deg, **kwargs):
-        a = place_meshy(label, mesh_path, center_xy, yaw_deg, **kwargs)
+    hero_door_counter = [0]
+
+    def spawn_hero_civic_door(hero_label, door_x, door_y, door_z_bot, door_w, door_h, door_slot, door_col, frame_finish=STONE):
+        """Mount a crisp 2048x2048 T_BostonDoors double civic door & molded stone/ivory surround cleanly inside a
+        Hero Landmark's portico doorway, synced 1:1 with the landmark's visibility (Boston1840HeroAddon)!"""
+        idx = hero_door_counter[0]
+        hero_door_counter[0] += 1
+        dw = Ward(1880 + idx)
+        half_w = door_w * 0.5
+        seed_val = float(door_slot + door_col * 16)
+        # Molded surrounding jambs, lintel & threshold sill framing the recessed doorway
+        fw = 16.0
+        fd = 24.0
+        dw.box((door_x + fd * 0.35, door_y - half_w - fw * 0.5, door_z_bot + door_h * 0.5), (fd, fw, door_h + fw), frame_finish)
+        dw.box((door_x + fd * 0.35, door_y + half_w + fw * 0.5, door_z_bot + door_h * 0.5), (fd, fw, door_h + fw), frame_finish)
+        dw.box((door_x + fd * 0.35, door_y, door_z_bot + door_h + fw * 0.65), (fd + 6.0, door_w + fw * 2.4, fw * 1.3), frame_finish)
+        dw.box((door_x + fd * 0.25, door_y, door_z_bot + 4.0), (fd + 10.0, door_w + fw * 2.0, 10.0), STONE)
+        # Crisp high-res illustrated double civic door face facing East (-X) toward the camera!
+        z0, z1 = door_z_bot + 8.0, door_z_bot + door_h
+        y0, y1 = door_y - half_w, door_y + half_w
+        dw.face(
+            [(door_x, y1, z0), (door_x, y0, z0), (door_x, y0, z1), (door_x, y1, z1)],
+            [(0.0, 0.0), (door_w, 0.0), (door_w, z1 - z0), (0.0, z1 - z0)],
+            (door_w, z1 - z0), 24, seed_val, (-1.0, 0.0, 0.0),
+        )
+        dmesh = dw.build(f'SM_B1840_HeroDoor_{idx}')
+        spawn_mesh(f'HeroDoor_{hero_label}', dmesh, hero_door_mat, (0, 0, 0),
+                   shadow=False, collide=False, ch0=True, ch1=True, bounds=1.6,
+                   tags=['Boston1840HeroAddon', f'HeroKey:{hero_label}'])
+
+    # Per-landmark 4K Retina architectural profiles:
+    # (brick_mode, kc_mode, win_thresh, copper_dome, brick_seed, pane_scale, muntin_col, granite_tint)
+    landmark_profiles = {
+        'Hero_CustomHouse1840': (0.0, 0.0, 0.245, 0.0, 0.11, (32.0, 42.0), (0.64, 0.62, 0.58), (1.00, 0.99, 0.96)),
+        'Hero_QuincyMarket':    (0.0, 0.0, 0.235, 1.0, 0.23, (28.0, 36.0), (0.76, 0.74, 0.70), (1.01, 0.99, 0.95)),
+        'Hero_FaneuilHall':     (1.0, 0.0, 0.255, 0.0, 0.37, (24.0, 30.0), (0.80, 0.78, 0.74), (1.00, 0.98, 0.95)),
+        'Hero_CourtHouse1836':  (0.0, 0.0, 0.235, 0.0, 0.49, (32.0, 42.0), (0.66, 0.64, 0.60), (1.00, 0.99, 0.96)),
+        'Hero_KingsChapel':     (0.0, 1.0, 0.046, 0.0, 0.61, (24.0, 32.0), (0.82, 0.80, 0.75), (1.04, 1.01, 0.96)),
+        'Hero_TremontTheatre':  (1.0, 0.0, 0.215, 0.0, 0.73, (28.0, 38.0), (0.74, 0.72, 0.67), (1.00, 0.98, 0.94)),
+        'Hero_TremontHouse':    (0.0, 0.0, 0.245, 0.0, 0.85, (28.0, 38.0), (0.76, 0.74, 0.70), (1.02, 1.00, 0.96)),
+    }
+
+    ed_world = u.get_editor_subsystem(u.UnrealEditorSubsystem).get_editor_world()
+
+    def place_hero_with_plaque(bid, label, plaque, street, mesh_path, center_xy, yaw_deg, door_spec=None, **kwargs):
         mesh = E.load_asset(mesh_path)
+        lm_mi = None
+        if mesh and label in landmark_profiles:
+            lm_mi = build_landmark_mi(landmark_mat, f'MI_B1840_{label}', mesh, *landmark_profiles[label])
+        a = place_meshy(label, mesh_path, center_xy, yaw_deg, mat_override=lm_mi, **kwargs)
         if a and mesh:
             b = mesh.get_bounding_box()
             sc = a.get_actor_scale3d()
@@ -1423,7 +1654,26 @@ def main():
             wy = 0.5 * ((b.max.x - b.min.x) * sc.x * s_r + (b.max.y - b.min.y) * sc.y * c)
             h_tot = (b.max.z - b.min.z) * sc.z
             cx, cy = center_xy
-            base_z = ground_z(cx + wx, cy)
+            base_z = ground_z(cx + wx, cy) + kwargs.get('z_off', 0.0)
+            # Auto-raycast exact portico doorway wall plane so crisp 3D T_BostonDoors sits flush in front of the
+            # Meshy doorway recess (ZERO buried doors, ZERO floating frames, ZERO glass-pane doorways)!
+            if door_spec is not None:
+                depth_frac, z_off_d, dw_cm, dh_cm, d_slot, d_col, f_fin = door_spec
+                door_x = (cx - wx) + (2.0 * wx) * depth_frac
+                probe_z = base_z + z_off_d + dh_cm * 0.5
+                if ed_world:
+                    hit = u.SystemLibrary.line_trace_single(
+                        ed_world,
+                        u.Vector(cx - wx - 60.0, cy, probe_z),
+                        u.Vector(cx + wx * 0.45, cy, probe_z),
+                        u.TraceTypeQuery.TRACE_TYPE_QUERY1, True, [], u.DrawDebugTrace.NONE, True,
+                    )
+                    if hit:
+                        hit_loc = hit.to_tuple()[4]
+                        if (cx - wx) <= hit_loc.x <= (cx + wx * 0.40):
+                            door_x = hit_loc.x - 5.5
+                            u.log(f'HERO_DOOR {label}: traced wall X={hit_loc.x:.1f} -> door_x={door_x:.1f} (frac={(hit_loc.x-(cx-wx))/(2*wx):.3f})')
+                spawn_hero_civic_door(label, door_x, cy, base_z + z_off_d, dw_cm, dh_cm, d_slot, d_col, f_fin)
             # Mount crisp brass/enamel historical landmark plaque cleanly at the front-right edge of its entrance!
             px = cx - wx - 28.0
             py = cy + min(wy * 0.42, 460.0)
@@ -1435,19 +1685,41 @@ def main():
             building_catalog.append((bid, plaque, street, cx - wx, cx + wx, cy - wy, cy + wy, base_z, base_z + h_tot))
         return a
 
-    # Waterfront flatland landmarks (Z = 0 level; z_off sinks thick Meshy white slab to crisp walkable 14 cm curb!):
-    place_hero_with_plaque('B01', 'Hero_CustomHouse1840', 'CUSTOM HOUSE',    'India St.',         layout.HERO_LANDMARKS_CHUNK_1['CustomHouse1840']['asset'],( 2265, -2050),  90.0, target_height_cm=1600.0, z_off=-16.0, plinth_target=city)
-    place_hero_with_plaque('B02', 'Hero_QuincyMarket',    'QUINCY MARKET',   'Market Plaza',      layout.HERO_LANDMARKS_CHUNK_1['QuincyMarket']['asset'],   ( 3295,  3046),   0.0, scale_xyz=(21.5, 29.0, 32.5), z_off=-26.0, plinth_target=city)
+    # Waterfront flatland landmarks (Z = 0 level; 4K Retina materials + crisp 3D civic double doors!):
+    place_hero_with_plaque('B01', 'Hero_CustomHouse1840', 'CUSTOM HOUSE',    'India St.',         layout.HERO_LANDMARKS_CHUNK_1['CustomHouse1840']['asset'],( 2265, -2050),  90.0,
+                           target_height_cm=1600.0, z_off=-16.0, plinth_target=city,
+                           door_spec=(0.24, 152.0, 152.0, 290.0, D_CIVIC_W, C_WALNUT, STONE))
+    place_hero_with_plaque('B02', 'Hero_QuincyMarket',    'QUINCY MARKET',   'Market Plaza',      layout.HERO_LANDMARKS_CHUNK_1['QuincyMarket']['asset'],   ( 3295,  3046),   0.0,
+                           scale_xyz=(21.5, 29.0, 32.5), z_off=-26.0, plinth_target=city)
     # Hillside landmarks (leveled at gz_back with solid Quincy granite retaining plinths + walkable front steps!):
-    place_hero_with_plaque('B03', 'Hero_FaneuilHall',     'FANEUIL HALL',    'Dock Square',       layout.HERO_LANDMARKS_CHUNK_1['FaneuilHall']['asset'],    ( 7360,  3046), 180.0, target_height_cm=2480.0, z_off=-20.0, add_steps=True, plinth_target=city)
-    place_hero_with_plaque('B05', 'Hero_CourtHouse1836',  'COURT HOUSE',     'Court Square',      layout.HERO_LANDMARKS_CHUNK_1['CourtHouse1836']['asset'], (12050, -1480), 180.0, scale_xyz=(13.6, 17.2, 21.6), z_off=-22.0, add_steps=True, plinth_target=city)
-    place_hero_with_plaque('B06', 'Hero_KingsChapel',     "KING'S CHAPEL",   'School & Tremont',  layout.HERO_LANDMARKS_CHUNK_1['KingsChapel']['asset'],    (12350, -3520),  90.0, target_height_cm=1760.0, z_off=-18.0, add_steps=True, plinth_target=city)
-    place_hero_with_plaque('B07', 'Hero_TremontTheatre',  'TREMONT THEATRE', 'School & Tremont',  layout.HERO_LANDMARKS_CHUNK_1['TremontTheatre']['asset'], (12550, -6480),  90.0, target_height_cm=1280.0, z_off=-18.0, add_steps=True, plinth_target=city)
-    place_hero_with_plaque('B08', 'Hero_TremontHouse',    'TREMONT HOUSE',   'Tremont St.',       layout.HERO_LANDMARKS_CHUNK_1['TremontHouse']['asset'],   (15450, -4750),  90.0, target_height_cm=1080.0, z_off=-16.0, add_steps=True, plinth_target=city)
+    place_hero_with_plaque('B03', 'Hero_FaneuilHall',     'FANEUIL HALL',    'Dock Square',       layout.HERO_LANDMARKS_CHUNK_1['FaneuilHall']['asset'],    ( 7360,  3046), 180.0,
+                           target_height_cm=2480.0, z_off=-20.0, add_steps=True, plinth_target=city)
+    place_hero_with_plaque('B05', 'Hero_CourtHouse1836',  'COURT HOUSE',     'Court Square',      layout.HERO_LANDMARKS_CHUNK_1['CourtHouse1836']['asset'], (12350, -1480), 180.0,
+                           scale_xyz=(13.6, 17.2, 21.6), z_off=-22.0, add_steps=True, plinth_target=city,
+                           door_spec=(0.19, 136.0, 166.0, 360.0, D_CIVIC_W, C_BLACK, STONE))
+    place_hero_with_plaque('B06', 'Hero_KingsChapel',     "KING'S CHAPEL",   'School & Tremont',  layout.HERO_LANDMARKS_CHUNK_1['KingsChapel']['asset'],    (12800, -3520),  90.0,
+                           target_height_cm=1760.0, z_off=-18.0, add_steps=True, plinth_target=city,
+                           door_spec=(0.20, 72.0, 182.0, 295.0, D_GEORGIAN_W, C_GREEN, IVORY))
+    place_hero_with_plaque('B07', 'Hero_TremontTheatre',  'TREMONT THEATRE', 'School & Tremont',  layout.HERO_LANDMARKS_CHUNK_1['TremontTheatre']['asset'], (12850, -6480),  90.0,
+                           target_height_cm=1650.0, z_off=-18.0, add_steps=True, plinth_target=city,
+                           door_spec=(0.10, 66.0, 178.0, 275.0, D_ARCHED_W, C_WALNUT, STONE))
+    place_hero_with_plaque('B08', 'Hero_TremontHouse',    'TREMONT HOUSE',   'Tremont St.',       layout.HERO_LANDMARKS_CHUNK_1['TremontHouse']['asset'],   (16250, -4750),  90.0,
+                           target_height_cm=1080.0, z_off=-16.0, add_steps=True, plinth_target=city,
+                           door_spec=(0.22, 48.0, 168.0, 282.0, D_CIVIC_W, C_WALNUT, STONE))
     # Beacon Hill Skyline Backdrop (exact 1840 map quadrants, ZERO overlap, granite terraces!):
-    place_meshy('Skyline_StateHouse',   layout.HERO_LANDMARKS_CITYWIDE['StateHouse1840'],         (19000, -2450), 180.0, target_height_cm=2650.0, tag=None, collide=False, stamp_footprint=False, plinth_target=city) # #5 Top of Beacon St.
-    place_meshy('Skyline_ParkStChurch', layout.HERO_LANDMARKS_CITYWIDE['ParkStreetChurch1840'],   (18600, -6650), 180.0, target_height_cm=3400.0, tag=None, collide=False, stamp_footprint=False, plinth_target=city) # Park St. & Boston Common
-    place_meshy('Skyline_OldNorth',     layout.HERO_LANDMARKS_CITYWIDE['OldNorth1840'],           (17000,  4850), 180.0, target_height_cm=3100.0, tag=None, collide=False, stamp_footprint=False, plinth_target=city) # North End skyline
+    place_meshy('Skyline_StateHouse',   layout.HERO_LANDMARKS_CITYWIDE['StateHouse1840'],         (19800, -2450), 180.0, target_height_cm=2650.0, tag=None, collide=False, stamp_footprint=False, plinth_target=city)
+    place_meshy('Skyline_ParkStChurch', layout.HERO_LANDMARKS_CITYWIDE['ParkStreetChurch1840'],   (19400, -6650), 180.0, target_height_cm=3400.0, tag=None, collide=False, stamp_footprint=False, plinth_target=city)
+    place_meshy('Skyline_OldNorth',     layout.HERO_LANDMARKS_CITYWIDE['OldNorth1840'],           (17800,  4850), 180.0, target_height_cm=3100.0, tag=None, collide=False, stamp_footprint=False, plinth_target=city)
+
+    # Automated building-to-building overlap audit (zero silent layout collisions!)
+    for i in range(len(building_catalog)):
+        bi = building_catalog[i]
+        for j in range(i + 1, len(building_catalog)):
+            bj = building_catalog[j]
+            ox = min(bi[4], bj[4]) - max(bi[3], bj[3])
+            oy = min(bi[6], bj[6]) - max(bi[5], bj[5])
+            if ox > 20.0 and oy > 20.0:
+                u.log_warning(f'BUILDING OVERLAP: {bi[0]} {bi[1]} vs {bj[0]} {bj[1]} (ox={ox:.0f}, oy={oy:.0f})')
 
     # Write authoritative single-source-of-truth building catalog for live HUD & press-L floating label overlay!
     tsv_path = Path(__file__).resolve().parent.parent / 'Content' / 'Study' / 'Boston1840' / 'chunk1_buildings.tsv'
@@ -1568,14 +1840,14 @@ def main():
     preview_cams = [
         ('Cam_01_LongWharf',      (-4600,     0, 1020), (0.0, -15.5, 0.0)),
         ('Cam_02_IndiaWharf',     (-4350, -4700, 1020), (0.0, -15.5, 0.0)),
-        ('Cam_03_StateStreet',    ( 5150,     0, 1140), (0.0, -15.5, 0.0)),
+        ('Cam_03_StateStreet',    ( 5600,     0, 1140), (0.0, -15.5, 0.0)),
         ('Cam_04_MarketPlaza',    ( 2850,  2120, 1040), (0.0, -15.5, 0.0)),
-        ('Cam_05_SchoolStreet',   ( 8150, -5100, 1280), (0.0, -15.5, 0.0)),
-        ('Cam_06_KingsChapel',    ( 8150, -3520, 1340), (0.0, -14.5, 0.0)),
+        ('Cam_05_SchoolStreet',   ( 8750, -6480, 1280), (0.0, -15.0, 0.0)),
+        ('Cam_06_KingsChapel',    (10300, -3520, 1080), (0.0, -14.0, 0.0)),
         ('Cam_07_CustomHouse',    (-1950, -2050, 1020), (0.0, -15.5, 0.0)),
         ('Cam_08_CentralWharf',   (-5000, -2350, 1020), (0.0, -15.5, 0.0)),
-        ('Cam_09_TremontRow',     (11950, -4750, 1440), (0.0, -14.5, 0.0)),
-        ('Cam_10_TremontTheatre', ( 8150, -1480, 1320), (0.0, -15.0, 0.0)),
+        ('Cam_09_TremontRow',     (12850, -4750, 1360), (0.0, -14.5, 0.0)),
+        ('Cam_10_TremontTheatre', ( 8450, -1480, 1320), (0.0, -15.0, 0.0)),
     ]
     for idx, (cname, cloc, crot) in enumerate(preview_cams):
         cam = actors.spawn_actor_from_class(u.CameraActor, u.Vector(*cloc), u.Rotator(*crot))
