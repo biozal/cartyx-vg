@@ -189,13 +189,29 @@ The entire 1840 peninsula spans **~2,540 m N–S × ~2,110 m E–W**. We divide 
 
 ---
 
-## 6. First 3 Generated Meshy.ai 3D Hero Landmarks (90 Credits Used · 3,010 Remaining)
+## 6. All 15 Generated Meshy.ai 3D Hero Landmarks (450 Credits Used · 2,650 Remaining)
 
-All three flagship Chunk #1 landmarks were generated from clean studio architectural concepts via `Harbour/Tools/meshy_generate.py` (**30 credits each**, PBR textured, 80K triangles) and imported into Unreal under `/Game/Study/Boston1840/`:
+All 15 flagship 1840s Boston hero landmarks were generated from clean studio architectural concepts via `Harbour/Tools/meshy_generate.py` (**30 credits each**, PBR textured, 80K triangles) and imported into Unreal under `/Game/Study/Boston1840/`:
 
-| King's Chapel (`kings_chapel.glb`) | 1840s Custom House (`custom_house_1840s.glb`) | 1830–40s Old State House (`old_state_house_1840s.glb`) |
+### Chunk #1 — Central Wharves, State St. & King's Chapel (8/8 Complete)
+
+| King's Chapel (`kings_chapel.glb`) | 1840s Custom House (`custom_house_1840s.glb`) | 1830–40s Old State House (`old_state_house_1840s.glb`) | 1836 Court House (`court_house_1836.glb`) |
+| :---: | :---: | :---: | :---: |
+| ![King's Chapel 3D Meshy render](meshy_previews/kings_chapel_preview.png) | ![1840s Custom House 3D Meshy render](meshy_previews/custom_house_1840s_preview.png) | ![1830-40s Old State House 3D Meshy render](meshy_previews/old_state_house_1840s_preview.png) | ![1836 Court House 3D Meshy render](meshy_previews/court_house_1836_preview.png) |
+
+| Tremont House (`tremont_house_1829.glb`) | Tremont Theatre (`tremont_theatre_1827.glb`) | Faneuil Hall (`faneuil_hall_1840s.glb`) | Quincy Market (`quincy_market_1840s.glb`) |
+| :---: | :---: | :---: | :---: |
+| ![Tremont House 3D Meshy render](meshy_previews/tremont_house_1829_preview.png) | ![Tremont Theatre 3D Meshy render](meshy_previews/tremont_theatre_1827_preview.png) | ![Faneuil Hall 3D Meshy render](meshy_previews/faneuil_hall_1840s_preview.png) | ![Quincy Market 3D Meshy render](meshy_previews/quincy_market_1840s_preview.png) |
+
+### Chunks #2–#7 — Citywide Skyline & District Landmarks (7/7 Complete)
+
+| Massachusetts State House (`state_house_1840s.glb`) | Park Street Church (`park_street_church_1840s.glb`) | Old South Meeting House (`old_south_1840s.glb`) | Old North Church (`old_north_1840s.glb`) |
+| :---: | :---: | :---: | :---: |
+| ![Massachusetts State House 3D Meshy render](meshy_previews/state_house_1840s_preview.png) | ![Park Street Church 3D Meshy render](meshy_previews/park_street_church_1840s_preview.png) | ![Old South Meeting House 3D Meshy render](meshy_previews/old_south_1840s_preview.png) | ![Old North Church 3D Meshy render](meshy_previews/old_north_1840s_preview.png) |
+
+| 1832 Masonic Temple (`masonic_temple_1832.glb`) | 1829 Trinity Church (`trinity_church_1829.glb`) | Boylston Market (`boylston_market_1840s.glb`) |
 | :---: | :---: | :---: |
-| ![King's Chapel 3D Meshy render](meshy_previews/kings_chapel_preview.png) | ![1840s Custom House 3D Meshy render](meshy_previews/custom_house_1840s_preview.png) | ![1830-40s Old State House 3D Meshy render](meshy_previews/old_state_house_1840s_preview.png) |
+| ![1832 Masonic Temple 3D Meshy render](meshy_previews/masonic_temple_1832_preview.png) | ![1829 Trinity Church 3D Meshy render](meshy_previews/trinity_church_1829_preview.png) | ![Boylston Market 3D Meshy render](meshy_previews/boylston_market_1840s_preview.png) |
 
 ---
 

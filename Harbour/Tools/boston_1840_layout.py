@@ -70,39 +70,54 @@ OPENING_ROUTE_WAYPOINTS = [
 HERO_LANDMARKS_CHUNK_1 = {
     'KingsChapel': {
         'pos': (42200, -13800, 355), 'yaw': 180.0, 'target_length_cm': 3660,
-        'asset': '/Game/Study/Boston1840/KingsChapel/StaticMeshes/kings_chapel',
-        'status': 'generated_meshy',
+        'asset': '/Game/Study/Boston1840/KingsChapel/kings_chapel/StaticMeshes/kings_chapel',
+        'status': 'imported_unreal',
     },
     'CustomHouse1840': {
         'pos': (2400, -4800, 10), 'yaw': 0.0, 'target_length_cm': 4270,
-        'asset': '/Game/Study/Boston1840/CustomHouse1840/StaticMeshes/custom_house_1840s',
-        'status': 'generated_meshy',
+        'asset': '/Game/Study/Boston1840/CustomHouse1840/custom_house_1840s/StaticMeshes/custom_house_1840s',
+        'status': 'imported_unreal',
     },
     'OldStateHouse1840': {
         'pos': (31800, 0, 140), 'yaw': 180.0, 'target_length_cm': 3350,
-        'asset': '/Game/Study/Boston1840/OldStateHouse1840/StaticMeshes/old_state_house_1840s',
-        'status': 'generated_meshy',
+        'asset': '/Game/Study/Boston1840/OldStateHouse1840/old_state_house_1840s/StaticMeshes/old_state_house_1840s',
+        'status': 'imported_unreal',
     },
     'CourtHouse1836': {
         'pos': (36800, -8200, 220), 'yaw': 90.0, 'target_length_cm': 3800,
-        'asset': None, 'status': 'pending_meshy_batch_2',
+        'asset': '/Game/Study/Boston1840/CourtHouse1836/court_house_1836/StaticMeshes/court_house_1836',
+        'status': 'imported_unreal',
     },
     'TremontHouse': {
         'pos': (48200, -13200, 370), 'yaw': 0.0, 'target_length_cm': 5200,
-        'asset': None, 'status': 'pending_meshy_batch_2',
+        'asset': '/Game/Study/Boston1840/TremontHouse1829/tremont_house_1829/StaticMeshes/tremont_house_1829',
+        'status': 'imported_unreal',
     },
     'TremontTheatre': {
         'pos': (41600, -19800, 355), 'yaw': 180.0, 'target_length_cm': 3400,
-        'asset': None, 'status': 'pending_meshy_batch_2',
+        'asset': '/Game/Study/Boston1840/TremontTheatre1827/tremont_theatre_1827/StaticMeshes/tremont_theatre_1827',
+        'status': 'imported_unreal',
     },
     'FaneuilHall': {
         'pos': (12200, 13600, 55), 'yaw': 180.0, 'target_length_cm': 3100,
-        'asset': None, 'status': 'pending_meshy_batch_2',
+        'asset': '/Game/Study/Boston1840/FaneuilHall1840/faneuil_hall_1840s/StaticMeshes/faneuil_hall_1840s',
+        'status': 'imported_unreal',
     },
     'QuincyMarket': {
         'pos': (4800, 13600, 20), 'yaw': 180.0, 'target_length_cm': 16300,
-        'asset': None, 'status': 'pending_meshy_batch_2',
+        'asset': '/Game/Study/Boston1840/QuincyMarket1840/quincy_market_1840s/StaticMeshes/quincy_market_1840s',
+        'status': 'imported_unreal',
     },
+}
+
+HERO_LANDMARKS_CITYWIDE = {
+    'StateHouse1840':        '/Game/Study/Boston1840/StateHouse1840/state_house_1840s/StaticMeshes/state_house_1840s',
+    'ParkStreetChurch1840':  '/Game/Study/Boston1840/ParkStreetChurch1840/park_street_church_1840s/StaticMeshes/park_street_church_1840s',
+    'OldSouth1840':          '/Game/Study/Boston1840/OldSouth1840/old_south_1840s/StaticMeshes/old_south_1840s',
+    'OldNorth1840':          '/Game/Study/Boston1840/OldNorth1840/old_north_1840s/StaticMeshes/old_north_1840s',
+    'MasonicTemple1832':     '/Game/Study/Boston1840/MasonicTemple1832/masonic_temple_1832/StaticMeshes/masonic_temple_1832',
+    'TrinityChurch1829':     '/Game/Study/Boston1840/TrinityChurch1829/trinity_church_1829/StaticMeshes/trinity_church_1829',
+    'BoylstonMarket1840':    '/Game/Study/Boston1840/BoylstonMarket1840/boylston_market_1840s/StaticMeshes/boylston_market_1840s',
 }
 
 # ---------------------------------------------------------------------------
