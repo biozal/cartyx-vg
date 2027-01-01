@@ -1,44 +1,65 @@
-// 1840s Boston gritty Retina-sharp street, mud, gutter, puddle, soil & grass finishes (cm).
+// 1840s Boston authentic uneven rounded glacial river-cobblestones (Acorn St. / Beacon Hill reference),
+// worn red-brick sidewalks, muddy carriage gutters, puddles, soil & grass finishes (cm).
 if (id==12.) {
-    // Uneven worn granite cobbles with dark muddy mortar joints, carriage ruts, damp gutters & 1840s street grime!
-    float2 v=Pos.yx + float2(grain,stone)*2.1;
-    float2 u=v/float2(24.,14.5);
-    u.x+=floor(u.y)*.5 + sin(floor(u.y)*1.7)*.12;
-    float2 g=floor(u);
-    float rnd=frac(52.982*frac(dot(g,float2(.06711,.005837))));
-    float2 f=frac(u)-.5;
-    float2 edgeDist=abs(f)*float2(24.,14.5)-float2(8.8,4.1);
-    float gap=2.85-length(max(edgeDist,0.))-min(max(edgeDist.x,edgeDist.y),0.)+grain*2.5;
-    float crown=smoothstep(.45,2.25,gap);
+    // True organic uneven rounded river-stone cobbles via 2-pass jittered Voronoi (NOT a uniform brick grid!).
+    // Scale ~22 cm x 17 cm oval New England glacial cobbles with deep sandy-mud crevices & gleaming domed crowns.
+    float2 warp=float2(grain,stone)*4.2 + float2(sin(Pos.y*.018),cos(Pos.x*.018))*2.4;
+    float2 sp=(Pos.yx + warp)/float2(22.5,17.0);
+    float2 ip=floor(sp), fp=frac(sp);
+    float f1=8.0, f2=8.0;
+    float2 bestCell=0., bestVec=0.;
+    [unroll] for(int oy=-1; oy<=1; oy++) {
+        [unroll] for(int ox=-1; ox<=1; ox++) {
+            float2 nb=float2(ox,oy);
+            float2 cid=ip+nb;
+            float2 rnd2=frac(sin(float2(dot(cid,float2(127.1,311.7)),dot(cid,float2(269.5,183.3))))*43758.5453);
+            // Irregular organic offset + slight stone size jitter
+            float2 pt=nb + 0.14 + 0.72*rnd2 - fp;
+            float d=dot(pt,pt);
+            if(d<f1) { f2=f1; f1=d; bestCell=cid; bestVec=pt; }
+            else if(d<f2) { f2=d; }
+        }
+    }
+    float d1=sqrt(f1), d2=sqrt(f2);
+    float edgeGap=d2-d1; // 0 right in the dirt crevice between stones, ~0.45 at stone crown!
+    float stoneMask=smoothstep(0.055,0.23,edgeGap + (stone-.32)*0.12);
+    float dome=saturate(1.0 - d1*1.45);
 
-    // Multi-scale 1840s dirt, mud patches, horse-wagon silt & damp puddles across all streets
+    // Rich geological color diversity per individual river cobble (matching boston-city-street.jpg!):
+    // cool blue-grey granite, dark charcoal wet basalt, warm rust-tan quartz, pale grey-buff granite.
+    float sRnd=frac(sin(dot(bestCell,float2(41.7,289.3)))*43758.5453);
+    float sVar=frac(sRnd*17.31+0.23);
+    float3 cobCol;
+    if(sRnd<0.28)      cobCol=lerp(float3(.085,.098,.118),float3(.155,.168,.188),sVar); // blue-grey granite
+    else if(sRnd<0.52) cobCol=lerp(float3(.042,.045,.052),float3(.088,.086,.084),sVar); // dark charcoal basalt
+    else if(sRnd<0.78) cobCol=lerp(float3(.185,.122,.078),float3(.275,.198,.132),sVar); // warm rust/ochre river stone
+    else               cobCol=lerp(float3(.215,.205,.188),float3(.315,.295,.262),sVar); // pale weathered granite
+    // Subtle mineral speckling & dome shading on each rounded stone
+    cobCol*=(0.68 + 0.58*stone + 0.42*grain)*(0.74 + 0.34*dome);
+
+    // Multi-scale packed sandy-gravel, mud & carriage wheel-track grime between stones
     float dirtBig=Texture2DSample(Stone,StoneSampler,Pos.xy/680.).r;
-    float dirtMed=Texture2DSample(Stone,StoneSampler,Pos.xy/210.+float2(.37,.61)).r;
-    float silt=saturate(smoothstep(.26,.74,dirtBig*.65+dirtMed*.55+grain*.3));
+    float dirtMed=Texture2DSample(Stone,StoneSampler,Pos.xy/190.+float2(.37,.61)).r;
+    float silt=saturate(smoothstep(.28,.76,dirtBig*.62+dirtMed*.55+grain*.28));
+    float rutX=exp(-pow(sin(Pos.y*.0048+sin(Pos.x*.0009)*1.3),2.)*16.);
+    float rutY=exp(-pow(sin(Pos.x*.0042+sin(Pos.y*.0008)*1.4),2.)*16.);
+    float wheelRut=saturate(max(rutX,rutY)*(.50+.50*dirtMed));
 
-    // Wheel-track grime & mud ruts weaving organically along streets (both X & Y directions!)
-    float rutX=exp(-pow(sin(Pos.y*.0048+sin(Pos.x*.0009)*1.3),2.)*18.);
-    float rutY=exp(-pow(sin(Pos.x*.0042+sin(Pos.y*.0008)*1.4),2.)*18.);
-    float wheelRut=saturate(max(rutX,rutY)*(.55+.45*dirtMed));
+    float3 creviceCol=lerp(float3(.046,.038,.028),float3(.125,.102,.072),dirtMed*.75+grain*.4);
+    col=lerp(creviceCol,cobCol,stoneMask);
+    // Subtle mud wash & damp silt in ruts (preserving rounded stone crowns poking cleanly through!)
+    col=lerp(col,creviceCol*.85,saturate(silt*.22 + wheelRut*.24)*(1.-dome*.65));
 
-    // Gritty worn granite setts darkened by coal dust, mud & damp harbor air
-    float3 granite=lerp(float3(.062,.058,.062),float3(.205,.156,.114),rnd);
-    granite*=.50+stone*1.05+grain*.90+stain*.65;
-    // Mud & manure-stained joints + smeared mud across worn cobble edges
-    float3 mudCol=lerp(float3(.048,.036,.024),float3(.115,.082,.048),dirtMed);
-    float mudCover=saturate((1.-crown)*.82 + silt*.42 + wheelRut*.34);
-    col=lerp(granite,mudCol,mudCover*.72);
+    // Occasional damp harbor grit / autumn leaf flecks tucked in the crevices
+    float gritHash=frac(sin(dot(floor(Pos.xy/14.),float2(12.9898,78.233)))*43758.5453);
+    if(gritHash>.955 && stoneMask<.45) col=lerp(col,float3(.26,.16,.065),.50);
 
-    // Occasional scattered damp straw / harbor grit flecks
-    float gritHash=frac(sin(dot(floor(Pos.xy/16.),float2(12.9898,78.233)))*43758.5453);
-    if(gritHash>.945 && crown<.85) col=lerp(col,float3(.24,.18,.085),.45);
+    // Standing damp puddles & rain-soaked sheen (amplified in Drizzle/Rain/Downpour)
+    float puddle=smoothstep(.56,.74,dirtBig*.55+stain*.55+wheelRut*.24);
+    float wet=saturate(puddle*.75 + wheelRut*.18 + RainAmt*.86);
+    col*=lerp(1.,.52,wet*.82);
 
-    // Standing damp puddles & rain-soaked cobbles (amplified during Drizzle/Rain/Downpour!)
-    float puddle=smoothstep(.54,.72,dirtBig*.55+stain*.55+wheelRut*.24);
-    float wet=saturate(puddle*.78 + wheelRut*.22 + RainAmt*.86);
-    col*=lerp(1.,.48,wet*.85);
-
-    // Subtle rain ripple rings in puddles & wet cobbles when raining
+    // Concentric rain ripples in wet puddles
     float2 rainRip=0.;
     if(RainAmt>.02) {
         [unroll] for(int ri=0;ri<2;ri++) {
@@ -52,8 +73,31 @@ if (id==12.) {
             rainRip+=normalize(dv+1e-4)*rw*RainAmt*wet*.72;
         }
     }
-    Relief=normalize(float3(((1.-crown)*sign(f)*smoothstep(-1.8,2.,edgeDist)*.62+relief*1.15)*(1.-wet*.72)+rainRip,1.));
-    FinishRoughness=lerp(.84,.13,wet);
+    // True 3D domed cobblestone normal so sunlight & streetlamps glint off rounded stone tops!
+    float2 domeNorm=-bestVec*1.45*stoneMask;
+    Relief=normalize(float3((domeNorm+relief*1.15)*(1.-wet*.55)+rainRip,1.));
+    // Worn polished stone crowns gleam gently; dirt crevices stay matte; puddles turn mirror-wet!
+    float crownRough=lerp(.88,lerp(.44,.26,dome),stoneMask);
+    FinishRoughness=lerp(crownRough,.11,wet);
+} else if (id==27.) {
+    // Authentic aged Boston red-brick sidewalk (running bond along building fronts, uneven & mossy like Acorn St.!)
+    float2 bv=(Pos.yx + float2(grain,stone)*1.6)/float2(20.5,10.2);
+    bv.x+=0.5*floor(bv.y);
+    float2 bg=floor(bv), bf=frac(bv);
+    float bRnd=frac(sin(dot(bg,float2(127.1,311.7)))*43758.5453);
+    float bVar=frac(bRnd*23.17+0.41);
+    float2 bd=min(bf,1.-bf)*float2(20.5,10.2);
+    float bJoint=smoothstep(.45,1.45,min(bd.x,bd.y)+grain*.9);
+    float3 bCol=lerp(float3(.145,.058,.044),float3(.315,.128,.082),bRnd);
+    bCol=lerp(bCol,float3(.092,.062,.052),smoothstep(.76,1.0,bVar)*.65); // dark clinker pavers
+    bCol*=(.68 + .72*stone + .45*grain);
+    float3 bMortar=lerp(float3(.115,.102,.085),float3(.052,.072,.038),smoothstep(.45,.82,stain+grain*.4)); // mossy worn joints
+    col=lerp(bMortar,bCol,bJoint);
+    float wetW=saturate(smoothstep(.58,.78,stain)*.45 + RainAmt*.82);
+    col*=lerp(1.,.56,wetW);
+    float2 bBevel=(2.*step(.5,bf)-1.)*(1.-smoothstep(.2,1.9,bd));
+    Relief=normalize(float3(bBevel*.45+relief*1.1,1.));
+    FinishRoughness=lerp(.76,.18,wetW);
 } else if (id>=13. && id<=16.) {
     // Weathered 1840s striped canvas awnings (soot-kissed hems & rain-streaked cloth)
     float3 paint=id==13.?float3(.66,.47,.24):id==14.?float3(.31,.036,.022):id==15.?float3(.026,.082,.138):float3(.108,.144,.064);

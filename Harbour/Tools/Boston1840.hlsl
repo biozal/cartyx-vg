@@ -38,50 +38,114 @@ if(id==0. || id==1. || id==2.) {
     float n=frac(52.982*frac(dot(block,float2(.06711,.005837))+seed));
     float weather=.69+.52*n+grain*1.3;
     if(id==0.) {
-        float fired=frac(n*4.45+seed*1.61);
-        float3 clay=lerp(float3(.104,.033,.026),float3(.448,.119,.048),lerp(n,.395,.51*step(1500.,Pos.x)));
-        clay=lerp(clay,float3(.31,.177,.109),smoothstep(.71,1.,fired)*.74);
-        float chip=1.62*(stone-.31)+grain*.68;
-        float face=smoothstep(.19,1.14,joint+chip+(n-.5)*.62);
-        float2 bevel=(2.*step(.5,f)-1.)*(1.-smoothstep(.12,2.15,d+chip));
-        Relief=normalize(float3(.73*bevel+relief*1.17,1.));
-        float3 mortar=float3(.152,.127,.094)*(.49+stone+grain*1.12);
-        col=lerp(mortar,clay*(.42+stone*1.7+grain*.83),face);
-        float salt=smoothstep(.34,.55,stain+grain*.85)*(.32+.68*(1.-smoothstep(16.,135.,Pos.z)));
-        col=lerp(col,float3(.26,.228,.182),salt*.52);
-        // 1840s carriage mud-splash & damp grime along lower 135 cm of every brick wall + coal soot!
-        float splash=1.-smoothstep(18.,135.,Pos.z+grain*55.+(runoff-.3)*125.);
-        float streak=1.-smoothstep(.12,.36,runoff+grain*.55);
-        float soot=(1.-smoothstep(0.,62.,size.y-p.y))*(.38+.62*streak);
-        col=lerp(col,float3(.085,.068,.048),splash*.48);
-        col*=max(.14,1.-.54*streak-.76*soot-.30*(1.-smoothstep(.18,.36,stain)));
+        // Per-building historic Boston masonry palette (matching Beacon Hill / Back Bay reference photos!):
+        // No two neighboring townhouses share the same uniform red — mix plum-russet, weathered terracotta,
+        // soot-aged mahogany brownstone brick, and muted earthy clay brick!
+        float2 bKey=floor((Pos.xy + float2(180.,240.))/760.);
+        float bHash=frac(sin(dot(bKey,float2(127.1,311.7)))*43758.5453);
+        float fired=frac(n*4.45+seed*1.61+bHash*3.17);
+        float clinker=smoothstep(.80,1.0,frac(n*7.13+bHash*5.3)); // dark kiln-burned clinker bricks!
+        float faded=smoothstep(.76,1.0,frac(n*3.71+seed*2.9));     // pale sun-faded dusty bricks!
+        float3 darkBrick, lightBrick;
+        if(bHash<0.27) {
+            // Beacon Hill aged plum-russet brick
+            darkBrick=float3(.082,.034,.034); lightBrick=float3(.275,.098,.078);
+        } else if(bHash<0.54) {
+            // Weathered salmon / dusty terracotta brick
+            darkBrick=float3(.112,.048,.034); lightBrick=float3(.345,.142,.092);
+        } else if(bHash<0.78) {
+            // Soot-patina mahogany / brownstone brick
+            darkBrick=float3(.062,.030,.022); lightBrick=float3(.215,.082,.052);
+        } else {
+            // Classic muted earthy Boston clay brick (never bright cartoon orange)
+            darkBrick=float3(.092,.032,.024); lightBrick=float3(.295,.095,.054);
+        }
+        float3 clay=lerp(darkBrick,lightBrick,n);
+        clay=lerp(clay,float3(.048,.032,.028),clinker*.78);
+        clay=lerp(clay,float3(.285,.188,.142),faded*.65);
+        clay=lerp(clay,float3(.265,.162,.108),smoothstep(.72,1.,fired)*.55);
+        // Multi-scale aged weathering patches across the facade (subtle discoloration & kiln patches)
+        float agePatch=Texture2DSample(Stone,StoneSampler,Pos.yz/520.+bHash*4.3).r;
+        clay*=lerp(.76,1.16,agePatch);
+
+        float chip=1.85*(stone-.31)+grain*.78;
+        float face=smoothstep(.18,1.18,joint+chip+(n-.5)*.72);
+        float2 bevel=(2.*step(.5,f)-1.)*(1.-smoothstep(.12,2.25,d+chip));
+        Relief=normalize(float3(.82*bevel+relief*1.32,1.));
+        // Weathered buff-grey lime mortar with darker damp pockets
+        float3 mortar=lerp(float3(.125,.108,.088),float3(.235,.212,.182),stone*.85+grain*.55);
+        col=lerp(mortar,clay*(.48+stone*1.58+grain*.85),face);
+
+        // Local height from building base (p.y) so lower-wall splash, rising damp & efflorescence work at ALL uphill elevations!
+        float localH=p.y;
+        float salt=smoothstep(.34,.58,stain+grain*.82+agePatch*.25)*(.35+.65*(1.-smoothstep(20.,240.,localH)));
+        col=lerp(col,float3(.29,.265,.225),salt*.58); // chalky white lime efflorescence!
+        float splash=1.-smoothstep(18.,165.,localH+grain*65.+(runoff-.3)*130.);
+        float moss=splash*smoothstep(.42,.74,stain+grain*.45);
+        float streak=1.-smoothstep(.14,.42,runoff+grain*.52);
+        float corniceSoot=(1.-smoothstep(0.,115.,size.y-p.y))*(.42+.58*streak);
+        float midWeather=1.-smoothstep(.20,.44,stain+agePatch*.35);
+        col=lerp(col,float3(.072,.058,.044),splash*.52);
+        col=lerp(col,float3(.055,.082,.042),moss*.45); // subtle damp harbor moss at base
+        col*=max(.18,1.-.46*streak-.64*corniceSoot-.30*midWeather);
+        FinishRoughness=lerp(.84,.68,face*(1.-salt*.5));
     } else if(id==1.) {
-        Relief=normalize(float3(relief*1.4,1.));
-        col=float3(.24,.224,.207)*weather*(.42+.58*smoothstep(.3,1.95,joint));
-        col*=.45+.55*smoothstep(-78.,22.,Pos.z+grain*38.);
+        // Quincy granite ashlar plinths, sills & lintels with chiseled mortar & rising damp/soot!
+        Relief=normalize(float3(relief*1.55,1.));
+        float gTone=lerp(.78,1.18,n);
+        col=float3(.225,.214,.202)*weather*gTone*(.38+.62*smoothstep(.25,1.95,joint));
+        float gSoot=1.-smoothstep(0.,45.,size.y-p.y);
+        col*=lerp(.68,1.0,smoothstep(0.,55.,p.y+grain*24.))*(1.-.32*gSoot);
+        FinishRoughness=.82;
     } else {
-        Relief=normalize(float3(relief*.46+float2(0.,.42*smoothstep(.8,1.,f.y)),1.));
-        col=lerp(float3(.029,.054,.082),float3(.104,.155,.169),seed)*weather;
-        col*=.52+.48*smoothstep(.1,1.72,joint);
-        col+=float3(.042,.061,.076)*smoothstep(.82,.985,f.y);
+        // Historic Boston weathered charcoal-slate roofs with chalky rain streaks & occasional verdigris copper patina!
+        float2 rKey=floor((Pos.xy+float2(180.,240.))/760.);
+        float rHash=frac(sin(dot(rKey,float2(269.5,183.3)))*43758.5453);
+        Relief=normalize(float3(relief*.52+float2(0.,.48*smoothstep(.78,1.,f.y)),1.));
+        float3 slateCol=lerp(float3(.026,.034,.044),float3(.088,.102,.118),n*.7+seed*.3)*weather;
+        // ~22% of roofs/dormers feature iconic weathered verdigris copper patina (matching boston-city-buildings.webp!)
+        if(rHash>0.78) {
+            float patinaVar=saturate(runoff*.85+stain*.55);
+            slateCol=lerp(float3(.078,.168,.142),float3(.175,.315,.265),patinaVar)*(.72+.55*n);
+        }
+        col=slateCol*(.48+.52*smoothstep(.1,1.72,joint));
+        // Chalky pale rainwater streaks across dark slate (just like boston-city-buildings.webp!)
+        float chalkStreak=smoothstep(.58,.86,runoff+grain*.35)*(.35+.65*(1.-smoothstep(.0,.5,t.y)));
+        col=lerp(col,float3(.22,.235,.25),chalkStreak*.32);
+        col+=float3(.036,.048,.058)*smoothstep(.82,.985,f.y);
+        FinishRoughness=lerp(.66,.46,chalkStreak);
     }
-    col*=.42+.58*smoothstep(0.,min(48.,size.y*.28),edge.y);
-    if(id==2.) col*=.76+.65*runoff;
+    col*=.48+.52*smoothstep(0.,min(48.,size.y*.28),edge.y);
+    if(id==2.) col*=.80+.52*runoff;
 } else if(id==3.) {
-    // Weathered 1840s painted clapboard with lower mud-splash, rain streaks & coal soot.
+    // Weathered 1840s painted clapboard (varied muted New England greys, creams, sage & slate) with localH grime!
+    float2 cKey=floor((Pos.xy+float2(180.,240.))/760.);
+    float cHash=frac(sin(dot(cKey,float2(91.7,211.3)))*43758.5453);
     float lap=frac(p.y/14.);
-    col=lerp(float3(.062,.074,.079),float3(.36,.285,.182),seed);
-    col*=(.64+.36*smoothstep(0.,.24,lap)+.16*lap+grain*.56);
-    float cSplash=1.-smoothstep(15.,120.,Pos.z+grain*45.+(runoff-.3)*110.);
-    float cGrime=1.-smoothstep(.14,.38,runoff+grain*.5);
-    col=lerp(col,float3(.078,.062,.044),cSplash*.44);
-    col*=max(.24,1.-.38*cGrime-.24*(1.-smoothstep(.20,.38,stain)));
+    float3 clapPalette=cHash<0.33?float3(.245,.225,.185):cHash<0.66?float3(.145,.162,.172):float3(.215,.182,.135);
+    col=lerp(clapPalette*.68,clapPalette*1.12,seed);
+    col*=(.62+.38*smoothstep(0.,.24,lap)+.16*lap+grain*.62);
+    float cSplash=1.-smoothstep(15.,145.,p.y+grain*52.+(runoff-.3)*115.);
+    float cGrime=1.-smoothstep(.14,.40,runoff+grain*.5);
+    col=lerp(col,float3(.072,.058,.042),cSplash*.50);
+    col*=max(.24,1.-.40*cGrime-.26*(1.-smoothstep(.20,.40,stain)));
+    FinishRoughness=.78;
 } else if(id==4.) {
-    col=float3(.56,.461,.31)*(.48+stain+grain*.83+runoff*.48)*trim;
+    // Aged buff/stone trim & cornices with rainwater patina
+    col=float3(.48,.42,.32)*(.48+stain+grain*.83+runoff*.48)*trim;
+    col*=max(.42,1.-.28*(1.-smoothstep(.18,.42,runoff)));
 } else if(id==5.) {
     col=(oak*.61+.008)*trim;
 } else if(id==6.) {
-    col=float3(.014,.049,.049)*(.76+oak.r)*trim;
+    // Varied historic Boston shutters (charcoal-black, deep Beacon Hill green, weathered slate-blue, dark espresso!)
+    float2 sKey=floor((Pos.xy+float2(180.,240.))/760.);
+    float sHash=frac(sin(dot(sKey,float2(53.1,173.7)))*43758.5453);
+    float3 shutCol=sHash<0.36?float3(.018,.020,.024)
+                  :sHash<0.70?float3(.014,.044,.036)
+                  :sHash<0.86?float3(.026,.042,.062)
+                  :float3(.048,.024,.018);
+    col=shutCol*(.74+oak.r*.85)*trim;
+    FinishRoughness=.62;
 } else if(id==7.) {
     // A tiny room for the distant windows. Hold light and curtain placement
     // continuous across all twelve panes, with a separate glint on each pane.
