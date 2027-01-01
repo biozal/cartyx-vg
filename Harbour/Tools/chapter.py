@@ -4,8 +4,14 @@ import sys
 import unreal as u
 tools=Path(u.Paths.convert_relative_path_to_full(u.Paths.project_content_dir())).parent/'Tools'
 sys.path.insert(0,str(tools))
-import boston, ward, workrooms, berth, signs, counting_house, sky
+import boston, ward, workrooms, berth, signs, counting_house, sky, timber_mesh
 from dock import root, props, E, M
+from quay_layout import NEAR_LAMPS_Y
+
+# Widen Long Wharf by 220 cm toward the camera (-X) so players and NPCs pass cargo crates comfortably.
+PIER_NEAR_X = -448.0
+PIER_WIDEN = -228.0 - PIER_NEAR_X  # 220.0 cm
+PIER_NEAR_LAMP_X = PIER_NEAR_X + 36.0  # -412.0 cm
 
 actors=u.get_editor_subsystem(u.EditorActorSubsystem)
 levels=u.get_editor_subsystem(u.LevelEditorSubsystem)
@@ -107,7 +113,7 @@ mat=boston.material('M_ChapterStreet','Boston',lit=True,street=True,sky_mpc=sky_
 town_mat=boston.material('M_ChapterTown','Boston',lit=True,street=False,sky_mpc=sky_mpc)
 panes_mat=boston.material('M_ChapterPanes','Window',glass=True,sky_mpc=sky_mpc)
 deck_mat=sky.chapter_deck_material(sky_mpc)
-water_mat=sky.chapter_water_material(sky_mpc)
+water_mat=sky.chapter_water_material(sky_mpc, near_x=PIER_NEAR_X)
 sky_mesh=sky.sky_mesh()
 sky_mat=sky.sky_material(sky_mpc)
 weather_mesh=sky.weather_mesh()
@@ -117,9 +123,43 @@ for name in ('Boston_LongWharf','Boston_Town'):
     scene[name].static_mesh_component.set_material(0,town_mat)
 if 'Boston_Glass' in scene:
     scene['Boston_Glass'].static_mesh_component.set_material(0,panes_mat)
-for name in ('Timber_Deck','Timber_Piles'):
+pier_meshes = {
+    'Timber_Deck': timber_mesh.deck(PIER_NEAR_X).build('SM_ChapterPierDeck'),
+    'Timber_Piles': timber_mesh.supports(PIER_NEAR_X).build('SM_ChapterPierPiles'),
+}
+for name, mesh in pier_meshes.items():
     if name in scene:
-        scene[name].static_mesh_component.set_material(0,deck_mat)
+        comp = scene[name].static_mesh_component
+        comp.set_static_mesh(mesh)
+        comp.set_material(0, deck_mat)
+# Widen the dark under-deck backing block to match the widened pier (idempotent).
+if 'Dock_Oak0_0003' in scene:
+    backing = scene['Dock_Oak0_0003']
+    backing.set_actor_location(u.Vector(-PIER_WIDEN * 0.5, 0.0, -30.0), False, True)
+    backing.set_actor_scale3d(u.Vector((438.0 + PIER_WIDEN) / 100.0, 29.20, 0.48))
+# Shift the two foreground lantern assemblies onto the widened near-edge pedestals (idempotent).
+for lamp_y in NEAR_LAMPS_Y:
+    group = [
+        a for a in actors.get_all_level_actors()
+        if a.get_actor_label().startswith(('Dock_Iron_', 'Dock_Slate_', 'Dock_Brass_', 'Dock_Pane_', 'Dock_Lamp_'))
+        and abs(a.get_actor_location().y - lamp_y) <= 20.0
+        and a.get_actor_location().x < 0.0
+        and 0.0 < a.get_actor_location().z < 260.0
+    ]
+    assert len(group) == 16, (lamp_y, [a.get_actor_label() for a in group])
+    cur_x = next(a.get_actor_location().x for a in group if a.get_actor_label().startswith('Dock_Pane_'))
+    dx = PIER_NEAR_LAMP_X - cur_x
+    if abs(dx) > 0.1:
+        for a in group:
+            assert a.set_actor_location(a.get_actor_location() + u.Vector(dx, 0.0, 0.0), False, True)
+# Keep foreground shoal fish swimming cleanly outside the widened pier edge (idempotent).
+fish_lanes = (-545.0, -493.0, -580.0, -765.0, -710.0)
+for idx in range(15):
+    lbl = f'Shoal_Dace_{idx:02d}'
+    if lbl in scene:
+        base_lane = fish_lanes[idx] if idx < 5 else fish_lanes[(idx - 5) // 2]
+        p = scene[lbl].get_actor_location()
+        scene[lbl].set_actor_location(u.Vector(base_lane - PIER_WIDEN, p.y, p.z), False, True)
 for label,a in scene.items():
     if label.startswith('Dock_TidalWater_'):
         a.static_mesh_component.set_material(0,water_mat)

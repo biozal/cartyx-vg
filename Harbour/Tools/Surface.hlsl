@@ -46,14 +46,14 @@ if(RainAmt>.02) {
 }
 
 // Each post is a radial wave source. Jitter the crest and let it dissipate as it spreads.
-float2 post = float2(abs(p.x)-202.,p.y-240.*round(p.y/240.));
+float2 post = float2(p.x-(p.x<0.?FrontPostX:200.),p.y-240.*round(p.y/240.));
 float radius = length(post);
 float d = max(0.,radius-21.5);
 float w = exp(-.046*d);
 float seed = round(p.y/240.)*2.39996;
 float phase = d*.21-t*4.1 + seed + sin(p.y*.061+t*.72) + cap.x*.51;
 float pulse = .55+.45*sin(1.57*t+seed+.013*p.y);
-grad += float2(sign(p.x),1)*post/max(1.,radius)*(.053*w*sin(phase)*pulse);
+grad += post/max(1.,radius)*(.053*w*sin(phase)*pulse);
 float edge = d + 3.6*cap.y + 4.*cap.z + fine*2.25;
 float scatter = .5+.25*cap.y+.18*cap.w+.14*fine+.11*cap.x;
 float foamBreak = smoothstep(.27,.74,scatter);
@@ -66,7 +66,7 @@ float lace = arc*smoothstep(.35,.75,scatter+.44*flecks)*exp(-.044*d);
 float foam = saturate(FoamStrength*atPost*(fringe*(.71+.62*flecks)+(.08+.42*pulse)*lace));
 float whitecap = smoothstep(.115,.23,-broadSlope.x) * smoothstep(.31,.83,scatter+.32*flow);
 foam = saturate(foam + FoamStrength*.55*whitecap*smoothstep(.1,.45,drift+flecks*.45));
-float shade = smoothstep(189.,370.,abs(p.x));
+float shade = p.x<0. ? smoothstep(-NearEdgeX-39.,-NearEdgeX+142.,-p.x) : smoothstep(189.,370.,p.x);
 float3 N = normalize(float3(-grad,1.));
 WaveNormal = N;
 // For the dock camera, +Y points right and +X recedes. Limit screen refraction
@@ -82,8 +82,8 @@ float3 body = lerp(skyWater*.22, skyWater, trough);
 float3 light = body * (.12+.88*shade) * (.45+.55*nearWater);
 
 // Broken amber accents along the two near lanterns’ reflection paths.
-float across = p.y - (p.y<0. ? LampY.x : LampY.y) * (p.x-Eye.x)/(-192.-Eye.x);
-float lamp = exp(-abs(across+grad.y*260.)*.019) * smoothstep(230.,600.,-p.x);
+float across = p.y - (p.y<0. ? LampY.x : LampY.y) * (p.x-Eye.x)/(NearLampX-Eye.x);
+float lamp = exp(-abs(across+grad.y*260.)*.019) * smoothstep(-NearEdgeX+2.,-NearEdgeX+372.,-p.x);
 float sparkle = smoothstep(.034,.104,-grad.x+.032*cap.z) * smoothstep(.21,.64,scatter);
 light += Glints * float3(1.,.46,.135)*lamp*(.034+1.68*sparkle) * lerp(.06,1.,LampAmt);
 float ripple = smoothstep(.28,.64,flow+.54*drift+.16*cap.x) * smoothstep(.025,.085,grad.x);

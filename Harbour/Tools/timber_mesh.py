@@ -125,15 +125,21 @@ class Joinery:
         u.log(f'TIMBER {name} {len(self.tri)} triangles')
         return mesh
 
-def deck():
+def deck(near_x=-228):
     m=Joinery(192)
     r=m.rand
     edges=[i*(2920/84)+(r.uniform(-3,3) if abs(i)<42 else 0) for i in range(-42,43)]
     for lo,hi in zip(edges,edges[1:]):
         y=(lo+hi)/2
         width=hi-lo-r.uniform(1.38,1.84)
-        cuts=[-228+r.uniform(-1.5,1.5),228+r.uniform(-1.5,1.5)]
-        if r.random()<.59:
+        cuts=[near_x+r.uniform(-1.5,1.5),228+r.uniform(-1.5,1.5)]
+        if near_x<-300:
+            # Staggered butt joints keep widened wharf planks at realistic timber lengths.
+            if r.random()<.55:
+                cuts[1:1]=[r.choice([-255,-175])+r.uniform(-6,6),r.choice([15,95])+r.uniform(-6,6)]
+            else:
+                cuts.insert(1,r.choice([-220,-130,-40])+r.uniform(-6,6))
+        elif r.random()<.59:
             cuts.insert(1,r.choice([-99,0,99])+r.uniform(-5,5))
         for a,b in zip(cuts,cuts[1:]):
             h=r.uniform(-.36,0)
@@ -145,15 +151,19 @@ def deck():
                     m.cylinder((x+r.uniform(-1,1),y+side*width*.27,h-.17),2.1,1.5,SPIKE,n=6)
     return m
 
-def supports():
+def supports(near_x=-228):
     m=Joinery(561)
     front=(-1,0,0)
+    girder_x=near_x+12
+    front_post_x=near_x+26
+    fender_x=near_x-5
+    lamp_x=near_x+36
     for z,dy in [(-22,0),(-45,240)]:
         for y in range(-1680+dy,1681,480):
             a,b=max(y-239,-1460),min(y+239,1460)
             if b>a:
-                m.board((-216,(a+b)/2,z),Y,Z,b-a,21,20,1.25,GIRDER)
-    for x in [-202,200]:
+                m.board((girder_x,(a+b)/2,z),Y,Z,b-a,21,20,1.25,GIRDER)
+    for x in [front_post_x,200]:
         for i,y in enumerate(range(-960,970,240)):
             # The passage pavement crosses one rear pile. Keep its submerged
             # portion and its random draws so the rest of the quay stays identical.
@@ -167,13 +177,13 @@ def supports():
             else:
                 m.cylinder((x,y,9-drop),22.2,5,IRON,n=16)
             if x<0:
-                m.board((-233,y,-41),Z,Y,89,24,19,1.35,POST)
+                m.board((fender_x,y,-41),Z,Y,89,24,19,1.35,POST)
                 for z in [-19,-48]:
-                    m.cylinder((-242.5,y,z),3.65,3.5,SPIKE,axis=front,n=8,lip=.8)
+                    m.cylinder((fender_x-9.5,y,z),3.65,3.5,SPIKE,axis=front,n=8,lip=.8)
                     for sign in [-1,1]:
-                        m.cylinder((-226,y+sign*19,z),2.65,2.8,SPIKE,axis=front,n=8)
-                m.board((-233,y,-69),Z,Y,10,26,21,.8,IRON)
+                        m.cylinder((fender_x+7,y+sign*19,z),2.65,2.8,SPIKE,axis=front,n=8)
+                m.board((fender_x,y,-69),Z,Y,10,26,21,.8,IRON)
     for y in NEAR_LAMPS_Y:
-        m.cylinder((-192,y,17),17,38,POST,n=12,lip=1.3)
-        m.cylinder((-192,y,28),17.6,5,IRON)
+        m.cylinder((lamp_x,y,17),17,38,POST,n=12,lip=1.3)
+        m.cylinder((lamp_x,y,28),17.6,5,IRON)
     return m
