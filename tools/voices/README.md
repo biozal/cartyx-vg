@@ -126,3 +126,8 @@ Qwen WAVs directly as separate happy and scared references. In
 `.audition/siblings/joey-vox/Joey-comparison.wav` each Qwen reading precedes
 its VoxCPM2 counterpart, happy first. The separate `Joey-Long-Wharf.wav`
 tests the quieter reference on both existing Joey lines. These are review takes.
+
+Open the self-contained listening page with
+`open .audition/siblings/joey-vox/index.html`. It includes the comparison,
+individual takes, and both Long Wharf lines. Run `python3 tools/voices/joey_review.py`
+to rebuild it from existing renders without loading the model.

@@ -5,6 +5,7 @@ from scipy.signal import resample_poly
 import soundfile as sf
 from audition import ROOT, MODELS, load_model, record
 from siblings import phrases
+from joey_review import build
 
 out = ROOT / "siblings/joey-vox"
 out.mkdir(exist_ok=True)
@@ -40,3 +41,4 @@ def reel(filename, paths):
 
 reel("Joey-comparison.wav", [refs[0], happy, refs[1], scared])
 reel("Joey-Long-Wharf.wav", [out / f"Quiet-{i}.wav" for i in range(2)])
+build(out)
