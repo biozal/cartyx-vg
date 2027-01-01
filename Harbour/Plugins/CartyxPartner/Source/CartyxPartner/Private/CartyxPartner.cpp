@@ -255,6 +255,8 @@ class FCartyxPartner : public IModuleInterface
                             {
                                 UKismetMaterialLibrary::SetVectorParameterValue(W, CamMPC, TEXT("PlayerPos"),
                                     FLinearColor(float(AX), float(AY), float(AZ), 0.0f));
+                                UKismetMaterialLibrary::SetVectorParameterValue(W, CamMPC, TEXT("StreetCut"),
+                                    FLinearColor(-99999.f, -99999.f, 0.f, 0.f));
                                 if (S.BoardDeckIdx >= 0 && Decks.IsValidIndex(S.BoardDeckIdx))
                                 {
                                     const auto& D = Decks[S.BoardDeckIdx];

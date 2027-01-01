@@ -64,20 +64,12 @@ def load_prop_catalog() -> dict:
 
 CUTAWAY_SNIPPET = """
 float cutMask=1.0;
-if(PlayerPos.w>.01 && Pos.x<PlayerPos.x-115. && Pos.z>PlayerPos.z+45.) {
-    float3 camA=Viewer;
-    float3 heroB=PlayerPos.xyz+float3(0.,0.,110.);
-    float3 segAB=heroB-camA;
-    float abLen2=max(dot(segAB,segAB),1.);
-    float segT=saturate(dot(Pos-camA,segAB)/abLen2);
-    if(segT>.04 && segT<.96) {
-        float3 closest=camA+segAB*segT;
-        float2 radial=float2((Pos.y-closest.y)/560.,(Pos.z-closest.z)/460.);
-        float keep=lerp(1.0,smoothstep(.48,1.0,length(radial)),saturate(PlayerPos.w));
-        int2 pix=int2(floor(Parameters.SvPosition.xy))&3;
-        float bayer=(float(((pix.x^pix.y)&1)*8+(pix.y&1)*4+(((pix.x^pix.y)>>1)&1)*2+((pix.y>>1)&1))+.5)/16.;
-        cutMask=(keep>bayer)?1.0:0.0;
-    }
+if(StreetCut.w>.01 && Pos.x<StreetCut.x) {
+    float fade=(Pos.x<StreetCut.y)?1.0:saturate(StreetCut.z);
+    float keep=1.0-fade;
+    int2 pix=int2(floor(Parameters.SvPosition.xy))&3;
+    float bayer=(float(((pix.x^pix.y)&1)*8+(pix.y&1)*4+(((pix.x^pix.y)>>1)&1)*2+((pix.y>>1)&1))+.5)/16.;
+    cutMask=(keep>bayer)?1.0:0.0;
 }
 """
 
@@ -113,6 +105,8 @@ def main():
                   default_value=u.LinearColor(0.0, 0.0, -99999.0, 0.0)),
             props(u.CollectionVectorParameter(), parameter_name='ShipCut',
                   default_value=u.LinearColor(0.0, 0.0, 99999.0, 0.0)),
+            props(u.CollectionVectorParameter(), parameter_name='StreetCut',
+                  default_value=u.LinearColor(-99999.0, -99999.0, 0.0, 0.0)),
         ])
         assert E.save_loaded_asset(mpc, False)
         return mpc
@@ -148,7 +142,7 @@ def main():
             ('RainAmt', 'RainAmount'),
             ('SnowAmt', 'SnowAmount'),
         ], x=-1380, y=420, dy=105))
-        wargs.update(sky.bind_mpc(m, wnode, cam_mpc_in, [('PlayerPos', 'PlayerPos')], x=-1380, y=1120, dy=105))
+        wargs.update(sky.bind_mpc(m, wnode, cam_mpc_in, [('PlayerPos', 'PlayerPos'), ('StreetCut', 'StreetCut')], x=-1380, y=1120, dy=105))
         vec = u.CustomMaterialOutputType.CMOT_FLOAT3
         one = u.CustomMaterialOutputType.CMOT_FLOAT1
         outputs = [
@@ -196,7 +190,7 @@ def main():
             ColorMap=snode('TextureObject', -1000, -240, texture=col_tex),
             MatMap=snode('TextureObject', -1000, -480, texture=mat_tex),
         )
-        sargs.update(sky.bind_mpc(m, snode, cam_mpc_in, [('PlayerPos', 'PlayerPos')], x=-1340, y=340, dy=110))
+        sargs.update(sky.bind_mpc(m, snode, cam_mpc_in, [('StreetCut', 'StreetCut')], x=-1340, y=340, dy=110))
         vec = u.CustomMaterialOutputType.CMOT_FLOAT3
         one = u.CustomMaterialOutputType.CMOT_FLOAT1
         outputs = [
@@ -257,7 +251,7 @@ def main():
             Viewer=n_('CameraPositionWS', -1000, 340),
             Atlas=n_('TextureObject', -1000, -220, texture=tex),
         )
-        args.update(sky.bind_mpc(m, n_, cam_mpc_in, [('PlayerPos', 'PlayerPos')], x=-1340, y=340, dy=110))
+        args.update(sky.bind_mpc(m, n_, cam_mpc_in, [('StreetCut', 'StreetCut')], x=-1340, y=340, dy=110))
         vec = u.CustomMaterialOutputType.CMOT_FLOAT3
         one = u.CustomMaterialOutputType.CMOT_FLOAT1
         hlsl = (
@@ -294,7 +288,7 @@ def main():
         largs['Pos'] = lnode('WorldPosition', -940, 456)
         largs['Viewer'] = lnode('CameraPositionWS', -940, 608)
         largs.update(sky.bind_mpc(m, lnode, mpc, [('AmbientTint', 'AmbientTint'), ('SnowAmt', 'SnowAmount')], x=-1260, y=180, dy=110))
-        largs.update(sky.bind_mpc(m, lnode, cam_mpc_in, [('PlayerPos', 'PlayerPos')], x=-1260, y=460, dy=110))
+        largs.update(sky.bind_mpc(m, lnode, cam_mpc_in, [('StreetCut', 'StreetCut')], x=-1260, y=460, dy=110))
         vec = u.CustomMaterialOutputType.CMOT_FLOAT3
         one = u.CustomMaterialOutputType.CMOT_FLOAT1
         leaf_code = (tools / 'Leaves.hlsl').read_text().replace('Cut=opacity;', CUTAWAY_SNIPPET + '\nCut=opacity*cutMask;')
@@ -1080,9 +1074,8 @@ def main():
     for bx, by, bw, fl, col, sname, trm, rf, dr in t1_buildings:
         city.home(bx, by, bw, fl, col, sname, trm, rf, door=dr)
         city.fixture(bx - 165, by - bw * 0.35, 0, 56)
-    # Commercial St. food stands & cargo carts (strictly on the street sidewalk, NEVER on docks!)
+    # Clean, uncluttered Commercial St. stand & cargo carts (plenty of walking room!)
     city.stall(860,   980, RED,  True)
-    city.stall(860, -3820, BLUE, True)
     city.cart(460,  -3350, False)
     city.cart(460,   1450, True)
 
@@ -1103,10 +1096,9 @@ def main():
         for bx, by, bw, fl, col, sname, trm, rf, dr in r2_buildings:
             m.home(bx, by, bw, fl, col, sname, trm, rf, door=dr)
             m.fixture(bx - 165, by - bw * 0.35, 0, 56)
-        # Market food stalls along South Market St. & North Market St. flanking Quincy Market!
-        for sx, hue in [(1650, RED), (2250, BLUE), (2850, SAGE), (3450, RED)]:
+        # Just 2 spaciously placed historic market stalls along Quincy Market's South Market plaza (uncluttered!)
+        for sx, hue in [(2150, RED), (3450, BLUE)]:
             m.stall(sx, 2120, hue, True)
-            m.stall(sx, 3680, hue, True)
         for ax in (1850, 2550):
             m.fixture(ax, -460, 0, 54)
             m.fixture(ax,  460, 0, 54)
@@ -1173,8 +1165,6 @@ def main():
             m.tri.append(u.IntVector(t_.x + base_i, t_.y + base_i, t_.z + base_i))
         for side in (-1, 1):
             m.fixture(7520, side * 210, 0, 52)
-        m.stall(7420, -2680, RED, True)
-        m.stall(7420,  2200, BLUE, True)
         for ax in (5750, 6650):
             m.fixture(ax, -460, 0, 54)
             m.fixture(ax,  460, 0, 54)

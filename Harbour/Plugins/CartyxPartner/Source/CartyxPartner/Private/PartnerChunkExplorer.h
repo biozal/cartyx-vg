@@ -185,6 +185,14 @@ public:
         FVector Pos;
     };
 
+    enum class ENPCActivity : uint8
+    {
+        Patrol = 0, // Walking open street/wharf routes
+        Work,       // Hauling ropes, tying rigging, tending wares, writing manifests, lookout watch (frames 8..15!)
+        Carry,      // Dock porter carrying wooden cargo crates along the wharves (CastIndex 15, frames 0..3!)
+        Converse,   // Animated conversing pairs facing each other, gesturing & nodding (Motion::Social!)
+    };
+
     struct FSpriteActor
     {
         TWeakObjectPtr<AStaticMeshActor> Body;
@@ -195,6 +203,9 @@ public:
         bool HasFull4Dir = false;
         int32 OddWalkBase = Motion::CompanionWalkOdd;
         int32 OddRunBase = Motion::CompanionRunOdd;
+        ENPCActivity Activity = ENPCActivity::Patrol;
+        int32 FixedFacing = 2;    // 2 = right, 6 = left (for Work & Converse pairs)
+        int32 TalkSlot = 0;       // 0 = speaker A, 1 = speaker B (takes turns gesturing & listening!)
         float Height = 204.f;
         float Width = 204.f;
         FVector Pos = FVector::ZeroVector;
@@ -202,7 +213,8 @@ public:
         int32 Facing = 0;
         int32 LastFrame = -1;
         bool Flipped = false;
-        // Patrol route for townsfolk & onboard ship crew NPCs
+        bool HiddenByRowCut = false;
+        // Patrol / carry route for townsfolk & workers
         FVector PatrolA = FVector::ZeroVector;
         FVector PatrolB = FVector::ZeroVector;
         double PatrolSpeed = 0.0;
@@ -277,6 +289,10 @@ public:
     FVector CamLookLead = FVector::ZeroVector;
     float CamCurrentPitch = -15.5f;
     float CutawayAlpha = 0.0f;
+    int32 CurrentStreetRow = 0;
+    double ActiveStreetCutX = -99999.0;
+    double PrevStreetCutX = -99999.0;
+    float StreetCutFade = 0.0f;
     float ShipSailCutAlpha = 0.0f;
     int32 LastBoardedDeck = -1;
     float HeroHeight = 216.0f;
@@ -524,7 +540,43 @@ public:
         const int Dir = (View == 0) ? 0 : ((View >= 3) ? 2 : 1);
         int Frame = FMath::Min(3, View);
 
-        if (S.HasFull4Dir)
+        if (S.Activity == ENPCActivity::Work)
+        {
+            const int32 ResIdx = FMath::Clamp(S.CastIndex - 4, 0, 29);
+            const auto& Art = Motion::Cast[0][ResIdx];
+            S.Facing = S.FixedFacing;
+            const double CycleT = FMath::Frac(Clock * 0.34 + PhaseSeed * 0.41);
+            static constexpr int Sweep[12] = { 0, 0, 0, 1, 2, 3, 4, 4, 4, 5, 6, 7 };
+            Frame = 8 + (Art.Lookout ? Sweep[FMath::Min(11, int(CycleT * 12.0))] : FMath::Min(7, int(CycleT * 8.0)));
+        }
+        else if (S.Activity == ENPCActivity::Converse)
+        {
+            const int32 ResIdx = FMath::Clamp(S.CastIndex - 4, 0, 29);
+            const auto& Art = Motion::Cast[0][ResIdx];
+            S.Facing = S.FixedFacing;
+            // Alternate speaking & nodding smoothly between the two conversation partners!
+            const int32 Turn = int32((Clock + PhaseSeed * 1.3) / 3.4);
+            const bool Speaking = ((Turn & 1) == (S.TalkSlot & 1));
+            const double T = FMath::Frac((Clock + PhaseSeed * 1.3) / 3.4);
+            const int32 Beat = FMath::Clamp(int32(T * 24.0), 0, 23);
+            const int32 Variant = (S.CastIndex + Turn) & 3;
+            Frame = Art.Social + Motion::Social[Speaking ? 1 : 0][Variant][Beat];
+        }
+        else if (S.Activity == ENPCActivity::Carry)
+        {
+            // Dock Porter (CastIndex 15) has TRUE 4-direction crate-carrying frames:
+            // South (toward camera, Facing==0) = 8..11, North (away, Facing==4) = 12..15, Side (2/6) = 0..3!
+            if (Moving)
+            {
+                const int Base = (S.Facing == 4) ? 12 : ((S.Facing == 0) ? 8 : 0);
+                Frame = Base + Step;
+            }
+            else
+            {
+                Frame = 1; // Holding crate at pause before turning back
+            }
+        }
+        else if (S.HasFull4Dir)
         {
             if (Moving)
             {
@@ -551,11 +603,11 @@ public:
                 Frame = 0;
             }
         }
-
-        if (S.Flipped != Flip)
+        const bool FinalFlip = (S.Facing >= 5);
+        if (S.Flipped != FinalFlip)
         {
-            S.Mat->SetScalarParameterValue(TEXT("Width"), Flip ? -S.Width : S.Width);
-            S.Flipped = Flip;
+            S.Mat->SetScalarParameterValue(TEXT("Width"), FinalFlip ? -S.Width : S.Width);
+            S.Flipped = FinalFlip;
         }
         if (Frame != S.LastFrame)
         {
@@ -582,51 +634,65 @@ public:
         InitSpriteActor(InWorld, Party[1], 3, 0.79f, true, Pos + FVector(-115.0, -30.0, 0.0));
         InitSpriteActor(InWorld, Party[2], 2, 0.68f, true, Pos + FVector(-225.0,  28.0, 0.0));
 
-        // 24 Bustling 1840s Boston Residents, Sailors, Dockhands & Parishioners across real Chunk #1 streets!
-        struct FNPCSpec { int32 CastIdx; float Scale; double AX, AY, BX, BY, Speed; };
+        // Verified 100% open-street routes (ZERO overlap with Custom House, Quincy Market, Faneuil Hall,
+        // Court House, Old State House, stalls, or carts!) + authentic Wharf-Demo living-world activities:
+        // crate-carrying dock porters, rope-hauling sailors, ledger clerks, and conversing pairs!
+        struct FNPCSpec { int32 CastIdx; float Scale; double AX, AY, BX, BY, Speed; ENPCActivity Act; int32 FixFace; int32 TalkSlot; };
         static const FNPCSpec Specs[] = {
-            // Clear unobstructed wharves: sailors & dockworkers walking along Long Wharf, T Wharf, Central & India Wharf
-            {  4, 1.01f, -3300,   140,  -450,   140, 145.0 },
-            {  5, 0.98f,  -850,  -150, -3100,  -150, 138.0 },
-            {  6, 1.02f, -1950,   420, -1950,  1750, 132.0 }, // T Wharf Neck
-            {  7, 0.97f, -2900,  1850, -1600,  1850, 125.0 }, // T Wharf
-            {  8, 1.00f, -2900, -2350,  -350, -2350, 140.0 }, // Central Wharf
-            {  9, 0.99f, -2400, -4700,  -350, -4700, 136.0 }, // India Wharf
-            { 10, 1.01f, -1800,  3550,  -350,  3550, 130.0 }, // City Wharf
-            // Commercial St. & Custom House
-            { 11, 0.96f,   520, -2100,   520,  1500, 148.0 },
-            { 12, 1.03f,   640,  -950,   640, -1550,   0.0 }, // Custom House watch
-            { 13, 0.98f,   540,  2200,   540,  4200, 135.0 },
-            // Quincy Market & Faneuil Hall busy market promenade
-            { 14, 0.97f,  1400,  2040,  3800,  2040, 142.0 }, // South Market St.
-            { 15, 1.00f,  3600,  2060,  1500,  2060, 128.0 },
-            { 16, 0.95f,  1500,  3760,  3800,  3760, 138.0 }, // North Market St.
-            { 17, 1.02f,  5550,  2350,  5550,  3450, 124.0 }, // Dock Square
-            // State Street uphill banking & merchant traffic
-            { 18, 1.00f,  1200,  -220,  6800,  -220, 152.0 },
-            { 19, 0.96f,  6600,   240,  1400,   240, 144.0 },
-            { 20, 1.01f,  2450, -2100,  2450,  1650, 138.0 }, // Merchants Row / Broad St.
-            { 21, 0.98f,  4350, -2200,  4350,  1600, 134.0 }, // Kilby / Exchange St.
-            // Washington St., Old State House & Court St.
-            { 22, 1.02f,  7320, -4400,  7320,  2600, 150.0 },
-            { 23, 0.97f,  7480,  1900,  7480, -3400, 142.0 },
-            { 24, 0.99f,  7650,  1150, 10050,  1150, 136.0 }, // Court St.
-            // School Street & King's Chapel parishioners
-            { 25, 0.96f,  7550, -3540, 10150, -3540, 138.0 }, // School St.
-            { 26, 1.00f, 10250, -4900, 10250, -1800, 132.0 }, // Tremont St.
-            { 27, 0.98f, 10380, -3420, 10380, -3880,   0.0 }, // Parishioner by King's Chapel
+            // --- A) CRATE-CARRYING DOCK PORTERS (CastIndex 15 carrying wooden cargo crates along the piers!) ---
+            { 15, 1.00f, -3250,   145, -1200,   145, 112.0, ENPCActivity::Carry,    2, 0 }, // Long Wharf crate porter
+            { 15, 1.00f, -2950, -2210,  -900, -2210, 108.0, ENPCActivity::Carry,    2, 0 }, // Central Wharf crate porter
+            { 15, 1.00f, -2450, -4560,  -750, -4560, 110.0, ENPCActivity::Carry,    2, 0 }, // India Wharf crate porter
+
+            // --- B) WORKING DOCKHANDS, CLERKS & RIGGERS (frames 8..15 working on manifests, ropes, barrels!) ---
+            {  4, 1.00f,  -480,   175,  -480,   175,   0.0, ENPCActivity::Work,     6, 0 }, // Long Wharf clerk writing manifest
+            { 16, 1.01f, -2080,  1960, -2080,  1960,   0.0, ENPCActivity::Work,     2, 0 }, // T Wharf rigger coiling line
+            { 23, 0.99f,  -450, -2480,  -450, -2480,   0.0, ENPCActivity::Work,     2, 0 }, // Central Wharf chandler working
+            {  8, 1.00f, -1550,  3430, -1550,  3430,   0.0, ENPCActivity::Work,     6, 0 }, // City Wharf fisherman sorting catch
+            { 14, 0.97f,  2380,  1880,  2380,  1880,   0.0, ENPCActivity::Work,     2, 0 }, // Quincy Market produce vendor tending wares
+
+            // --- C) LIVELY CONVERSING PAIRS (facing each other, taking turns gesturing & nodding via Motion::Social!) ---
+            // Pair 1: Sailors chatting on Long Wharf near the arrival berth
+            { 24, 1.00f, -1420,  -150, -1420,  -150,   0.0, ENPCActivity::Converse, 2, 0 },
+            { 26, 0.99f, -1420,   -30, -1420,   -30,   0.0, ENPCActivity::Converse, 6, 1 },
+            // Pair 2: Merchants talking on Commercial St. North of State St. (well clear of Custom House!)
+            {  5, 0.98f,   460,   680,   460,   680,   0.0, ENPCActivity::Converse, 2, 0 },
+            { 11, 0.96f,   460,   805,   460,   805,   0.0, ENPCActivity::Converse, 6, 1 },
+            // Pair 3: Shoppers chatting in South Market Plaza (clear of Quincy Market & stalls!)
+            { 10, 0.98f,  2780,  1760,  2780,  1760,   0.0, ENPCActivity::Converse, 2, 0 },
+            { 12, 1.00f,  2780,  1885,  2780,  1885,   0.0, ENPCActivity::Converse, 6, 1 },
+            // Pair 4: Bankers conversing on State St. approaching Old State House
+            { 18, 1.00f,  6620,   240,  6620,   240,   0.0, ENPCActivity::Converse, 2, 0 },
+            { 19, 0.97f,  6620,   365,  6620,   365,   0.0, ENPCActivity::Converse, 6, 1 },
+            // Pair 5: Parishioners talking by King's Chapel portico on Tremont St.
+            { 21, 0.97f, 10220, -3380, 10220, -3380,   0.0, ENPCActivity::Converse, 2, 0 },
+            { 27, 0.99f, 10220, -3255, 10220, -3255,   0.0, ENPCActivity::Converse, 6, 1 },
+
+            // --- D) VERIFIED OPEN-CORRIDOR STROLLERS (4-direction sheets on North/South avenues, zero clipping!) ---
+            {  6, 1.01f, -1950,   360, -1950,  1720, 128.0, ENPCActivity::Patrol,   2, 0 }, // T Wharf Neck (open Y pier)
+            {  7, 0.98f,   320, -4300,   320, -2550, 134.0, ENPCActivity::Patrol,   2, 0 }, // India St. (strictly west of row 1, south of Custom House!)
+            {  9, 0.99f,   340,  1250,   340,  4150, 136.0, ENPCActivity::Patrol,   2, 0 }, // Commercial St. North (open waterfront road)
+            { 13, 0.98f,  1550,  1820,  4150,  1820, 138.0, ENPCActivity::Patrol,   2, 0 }, // South Market St. open south lane (clear of stalls at Y=2120!)
+            { 17, 1.00f,  1550,  3880,  4350,  3880, 136.0, ENPCActivity::Patrol,   2, 0 }, // North Market St. (100% clear!)
+            { 20, 1.00f,  1300,  -160,  6450,  -160, 146.0, ENPCActivity::Patrol,   2, 0 }, // State St. uphill (100% clear!)
+            { 22, 0.97f,  4280, -4200,  4280,  1650, 134.0, ENPCActivity::Patrol,   2, 0 }, // Kilby / Exchange St. (strictly in X=4280 open roadway!)
+            { 25, 0.99f,  6960, -4250,  6960,  1950, 142.0, ENPCActivity::Patrol,   2, 0 }, // Washington St. (strictly in X=6960 open lane clear of Old State House!)
+            { 28, 0.96f,  7580, -3650,  9950, -3650, 136.0, ENPCActivity::Patrol,   2, 0 }, // School St. uphill to King's Chapel (100% clear!)
+            { 29, 1.00f, 10250, -4850, 10250, -1650, 130.0, ENPCActivity::Patrol,   2, 0 }, // Tremont St. (strictly clear of King's Chapel & Burying Ground!)
         };
-        // Onboard Crew NPCs: 1-2 animated sailors/officers patrolling the spacious deck of EVERY boardable ship!
-        struct FShipCrewSpec { int32 DeckIdx; int32 CastIdx; double OffAX, OffAY, OffBX, OffBY, Speed; };
+        // Onboard Working Ship Crew: Sailors actively HAULING ROPES, WORKING RIGGING & STANDING LOOKOUT on ALL 5 ships!
+        struct FShipCrewSpec { int32 DeckIdx; int32 CastIdx; double OffAX, OffAY, OffBX, OffBY, Speed; ENPCActivity Act; int32 FixFace; };
         static const FShipCrewSpec ShipCrew[] = {
-            { 0, 16, -620,   40,  580,   40, 118.0 }, // Long Wharf Arrival Packet deckhand
-            { 0, 17,  380, -120,  380, -120,   0.0 }, // Long Wharf Arrival Packet watch officer
-            { 1, 18, -560,  -40,  540,  -40, 112.0 }, // T Wharf Galleon sailor
-            { 2, 19, -360,    0,  360,    0, 106.0 }, // City Wharf Fishing Boat fisherman
-            { 3, 16, -680,   60,  640,   60, 120.0 }, // Central Wharf Lionhead Galleon sailor
-            { 3, 20,  460, -110,  460, -110,   0.0 }, // Central Wharf Lionhead Galleon bosun
-            { 4, 17, -680,   50,  640,   50, 118.0 }, // India Wharf Midnight Galleon sailor
-            { 4, 18,  480, -100,  480, -100,   0.0 }, // India Wharf Midnight Galleon captain
+            { 0, 30, -480,   45,  420,   45, 108.0, ENPCActivity::Patrol, 2 }, // Long Wharf deckhand patrolling waist
+            { 0, 31,  340, -110,  340, -110,   0.0, ENPCActivity::Work,   6 }, // Long Wharf sailor hauling stern lines!
+            { 0, 32, -520,  -95, -520,  -95,   0.0, ENPCActivity::Work,   2 }, // Long Wharf bow lookout sweeping horizon!
+            { 1, 31, -380,  -30, -380,  -30,   0.0, ENPCActivity::Work,   2 }, // T Wharf Galleon sailor working ropes!
+            { 1, 33,  360,   55,  360,   55,   0.0, ENPCActivity::Work,   6 }, // T Wharf Galleon rigger checking tackle!
+            { 2, 26, -240,    0, -240,    0,   0.0, ENPCActivity::Work,   2 }, // City Wharf Fishing Boat fisherman hauling nets!
+            { 3, 30, -460,   55,  460,   55, 112.0, ENPCActivity::Patrol, 2 }, // Central Wharf Galleon deckhand
+            { 3, 32,  420, -100,  420, -100,   0.0, ENPCActivity::Work,   6 }, // Central Wharf Galleon lookout/bosun working!
+            { 4, 31, -480,   50,  460,   50, 112.0, ENPCActivity::Patrol, 2 }, // India Wharf Galleon sailor patrolling
+            { 4, 33,  430,  -95,  430,  -95,   0.0, ENPCActivity::Work,   6 }, // India Wharf Galleon sailor working rigging!
         };
         BuildTailoredNPCPool();
         Townsfolk.Reserve(UE_ARRAY_COUNT(Specs) + UE_ARRAY_COUNT(ShipCrew));
@@ -637,9 +703,10 @@ public:
             FSpriteActor NPC;
             const FVector A(Sp.AX, Sp.AY, AnalyticalGroundZ(Sp.AX, Sp.AY));
             const FVector B(Sp.BX, Sp.BY, AnalyticalGroundZ(Sp.BX, Sp.BY));
-            // Any NPC walking North/South (X-axis toward/away from camera) MUST use a true 4-direction 8-frame sheet!
-            // Pure East/West (Y-axis profile) strollers & stationary residents keep the handcrafted colonial cast sheets.
-            const bool WalksNorthSouth = (Sp.Speed > 1.0) && (FMath::Abs(Sp.BX - Sp.AX) > FMath::Abs(Sp.BY - Sp.AY));
+            // Any Patrol NPC walking North/South (X-axis) uses a true 4-direction 8-frame Bostonian sheet;
+            // Carry/Work/Converse roles and pure East/West walkers use the handcrafted Wharf-Demo cast sheets!
+            const bool WalksNorthSouth = (Sp.Act == ENPCActivity::Patrol) && (Sp.Speed > 1.0)
+                && (FMath::Abs(Sp.BX - Sp.AX) > FMath::Abs(Sp.BY - Sp.AY));
             bool Ready = false;
             if (WalksNorthSouth && TailoredNPCs.Num() > 0)
             {
@@ -657,11 +724,14 @@ public:
             }
             if (Ready)
             {
+                NPC.Activity = Sp.Act;
+                NPC.FixedFacing = Sp.FixFace;
+                NPC.TalkSlot = Sp.TalkSlot;
                 NPC.PatrolA = A;
                 NPC.PatrolB = B;
                 NPC.PatrolSpeed = Sp.Speed;
                 NPC.ToB = (i % 2 == 0);
-                NPC.Pos = FMath::Lerp(A, B, float((i * 37) % 100) / 100.f);
+                NPC.Pos = (Sp.Speed > 1.0) ? FMath::Lerp(A, B, float((i * 37) % 100) / 100.f) : A;
                 NPC.Pos.Z = AnalyticalGroundZ(NPC.Pos.X, NPC.Pos.Y);
                 Townsfolk.Add(MoveTemp(NPC));
             }
@@ -675,9 +745,8 @@ public:
             FSpriteActor Sailor;
             const FVector A(D.CenterX + C.OffAX, D.CenterY + C.OffAY, D.DeckZ);
             const FVector B(D.CenterX + C.OffBX, D.CenterY + C.OffBY, D.DeckZ);
-            // Every onboard ship crew walks bow-to-stern (X-axis North/South on screen) -> use true 4-direction sailor sheets!
             bool Ready = false;
-            if (TailoredNPCs.Num() > 0)
+            if (C.Act == ENPCActivity::Patrol && TailoredNPCs.Num() > 0)
             {
                 const int32 PoolPick = i % FMath::Min(6, TailoredNPCs.Num());
                 Ready = BindSpriteTexture(InWorld, Sailor, TailoredNPCs[PoolPick].Texture.Get(), 1.00f, true,
@@ -689,12 +758,14 @@ public:
             }
             if (Ready)
             {
+                Sailor.Activity = C.Act;
+                Sailor.FixedFacing = C.FixFace;
                 Sailor.PatrolA = A;
                 Sailor.PatrolB = B;
                 Sailor.PatrolSpeed = C.Speed;
                 Sailor.ToB = (i % 2 == 0);
                 Sailor.ShipDeckIdx = C.DeckIdx;
-                Sailor.Pos = FMath::Lerp(A, B, 0.35f);
+                Sailor.Pos = (C.Speed > 1.0) ? FMath::Lerp(A, B, 0.35f) : A;
                 Townsfolk.Add(MoveTemp(Sailor));
             }
         }
@@ -977,10 +1048,48 @@ public:
         return false;
     }
 
+    // Traces downward onto walkable stairs, granite portico steps, and stone terraces (up to +52 cm step-up!)
+    double SampleWalkableGroundZ(double X, double Y, double RefZ) const
+    {
+        const double BaseZ = AnalyticalGroundZ(X, Y);
+        UWorld* W = World.Get();
+        if (!W || X < -80.0) return BaseZ;
+        FCollisionQueryParams Params(SCENE_QUERY_STAT(ChunkStairs), true);
+        AddIgnoredSprites(Params);
+        const FVector Top(X, Y, FMath::Max(BaseZ, RefZ) + 56.0);
+        const FVector Bot(X, Y, BaseZ - 24.0);
+        FHitResult Hit;
+        if (W->LineTraceSingleByChannel(Hit, Top, Bot, ECC_Visibility, Params))
+        {
+            if (Hit.ImpactNormal.Z >= 0.65f)
+            {
+                const double HitZ = Hit.ImpactPoint.Z + 1.5;
+                if (HitZ >= BaseZ - 6.0 && HitZ <= BaseZ + 225.0 && HitZ <= RefZ + 52.0)
+                {
+                    return FMath::Max(BaseZ, HitZ);
+                }
+            }
+        }
+        return BaseZ;
+    }
+
     bool CanStandAt(const FVector& FromPos, const FVector& TryPos) const
     {
         UWorld* W = World.Get();
         if (!W) return true;
+
+        // Solid NPC collision everywhere (docks, ship decks & streets!): smoothly glide around NPCs instead of walking through them!
+        for (const auto& N : Townsfolk)
+        {
+            if (N.HiddenByRowCut) continue;
+            if (FMath::Abs(N.Pos.Z - FromPos.Z) > 130.0) continue;
+            const double CurD2 = FMath::Square(FromPos.X - N.Pos.X) + FMath::Square(FromPos.Y - N.Pos.Y);
+            const double TryD2 = FMath::Square(TryPos.X - N.Pos.X) + FMath::Square(TryPos.Y - N.Pos.Y);
+            if (TryD2 < 52.0 * 52.0 && TryD2 < CurD2)
+            {
+                return false;
+            }
+        }
 
         // Harbor zone (X < -80): use clean analytical wharves + wide gangplanks + spacious open ship decks!
         // Never snag on Meshy gunwale railings, rope coils, or crates when boarding/unboarding or walking aboard ships!
@@ -991,19 +1100,22 @@ public:
             return OnWharfFootprint(TryPos.X, TryPos.Y);
         }
 
-        const double TryGround = AnalyticalGroundZ(TryPos.X, TryPos.Y);
+        const double TryGround = SampleWalkableGroundZ(TryPos.X, TryPos.Y, FromPos.Z);
+        if (TryGround - FromPos.Z > 48.0) return false; // Too tall to step up (wall / counter)
+
         FCollisionQueryParams Params(SCENE_QUERY_STAT(ChunkWalk), true);
         AddIgnoredSprites(Params);
 
-        // Full-body 3D capsule sweep (radius 28 cm, Z + 30..130 cm) catches cart wheels, wagon shafts,
-        // barrels, market stalls, lampposts, tree trunks, and building walls cleanly without floor snagging!
+        // Full-body 3D capsule sweep lifted cleanly onto stair tread height TryGround:
+        // climbs granite stairs & building porches smoothly while blocking cart wheels, shafts, stalls, columns & walls!
         const FVector Delta = TryPos - FromPos;
         const FVector Dir2D = FVector(Delta.X, Delta.Y, 0.0).GetSafeNormal();
-        const FVector StartCap(FromPos.X, FromPos.Y, AnalyticalGroundZ(FromPos.X, FromPos.Y) + 80.0);
-        const FVector EndCap(TryPos.X + Dir2D.X * 10.0, TryPos.Y + Dir2D.Y * 10.0, TryGround + 80.0);
+        const double SweepBaseZ = FMath::Max(FromPos.Z, TryGround);
+        const FVector StartCap(FromPos.X, FromPos.Y, SweepBaseZ + 84.0);
+        const FVector EndCap(TryPos.X + Dir2D.X * 10.0, TryPos.Y + Dir2D.Y * 10.0, TryGround + 84.0);
         FHitResult CapHit;
         if (W->SweepSingleByChannel(CapHit, StartCap, EndCap, FQuat::Identity, ECC_Visibility,
-                                    FCollisionShape::MakeCapsule(28.f, 50.f), Params))
+                                    FCollisionShape::MakeCapsule(26.f, 46.f), Params))
         {
             if (CapHit.bStartPenetrating)
             {
@@ -1026,7 +1138,7 @@ public:
             P.Z = ShipZ;
             return;
         }
-        P.Z = AnalyticalGroundZ(P.X, P.Y);
+        P.Z = SampleWalkableGroundZ(P.X, P.Y, P.Z);
     }
 
     void UpdateLocationName()
@@ -1126,17 +1238,75 @@ public:
         double TargetHeight = 1020.0 + ExtraHeight;
         float TargetPitch = -15.5f + PitchOffset;
 
-        // Occlusion-gated cutaway + foreground Tree/Landmark/Ship auto-hide:
-        // IMPORTANT: NEVER pop moored ships out while Adam is walking on the harbor docks (Pos.X < 60)!
-        // Only hide a ship if Adam is inland behind the seawall and a ship mast directly blocks Adam's center!
-        bool Occluded = false;
+        // Full-Street South Cutaway: cleanly hides ENTIRE street rows South (camera-side) of Adam's current street!
+        // Never slices single buildings in half or pops corners in/out while sprinting!
+        // Street row back edges: Row 1 (1860), Row 2 (3840), Row 3 (5740), Row 4 (8620), Row 5 (9880).
+        static const double RowEnterX[5] = { 1820.0, 3800.0, 5700.0, 8580.0, 9840.0 };
+        static const double RowCutX[6]   = { -99999.0, 1860.0, 3840.0, 5740.0, 8620.0, 9880.0 };
+        int32 TargetRow = 0;
+        for (int32 r = 0; r < 5; ++r)
+        {
+            const double Thresh = RowEnterX[r] + ((CurrentStreetRow > r) ? -65.0 : 25.0);
+            if (Pos.X >= Thresh) TargetRow = r + 1;
+        }
+        if (Snap)
+        {
+            CurrentStreetRow = TargetRow;
+            ActiveStreetCutX = RowCutX[CurrentStreetRow];
+            PrevStreetCutX = ActiveStreetCutX;
+            StreetCutFade = (CurrentStreetRow > 0) ? 1.0f : 0.0f;
+        }
+        else if (TargetRow != CurrentStreetRow)
+        {
+            if (TargetRow > CurrentStreetRow)
+            {
+                // Advancing North onto a new street: keep already-hidden rows at 100%, smoothly dissolve the newly passed South row!
+                PrevStreetCutX = RowCutX[CurrentStreetRow];
+                ActiveStreetCutX = RowCutX[TargetRow];
+                StreetCutFade = 0.0f;
+            }
+            else
+            {
+                // Returning South: smoothly fade the row we're stepping back toward from 1 -> 0!
+                PrevStreetCutX = RowCutX[TargetRow];
+                ActiveStreetCutX = RowCutX[CurrentStreetRow];
+                StreetCutFade = 1.0f;
+            }
+            CurrentStreetRow = TargetRow;
+        }
+        const float TargetRowAlpha = (ActiveStreetCutX > RowCutX[CurrentStreetRow] + 10.0) ? 0.0f : ((CurrentStreetRow > 0) ? 1.0f : 0.0f);
+        StreetCutFade = Snap ? TargetRowAlpha : FMath::FInterpTo(StreetCutFade, TargetRowAlpha, Dt, 7.5f);
+        if (TargetRowAlpha < 0.01f && StreetCutFade < 0.02f)
+        {
+            ActiveStreetCutX = RowCutX[CurrentStreetRow];
+            PrevStreetCutX = ActiveStreetCutX;
+            StreetCutFade = (CurrentStreetRow > 0) ? 1.0f : 0.0f;
+        }
+        const double EffectiveCutX = (StreetCutFade > 0.35f) ? ActiveStreetCutX : PrevStreetCutX;
+
+        // Hide Meshy Hero Landmarks, 3D Trees & NPCs strictly South of EffectiveCutX as a clean unified street layer,
+        // PLUS hide waterfront ships blocking the party along the bottom of the brick waterfront road (Pos.X >= -75)!
         TSet<TWeakObjectPtr<AActor>> BlockingMeshy;
         if (UWorld* W = World.Get())
         {
-            FCollisionQueryParams Params(SCENE_QUERY_STAT(ChunkCamClear), true);
-            AddIgnoredSprites(Params);
             const FVector EyeCam(Pos.X - Dist + CamLookLead.X, Pos.Y + CamLookLead.Y, Pos.Z + TargetHeight);
             const FVector AdamCenter(Pos.X, Pos.Y, Pos.Z + 125.0);
+
+            if (EffectiveCutX > -9000.0)
+            {
+                for (TActorIterator<AStaticMeshActor> It(W); It; ++It)
+                {
+                    if (It->ActorHasTag(FName(TEXT("Boston1840Hero")))
+                        || It->ActorHasTag(FName(TEXT("Boston1840Tree")))
+                        || It->ActorHasTag(FName(TEXT("Boston1840Ship"))))
+                    {
+                        if (It->GetActorLocation().X < EffectiveCutX)
+                        {
+                            BlockingMeshy.Add(*It);
+                        }
+                    }
+                }
+            }
 
             // Bulletproof bounding-box corridor check for moored ships whenever Adam is on the waterfront brick road
             // or seawall edge (Pos.X >= -75 cm): checks EVERY party member (Adam, Sandra & Joey) against BOTH target
@@ -1173,38 +1343,22 @@ public:
                     if (BlocksParty)
                     {
                         BlockingMeshy.Add(BS.Actor.Get());
-                        Occluded = true;
                     }
                 }
             }
 
-            const FVector Probes[3] = {
-                FVector(Pos.X, Pos.Y, Pos.Z + 60.0),
-                FVector(Pos.X, Pos.Y, Pos.Z + 125.0),
-                FVector(Pos.X, Pos.Y, Pos.Z + 185.0),
-            };
-            for (const FVector& P : Probes)
+            // Also hide any NPCs standing on cut-away South streets so they never float over dissolved buildings!
+            for (auto& N : Townsfolk)
             {
-                TArray<FHitResult> Hits;
-                if (W->LineTraceMultiByChannel(Hits, P, EyeCam, ECC_Visibility, Params))
+                const bool HideNPC = (EffectiveCutX > -9000.0) && (N.ShipDeckIdx < 0) && (N.Pos.X < EffectiveCutX);
+                if (N.HiddenByRowCut != HideNPC)
                 {
-                    for (const FHitResult& Hit : Hits)
-                    {
-                        if (Hit.ImpactPoint.X >= Pos.X - 110.0) continue;
-                        AActor* A = Hit.GetActor();
-                        const bool IsShip = A && A->Tags.Contains(FName(TEXT("Boston1840Ship")));
-                        // Never trigger occlusion or pop ships out while exploring out on the harbor piers!
-                        if (IsShip && Pos.X < -75.0) continue;
-                        Occluded = true;
-                        if (A && (IsShip
-                            || A->Tags.Contains(FName(TEXT("Boston1840Hero")))
-                            || A->Tags.Contains(FName(TEXT("Boston1840Tree")))))
-                        {
-                            BlockingMeshy.Add(A);
-                        }
-                    }
+                    N.HiddenByRowCut = HideNPC;
+                    if (N.Body.IsValid()) N.Body->SetActorHiddenInGame(HideNPC);
+                    if (N.Shadow.IsValid()) N.Shadow->SetActorHiddenInGame(HideNPC);
                 }
             }
+
             for (auto It = HiddenOccluders.CreateIterator(); It; ++It)
             {
                 if (!It->IsValid()) { It.RemoveCurrent(); continue; }
@@ -1222,15 +1376,8 @@ public:
                     HiddenOccluders.Add(B);
                 }
             }
-            if (Occluded && BlockingMeshy.Num() == 0)
-            {
-                TargetHeight += 280.0;
-                const double Horiz = FMath::Max(500.0, Pos.X - EyeCam.X);
-                const double Vert = (Pos.Z + TargetHeight) - (Pos.Z + 100.0);
-                TargetPitch = -FMath::RadiansToDegrees(FMath::Atan2(Vert, Horiz));
-            }
         }
-        CutawayAlpha = Snap ? (Occluded ? 1.0f : 0.0f) : FMath::FInterpTo(CutawayAlpha, Occluded ? 1.0f : 0.0f, Dt, 8.5f);
+        CutawayAlpha = 0.0f;
 
         const FVector TargetCamLoc(Pos.X - Dist + CamLookLead.X, Pos.Y + CamLookLead.Y, Pos.Z + TargetHeight);
         if (Snap)
@@ -1255,6 +1402,9 @@ public:
             {
                 UKismetMaterialLibrary::SetVectorParameterValue(W, CamMPC.Get(), TEXT("PlayerPos"),
                     FLinearColor(float(Pos.X), float(Pos.Y), float(Pos.Z), CutawayAlpha));
+                const float StreetCutOn = (ActiveStreetCutX > -9000.0 && (StreetCutFade > 0.005f || PrevStreetCutX > -9000.0)) ? 1.0f : 0.0f;
+                UKismetMaterialLibrary::SetVectorParameterValue(W, CamMPC.Get(), TEXT("StreetCut"),
+                    FLinearColor(float(ActiveStreetCutX), float(PrevStreetCutX), StreetCutFade, StreetCutOn));
 
                 // Smoothly dissolve sails, masts & overhead rigging on any ship as soon as Adam boards its gangplank or deck!
                 double TmpShipZ = 0.0;

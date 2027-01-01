@@ -340,19 +340,14 @@ if(id==0.) glow+=float3(.012,.005,.003)*cavity*farBank*lerp(.4,1.,LampAmt);
 glow=lerp(glow,FogTint.rgb,.81*distanceFade);
 col*=1.-.88*distanceFade;
 Light=glow;
-// Occlusion-gated HD-2D Foreground Cutaway (PlayerPos.w = smooth 0..1 cutaway alpha when Adam is occluded!):
-// Dissolves ONLY foreground geometry strictly between Camera and Player; never touches open streets or floors!
+// Full-Street South Cutaway: cleanly dissolves ENTIRE street rows South of the party's current street!
+// Never slices individual buildings in half, and keeps cobblestone streets, brick sidewalks, curbs & lawns 100% solid!
 float cutMask=1.0;
-if(PlayerPos.w>.01 && Pos.x<PlayerPos.x-115. && Pos.z>PlayerPos.z+45.) {
-    float3 camA=Viewer;
-    float3 heroB=PlayerPos.xyz+float3(0.,0.,110.);
-    float3 segAB=heroB-camA;
-    float abLen2=max(dot(segAB,segAB),1.);
-    float segT=saturate(dot(Pos-camA,segAB)/abLen2);
-    if(segT>.04 && segT<.96) {
-        float3 closest=camA+segAB*segT;
-        float2 radial=float2((Pos.y-closest.y)/560.,(Pos.z-closest.z)/460.);
-        float keep=lerp(1.0,smoothstep(.48,1.0,length(radial)),saturate(PlayerPos.w));
+if(StreetCut.w>.01 && id!=12. && id!=25. && id!=26. && id!=27. && Pos.x<StreetCut.x) {
+    float surfZ=(Pos.x<=1000.)?0.:(Pos.x<=10600.?420.*((Pos.x-1000.)/9600.):420.+560.*pow(min(1.,(Pos.x-10600.)/3400.),2.));
+    if(Pos.z>surfZ+22.) {
+        float fade=(Pos.x<StreetCut.y)?1.0:saturate(StreetCut.z);
+        float keep=1.0-fade;
         int2 pix=int2(floor(Parameters.SvPosition.xy))&3;
         float bayer=(float(((pix.x^pix.y)&1)*8+(pix.y&1)*4+(((pix.x^pix.y)>>1)&1)*2+((pix.y>>1)&1))+.5)/16.;
         cutMask=(keep>bayer)?1.0:0.0;
