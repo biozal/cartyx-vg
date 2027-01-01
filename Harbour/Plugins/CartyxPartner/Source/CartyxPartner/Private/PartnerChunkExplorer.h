@@ -192,7 +192,9 @@ public:
         TStrongObjectPtr<UMaterialInstanceDynamic> Mat;
         FPicture Sheet;
         int32 CastIndex = 1;
-        bool IsCompanion = true;
+        bool HasFull4Dir = false;
+        int32 OddWalkBase = Motion::CompanionWalkOdd;
+        int32 OddRunBase = Motion::CompanionRunOdd;
         float Height = 204.f;
         float Width = 204.f;
         FVector Pos = FVector::ZeroVector;
@@ -231,9 +233,11 @@ public:
     {
         TWeakObjectPtr<AActor> Actor;
         int32 DeckIdx = 0;
+        int32 ShipIdx = -1;
         double SpanY = 450.0;
         double SignY = -1.0;
-        double BaseDeckZ = 92.0;
+        FVector LocalAttach = FVector::ZeroVector; // exact gangplank tip in owning ship's local space!
+        double LiveTipZ = 160.0;
     };
 
     static const TArray<FBoardableDeck>& BoardableDecks()
@@ -260,6 +264,7 @@ public:
     TSet<TWeakObjectPtr<AActor>> HiddenOccluders;
     TArray<FSpriteActor> Party;    // [0] Adam, [1] Sandra, [2] Joey
     TArray<FSpriteActor> Townsfolk; // 24 townsfolk + 8 onboard ship crew!
+    TArray<FPicture> TailoredNPCs; // 12 distinct 4-direction 8-frame 1840s Boston citizen sheets (South/Side/North!)
     TArray<FVector> PartyTrail;    // Breadcrumb trail so Sandra & Joey follow Adam smoothly around corners!
     TArray<FBobbingShip> Ships;    // Moored tall ships bobbing continuously in calm & storm waves!
     TArray<FHingedGangplank> Gangplanks; // Hinged gangplanks pivoting at wharf edge & riding smoothly with each ship!
@@ -317,6 +322,7 @@ public:
         };
         DestroyList(Party);
         DestroyList(Townsfolk);
+        TailoredNPCs.Reset();
     }
 
     bool SupportsKeyboardFocus() const override { return true; }
@@ -381,28 +387,28 @@ public:
         ];
     }
 
-    bool InitSpriteActor(UWorld* InWorld, FSpriteActor& Out, int32 CastIndex, float ScaleRatio, bool IsComp, const FVector& StartPos)
+    bool BindSpriteTexture(UWorld* InWorld, FSpriteActor& Out, UTexture2D* Tex, float ScaleRatio, bool Full4Dir, int32 OddWalk, int32 OddRun, const FVector& StartPos)
     {
         auto* Plane = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"));
         auto* Paint = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Study/M_ChapterTraveler.M_ChapterTraveler"));
         auto* Shade = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Study/M_BootShadow.M_BootShadow"));
-        if (!Plane || !Paint || !Shade) return false;
+        if (!Plane || !Paint || !Shade || !Tex) return false;
         Paint->EnsureIsComplete();
 
-        if (!FNeighbors::Cast(Out.Sheet, CastIndex, 0) || !Out.Sheet.Texture.IsValid()) return false;
         UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(Paint, InWorld);
         if (!MID) return false;
 
-        Out.CastIndex = CastIndex;
-        Out.IsCompanion = IsComp;
+        Out.HasFull4Dir = Full4Dir;
+        Out.OddWalkBase = OddWalk;
+        Out.OddRunBase = OddRun;
         Out.Height = HeroHeight * ScaleRatio;
         Out.Width = Out.Height;
         Out.Pos = StartPos;
         Out.Mat.Reset(MID);
 
-        MID->SetTextureParameterValue(TEXT("Strip"), Out.Sheet.Texture.Get());
+        MID->SetTextureParameterValue(TEXT("Strip"), Tex);
         MID->SetScalarParameterValue(TEXT("Columns"), 4.f);
-        MID->SetScalarParameterValue(TEXT("Rows"), Out.Sheet.Texture->GetSizeY() / 272.f);
+        MID->SetScalarParameterValue(TEXT("Rows"), Tex->GetSizeY() / 272.f);
         MID->SetScalarParameterValue(TEXT("Width"), Out.Width);
         MID->SetScalarParameterValue(TEXT("Height"), Out.Height);
         MID->SetScalarParameterValue(TEXT("Frame"), 0.f);
@@ -435,6 +441,69 @@ public:
         return Out.Body.IsValid();
     }
 
+    bool InitSpriteActor(UWorld* InWorld, FSpriteActor& Out, int32 CastIndex, float ScaleRatio, bool IsComp, const FVector& StartPos)
+    {
+        Out.CastIndex = CastIndex;
+        if (!FNeighbors::Cast(Out.Sheet, CastIndex, 0) || !Out.Sheet.Texture.IsValid()) return false;
+        return BindSpriteTexture(InWorld, Out, Out.Sheet.Texture.Get(), ScaleRatio, IsComp,
+            Motion::CompanionWalkOdd, Motion::CompanionRunOdd, StartPos);
+    }
+
+    void BuildTailoredNPCPool()
+    {
+        TailoredNPCs.Reset();
+        FSheet Sheet;
+        if (!Sheet.Init()) return;
+
+        // 12 period-authentic 1840s Bostonians (6 sailors/dockhands + 6 townsfolk) with FULL 4-direction 8-frame sheets!
+        struct FTailorPreset { bool Female; int32 Garb; const TCHAR* Upper; const TCHAR* Pants; const TCHAR* Cloak; };
+        static const FTailorPreset Presets[12] = {
+            // 0..5: Sailors, officers & dockhands (navy, slate, weathered ochre, charcoal)
+            { false, 2, TEXT("26394d"), TEXT("2f2b27"), TEXT("1d2938") },
+            { false, 0, TEXT("1f2f44"), TEXT("403932"), TEXT("263344") },
+            { false, 2, TEXT("4a3b2c"), TEXT("2c333c"), TEXT("362c22") },
+            { true,  2, TEXT("2d4252"), TEXT("332e2a"), TEXT("1e2c38") },
+            { false, 0, TEXT("333a42"), TEXT("4b4136"), TEXT("232930") },
+            { false, 2, TEXT("553c2a"), TEXT("2a3038"), TEXT("38291f") },
+            // 6..11: 1840s Boston merchants, clerks, shopkeepers & parishioners
+            { true,  0, TEXT("5c2d31"), TEXT("2d2926"), TEXT("3e2124") },
+            { false, 0, TEXT("363a33"), TEXT("2e2a25"), TEXT("242823") },
+            { true,  0, TEXT("2e443b"), TEXT("38312b"), TEXT("1f3029") },
+            { false, 0, TEXT("4d3626"), TEXT("35322e"), TEXT("342419") },
+            { true,  0, TEXT("384359"), TEXT("3a332e"), TEXT("242c3b") },
+            { false, 0, TEXT("44383b"), TEXT("2a292b"), TEXT("2f2729") },
+        };
+        for (int32 i = 0; i < 12; ++i)
+        {
+            const auto& Pr = Presets[i];
+            Sheet.New();
+            Sheet.P.Species = TEXT("human");
+            Sheet.P.Look.Boston = true;
+            Sheet.SetSex(Pr.Female ? TEXT("female") : TEXT("male"));
+            Sheet.P.Look.Garb = Pr.Garb;
+            const auto Faces = Sheet.Faces();
+            const auto Styles = Sheet.Styles();
+            const auto Beards = Sheet.Beards();
+            const auto& Skins = Sheet.Kind().Skin;
+            if (Faces.Num() > 0) Sheet.P.Look.Face = Faces[(i * 3 + 1) % Faces.Num()];
+            if (Styles.Num() > 0) Sheet.P.Look.Hair = Styles[(i * 5 + 2) % Styles.Num()];
+            Sheet.P.Look.Beard = (!Pr.Female && Beards.Num() > 0 && (i % 2 == 0))
+                ? Beards[(i * 3 + 1) % Beards.Num()]
+                : TEXT("none");
+            if (Skins.Num() > 0) Sheet.P.Look.Skin = Skins[(i * 2) % Skins.Num()];
+            if (Sheet.Data.Hair.Num() > 0) Sheet.P.Look.HairColor = Sheet.Data.Hair[(i * 3 + 1) % Sheet.Data.Hair.Num()];
+            Sheet.P.Look.UpperDye = Pr.Upper;
+            Sheet.P.Look.PantsDye = Pr.Pants;
+            Sheet.P.Look.CloakDye = Pr.Cloak;
+            Sheet.Fit();
+            FArt ArtGen;
+            if (ArtGen.Compose(Sheet, 0, true) && ArtGen.Sprite.Texture.IsValid())
+            {
+                TailoredNPCs.Add(MoveTemp(ArtGen.Sprite));
+            }
+        }
+    }
+
     void UpdateSpriteActor(FSpriteActor& S, bool Moving, bool Running, FVector MoveDir, double DistMoved, double PhaseSeed = 0.0)
     {
         if (!S.Body.IsValid() || !S.Mat.IsValid()) return;
@@ -455,17 +524,21 @@ public:
         const int Dir = (View == 0) ? 0 : ((View >= 3) ? 2 : 1);
         int Frame = FMath::Min(3, View);
 
-        if (S.IsCompanion)
+        if (S.HasFull4Dir)
         {
             if (Moving)
             {
-                const int OddBase = Running ? Motion::CompanionRunOdd : Motion::CompanionWalkOdd;
+                const int OddBase = Running ? S.OddRunBase : S.OddWalkBase;
                 Frame = (Step8 & 1) ? (OddBase + Dir * 4 + Step) : ((Running ? 16 : 4) + Dir * 4 + Step);
+            }
+            else
+            {
+                Frame = FMath::Min(3, View);
             }
         }
         else
         {
-            const int32 ResIdx = FMath::Clamp(S.CastIndex, 0, 29);
+            const int32 ResIdx = FMath::Clamp(S.CastIndex - 4, 0, 29);
             const auto& Art = Motion::Cast[0][ResIdx];
             if (Moving)
             {
@@ -475,7 +548,7 @@ public:
             }
             else
             {
-                Frame = FMath::Min(3, View);
+                Frame = 0;
             }
         }
 
@@ -555,14 +628,34 @@ public:
             { 4, 17, -680,   50,  640,   50, 118.0 }, // India Wharf Midnight Galleon sailor
             { 4, 18,  480, -100,  480, -100,   0.0 }, // India Wharf Midnight Galleon captain
         };
+        BuildTailoredNPCPool();
         Townsfolk.Reserve(UE_ARRAY_COUNT(Specs) + UE_ARRAY_COUNT(ShipCrew));
+        int32 TailorIdx = 0;
         for (int32 i = 0; i < UE_ARRAY_COUNT(Specs); ++i)
         {
             const auto& Sp = Specs[i];
             FSpriteActor NPC;
             const FVector A(Sp.AX, Sp.AY, AnalyticalGroundZ(Sp.AX, Sp.AY));
             const FVector B(Sp.BX, Sp.BY, AnalyticalGroundZ(Sp.BX, Sp.BY));
-            if (InitSpriteActor(InWorld, NPC, Sp.CastIdx, Sp.Scale, false, A))
+            // Any NPC walking North/South (X-axis toward/away from camera) MUST use a true 4-direction 8-frame sheet!
+            // Pure East/West (Y-axis profile) strollers & stationary residents keep the handcrafted colonial cast sheets.
+            const bool WalksNorthSouth = (Sp.Speed > 1.0) && (FMath::Abs(Sp.BX - Sp.AX) > FMath::Abs(Sp.BY - Sp.AY));
+            bool Ready = false;
+            if (WalksNorthSouth && TailoredNPCs.Num() > 0)
+            {
+                const bool IsWharf = (Sp.AX < 200.0);
+                const int32 PoolPick = IsWharf
+                    ? (TailorIdx % FMath::Min(6, TailoredNPCs.Num()))
+                    : (6 + (TailorIdx % FMath::Max(1, TailoredNPCs.Num() - 6))) % TailoredNPCs.Num();
+                ++TailorIdx;
+                Ready = BindSpriteTexture(InWorld, NPC, TailoredNPCs[PoolPick].Texture.Get(), Sp.Scale, true,
+                    FArt::PlayerWalkOdd, FArt::PlayerRunOdd, A);
+            }
+            else
+            {
+                Ready = InitSpriteActor(InWorld, NPC, Sp.CastIdx, Sp.Scale, false, A);
+            }
+            if (Ready)
             {
                 NPC.PatrolA = A;
                 NPC.PatrolB = B;
@@ -582,7 +675,19 @@ public:
             FSpriteActor Sailor;
             const FVector A(D.CenterX + C.OffAX, D.CenterY + C.OffAY, D.DeckZ);
             const FVector B(D.CenterX + C.OffBX, D.CenterY + C.OffBY, D.DeckZ);
-            if (InitSpriteActor(InWorld, Sailor, C.CastIdx, 1.00f, false, A))
+            // Every onboard ship crew walks bow-to-stern (X-axis North/South on screen) -> use true 4-direction sailor sheets!
+            bool Ready = false;
+            if (TailoredNPCs.Num() > 0)
+            {
+                const int32 PoolPick = i % FMath::Min(6, TailoredNPCs.Num());
+                Ready = BindSpriteTexture(InWorld, Sailor, TailoredNPCs[PoolPick].Texture.Get(), 1.00f, true,
+                    FArt::PlayerWalkOdd, FArt::PlayerRunOdd, A);
+            }
+            else
+            {
+                Ready = InitSpriteActor(InWorld, Sailor, C.CastIdx, 1.00f, false, A);
+            }
+            if (Ready)
             {
                 Sailor.PatrolA = A;
                 Sailor.PatrolB = B;
@@ -601,6 +706,7 @@ public:
         Gangplanks.Reset();
         const auto& Decks = BoardableDecks();
         int32 idx = 0;
+        // Pass 1: Collect every moored ship first so gangplanks can bind directly to their owning ship's local attachment point!
         for (TActorIterator<AStaticMeshActor> It(InWorld); It; ++It)
         {
             if (It->ActorHasTag(FName(TEXT("Boston1840Ship"))))
@@ -614,6 +720,10 @@ public:
                 Ships.Add(BS);
                 ++idx;
             }
+        }
+        // Pass 2: Bind every dock gangplank's ship-side tip directly in its owning ship's local space!
+        for (TActorIterator<AStaticMeshActor> It(InWorld); It; ++It)
+        {
             for (int32 d = 0; d < Decks.Num(); ++d)
             {
                 if (It->ActorHasTag(FName(*FString::Printf(TEXT("Boston1840Gangplank_%d"), d))))
@@ -623,7 +733,20 @@ public:
                     GP.DeckIdx = d;
                     GP.SignY = (Decks[d].DeckY > Decks[d].PierY) ? 1.0 : -1.0;
                     GP.SpanY = FMath::Abs(Decks[d].DeckY - Decks[d].PierY) + 90.0;
-                    GP.BaseDeckZ = Decks[d].DeckZ;
+                    GP.LiveTipZ = Decks[d].DeckZ;
+                    // Find closest owning ship
+                    double BestD2 = 1e14;
+                    for (int32 s = 0; s < Ships.Num(); ++s)
+                    {
+                        const double D2 = FMath::Square(Ships[s].BaseLoc.X - Decks[d].CenterX)
+                                        + FMath::Square(Ships[s].BaseLoc.Y - Decks[d].CenterY);
+                        if (D2 < BestD2) { BestD2 = D2; GP.ShipIdx = s; }
+                    }
+                    if (Ships.IsValidIndex(GP.ShipIdx) && Ships[GP.ShipIdx].Actor.IsValid())
+                    {
+                        const FVector RestTip = It->GetActorTransform().TransformPosition(FVector(0.0, GP.SignY * GP.SpanY, 0.0));
+                        GP.LocalAttach = Ships[GP.ShipIdx].Actor->GetActorTransform().InverseTransformPosition(RestTip);
+                    }
                     Gangplanks.Add(GP);
                 }
             }
@@ -647,22 +770,29 @@ public:
         {
             if (!BS.Actor.IsValid()) continue;
             const double T = Clock * Freq + BS.PhaseSeed;
-            const double HeaveZ = (11.5 * FMath::Sin(T) + 4.5 * FMath::Sin(T * 1.73 + 0.9)) * StormScale * BS.SizeFactor;
+            const double HeaveZ = (12.5 * FMath::Sin(T) + 4.5 * FMath::Sin(T * 1.73 + 0.9)) * StormScale * BS.SizeFactor;
             BS.CurHeaveZ = HeaveZ;
-            const float RollDeg = float((1.45 * FMath::Sin(T * 0.92 + 0.4) + 0.55 * FMath::Cos(T * 1.61)) * StormScale * BS.SizeFactor);
+            const float RollDeg = float((1.55 * FMath::Sin(T * 0.92 + 0.4) + 0.55 * FMath::Cos(T * 1.61)) * StormScale * BS.SizeFactor);
             const float PitchDeg = float((0.85 * FMath::Cos(T * 0.78 + 1.1)) * StormScale * BS.SizeFactor);
-            BS.Actor->SetActorLocationAndRotation(
-                BS.BaseLoc + FVector(0.0, 0.0, HeaveZ),
-                BS.BaseRot + FRotator(PitchDeg, 0.f, RollDeg),
-                false, nullptr, ETeleportType::TeleportPhysics);
+            // Roll & pitch around the realistic WATERLINE pivot (Z = -80 cm) instead of mid-mast (+760 cm)!
+            const FVector WaterPivot(BS.BaseLoc.X, BS.BaseLoc.Y, -80.0);
+            const FQuat WaveQ = FRotator(PitchDeg, 0.f, RollDeg).Quaternion();
+            const FVector NewLoc = WaterPivot + FVector(0.0, 0.0, HeaveZ) + WaveQ.RotateVector(BS.BaseLoc - WaterPivot);
+            const FQuat NewRot = WaveQ * BS.BaseRot.Quaternion();
+            BS.Actor->SetActorLocationAndRotation(NewLoc, NewRot.Rotator(), false, nullptr, ETeleportType::TeleportPhysics);
         }
-        // Dynamically hinge every gangplank around its wharf-edge pivot so the ship end rides smoothly with the waves!
-        for (const auto& GP : Gangplanks)
+        // Pin EVERY dock gangplank's ship end directly to its owning ship's live 3D hull point (heave + roll + pitch),
+        // while letting the wharf end roll smoothly across the timber pier at Z = 3.0 cm!
+        for (auto& GP : Gangplanks)
         {
-            if (!GP.Actor.IsValid()) continue;
-            const double LiveDeckZ = GP.BaseDeckZ + ShipHeaveForDeck(GP.DeckIdx);
-            const float HingeRoll = float(FMath::RadiansToDegrees(FMath::Atan2(LiveDeckZ - 3.0, GP.SpanY)) * (-GP.SignY));
-            GP.Actor->SetActorRotation(FRotator(0.f, 0.f, HingeRoll), ETeleportType::TeleportPhysics);
+            if (!GP.Actor.IsValid() || !Ships.IsValidIndex(GP.ShipIdx) || !Ships[GP.ShipIdx].Actor.IsValid()) continue;
+            const FVector LiveTip = Ships[GP.ShipIdx].Actor->GetActorTransform().TransformPosition(GP.LocalAttach);
+            GP.LiveTipZ = LiveTip.Z;
+            const double DZ = FMath::Clamp(LiveTip.Z - 3.0, -GP.SpanY * 0.55, GP.SpanY * 0.72);
+            const double Horiz = FMath::Sqrt(FMath::Max(10000.0, GP.SpanY * GP.SpanY - DZ * DZ));
+            const FVector WharfLoc(LiveTip.X, LiveTip.Y - GP.SignY * Horiz, 3.0);
+            const float HingeRoll = float(FMath::RadiansToDegrees(FMath::Atan2(DZ, Horiz)) * (-GP.SignY));
+            GP.Actor->SetActorLocationAndRotation(WharfLoc, FRotator(0.f, 0.f, HingeRoll), false, nullptr, ETeleportType::TeleportPhysics);
         }
     }
 
@@ -822,8 +952,13 @@ public:
             const double YMax = FMath::Max(D.PierY, D.DeckY) + 60.0;
             if (FMath::Abs(X - D.PlankX) <= 120.0 && Y >= YMin && Y <= YMax)
             {
+                double TipZ = D.DeckZ + Heave;
+                for (const auto& GP : Gangplanks)
+                {
+                    if (GP.DeckIdx == i) { TipZ = GP.LiveTipZ; break; }
+                }
                 const double T = FMath::Clamp((Y - D.PierY) / (D.DeckY - D.PierY), 0.0, 1.0);
-                OutZ = FMath::Lerp(4.0, D.DeckZ + Heave, T);
+                OutZ = FMath::Lerp(4.0, TipZ, T);
                 if (OutDeckIdx) *OutDeckIdx = i;
                 return true;
             }
@@ -860,15 +995,25 @@ public:
         FCollisionQueryParams Params(SCENE_QUERY_STAT(ChunkWalk), true);
         AddIgnoredSprites(Params);
 
-        // Inland horizontal wall/building check at waist height
-        const FVector A(FromPos.X, FromPos.Y, FromPos.Z + 92.0);
+        // Full-body 3D capsule sweep (radius 28 cm, Z + 30..130 cm) catches cart wheels, wagon shafts,
+        // barrels, market stalls, lampposts, tree trunks, and building walls cleanly without floor snagging!
         const FVector Delta = TryPos - FromPos;
         const FVector Dir2D = FVector(Delta.X, Delta.Y, 0.0).GetSafeNormal();
-        const FVector B(TryPos.X + Dir2D.X * 40.0, TryPos.Y + Dir2D.Y * 40.0, TryGround + 92.0);
-        FHitResult WallHit;
-        if (W->LineTraceSingleByChannel(WallHit, A, B, ECC_Visibility, Params))
+        const FVector StartCap(FromPos.X, FromPos.Y, AnalyticalGroundZ(FromPos.X, FromPos.Y) + 80.0);
+        const FVector EndCap(TryPos.X + Dir2D.X * 10.0, TryPos.Y + Dir2D.Y * 10.0, TryGround + 80.0);
+        FHitResult CapHit;
+        if (W->SweepSingleByChannel(CapHit, StartCap, EndCap, FQuat::Identity, ECC_Visibility,
+                                    FCollisionShape::MakeCapsule(28.f, 50.f), Params))
         {
-            if (WallHit.ImpactNormal.Z < 0.55f) return false;
+            if (CapHit.bStartPenetrating)
+            {
+                const FVector EscapeN(CapHit.Normal.X, CapHit.Normal.Y, 0.0);
+                if (FVector::DotProduct(Dir2D, EscapeN) <= 0.15) return false;
+            }
+            else if (CapHit.ImpactNormal.Z < 0.55f)
+            {
+                return false;
+            }
         }
         return true;
     }
