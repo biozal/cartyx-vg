@@ -30,15 +30,19 @@ audio{display:block;width:100%;margin-top:8px;height:44px}
 </style>
 <header>CARTYX &nbsp; / &nbsp; CASTING &nbsp; / &nbsp; AGE 5</header>
 <h1>Joey’s voice</h1>
-<p>Compare the selected Qwen3 voice with VoxCPM2 using Joey’s English recordings as references.</p>
+<p>Compare the selected Qwen3 voice with VoxCPM2 using the same Long Wharf recording for both emotions.</p>
 <aside><small>PLAY ALL FOUR</small><p>Happy, then scared. Qwen3 plays first in each pair.</p>"""
     html += player(folder / "Joey-comparison.wav", "All four readings") + "</aside>"
-    for mood, stem in [("Happy", "Happy-0"), ("Scared", "Soft-1")]:
+    for mood, stem in [("Happy", "T4-0"), ("Scared", "T1-1")]:
         html += f'<section><h2>{mood}</h2><p>“{transcript(stem)}”</p><div class="row">'
         for label, path in [("Qwen3 · Original", folder.parent / "selected" / f"Joey-{mood}.wav"),
-                            ("VoxCPM2 · New take", folder / f"{stem}.wav")]:
+                            ("VoxCPM2 · New take", folder / ("T1-1-edit.wav" if mood == "Scared" else f"{stem}.wav"))]:
             html += f'<div><small>{label}</small>{player(path, mood + " " + label)}</div>'
-        html += "</div></section>"
+        html += "</div>"
+        if mood == "Scared":
+            html += '<small>VoxCPM2 · Quieter alternative</small>'
+            html += player(folder / "T3-1-edit.wav", "Quieter scared reading")
+        html += "</section>"
     html += '<section><small>VOXCPM2</small><h2>Long Wharf</h2>'
     html += player(folder / "Joey-Long-Wharf.wav", "Both Long Wharf lines")
     for i in range(2):

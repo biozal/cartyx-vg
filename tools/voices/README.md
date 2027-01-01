@@ -121,11 +121,10 @@ fixed source takes because the timing of each pause is specific to that WAV.
 
 Run `sibling_edits.py` first, then run
 `.audition/venv/bin/python -B tools/voices/joey_vox.py`.
-Only VoxCPM2 is needed for inference. This test uses the selected English
-Qwen WAVs directly as separate happy and scared references. In
+Only VoxCPM2 is needed for inference. The two Long Wharf lines use the selected scared Qwen reference. Their combined reel serves as the single voice reference for the new happy and scared performances. Check pause edits by ear if re-rendering with different model versions. In
 `.audition/siblings/joey-vox/Joey-comparison.wav` each Qwen reading precedes
 its VoxCPM2 counterpart, happy first. The separate `Joey-Long-Wharf.wav`
-tests the quieter reference on both existing Joey lines. These are review takes.
+contains the two existing Joey lines. These are review takes.
 
 Open the self-contained listening page with
 `open .audition/siblings/joey-vox/index.html`. It includes the comparison,
