@@ -35,12 +35,13 @@ function run(args) {
   let height = $.CGDisplayModeGetPixelHeight(mode)
   const screen = $.NSScreen.screens.objectAtIndex(0)
   if (args[0] === "half") {
+    const scale = screen.backingScaleFactor
     const full = screen.frame, visible = screen.visibleFrame
-    // Unreal macOS -windowed takes logical screen points (-enablehighdpi scales backing buffer 2x automatically!)
-    const topInset = Math.round(full.origin.y + full.size.height - visible.origin.y - visible.size.height)
-    const w = Math.floor(visible.size.width / 2)
-    const h = Math.floor(visible.size.height) - 28
-    return [w + "x" + h, Math.round(visible.origin.x), Math.max(0, topInset)].join(" ")
+    // With -enablehighdpi, Unreal macOS -ResX/-ResY expect backing pixels (2x logical points on Retina)!
+    const topInset = Math.round((full.origin.y + full.size.height - visible.origin.y - visible.size.height) * scale)
+    const w = Math.floor((visible.size.width * scale) / 2)
+    const h = Math.floor(visible.size.height * scale) - 56
+    return [w + "x" + h, Math.round(visible.origin.x * scale), Math.max(0, topInset)].join(" ")
   }
   if (args[0] === "drawable" && screen.safeAreaInsets.top > 0) {
     const full = screen.frame, visible = screen.visibleFrame
