@@ -243,17 +243,17 @@ public:
     static const TArray<FBoardableDeck>& BoardableDecks()
     {
         static const TArray<FBoardableDeck> Decks = {
-            // Exact measured wooden main-deck plank heights & clean sail cutaway plane (above forecastle, below sails!)
-            // 0: Long Wharf Arrival Packet (28.5 m — deck Z=158, forecastle floor ~285, sails start above ~315 -> cut at 300)
-            { -2350.0, -1040.0, 1020.0, 340.0, -1660.0,  -285.0,  -720.0, 158.0, 142.0, TEXT("Aboard Long Wharf Arrival Packet") },
-            // 1: T Wharf Lionhead Galleon (28.5 m — deck Z=166, sails start above ~320 -> cut at 278)
-            { -2250.0,  2760.0, 1020.0, 340.0, -1820.0,  2085.0,  2480.0, 166.0, 112.0, TEXT("Aboard T Wharf Galleon") },
-            // 2: City Wharf Fishing Boat (19.5 m — deck Z=148, sails/rigging above ~255 -> cut at 248)
+            // Exact measured wooden main-deck plank heights, ZERO-ROPE midships waist gangplanks & clean sail cutaway!
+            // 0: Long Wharf Arrival Packet (28.5 m — open waist at X=-2350, deck Z=158, cut at 300)
+            { -2350.0, -1040.0, 1020.0, 340.0, -2350.0,  -285.0,  -720.0, 158.0, 142.0, TEXT("Aboard Long Wharf Arrival Packet") },
+            // 1: T Wharf Lionhead Galleon (28.5 m — open waist at X=-2250, deck Z=166, cut at 278)
+            { -2250.0,  2760.0, 1020.0, 340.0, -2250.0,  2085.0,  2480.0, 166.0, 112.0, TEXT("Aboard T Wharf Galleon") },
+            // 2: City Wharf Fishing Boat (19.5 m — open waist at X=-880, deck Z=148, cut at 248)
             { -1180.0,  4360.0,  680.0, 260.0,  -880.0,  3785.0,  4120.0, 148.0, 100.0, TEXT("Aboard City Wharf Fishing Boat") },
-            // 3: Central Wharf Lionhead Galleon (30.5 m — deck Z=168, sails start above ~320 -> cut at 280)
-            { -2050.0, -3420.0, 1120.0, 370.0, -1580.0, -2605.0, -3060.0, 168.0, 112.0, TEXT("Aboard Central Wharf Galleon") },
-            // 4: India Wharf Midnight Galleon (30.5 m — deck Z=168, sails start above ~320 -> cut at 280)
-            { -1680.0, -5680.0, 1120.0, 370.0, -1210.0, -4945.0, -5340.0, 168.0, 112.0, TEXT("Aboard India Wharf Galleon") },
+            // 3: Central Wharf Lionhead Galleon (30.5 m — open waist at X=-2050 clear of all shrouds, deck Z=168, cut at 280)
+            { -2050.0, -3420.0, 1120.0, 370.0, -2050.0, -2605.0, -3060.0, 168.0, 112.0, TEXT("Aboard Central Wharf Galleon") },
+            // 4: India Wharf Midnight Galleon (30.5 m — open waist at X=-1680 clear of all shrouds, deck Z=168, cut at 280)
+            { -1680.0, -5680.0, 1120.0, 370.0, -1680.0, -4945.0, -5340.0, 168.0, 112.0, TEXT("Aboard India Wharf Galleon") },
         };
         return Decks;
     }

@@ -316,9 +316,10 @@ def main():
         assert E.save_loaded_asset(m, False)
         return m
 
-    def build_ship_cut_mat(cam_mpc_in):
-        """Build /Game/Study/M_Boston1840_ShipCut: Nanite PBR ship material that cleanly dissolves
-        sails, yardarms & overhead rigging above deck rail height whenever the party boards that ship!"""
+    def build_ship_cut_mat(sky_mpc_in, cam_mpc_in):
+        """Build /Game/Study/M_Boston1840_ShipCut: Painterly 1840s Boston-harmonized Nanite PBR ship material
+        with sky/ambient integration, matte wood/canvas finish, wet waterline + animated sea-foam collar,
+        and clean sail/rigging cutaway above deck rail height whenever the party boards that ship!"""
         mname = 'M_Boston1840_ShipCut'
         mpath = root + '/' + mname
         if E.does_asset_exist(mpath):
@@ -335,22 +336,79 @@ def main():
         mr_tex = E.load_asset('/Game/Study/TitleShip/Meshy_AI_Medieval_ship_1_20260426_texture/Textures/Meshy_AI_Medieval_ship_1_20260426_texture_texture_1')
         norm_tex = E.load_asset('/Game/Study/TitleShip/Meshy_AI_Medieval_ship_1_20260426_texture/Textures/Meshy_AI_Medieval_ship_1_20260426_texture_texture_2')
 
-        bc = sn('TextureSampleParameter2D', -620, -320, parameter_name='BaseColorTex',
+        bc = sn('TextureSampleParameter2D', -1040, -360, parameter_name='BaseColorTex',
                 texture=white_tex, sampler_type=u.MaterialSamplerType.SAMPLERTYPE_COLOR)
-        nm = sn('TextureSampleParameter2D', -620, -40, parameter_name='NormalTex',
+        nm = sn('TextureSampleParameter2D', -1040, -80, parameter_name='NormalTex',
                 texture=norm_tex, sampler_type=u.MaterialSamplerType.SAMPLERTYPE_NORMAL)
-        mr = sn('TextureSampleParameter2D', -620, 240, parameter_name='MetalRoughTex',
+        mr = sn('TextureSampleParameter2D', -1040, 200, parameter_name='MetalRoughTex',
                 texture=mr_tex, sampler_type=u.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
-        em = sn('TextureSampleParameter2D', -820, 520, parameter_name='EmissiveTex',
+        em = sn('TextureSampleParameter2D', -1040, 480, parameter_name='EmissiveTex',
                 texture=white_tex, sampler_type=u.MaterialSamplerType.SAMPLERTYPE_COLOR)
-        em_amt = sn('ScalarParameter', -820, 740, parameter_name='EmissiveAmt', default_value=0.0)
-        em_mul = sn('Multiply', -480, 560)
-        assert M.connect_material_expressions(em, 'RGB', em_mul, 'A')
-        assert M.connect_material_expressions(em_amt, '', em_mul, 'B')
 
-        pos_n = sn('WorldPosition', -820, 920)
-        sc_n = sky.bind_mpc(m, sn, cam_mpc_in, [('ShipCut', 'ShipCut')], x=-820, y=1080, dy=110)['ShipCut']
-        cut_code = (
+        em_amt = sn('ScalarParameter', -1040, 740, parameter_name='EmissiveAmt', default_value=0.0)
+        hull_lift = sn('ScalarParameter', -1040, 860, parameter_name='HullLift', default_value=0.0)
+        sail_bleach = sn('ScalarParameter', -1040, 980, parameter_name='SailBleach', default_value=0.0)
+        hull_tint = sn('VectorParameter', -1040, 1100, parameter_name='HullTint',
+                       default_value=u.LinearColor(1.0, 0.96, 0.90, 1.0))
+
+        pos_n = sn('WorldPosition', -1040, 1300)
+        clock_n = sn('Time', -1040, 1440)
+        sky_args = sky.bind_mpc(m, sn, sky_mpc_in, [
+            ('AmbientTint', 'AmbientTint'),
+            ('HorizonCol', 'HorizonColor'),
+            ('LampAmt', 'LampFactor'),
+            ('RainAmt', 'RainAmount'),
+            ('SnowAmt', 'SnowAmount'),
+        ], x=-1380, y=560, dy=105)
+        sc_n = sky.bind_mpc(m, sn, cam_mpc_in, [('ShipCut', 'ShipCut')], x=-1380, y=1180, dy=110)['ShipCut']
+
+        vec = u.CustomMaterialOutputType.CMOT_FLOAT3
+        one = u.CustomMaterialOutputType.CMOT_FLOAT1
+        ship_code = (
+            "// 1. Painterly 1840s Boston color & tone harmonization (kills crushed AI black & plastic look!)\n"
+            "float3 col = max(RawBase, 0.0005);\n"
+            "// Lift overly dark / pitch-black AI hulls into warm weathered New England tarred oak\n"
+            "float luma = dot(col, float3(0.299, 0.587, 0.114));\n"
+            "float darkMask = 1.0 - smoothstep(0.02, 0.24, luma);\n"
+            "float3 oakLift = float3(0.115, 0.082, 0.056) * (0.35 + 0.85 * HullLift);\n"
+            "col = lerp(col, pow(col, 0.78) * 0.82 + oakLift, darkMask * (0.55 + 0.45 * HullLift));\n"
+            "// Warm salt-weathered canvas harmony for overly goth-crimson / dark sails above deck\n"
+            "float isSailZ = smoothstep(230.0, 340.0, Pos.z);\n"
+            "float redDominance = saturate((col.r - max(col.g, col.b)) * 3.2);\n"
+            "float3 warmCanvas = float3(0.56, 0.48, 0.37) * (0.68 + 0.32 * luma);\n"
+            "col = lerp(col, warmCanvas, isSailZ * SailBleach * saturate(0.45 + redDominance * 0.65));\n"
+            "// Gently unify saturation & warm maritime tint so ships match handcrafted wharves & brick\n"
+            "float l2 = dot(col, float3(0.299, 0.587, 0.114));\n"
+            "col = lerp(float3(l2, l2, l2), col, 0.82) * HullTint.rgb;\n"
+            "// Subtle snow dusting on upper decks/yards during snow weather\n"
+            "col = lerp(col, float3(0.84, 0.87, 0.92), SnowAmt * 0.28 * smoothstep(140.0, 420.0, Pos.z));\n"
+            "\n"
+            "// 2. Natural harbor waterline integration: soaked oak, subtle tide moss, animated foam collar & underwater tint\n"
+            "float waveZ = -100.0 + 4.5 * sin(Pos.x * 0.015 + Clock * 1.8) + 2.8 * cos(Pos.y * 0.022 - Clock * 1.35);\n"
+            "float dzW = Pos.z - waveZ;\n"
+            "float wetBand = 1.0 - smoothstep(-8.0, 52.0, dzW);\n"
+            "float mossBand = exp(-pow((dzW + 6.0) / 18.0, 2.0));\n"
+            "float foamRip = 0.55 + 0.45 * sin(Pos.x * 0.048 - Clock * 2.6 + sin(Pos.y * 0.04) * 2.0);\n"
+            "float foamCollar = exp(-pow((dzW - 1.5) / 7.5, 2.0)) * smoothstep(0.35, 0.88, foamRip);\n"
+            "float underWater = 1.0 - smoothstep(-14.0, 2.0, dzW);\n"
+            "col *= lerp(1.0, 0.52, wetBand);\n"
+            "col = lerp(col, col * float3(0.76, 0.92, 0.72), mossBand * 0.42);\n"
+            "col = lerp(col, lerp(float3(0.06, 0.14, 0.17), col * float3(0.55, 0.82, 0.86), 0.65), underWater * 0.65);\n"
+            "float3 foamCol = lerp(float3(0.58, 0.68, 0.70), HorizonCol.rgb * 1.05 + 0.12, 0.45);\n"
+            "col = lerp(col, foamCol, foamCollar * 0.72);\n"
+            "\n"
+            "// 3. Matte painterly roughness & restrained metallic (kills glossy AI plastic sheen!)\n"
+            "float rough = clamp(lerp(0.68, 0.93, RawMR.g) - RainAmt * 0.24 - wetBand * 0.46 + foamCollar * 0.22, 0.22, 0.95);\n"
+            "float metal = RawMR.b * 0.22 * (1.0 - foamCollar);\n"
+            "OutRough = rough;\n"
+            "OutMetal = metal;\n"
+            "OutNorm = normalize(lerp(float3(0.0, 0.0, 1.0), RawNorm, 0.74));\n"
+            "\n"
+            "// 4. Subtle Boston sky/ambient bounce so shaded sides match M_ChapterDeck & M_Boston1840_Ward\n"
+            "float3 skyBounce = col * (AmbientTint.rgb * 0.18 + HorizonCol.rgb * 0.07) * (1.0 - underWater * 0.7);\n"
+            "OutEmissive = RawEmissive * EmissiveAmt + skyBounce + foamCol * foamCollar * 0.10;\n"
+            "\n"
+            "// 5. Boarded ship sail & rigging cutaway above deck rail height\n"
             "float mask = 1.0;\n"
             "if (ShipCut.w > 0.01) {\n"
             "    float2 d = abs(Pos.xy - ShipCut.xy);\n"
@@ -362,25 +420,42 @@ def main():
             "        mask = (keep > bayer) ? 1.0 : 0.0;\n"
             "    }\n"
             "}\n"
-            "return mask;\n"
+            "OutMask = mask;\n"
+            "return col;\n"
         )
-        cut_n = sn('Custom', -480, 960, code=cut_code, description='BoardedShipSailCutaway',
-                   output_type=u.CustomMaterialOutputType.CMOT_FLOAT1,
-                   inputs=[props(u.CustomInput(), input_name='Pos'), props(u.CustomInput(), input_name='ShipCut')])
-        assert M.connect_material_expressions(pos_n, '', cut_n, 'Pos')
-        assert M.connect_material_expressions(sc_n, '', cut_n, 'ShipCut')
-
-        assert M.connect_material_property(bc, 'RGB', u.MaterialProperty.MP_BASE_COLOR)
-        assert M.connect_material_property(nm, 'RGB', u.MaterialProperty.MP_NORMAL)
-        assert M.connect_material_property(mr, 'B', u.MaterialProperty.MP_METALLIC)
-        assert M.connect_material_property(mr, 'G', u.MaterialProperty.MP_ROUGHNESS)
-        assert M.connect_material_property(em_mul, '', u.MaterialProperty.MP_EMISSIVE_COLOR)
-        assert M.connect_material_property(cut_n, '', u.MaterialProperty.MP_OPACITY_MASK)
+        c_inputs = [
+            ('RawBase', bc, 'RGB'),
+            ('RawNorm', nm, 'RGB'),
+            ('RawMR', mr, 'RGB'),
+            ('RawEmissive', em, 'RGB'),
+            ('EmissiveAmt', em_amt, ''),
+            ('HullLift', hull_lift, ''),
+            ('SailBleach', sail_bleach, ''),
+            ('HullTint', hull_tint, ''),
+            ('Pos', pos_n, ''),
+            ('Clock', clock_n, ''),
+            ('ShipCut', sc_n, ''),
+        ] + [(k, v, '') for k, v in sky_args.items()]
+        c_outputs = [
+            ('OutNorm', vec, 'NORMAL'),
+            ('OutRough', one, 'ROUGHNESS'),
+            ('OutMetal', one, 'METALLIC'),
+            ('OutEmissive', vec, 'EMISSIVE_COLOR'),
+            ('OutMask', one, 'OPACITY_MASK'),
+        ]
+        cn = sn('Custom', -420, 200, code=ship_code, description='Boston1840ShipHarmonized',
+                output_type=vec,
+                inputs=[props(u.CustomInput(), input_name=k) for k, _, _ in c_inputs],
+                additional_outputs=[props(u.CustomOutput(), output_name=k, output_type=t) for k, t, _ in c_outputs])
+        for k, node_expr, pin in c_inputs:
+            assert M.connect_material_expressions(node_expr, pin, cn, k), k
+        for pin, _, dest in [('', vec, 'BASE_COLOR'), *c_outputs]:
+            assert M.connect_material_property(cn, pin, getattr(u.MaterialProperty, 'MP_' + dest)), dest
         M.layout_material_expressions(m)
         assert E.save_loaded_asset(m, False)
         return m
 
-    def build_ship_mi(ship_cut_parent, mi_name, src_mesh):
+    def build_ship_mi(ship_cut_parent, mi_name, src_mesh, hull_lift=0.25, sail_bleach=0.0, hull_tint=(1.0, 0.96, 0.90)):
         """Create a per-ship MaterialInstanceConstant copying the mesh's exact glTF PBR textures onto M_Boston1840_ShipCut."""
         mipath = root + '/' + mi_name
         if E.does_asset_exist(mipath):
@@ -403,22 +478,115 @@ def main():
             M.set_material_instance_texture_parameter_value(mi, 'MetalRoughTex', tex_map['MetallicRoughnessTexture'])
         if 'EmissiveTexture' in tex_map:
             M.set_material_instance_texture_parameter_value(mi, 'EmissiveTex', tex_map['EmissiveTexture'])
-            M.set_material_instance_scalar_parameter_value(mi, 'EmissiveAmt', 1.0)
+            M.set_material_instance_scalar_parameter_value(mi, 'EmissiveAmt', 0.85)
         else:
             M.set_material_instance_scalar_parameter_value(mi, 'EmissiveAmt', 0.0)
+        M.set_material_instance_scalar_parameter_value(mi, 'HullLift', hull_lift)
+        M.set_material_instance_scalar_parameter_value(mi, 'SailBleach', sail_bleach)
+        M.set_material_instance_vector_parameter_value(mi, 'HullTint', u.LinearColor(*hull_tint, 1.0))
         assert E.save_loaded_asset(mi, False)
         return mi
+
+    def build_harbor_water_1840(sky_mpc_in):
+        """Build /Game/Study/M_Boston1840_Water: Crystal-clear coastal SingleLayerWater so submerged ship hulls,
+        wooden pier pilings & harbor floor show cleanly through the waves in Day, Golden Hour, Dusk & Night!"""
+        import harbour_fish
+        from quay_layout import NEAR_LAMPS_Y
+        tide_state = harbour_fish.sea_state()
+        wname = 'M_Boston1840_Water'
+        wpath = root + '/' + wname
+        if E.does_asset_exist(wpath):
+            mat = E.load_asset(wpath)
+            M.delete_all_material_expressions(mat)
+        else:
+            mat = u.AssetToolsHelpers.get_asset_tools().create_asset(wname, root, u.Material, u.MaterialFactoryNew())
+        mode = next(getattr(u.RefractionMode, x) for x in dir(u.RefractionMode) if x.startswith('RM_') and 'OFFSET' in x and 'PIXEL' not in x)
+        props(mat, tangent_space_normal=False, refraction_method=mode, shading_model=u.MaterialShadingModel.MSM_SINGLE_LAYER_WATER)
+
+        def wn(kind, x, y, **args):
+            return props(M.create_material_expression(mat, getattr(u, 'MaterialExpression' + kind), x, y), **args)
+        def wparam(key, value, y):
+            return wn('ScalarParameter', -1250, y, parameter_name=key, default_value=value)
+
+        vec = u.CustomMaterialOutputType.CMOT_FLOAT3
+        one = u.CustomMaterialOutputType.CMOT_FLOAT1
+        loc = wn('WorldPosition', -1350, -470, world_position_shader_offset=u.WorldPositionIncludedOffsets.WPT_EXCLUDE_ALL_SHADER_OFFSETS)
+        time_n = wn('Time', -1350, -260)
+        shared = dict(Pos=loc, Clock=time_n, **harbour_fish.controls(mat, tide_state))
+
+        pier_prefix = 'float FrontPostX=-202.0,NearEdgeX=-228.0,NearLampX=-192.0;\n'
+        def wshader(file, y, inputs, outputs, patch_fn=None):
+            prefix = pier_prefix if file == 'Surface.hlsl' else ''
+            src = (tools / 'Swell.hlsl').read_text() + '\n' + prefix + (tools / file).read_text()
+            if patch_fn:
+                src = patch_fn(src)
+            sh = wn('Custom', -720, y, description=file, code=src, output_type=vec,
+                    inputs=[props(u.CustomInput(), input_name=k) for k in inputs],
+                    additional_outputs=[props(u.CustomOutput(), output_name=k, output_type=v) for k, v in outputs])
+            for k, out in inputs.items():
+                assert M.connect_material_expressions(out, '', sh, k), k
+            return sh
+
+        def wconn(s, output, prop):
+            assert M.connect_material_property(s, output, getattr(u.MaterialProperty, 'MP_' + prop)), prop
+
+        wconn(wshader('Displace.hlsl', -450, shared, []), '', 'WORLD_POSITION_OFFSET')
+        sky_inputs = sky.bind_mpc(mat, wn, sky_mpc_in, [
+            ('MidCol', 'MidSkyColor'),
+            ('HorizonCol', 'HorizonColor'),
+            ('SunGlowCol', 'SunGlowColor'),
+            ('LampAmt', 'LampFactor'),
+            ('RainAmt', 'RainAmount'),
+            ('SnowAmt', 'SnowAmount'),
+        ], x=-1580, y=560, dy=105)
+        surface_inputs = dict(
+            shared,
+            LampY=wn('Constant2Vector', -1250, 925, r=NEAR_LAMPS_Y[0], g=NEAR_LAMPS_Y[1]),
+            Eye=wn('CameraPositionWS', -1250, 260),
+            Chop=wparam('Short ripples', 1, 410),
+            FoamStrength=wparam('Sea foam', 1, 575),
+            Glints=wparam('Lamp shimmer', 1, 740),
+            **sky_inputs,
+        )
+        # Dial back daytime emissive veil so SingleLayerWater stays crystal-clear & reveals submerged ship hulls & pilings!
+        def clear_water_patch(src):
+            return src.replace(
+                'Radiance = lerp(light,foamLight,foam);',
+                'Radiance = lerp(light * lerp(0.18, 0.85, LampAmt), foamLight * lerp(0.32, 0.88, LampAmt), foam);'
+            )
+        surface = wshader('Surface.hlsl', 50, surface_inputs,
+                          [('WaveNormal', vec), ('Radiance', vec), ('Rough', one), ('Bend', u.CustomMaterialOutputType.CMOT_FLOAT2)],
+                          patch_fn=clear_water_patch)
+        for pin, slot in [('', 'BASE_COLOR'), ('WaveNormal', 'NORMAL'), ('Radiance', 'EMISSIVE_COLOR'), ('Rough', 'ROUGHNESS'), ('Bend', 'REFRACTION')]:
+            wconn(surface, pin, slot)
+        wconn(wn('Constant', -240, 410, r=0.22), '', 'SPECULAR')
+        wconn(wn('Constant', -240, 500, r=0.03), '', 'OPACITY')
+
+        volume = wn('SingleLayerWaterMaterialOutput', -90, 910)
+        density = wn('CollectionParameter', -1010, 1250, collection=tide_state, parameter_name='Water density')
+        # Clearer coastal absorption (~52% of night density) so submerged ship hulls & timber pilings stay clearly visible!
+        for i, values in [(0, (0.00018, 0.00085, 0.00095)), (1, (0.0068, 0.0026, 0.0022)), (3, (0.85, 0.96, 1.0))]:
+            n = wn('Constant3Vector', -585, 915 + 155 * i, constant=u.LinearColor(*values, 1))
+            if i < 2:
+                mul = wn('Multiply', -325, 930 + 155 * i)
+                assert M.connect_material_expressions(n, '', mul, 'A')
+                assert M.connect_material_expressions(density, '', mul, 'B')
+                n = mul
+            cname = M.get_material_expression_input_names(volume)[i]
+            assert M.connect_material_expressions(n, '', volume, cname)
+        assert E.save_loaded_asset(mat, False)
+        return mat
 
     # Load / build materials
     sky_mpc = load_or(root + '/MPC_BostonSky', sky.sky_state)
     cam_mpc = build_cam_mpc()
-    ship_cut_mat = build_ship_cut_mat(cam_mpc)
+    ship_cut_mat = build_ship_cut_mat(sky_mpc, cam_mpc)
     sky_dome_mat = sky.sky_dome_material(sky_mpc)
     sun_mat = sky.sun_material(sky_mpc)
     moon_mat = sky.moon_material(sky_mpc)
     ward_mat = build_ward_mat_1840(sky_mpc, cam_mpc)
     deck_mat = load_or(root + '/M_ChapterDeck', lambda: sky.chapter_deck_material(sky_mpc))
-    water_mat = load_or(root + '/M_ChapterWater', lambda: sky.chapter_water_material(sky_mpc))
+    water_mat = build_harbor_water_1840(sky_mpc)
     water_mesh = load_or(root + '/SM_WaterSurface', water.build_mesh)
     weather_mat = load_or(root + '/M_ChapterWeather', lambda: sky.weather_material(sky_mpc))
     weather_mesh = load_or(root + '/SM_ChapterWeather', sky.weather_mesh)
@@ -537,7 +705,8 @@ def main():
     # =========================================================================
     # 2. BOSTON HARBOR WATER + CLEAR UNOBSTRUCTED 1840s WHARVES (REAL T-WHARF!)
     # =========================================================================
-    spawn_mesh('Harbor_Seabed', plane, dark_mat, (-22000, 0, -450), scale=(520, 520, 1), shadow=False, ch0=False, ch1=True)
+    # Lit sandy-stone harbor floor at Z = -340 cm so SingleLayerWater shows authentic submerged hulls & pier pilings!
+    spawn_mesh('Harbor_Seabed', plane, dark_mat, (-22000, 0, -340), scale=(520, 520, 1), shadow=False, ch0=True, ch1=True)
     spawn_mesh('Harbor_Water', water_mesh, water_mat, (-3800, 0, -100), scale=(5.2, 6.2, 1.0),
                shadow=False, collide=False, ch0=True, ch1=True, bounds=3.5)
 
@@ -1037,15 +1206,23 @@ def main():
     lion_galleon = 'Ship_LionheadGalleon' if 'Ship_LionheadGalleon' in prop_cat else title_ship
     ships = [
         # (deck_idx, label, src, (sx, sy, waterline_z), flip_180, target_length_cm, plank_x, pier_y, deck_y, deck_z_cm, draft_frac)
-        # Note: plank_x is offset ~440 cm from ship center (sx) into the open waist gangway CLEAR of mainmast shrouds/ropes!
+        # Note: All 4 tall ships have ZERO-ROPE wide open midships waists dead-center at plank_x == sx (proven from GLB geometry)!
         # deck_z_cm matches each GLB's exact measured wooden main-deck plank height!
-        (0, 'Ship_LongWharf_ArrivalPacket', title_ship,         (-2350, -1040, -100), False, 2850.0, -1660,  -285,  -720, 158.0, 0.085),
-        (1, 'Ship_TWharf_Galleon',          lion_galleon,       (-2250,  2760, -100), True,  2850.0, -1820,  2085,  2480, 166.0, 0.065),
+        (0, 'Ship_LongWharf_ArrivalPacket', title_ship,         (-2350, -1040, -100), False, 2850.0, -2350,  -285,  -720, 158.0, 0.085),
+        (1, 'Ship_TWharf_Galleon',          lion_galleon,       (-2250,  2760, -100), True,  2850.0, -2250,  2085,  2480, 166.0, 0.065),
         (2, 'Ship_CityWharf_FishingBoat',   'Ship_FishingBoat', (-1180,  4360, -100), False, 1950.0,  -880,  3785,  4120, 148.0, 0.065),
-        (3, 'Ship_CentralWharf_Lionhead',   lion_galleon,       (-2050, -3420, -100), False, 3050.0, -1580, -2605, -3060, 168.0, 0.065),
+        (3, 'Ship_CentralWharf_Lionhead',   lion_galleon,       (-2050, -3420, -100), False, 3050.0, -2050, -2605, -3060, 168.0, 0.065),
         (-1,'Ship_Harbor_Rowboat',          'Ship_NettedRowboat',( -920, -1350, -100), False,  760.0,  None,  None,  None,   0.0, 0.14),
-        (4, 'Ship_IndiaWharf_Midnight',     mid_galleon,        (-1680, -5680, -100), False, 3050.0, -1210, -4945, -5340, 168.0, 0.065),
+        (4, 'Ship_IndiaWharf_Midnight',     mid_galleon,        (-1680, -5680, -100), False, 3050.0, -1680, -4945, -5340, 168.0, 0.065),
     ]
+    # Per-ship painterly 1840s Boston palette grading: (hull_lift, sail_bleach, (r, g, b))
+    ship_grades = {
+        'TitleShip':            (0.35, 0.18, (1.02, 0.96, 0.88)),
+        'Ship_LionheadGalleon': (0.30, 0.15, (1.00, 0.95, 0.88)),
+        'Ship_MidnightGalleon': (0.52, 0.58, (1.02, 0.94, 0.85)),  # lifts pitch-black hull to rich warm walnut oak & weathered canvas sails!
+        'Ship_FishingBoat':     (0.28, 0.12, (1.00, 0.97, 0.91)),
+        'Ship_NettedRowboat':   (0.25, 0.00, (1.00, 0.96, 0.90)),
+    }
     ship_mi_cache = {}
     for deck_idx, lbl, src, (sx, sy, sz), flip180, tlen, px_w, wy, dy_p, pzt, draft_frac in ships:
         mesh = E.load_asset(prop_cat[src]['mesh']) if (isinstance(src, str) and src in prop_cat) else (None if isinstance(src, str) else src)
@@ -1058,12 +1235,11 @@ def main():
         sc = tlen / span
         hull_h = (b.max.z - b.min.z) * sc
         lz = sz - b.min.z * sc - hull_h * draft_frac
-        ship_mat = None
-        if deck_idx >= 0:
-            mi_key = src if isinstance(src, str) else 'TitleShip'
-            if mi_key not in ship_mi_cache:
-                ship_mi_cache[mi_key] = build_ship_mi(ship_cut_mat, f'MI_B1840_Ship_{mi_key}', mesh)
-            ship_mat = ship_mi_cache[mi_key]
+        mi_key = src if isinstance(src, str) else 'TitleShip'
+        if mi_key not in ship_mi_cache:
+            hl, sb, ht = ship_grades.get(mi_key, (0.30, 0.15, (1.0, 0.96, 0.90)))
+            ship_mi_cache[mi_key] = build_ship_mi(ship_cut_mat, f'MI_B1840_Ship_{mi_key}', mesh, hl, sb, ht)
+        ship_mat = ship_mi_cache[mi_key]
         spawn_mesh(lbl, mesh, ship_mat, (sx, sy, lz), rot=(0, 0, yaw), scale=(sc, sc, sc),
                    shadow=True, collide=True, ch0=True, ch1=True, movable=True, bounds=2.4, tags=['Boston1840Ship'])
         if deck_idx >= 0 and px_w is not None:
@@ -1111,6 +1287,7 @@ def main():
         ('Cam_05_SchoolStreet',( 5650, -3650, 1320), (0.0, -15.5, 0.0)),
         ('Cam_06_KingsChapel', ( 7350, -3650, 1420), (0.0, -14.0, 0.0)),
         ('Cam_07_CustomHouse', (-2350, -1250, 1020), (0.0, -14.5, 0.0)),
+        ('Cam_08_CentralWharf',(-5000, -2350, 1020), (0.0, -15.5, 0.0)),
     ]
     for idx, (cname, cloc, crot) in enumerate(preview_cams):
         cam = actors.spawn_actor_from_class(u.CameraActor, u.Vector(*cloc), u.Rotator(*crot))

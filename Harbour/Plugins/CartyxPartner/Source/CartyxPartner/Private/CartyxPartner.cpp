@@ -209,6 +209,7 @@ class FCartyxPartner : public IModuleInterface
                 {6, Crew::ESkyPhase::Day,    Crew::EWeatherMode::Dry,  TEXT("10_CustomHouse_Day"),     -1},
                 {1, Crew::ESkyPhase::Golden, Crew::EWeatherMode::Dry,  TEXT("11_IndiaShip_Boarded"),    4},
                 {0, Crew::ESkyPhase::Golden, Crew::EWeatherMode::Dry,  TEXT("12_LongWharfShip_Boarded"),0},
+                {7, Crew::ESkyPhase::Golden, Crew::EWeatherMode::Dry,  TEXT("13_CentralWharf_Golden"), -1},
             };
 
             const int32 Warmup = 45;
