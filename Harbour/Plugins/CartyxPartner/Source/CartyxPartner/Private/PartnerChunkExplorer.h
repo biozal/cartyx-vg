@@ -1138,18 +1138,39 @@ public:
             const FVector EyeCam(Pos.X - Dist + CamLookLead.X, Pos.Y + CamLookLead.Y, Pos.Z + TargetHeight);
             const FVector AdamCenter(Pos.X, Pos.Y, Pos.Z + 125.0);
 
-            // Bulletproof bounding-box corridor check for moored ships whenever Adam is inland on the road (Pos.X >= 40):
-            // Never misses between rigging ropes/sails, and NEVER pops ships out while walking on harbor docks (Pos.X < 40)!
-            if (Pos.X >= 40.0)
+            // Bulletproof bounding-box corridor check for moored ships whenever Adam is on the waterfront brick road
+            // or seawall edge (Pos.X >= -75 cm): checks EVERY party member (Adam, Sandra & Joey) against BOTH target
+            // and live camera positions so ships NEVER block the party along the bottom of the brick road, while
+            // NEVER popping ships out when exploring out on the harbor piers (Pos.X < -75 cm)!
+            if (Pos.X >= -75.0)
             {
+                const FVector CamPts[2] = { EyeCam, Snap ? EyeCam : CamCurrentPos };
                 for (const auto& BS : Ships)
                 {
                     if (!BS.Actor.IsValid()) continue;
                     FBox ShipBox = BS.Actor->GetComponentsBoundingBox(true);
                     if (!ShipBox.IsValid) continue;
-                    ShipBox = ShipBox.ExpandBy(FVector(80.0, 220.0, 140.0));
-                    if (ShipBox.Min.X < Pos.X - 60.0
-                        && FMath::LineBoxIntersection(ShipBox, EyeCam, AdamCenter, AdamCenter - EyeCam))
+                    ShipBox = ShipBox.ExpandBy(FVector(120.0, 280.0, 180.0));
+                    if (ShipBox.Min.X >= Pos.X - 40.0) continue;
+                    bool BlocksParty = false;
+                    for (const auto& Member : Party)
+                    {
+                        const FVector MPt(Member.Pos.X, Member.Pos.Y, Member.Pos.Z + 115.0);
+                        for (const FVector& CP : CamPts)
+                        {
+                            if (FMath::LineBoxIntersection(ShipBox, CP, MPt, MPt - CP))
+                            {
+                                BlocksParty = true;
+                                break;
+                            }
+                        }
+                        if (BlocksParty) break;
+                    }
+                    if (!BlocksParty && FMath::LineBoxIntersection(ShipBox, EyeCam, AdamCenter, AdamCenter - EyeCam))
+                    {
+                        BlocksParty = true;
+                    }
+                    if (BlocksParty)
                     {
                         BlockingMeshy.Add(BS.Actor.Get());
                         Occluded = true;
@@ -1172,8 +1193,8 @@ public:
                         if (Hit.ImpactPoint.X >= Pos.X - 110.0) continue;
                         AActor* A = Hit.GetActor();
                         const bool IsShip = A && A->Tags.Contains(FName(TEXT("Boston1840Ship")));
-                        // Never trigger occlusion or pop ships out while exploring the harbor docks!
-                        if (IsShip && Pos.X < 60.0) continue;
+                        // Never trigger occlusion or pop ships out while exploring out on the harbor piers!
+                        if (IsShip && Pos.X < -75.0) continue;
                         Occluded = true;
                         if (A && (IsShip
                             || A->Tags.Contains(FName(TEXT("Boston1840Hero")))
