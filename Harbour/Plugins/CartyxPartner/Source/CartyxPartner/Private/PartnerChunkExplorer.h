@@ -92,19 +92,19 @@ public:
             {-3500, -2350,    0, -2350, true},  // Central Wharf
             {-2900, -4700,    0, -4700, true},  // India Wharf
             // True 1840s Boston Streets
-            {    0,     0, 8000,     0, false}, // State St. -> Old State House
-            {  480, -5600,  480,  4800, false}, // Commercial / India St.
-            { 3850, -5600, 3850,  4800, false}, // Merchants Row / Broad St.
-            { 5450, -5600, 5450,  4800, false}, // Kilby / Exchange St.
-            { 7300, -5600, 7300,  3600, false}, // Congress / Devonshire St. / Dock Sq.
-            { 8000, -5600, 8000,  4200, false}, // Washington St.
-            {12900, -6200,12900,  2600, false}, // Tremont St.
-            {  480,  1950, 5450,  1950, false}, // South Market St.
-            {  480,  3900, 5450,  3900, false}, // North Market St.
-            {  480, -3950, 8000, -3950, false}, // Milk St.
-            { 3850, -1450, 8000, -1450, false}, // Water St.
-            { 8000,  1150,12900,  1150, false}, // Court St.
-            { 8000, -4300,12900, -4300, false}, // School St. -> King's Chapel & Tremont House
+            {    0,     0, 8900,     0, false}, // State St. -> Old State House
+            {  480, -5600,  480,  5200, false}, // Commercial / India St.
+            { 3850, -5600, 3850,  5200, false}, // Merchants Row / Broad St.
+            { 5700, -5600, 5700,  5200, false}, // Kilby / Exchange St.
+            { 8700, -5600, 8700,  4200, false}, // Congress / Devonshire St. / Dock Sq.
+            { 8900, -5600, 8900,  4400, false}, // Washington St.
+            {13800, -6200,13800,  2600, false}, // Tremont St.
+            {  480,  1820, 6200,  1820, false}, // South Market St.
+            {  480,  4300, 6200,  4300, false}, // North Market St.
+            {  480, -3950, 8900, -3950, false}, // Milk St.
+            { 3850, -1450, 8900, -1450, false}, // Water St.
+            { 8900,  1150,13800,  1150, false}, // Court St.
+            { 8900, -4300,13800, -4300, false}, // School St. -> King's Chapel & Tremont House
         };
         for (const auto& S : SegsList)
         {
@@ -134,13 +134,13 @@ public:
 
         struct FPin { double X, Y; FLinearColor Col; float Sz; };
         static const FPin Pins[] = {
-            {11250, -2950, FLinearColor(0.25f, 0.96f, 0.78f, 1.f), 10.f }, // King's Chapel (NE corner of School & Tremont!)
+            {12150, -2950, FLinearColor(0.25f, 0.96f, 0.78f, 1.f), 10.f }, // King's Chapel (NE corner of School & Tremont!)
             { 2265, -2050, FLinearColor(0.95f, 0.82f, 0.42f, 1.f),  7.f }, // Custom House
-            { 8600,     0, FLinearColor(0.95f, 0.82f, 0.42f, 1.f),  7.f }, // Old State House
-            { 2750,  2900, FLinearColor(0.95f, 0.82f, 0.42f, 1.f),  7.f }, // Quincy Market
-            { 6420,  2900, FLinearColor(0.95f, 0.82f, 0.42f, 1.f),  7.f }, // Faneuil Hall
-            {10750, -1150, FLinearColor(0.86f, 0.88f, 0.96f, 1.f),  6.f }, // Court House (Court Square SW of Old State House!)
-            {14050, -4050, FLinearColor(0.96f, 0.76f, 0.52f, 1.f),  7.f }, // Tremont House (across Tremont St. from King's Chapel!)
+            { 9500,     0, FLinearColor(0.95f, 0.82f, 0.42f, 1.f),  7.f }, // Old State House
+            { 3295,  3046, FLinearColor(0.95f, 0.82f, 0.42f, 1.f),  7.f }, // Quincy Market
+            { 7360,  3046, FLinearColor(0.95f, 0.82f, 0.42f, 1.f),  7.f }, // Faneuil Hall
+            {11650, -1150, FLinearColor(0.86f, 0.88f, 0.96f, 1.f),  6.f }, // Court House (Court Square SW of Old State House!)
+            {14950, -4050, FLinearColor(0.96f, 0.76f, 0.52f, 1.f),  7.f }, // Tremont House (across Tremont St. from King's Chapel!)
         };
         for (const auto& Pin : Pins)
         {
@@ -312,10 +312,10 @@ public:
             { TEXT("1. Long Wharf & Arrival Packet Ship"),   FVector(-2550.0,     0.0,   8.0) },
             { TEXT("2. T Wharf & Harbor Slips"),             FVector(-2100.0,  1850.0,   8.0) },
             { TEXT("3. Custom House & India St."),           FVector(  620.0, -2050.0,   4.0) },
-            { TEXT("4. Quincy Market & Faneuil Hall"),       FVector( 2750.0,  1950.0,   4.0) },
-            { TEXT("5. State Street -> Old State House"),    FVector( 7300.0,     0.0, 102.0) },
-            { TEXT("6. School St., Court Sq. & King's Chapel"),FVector( 9350.0, -4300.0, 206.0) },
-            { TEXT("7. Tremont St., Chapel & Tremont House"), FVector(12900.0, -4050.0, 388.0) },
+            { TEXT("4. Quincy Market & Faneuil Hall"),       FVector( 5680.0,  2050.0,   4.0) },
+            { TEXT("5. State Street -> Old State House"),    FVector( 8200.0,     0.0, 126.0) },
+            { TEXT("6. School St., Court Sq. & King's Chapel"),FVector(10250.0, -4300.0, 224.0) },
+            { TEXT("7. Tremont St., Chapel & Tremont House"), FVector(13800.0, -4050.0, 392.0) },
         };
         return Pts;
     }
@@ -662,26 +662,26 @@ public:
             {  5, 0.98f,   460,   680,   460,   680,   0.0, ENPCActivity::Converse, 2, 0 },
             { 11, 0.96f,   460,   805,   460,   805,   0.0, ENPCActivity::Converse, 6, 1 },
             // Pair 3: Shoppers chatting in South Market Plaza (clear of Quincy Market & stalls!)
-            { 10, 0.98f,  2780,  1740,  2780,  1740,   0.0, ENPCActivity::Converse, 2, 0 },
-            { 12, 1.00f,  2780,  1865,  2780,  1865,   0.0, ENPCActivity::Converse, 6, 1 },
+            { 10, 0.98f,  2780,  1640,  2780,  1640,   0.0, ENPCActivity::Converse, 2, 0 },
+            { 12, 1.00f,  2780,  1765,  2780,  1765,   0.0, ENPCActivity::Converse, 6, 1 },
             // Pair 4: Bankers conversing on State St. approaching Old State House
-            { 18, 1.00f,  7350,   240,  7350,   240,   0.0, ENPCActivity::Converse, 2, 0 },
-            { 19, 0.97f,  7350,   365,  7350,   365,   0.0, ENPCActivity::Converse, 6, 1 },
+            { 18, 1.00f,  8250,   240,  8250,   240,   0.0, ENPCActivity::Converse, 2, 0 },
+            { 19, 0.97f,  8250,   365,  8250,   365,   0.0, ENPCActivity::Converse, 6, 1 },
             // Pair 5: Parishioners talking by King's Chapel portico on School & Tremont St.
-            { 21, 0.97f,  9850, -3250,  9850, -3250,   0.0, ENPCActivity::Converse, 2, 0 },
-            { 27, 0.99f,  9850, -3125,  9850, -3125,   0.0, ENPCActivity::Converse, 6, 1 },
+            { 21, 0.97f, 10750, -3250, 10750, -3250,   0.0, ENPCActivity::Converse, 2, 0 },
+            { 27, 0.99f, 10750, -3125, 10750, -3125,   0.0, ENPCActivity::Converse, 6, 1 },
 
             // --- D) VERIFIED OPEN-CORRIDOR STROLLERS (4-direction sheets on North/South avenues, zero clipping!) ---
             {  6, 1.01f, -1950,   360, -1950,  1720, 128.0, ENPCActivity::Patrol,   2, 0 }, // T Wharf Neck (open Y pier)
             {  7, 0.98f,   360, -5200,   360, -1000, 134.0, ENPCActivity::Patrol,   2, 0 }, // India St. right in front of Custom House!
-            {  9, 0.99f,   360,  1250,   360,  4150, 136.0, ENPCActivity::Patrol,   2, 0 }, // Commercial St. North (open waterfront road)
-            { 13, 0.98f,  1550,  1780,  4750,  1780, 138.0, ENPCActivity::Patrol,   2, 0 }, // South Market St. open south lane!
-            { 17, 1.00f,  1550,  3880,  4950,  3880, 136.0, ENPCActivity::Patrol,   2, 0 }, // North Market St. (100% clear!)
-            { 20, 1.00f,  1300,  -160,  7150,  -160, 146.0, ENPCActivity::Patrol,   2, 0 }, // State St. uphill (100% clear!)
-            { 22, 0.97f,  5450, -4800,  5450,  1650, 134.0, ENPCActivity::Patrol,   2, 0 }, // Kilby / Exchange St. (strictly in X=5450 open roadway!)
-            { 25, 0.99f,  7750, -4850,  7750,  1950, 142.0, ENPCActivity::Patrol,   2, 0 }, // Washington St. (strictly in X=7750 open lane clear of Old State House!)
-            { 28, 0.96f,  8450, -4300, 12550, -4300, 136.0, ENPCActivity::Patrol,   2, 0 }, // School St. uphill between King's Chapel & Tremont Theatre!
-            { 29, 1.00f, 12900, -5600, 12900, -1850, 130.0, ENPCActivity::Patrol,   2, 0 }, // Tremont St. right in front of Tremont House!
+            {  9, 0.99f,   360,  1250,   360,  4500, 136.0, ENPCActivity::Patrol,   2, 0 }, // Commercial St. North (open waterfront road)
+            { 13, 0.98f,  1550,  1740,  5550,  1740, 138.0, ENPCActivity::Patrol,   2, 0 }, // South Market St. open south lane!
+            { 17, 1.00f,  1550,  4320,  5850,  4320, 136.0, ENPCActivity::Patrol,   2, 0 }, // North Market St. (100% clear!)
+            { 20, 1.00f,  1300,  -160,  8050,  -160, 146.0, ENPCActivity::Patrol,   2, 0 }, // State St. uphill (100% clear!)
+            { 22, 0.97f,  5700, -4800,  5700,  1650, 134.0, ENPCActivity::Patrol,   2, 0 }, // Kilby / Exchange St. (strictly in X=5700 open roadway!)
+            { 25, 0.99f,  8680, -4850,  8680,  1950, 142.0, ENPCActivity::Patrol,   2, 0 }, // Washington St. (strictly in X=8680 open lane clear of Old State House!)
+            { 28, 0.96f,  9350, -4300, 13450, -4300, 136.0, ENPCActivity::Patrol,   2, 0 }, // School St. uphill between King's Chapel & Tremont Theatre!
+            { 29, 1.00f, 13800, -5600, 13800, -1850, 130.0, ENPCActivity::Patrol,   2, 0 }, // Tremont St. right in front of Tremont House!
         };
         // Onboard Working Ship Crew: Sailors actively HAULING ROPES, WORKING RIGGING & STANDING LOOKOUT on ALL 5 ships!
         struct FShipCrewSpec { int32 DeckIdx; int32 CastIdx; double OffAX, OffAY, OffBX, OffBY, Speed; ENPCActivity Act; int32 FixFace; };
@@ -985,9 +985,9 @@ public:
 
     static double AnalyticalGroundZ(double X, double)
     {
-        if (X <= 5400.0) return 4.0;
-        if (X <= 13600.0) return 420.0 * ((X - 5400.0) / (13600.0 - 5400.0)) + 4.0;
-        const double T = FMath::Min(1.0, (X - 13600.0) / 4800.0);
+        if (X <= 5600.0) return 4.0;
+        if (X <= 14500.0) return 420.0 * ((X - 5600.0) / (14500.0 - 5600.0)) + 4.0;
+        const double T = FMath::Min(1.0, (X - 14500.0) / 5200.0);
         return 420.0 + 560.0 * (T * T) + 4.0;
     }
 
@@ -1280,9 +1280,9 @@ public:
         float TargetPitch = -15.5f + PitchOffset;
 
         // Full-Street South Cutaway: cleanly hides ENTIRE street rows South (camera-side) of Adam's current street!
-        // Street row back edges: Row 1 / CustomHouse (3460), Row 2 (5020), Row 3 (6760), Row 4 (9200), Row 5 East Tremont (12420).
-        static const double RowEnterX[5] = { 3420.0, 5000.0, 6740.0, 9180.0, 12400.0 };
-        static const double RowCutX[6]   = { -99999.0, 3460.0, 5020.0, 6760.0, 9200.0, 12420.0 };
+        // Street row back edges: Row 1 / CustomHouse (3460), Row 2 (5020), Row 3 (6960), Row 4 (10100), Row 5 East Tremont (13320).
+        static const double RowEnterX[5] = { 3420.0, 5000.0, 6940.0, 10080.0, 13300.0 };
+        static const double RowCutX[6]   = { -99999.0, 3460.0, 5020.0, 6960.0, 10100.0, 13320.0 };
         int32 TargetRow = 0;
         for (int32 r = 0; r < 5; ++r)
         {

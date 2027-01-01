@@ -34,6 +34,14 @@ function run(args) {
   const width = $.CGDisplayModeGetPixelWidth(mode)
   let height = $.CGDisplayModeGetPixelHeight(mode)
   const screen = $.NSScreen.screens.objectAtIndex(0)
+  if (args[0] === "half") {
+    const full = screen.frame, visible = screen.visibleFrame
+    // Unreal macOS -windowed takes logical screen points (-enablehighdpi scales backing buffer 2x automatically!)
+    const topInset = Math.round(full.origin.y + full.size.height - visible.origin.y - visible.size.height)
+    const w = Math.floor(visible.size.width / 2)
+    const h = Math.floor(visible.size.height) - 28
+    return [w + "x" + h, Math.round(visible.origin.x), Math.max(0, topInset)].join(" ")
+  }
   if (args[0] === "drawable" && screen.safeAreaInsets.top > 0) {
     const full = screen.frame, visible = screen.visibleFrame
     const topInset = full.origin.y + full.size.height - visible.origin.y - visible.size.height

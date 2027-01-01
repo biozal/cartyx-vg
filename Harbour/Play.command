@@ -16,6 +16,8 @@ map=/Game/Study/HarbourWater
 edit=false
 software=false
 original=false
+window_mode=-fullscreen
+half_screen=false
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --title) map=/Game/Study/TitleScreen ;;
@@ -26,6 +28,7 @@ while [[ $# -gt 0 ]]; do
     --editor) edit=true ;;
     --software) software=true ;;
     --original) original=true ;;
+    --half|--windowed) half_screen=true; window_mode=-windowed ;;
     *) break ;;
   esac
   shift
@@ -54,12 +57,15 @@ if "$edit"; then exec "$editor" "$PWD/CartyxHarbour.uproject" "$map" -sm6 "$@"; 
 size=$(Tools/display.sh)
 # A headless render has no macOS title or notch inset. Match the game drawable.
 if [[ " $* " == *" -RenderOffscreen "* ]]; then size=$(Tools/display.sh drawable); fi
-if [[ " $* " == *" -CartyxLaptop "* ]]; then
+if "$half_screen"; then
+  read -r size left top <<< "$(Tools/display.sh half)"
+  set -- "-WinX=$left" "-WinY=$top" -ForceRes "$@"
+elif [[ " $* " == *" -CartyxLaptop "* ]]; then
   read -r size left top <<< "$(Tools/display.sh laptop)"
   set -- "-WinX=$left" "-WinY=$top" -ForceRes "$@"
 fi
 [[ "$size" =~ ^[1-9][0-9]*x[1-9][0-9]*$ ]] || { echo "Cannot determine display resolution." >&2; exit 1; }
-echo "Launching $map fullscreen at $size"
+echo "Launching $map ${window_mode#-} at $size"
 if [[ " $* " == *" -DockFit "* ]]; then
   echo "Long Wharf character study. F cycles faces, T cycles dyes, N compares original residents."
   echo "P toggles detail, H compares head sizes, B changes build, Z changes view."
@@ -69,4 +75,4 @@ elif [[ "$map" == /Game/Study/BostonChapter || "$map" == /Game/Study/TitleScreen
 elif [[ "$map" != /Game/Study/HarbourPlugin ]]; then echo "Press R to switch between calm and rough water."; fi
 sound_flag=()
 if [[ " $* " == *" -unattended "* || " $* " == *" -RenderOffscreen "* ]]; then sound_flag=(-NoSound); fi
-exec "$editor" "$PWD/CartyxHarbour.uproject" "$map" -game -fullscreen -ResX="${size%x*}" -ResY="${size#*x}" -enablehighdpi -sm6 -NoSplash ${sound_flag[@]+"${sound_flag[@]}"} -NoP4 "-ini:EditorPerProjectUserSettings:[/Script/ModelContextProtocol.ModelContextProtocolSettings]:bAutoStartServer=False" "$@"
+exec "$editor" "$PWD/CartyxHarbour.uproject" "$map" -game "$window_mode" -ResX="${size%x*}" -ResY="${size#*x}" -enablehighdpi -sm6 -NoSplash ${sound_flag[@]+"${sound_flag[@]}"} -NoP4 "-ini:EditorPerProjectUserSettings:[/Script/ModelContextProtocol.ModelContextProtocolSettings]:bAutoStartServer=False" "$@"

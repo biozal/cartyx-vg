@@ -48,13 +48,13 @@ FOOTPRINT = 28  # Street1840.hlsl dark cross-hatched architectural pad revealed 
 
 def ground_z(x: float, y: float) -> float:
     """Authentic 1840s Boston topography: flat reclaimed harbor waterfront through Commercial St., Custom House,
-    Broad St., Merchants Row & Quincy Market (X <= 5400, Z = 0), then smooth natural climb up State/School St.
+    Broad St., Merchants Row & Quincy Market (X <= 5600, Z = 0), then smooth natural climb up State/School St.
     to Tremont St. (+420) and Beacon Hill (+980)."""
-    if x <= 5400.0:
+    if x <= 5600.0:
         return 0.0
-    if x <= 13600.0:
-        return 420.0 * ((x - 5400.0) / (13600.0 - 5400.0))
-    t = min(1.0, (x - 13600.0) / 4800.0)
+    if x <= 14500.0:
+        return 420.0 * ((x - 5600.0) / (14500.0 - 5600.0))
+    t = min(1.0, (x - 14500.0) / 5200.0)
     return 420.0 + 560.0 * (t * t)
 
 
@@ -981,7 +981,7 @@ def main():
         ground_w.box((-24, by, 26), (48, 52, 52), STONE)
 
     # Continuous graded gritty cobblestone ground deck following exact ground_z(x) across Chunk #1 + Beacon Hill!
-    x_strips = list(range(0, 20001, 400))
+    x_strips = list(range(0, 21201, 400))
     for i in range(len(x_strips) - 1):
         xa, xb = float(x_strips[i]), float(x_strips[i + 1])
         za, zb = ground_z(xa, 0), ground_z(xb, 0)
@@ -1022,19 +1022,19 @@ def main():
         ground_w.box((x0 - 8.0, 0.5 * (y0 + y1), za + 2.5), (18.0, y1 - y0, 14.0), STONE)
 
     for x_f, y0, y1 in [
-        (1120, -6540, -4910), (1120, 540, 1430), (1120, 4300, 5200),
-        (4300, -6050, -4300), (4300, -3390, -1620), (4300, -1150, -490), (4300, 550, 1410), (4300, 4300, 5200),
-        (6050, -5750, -3960), (6050, -3090, -2210), (6050, -1150, -490), (6050, 540, 1430), (6050, 4300, 5200),
-        (8400, -5900, -5000), (8400, -3780, -2920), (8400, 1750, 4600),
-        (10400, 1660, 2540), (13200, 950, 2850),
+        (1120, -6540, -4910), (1120, 540, 1430), (1120, 4700, 5600),
+        (4300, -6050, -4300), (4300, -3390, -1620), (4300, -1150, -490), (4300, 550, 1410), (4300, 4700, 5600),
+        (6250, -5750, -3960), (6250, -3090, -2210), (6250, -1150, -490), (6250, 540, 1430), (6250, 4700, 5600),
+        (9300, -5900, -5000), (9300, -3780, -2920), (9300, 1750, 4600),
+        (11300, 1660, 2540), (14100, 950, 2850),
     ]:
         add_sidewalk_strip(x_f, y0, y1)
 
     # King's Chapel Burying Ground — immediately North of King's Chapel along Tremont St. (exact 1840 map!)
-    add_lawn_patch(11960, 12680, -2160, -650, GRASS, curb=True)
-    add_lawn_patch(12080, 12560, -2020, -790, SOIL,  curb=False)
+    add_lawn_patch(12860, 13580, -2160, -650, GRASS, curb=True)
+    add_lawn_patch(12980, 13460, -2020, -790, SOIL,  curb=False)
     # Boston Common border grass behind Tremont House & Park St. (exact 1840 map!)
-    add_lawn_patch(13600, 15400, -7400, -5600, GRASS, curb=True)
+    add_lawn_patch(14500, 16300, -7400, -5600, GRASS, curb=True)
 
     # =========================================================================
     # 4. HANDCRAFTED 1840s BUILDINGS ALONG THE REAL BOSTON MAP STREETS!
@@ -1151,10 +1151,10 @@ def main():
         (1120, -5300, 760, 4, BRICK, 'DRY GOODS',  RED,   False, (D_GLAZED_W, C_OXBLOOD)),
         # Y = -4700 open for India Wharf -> Milk/Broad Ave!
         # Y = -3586..-514 reserved for TRUE HUMAN-SCALE #6 Custom House (1840) directly at the head of Central Wharf!
-        # Between State St. (0) and South Market St. (+2000)
+        # Between State St. (0) and South Market St. (+1820)
         (1120,   980, 860, 4, BRICK, 'THE CROWN AND ANCHOR', GREEN, False, (D_TAVERN_W, C_NATIVE)),
-        # North of North Market St. (+3800)
-        (1120,  4750, 860, 3, BRICK, 'DRY GOODS',  BLUE,  False, (D_GLAZED_W, C_NAVY)),
+        # North of North Market St. (+4300)
+        (1120,  5150, 860, 3, BRICK, 'DRY GOODS',  BLUE,  False, (D_GLAZED_W, C_NAVY)),
     ]
     for bspec in t1_buildings:
         build_home_grounded(*bspec)
@@ -1175,63 +1175,63 @@ def main():
         (4300,  -820, 640, 3, BRICK, 'APOTHECARY',      GREEN, True,  (D_GEORGIAN_W, C_GREEN)),
         # State St. open at Y = 0!
         (4300,   980, 840, 4, STONE, 'DRY GOODS',       BLUE,  False, (D_GLAZED_W, C_NAVY)),
-        # South Market St. (+1950), Quincy Market (+2900), North Market St. (+3900) open!
-        (4300,  4750, 860, 4, BRICK, 'SILVER',          SAGE,  False, (D_HERO_WALNUT, C_NATIVE)),
+        # South Market St. (+1820), True-Scale Quincy Market (+3046), North Market St. (+4300) open!
+        (4300,  5150, 860, 4, BRICK, 'SILVER',          SAGE,  False, (D_HERO_WALNUT, C_NATIVE)),
     ]
     for bspec in r2_buildings:
         build_home_grounded(*bspec)
     # Just 2 spaciously placed historic market stalls along Quincy Market's South Market plaza (uncluttered!)
-    for sx, hue in [(2150, RED), (3450, BLUE)]:
-        city.stall(sx, 2020, hue, True)
+    for sx, hue in [(2250, RED), (3650, BLUE)]:
+        city.stall(sx, 1920, hue, True)
     for ax in (2050, 3150):
         city.fixture(ax, -460, 0, 54)
         city.fixture(ax,  460, 0, 54)
 
-    # --- D) BLOCK ROW 3: KILBY ST. / EXCHANGE ST. / FANEUIL HALL (X = 6050, HILLSIDE CLIMB BEGINS AT X=5400!) ---
+    # --- D) BLOCK ROW 3: KILBY ST. / EXCHANGE ST. / FANEUIL HALL (X = 6250, HILLSIDE CLIMB BEGINS AT X=5600!) ---
     r3_buildings = [
-        (6050, -5300, 860, 2, WOOD,  'BINDERY',         SAGE,  True,  (D_HERO_OAK, C_WALNUT)),
-        (6050, -4400, 840, 3, BRICK, 'PRINTING OFFICE', BLUE,  False, (D_GLAZED_W, C_NAVY)),
+        (6250, -5300, 860, 2, WOOD,  'BINDERY',         SAGE,  True,  (D_HERO_OAK, C_WALNUT)),
+        (6250, -4400, 840, 3, BRICK, 'PRINTING OFFICE', BLUE,  False, (D_GLAZED_W, C_NAVY)),
         # Milk St. open at Y = -3600!
-        (6050, -2650, 840, 3, BRICK, 'COACH OFFICE',    RED,   True,  (D_GEORGIAN_W, C_OXBLOOD)),
+        (6250, -2650, 840, 3, BRICK, 'COACH OFFICE',    RED,   True,  (D_GEORGIAN_W, C_OXBLOOD)),
         # Water St. open at Y = -1450!
-        (6050,  -820, 640, 3, BRICK, 'BAKER',           RED,   False, (D_GLAZED_W, C_OXBLOOD)),
+        (6250,  -820, 640, 3, BRICK, 'BAKER',           RED,   False, (D_GLAZED_W, C_OXBLOOD)),
         # State St. open at Y = 0!
-        (6050,   980, 860, 3, BRICK, 'THE CROWN AND ANCHOR', GREEN, False, (D_TAVERN_W, C_NATIVE)),
-        # Y = +2900 reserved for True-Scale #2 Faneuil Hall & Dock Square!
-        (6050,  4750, 860, 2, WOOD,  'DRY GOODS',       BLUE,  True,  (D_BRACED_W, C_NAVY)),
+        (6250,   980, 860, 3, BRICK, 'THE CROWN AND ANCHOR', GREEN, False, (D_TAVERN_W, C_NATIVE)),
+        # Y = +3046 reserved for True-Scale #2 Faneuil Hall & Dock Square!
+        (6250,  5150, 860, 2, WOOD,  'DRY GOODS',       BLUE,  True,  (D_BRACED_W, C_NAVY)),
     ]
     for bspec in r3_buildings:
         build_home_grounded(*bspec)
-    build_at_z(ground_z(5450, 0), lambda m: m.stall(5450, 1020, BLUE, True))
-    build_at_z(ground_z(5350, 0), lambda m: m.cart(5350, -3450, True))
-    for ax in (4950, 5650):
+    build_at_z(ground_z(5650, 0), lambda m: m.stall(5650, 1020, BLUE, True))
+    build_at_z(ground_z(5550, 0), lambda m: m.cart(5550, -3450, True))
+    for ax in (4950, 5800):
         az = ground_z(ax, 0)
         build_at_z(az, lambda m, ax_=ax: (m.fixture(ax_, -460, 0, 54), m.fixture(ax_, 460, 0, 54)))
 
-    # --- E) BLOCK ROW 4: WASHINGTON STREET, OLD STATE HOUSE, OLD CORNER BOOKSTORE & OPEN COURT SQUARE (X = 8400) ---
+    # --- E) BLOCK ROW 4: WASHINGTON STREET, OLD STATE HOUSE, OLD CORNER BOOKSTORE & OPEN COURT SQUARE (X = 9300) ---
     r4_buildings = [
-        (8400, -5450, 860, 3, BRICK, 'COACH OFFICE',    RED,   False, (D_GEORGIAN_W, C_OXBLOOD)),
+        (9300, -5450, 860, 3, BRICK, 'COACH OFFICE',    RED,   False, (D_GEORGIAN_W, C_OXBLOOD)),
         # School Street climbs straight uphill at Y = -4300 (width 1,296 cm between King's Chapel & Tremont Theatre)!
         # Old Corner Bookstore stands right on the North corner of Washington & School St.!
-        (8400, -3350, 820, 2, BRICK, 'PRINTING OFFICE', BLUE,  True,  (D_GLAZED_W, C_OXBLOOD)),
+        (9300, -3350, 820, 2, BRICK, 'PRINTING OFFICE', BLUE,  True,  (D_GLAZED_W, C_OXBLOOD)),
         # Y = -2900..-420: Open Court Square facing Washington St., leading straight to #7 Court House (1836)!
         # Y = 0: Iconic #1 Old State House / Town House terminating straight State Street!
         # Court St. climbs uphill North of Old State House at Y = +420..+1760!
-        (8400,  2180, 840, 3, BRICK, 'THE CROWN AND ANCHOR', GREEN, False, (D_TAVERN_W, C_NATIVE)),
-        (8400,  3150, 840, 2, WOOD,  'BAKER',           RED,   True,  (D_GLAZED_W, C_OXBLOOD)),
-        (8400,  4150, 860, 3, BRICK, 'SILVER',          SAGE,  False, (D_HERO_WALNUT, C_NATIVE)),
+        (9300,  2180, 840, 3, BRICK, 'THE CROWN AND ANCHOR', GREEN, False, (D_TAVERN_W, C_NATIVE)),
+        (9300,  3150, 840, 2, WOOD,  'BAKER',           RED,   True,  (D_GLAZED_W, C_OXBLOOD)),
+        (9300,  4150, 860, 3, BRICK, 'SILVER',          SAGE,  False, (D_HERO_WALNUT, C_NATIVE)),
     ]
     for bspec in r4_buildings:
         build_home_grounded(*bspec)
-    # Iconic Town House / Old State House at X = 8600, Y = 0 seated cleanly on a hillside granite plinth!
-    add_footprint_pad(8415.0, 9070.0, -345.0, 345.0)
-    osh_front_z = ground_z(8300.0, 0.0)
-    osh_back_z = ground_z(9100.0, 0.0)
+    # Iconic Town House / Old State House at X = 9500, Y = 0 seated cleanly on a hillside granite plinth!
+    add_footprint_pad(9315.0, 9970.0, -345.0, 345.0)
+    osh_front_z = ground_z(9200.0, 0.0)
+    osh_back_z = ground_z(10000.0, 0.0)
     def build_osh(m):
         hall = Ward(1774)
         boston_mesh.state_house(hall, 0, 0)
         for p in hall.pts:
-            p.x = p.x * 2.48 + 8600.0
+            p.x = p.x * 2.48 + 9500.0
             p.y = p.y * 2.48 + 0.0
             p.z = (p.z - 8.0) * 2.48
         for p in hall.uv + hall.dims:
@@ -1247,35 +1247,35 @@ def main():
             m.tri.append(u.IntVector(t_.x + base_i, t_.y + base_i, t_.z + base_i))
         # Granite retaining foundation down to Washington St. level so Old State House sits level with ZERO burial!
         rise = osh_back_z - osh_front_z
-        m.box((8740.0, 0.0, -rise * 0.5 - 12.0), (660.0, 690.0, rise + 32.0), STONE)
+        m.box((9640.0, 0.0, -rise * 0.5 - 12.0), (660.0, 690.0, rise + 32.0), STONE)
     build_at_z(osh_back_z, build_osh)
     for side in (-1, 1):
-        build_at_z(ground_z(8170, side * 210), lambda m, s_=side: m.fixture(8170, s_ * 210, 0, 52))
-    for ax in (6850, 7550):
+        build_at_z(ground_z(9070, side * 210), lambda m, s_=side: m.fixture(9070, s_ * 210, 0, 52))
+    for ax in (7450, 8350):
         az = ground_z(ax, 0)
         build_at_z(az, lambda m, ax_=ax: (m.fixture(ax_, -460, 0, 54), m.fixture(ax_, 460, 0, 54)))
 
     # --- F) COURT ST. NORTH & TREMONT ST. NORTH (EXACT 1840 MAP: KING'S CHAPEL & THEATRE OWN SCHOOL/TREMONT!) ---
     r5_buildings = [
-        (10400,  2100, 840, 3, BRICK, 'PRINTING OFFICE', BLUE,  False, (D_GLAZED_W, C_NAVY)),
-        (13200,  1400, 860, 3, BRICK, 'DRY GOODS',       BLUE,  False, (D_GLAZED_W, C_NAVY)),
-        (13200,  2400, 840, 3, BRICK, 'SILVER',          SAGE,  False, (D_HERO_WALNUT, C_NATIVE)),
+        (11300,  2100, 840, 3, BRICK, 'PRINTING OFFICE', BLUE,  False, (D_GLAZED_W, C_NAVY)),
+        (14100,  1400, 860, 3, BRICK, 'DRY GOODS',       BLUE,  False, (D_GLAZED_W, C_NAVY)),
+        (14100,  2400, 840, 3, BRICK, 'SILVER',          SAGE,  False, (D_HERO_WALNUT, C_NATIVE)),
     ]
     for bspec in r5_buildings:
         build_home_grounded(*bspec)
     # School St., King's Chapel & Tremont House warm amber approach lamps (each grounded at its own exact ground_z!)
     for lx, ly, lp in [
-        ( 9850, -2950 - 320, 62), ( 9850, -2950 + 320, 62),
-        ( 9450, -4300 - 440, 56), ( 9450, -4300 + 440, 56),
-        (13000, -4050 - 540, 62), (13000, -4050 + 540, 62),
+        (10750, -2950 - 320, 62), (10750, -2950 + 320, 62),
+        (10350, -4300 - 440, 56), (10350, -4300 + 440, 56),
+        (13900, -4050 - 540, 62), (13900, -4050 + 540, 62),
     ]:
         build_at_z(ground_z(lx, ly), lambda m, lx_=lx, ly_=ly, lp_=lp: m.fixture(lx_, ly_, 0, lp_))
-    # Wrought-iron Burying Ground fence fronting Tremont St. (East edge along X = 12680, Y = -2140..-660)
-    bg_z = ground_z(12680, 0)
+    # Wrought-iron Burying Ground fence fronting Tremont St. (East edge along X = 13580, Y = -2140..-660)
+    bg_z = ground_z(13580, 0)
     def build_bg_fence(m):
         for fy in range(-2140, -660, 175):
-            m.box((12680, fy, 26), (34, 175, 52), STONE)
-            m.spar((12680, fy, 52), (12680, fy, 142), 4.5, IRON, n=6)
+            m.box((13580, fy, 26), (34, 175, 52), STONE)
+            m.spar((13580, fy, 52), (13580, fy, 142), 4.5, IRON, n=6)
     build_at_z(bg_z, build_bg_fence)
 
     # =========================================================================
@@ -1290,32 +1290,32 @@ def main():
         (  840, -1550, 'CUSTOM HOUSE'),
         (  640, -4150, 'MILK ST.'),
         (  640,  1620, 'SOUTH MARKET ST.'),
-        (  640,  3980, 'NORTH MARKET ST.'),
+        (  640,  4320, 'NORTH MARKET ST.'),
         # Merchants Row / Broad St. (open 890 cm avenue X = 3410..4300!) & Market Plaza
         ( 3850,   490, 'MERCHANTS ROW'),
         ( 3850,  -490, 'BROAD ST.'),
         ( 3850, -1450, 'WATER ST.'),
         ( 3850, -3950, 'MILK ST.'),
-        ( 1060,  2120, 'QUINCY MARKET'),
-        # Kilby / Exchange / Faneuil Hall / Dock Square (open 1,120 cm avenue X = 4930..6050!)
-        ( 5450,   490, 'EXCHANGE ST.'),
-        ( 5450,  -490, 'KILBY ST.'),
-        ( 5250,  2120, 'FANEUIL HALL'),
-        ( 7480,  2650, 'DOCK SQUARE'),
+        ( 1040,  1980, 'QUINCY MARKET'),
+        # Kilby / Exchange / Faneuil Hall / Dock Square (open 917 cm Exchange St. X = 5340..6257!)
+        ( 5700,   490, 'EXCHANGE ST.'),
+        ( 5700,  -490, 'KILBY ST.'),
+        ( 5850,  1980, 'FANEUIL HALL'),
+        ( 8720,  2650, 'DOCK SQUARE'),
         # Congress / Devonshire
-        ( 7300,   490, 'DEVONSHIRE ST.'),
-        ( 7300,  -490, 'CONGRESS ST.'),
+        ( 8050,   490, 'DEVONSHIRE ST.'),
+        ( 8050,  -490, 'CONGRESS ST.'),
         # Washington Street, Old State House, Court Sq. / Court St. & School St.
-        ( 7820,   520, 'OLD STATE HOUSE'),
-        ( 7820,  -520, 'WASHINGTON ST.'),
-        ( 7820,  1250, 'COURT ST.'),
-        ( 9150, -1150, 'COURT ST.'),
-        ( 7820, -3850, 'SCHOOL ST.'),
-        ( 7820, -4780, 'WASHINGTON ST.'),
-        # King's Chapel (NE corner of School & Tremont) & Tremont St. (X = 12340..13497)
-        ( 9800, -3820, "KING'S CHAPEL"),
-        (12900, -3100, 'TREMONT ST.'),
-        (12900, -4820, 'TREMONT ST.'),
+        ( 8720,   520, 'OLD STATE HOUSE'),
+        ( 8720,  -520, 'WASHINGTON ST.'),
+        ( 8720,  1250, 'COURT ST.'),
+        (10050, -1150, 'COURT ST.'),
+        ( 8720, -3850, 'SCHOOL ST.'),
+        ( 8720, -4780, 'WASHINGTON ST.'),
+        # King's Chapel (NE corner of School & Tremont) & Tremont St. (X = 13240..14397)
+        (10700, -3820, "KING'S CHAPEL"),
+        (13800, -3100, 'TREMONT ST.'),
+        (13800, -4820, 'TREMONT ST.'),
     ]
     for sx, sy, slabel in street_sign_placements:
         mount_street_sign(sx, sy, slabel, yaw_deg=0.0)
@@ -1371,21 +1371,21 @@ def main():
 
     tree_spots = [
         # King's Chapel Burying Ground (immediately North of King's Chapel along Tremont St.!)
-        (12180, -1920, 820, 'Tree_Verdant', True),
-        (12420, -1420, 880, 'Tree_Elm',     True),
-        (12200,  -950, 820, 'Tree_Pine',    True),
+        (13080, -1920, 820, 'Tree_Verdant', True),
+        (13320, -1420, 880, 'Tree_Elm',     True),
+        (13100,  -950, 820, 'Tree_Pine',    True),
         # Boston Common border trees (West of Tremont St., South of Tremont House!)
-        (14050, -6050, 940, 'Tree_Verdant', True),
-        (14650, -6700, 900, 'Tree_Elm',     True),
-        (13950, -7050, 920, 'Tree_Pine',    True),
+        (14950, -6050, 940, 'Tree_Verdant', True),
+        (15550, -6700, 900, 'Tree_Elm',     True),
+        (14850, -7050, 920, 'Tree_Pine',    True),
         # Historic street trees in carved granite-curbed dirt/grass pits (never out of brick!)
         (  820,  1650, 720, 'Tree_Verdant', False),
         (  820, -4050, 740, 'Tree_Elm',     False),
-        ( 5250,  1720, 760, 'Tree_Verdant', False),
-        ( 7450,  2080, 780, 'Tree_Elm',     False),
-        ( 7820, -1850, 740, 'Tree_Verdant', False),
-        ( 9550, -3820, 760, 'Tree_Elm',     False),
-        (11450,   880, 780, 'Tree_Verdant', False),
+        ( 5700,  1720, 760, 'Tree_Verdant', False),
+        ( 8720,  1920, 780, 'Tree_Elm',     False),
+        ( 8720, -1850, 740, 'Tree_Verdant', False),
+        (10450, -3820, 760, 'Tree_Elm',     False),
+        (12350,   880, 780, 'Tree_Verdant', False),
     ]
     for tidx, (tx, ty, th, tk, in_lawn) in enumerate(tree_spots):
         place_tree_with_pit(tidx, tx, ty, th, tk, in_lawn)
@@ -1393,8 +1393,8 @@ def main():
     # Place gravestones inside King's Chapel Burying Ground lawn!
     if 'Burying_Gravestones' in prop_cat and E.does_asset_exist(prop_cat['Burying_Gravestones']['mesh']):
         for gidx, (gx, gy, gyaw) in enumerate([
-            (12120, -2000, 0), (12400, -1760, 12), (12160, -1560, -8),
-            (12420, -1220, 5), (12180, -1080, -10), (12400,  -850, 6),
+            (13020, -2000, 0), (13300, -1760, 12), (13060, -1560, -8),
+            (13320, -1220, 5), (13080, -1080, -10), (13300,  -850, 6),
         ]):
             place_meshy(f'Burying_Stones_{gidx:02d}', prop_cat['Burying_Gravestones']['mesh'], (gx, gy), gyaw, 220.0, tag=None, collide=False)
 
@@ -1403,17 +1403,17 @@ def main():
     # =========================================================================
     # Waterfront flatland landmarks (Z = 0 level, ZERO burial, ZERO floating!):
     place_meshy('Hero_CustomHouse1840', layout.HERO_LANDMARKS_CHUNK_1['CustomHouse1840']['asset'],( 2265, -2050),  90.0, target_height_cm=1600.0, plinth_target=city) # #6 Head of Central Wharf on India St. (264 cm grand door!)
-    place_meshy('Hero_QuincyMarket',    layout.HERO_LANDMARKS_CHUNK_1['QuincyMarket']['asset'],   ( 2750,  2900),   0.0, scale_xyz=(15.5, 20.5, 22.0), plinth_target=city) # #3 Faneuil Hall Market (282 cm arches!)
+    place_meshy('Hero_QuincyMarket',    layout.HERO_LANDMARKS_CHUNK_1['QuincyMarket']['asset'],   ( 3295,  3046),   0.0, scale_xyz=(21.5, 29.0, 32.5), plinth_target=city) # #3 Faneuil Hall Market (260 cm doors, 1,736 cm dome!)
     # Hillside landmarks (leveled at gz_back with solid Quincy granite retaining plinths + walkable front steps!):
-    place_meshy('Hero_FaneuilHall',     layout.HERO_LANDMARKS_CHUNK_1['FaneuilHall']['asset'],    ( 6420,  2900), 180.0, target_height_cm=1780.0, add_steps=True, plinth_target=city) # #2 Faneuil Hall (250 cm arcade!)
-    place_meshy('Hero_CourtHouse1836',  layout.HERO_LANDMARKS_CHUNK_1['CourtHouse1836']['asset'], (10750, -1150), 180.0, scale_xyz=(12.2, 15.2, 17.05), add_steps=True, plinth_target=city) # #7 Court Square SW of Old State House (250 cm door!)
-    place_meshy('Hero_KingsChapel',     layout.HERO_LANDMARKS_CHUNK_1['KingsChapel']['asset'],    (11250, -2950),  90.0, target_height_cm=1380.0, add_steps=True, plinth_target=city) # NE corner of School & Tremont (275 cm door!)
-    place_meshy('Hero_TremontTheatre',  layout.HERO_LANDMARKS_CHUNK_1['TremontTheatre']['asset'], (11300, -5650),  90.0, target_height_cm=1220.0, add_steps=True, plinth_target=city) # #14 SE corner of School & Tremont (255 cm doors!)
-    place_meshy('Hero_TremontHouse',    layout.HERO_LANDMARKS_CHUNK_1['TremontHouse']['asset'],   (14050, -4050),  90.0, target_height_cm=1080.0, add_steps=True, plinth_target=city) # #8 Directly across Tremont St. from King's Chapel & School St.!
+    place_meshy('Hero_FaneuilHall',     layout.HERO_LANDMARKS_CHUNK_1['FaneuilHall']['asset'],    ( 7360,  3046), 180.0, target_height_cm=2480.0, add_steps=True, plinth_target=city) # #2 Faneuil Hall (992 cm 3-story cornice, 260 cm arcade!)
+    place_meshy('Hero_CourtHouse1836',  layout.HERO_LANDMARKS_CHUNK_1['CourtHouse1836']['asset'], (11650, -1150), 180.0, scale_xyz=(12.2, 15.2, 17.05), add_steps=True, plinth_target=city) # #7 Court Square SW of Old State House (280 cm door!)
+    place_meshy('Hero_KingsChapel',     layout.HERO_LANDMARKS_CHUNK_1['KingsChapel']['asset'],    (12150, -2950),  90.0, target_height_cm=1380.0, add_steps=True, plinth_target=city) # NE corner of School & Tremont (275 cm door!)
+    place_meshy('Hero_TremontTheatre',  layout.HERO_LANDMARKS_CHUNK_1['TremontTheatre']['asset'], (12200, -5650),  90.0, target_height_cm=1220.0, add_steps=True, plinth_target=city) # #14 SE corner of School & Tremont (255 cm doors!)
+    place_meshy('Hero_TremontHouse',    layout.HERO_LANDMARKS_CHUNK_1['TremontHouse']['asset'],   (14950, -4050),  90.0, target_height_cm=1080.0, add_steps=True, plinth_target=city) # #8 Directly across Tremont St. from King's Chapel & School St.!
     # Beacon Hill Skyline Backdrop (exact 1840 map quadrants, ZERO overlap, granite terraces!):
-    place_meshy('Skyline_StateHouse',   layout.HERO_LANDMARKS_CITYWIDE['StateHouse1840'],         (17200, -2250), 180.0, target_height_cm=2650.0, tag=None, collide=False, stamp_footprint=False, plinth_target=city) # #5 Top of Beacon St.
-    place_meshy('Skyline_ParkStChurch', layout.HERO_LANDMARKS_CITYWIDE['ParkStreetChurch1840'],   (16800, -6150), 180.0, target_height_cm=3400.0, tag=None, collide=False, stamp_footprint=False, plinth_target=city) # Park St. & Boston Common
-    place_meshy('Skyline_OldNorth',     layout.HERO_LANDMARKS_CITYWIDE['OldNorth1840'],           (15400,  4650), 180.0, target_height_cm=3100.0, tag=None, collide=False, stamp_footprint=False, plinth_target=city) # North End skyline
+    place_meshy('Skyline_StateHouse',   layout.HERO_LANDMARKS_CITYWIDE['StateHouse1840'],         (18100, -2250), 180.0, target_height_cm=2650.0, tag=None, collide=False, stamp_footprint=False, plinth_target=city) # #5 Top of Beacon St.
+    place_meshy('Skyline_ParkStChurch', layout.HERO_LANDMARKS_CITYWIDE['ParkStreetChurch1840'],   (17700, -6150), 180.0, target_height_cm=3400.0, tag=None, collide=False, stamp_footprint=False, plinth_target=city) # Park St. & Boston Common
+    place_meshy('Skyline_OldNorth',     layout.HERO_LANDMARKS_CITYWIDE['OldNorth1840'],           (16300,  4850), 180.0, target_height_cm=3100.0, tag=None, collide=False, stamp_footprint=False, plinth_target=city) # North End skyline
 
     # Compile & spawn handcrafted Ward ground (including all building & hero footprint pads!), city, trade signs, and street signs!
     spawn_mesh('Chunk1_Ground', ground_w.build('SM_B1840_WardGround'), ward_mat, (0, 0, 0),
@@ -1526,14 +1526,14 @@ def main():
     preview_cams = [
         ('Cam_01_LongWharf',      (-4600,     0, 1020), (0.0, -15.5, 0.0)),
         ('Cam_02_IndiaWharf',     (-4350, -4700, 1020), (0.0, -15.5, 0.0)),
-        ('Cam_03_StateStreet',    ( 4250,     0, 1140), (0.0, -15.5, 0.0)),
-        ('Cam_04_MarketPlaza',    ( -350,  1950, 1020), (0.0, -15.5, 0.0)),
-        ('Cam_05_SchoolStreet',   ( 6850, -4300, 1280), (0.0, -15.5, 0.0)),
-        ('Cam_06_KingsChapel',    ( 7150, -2950, 1340), (0.0, -14.5, 0.0)),
+        ('Cam_03_StateStreet',    ( 5150,     0, 1140), (0.0, -15.5, 0.0)),
+        ('Cam_04_MarketPlaza',    ( 2850,  2120, 1040), (0.0, -15.5, 0.0)),
+        ('Cam_05_SchoolStreet',   ( 7750, -4300, 1280), (0.0, -15.5, 0.0)),
+        ('Cam_06_KingsChapel',    ( 8050, -2950, 1340), (0.0, -14.5, 0.0)),
         ('Cam_07_CustomHouse',    (-1950, -2050, 1020), (0.0, -15.5, 0.0)),
         ('Cam_08_CentralWharf',   (-5000, -2350, 1020), (0.0, -15.5, 0.0)),
-        ('Cam_09_TremontRow',     (10550, -4050, 1440), (0.0, -14.5, 0.0)),
-        ('Cam_10_TremontTheatre', ( 6750, -1150, 1320), (0.0, -15.0, 0.0)),
+        ('Cam_09_TremontRow',     (11450, -4050, 1440), (0.0, -14.5, 0.0)),
+        ('Cam_10_TremontTheatre', ( 7650, -1150, 1320), (0.0, -15.0, 0.0)),
     ]
     for idx, (cname, cloc, crot) in enumerate(preview_cams):
         cam = actors.spawn_actor_from_class(u.CameraActor, u.Vector(*cloc), u.Rotator(*crot))
