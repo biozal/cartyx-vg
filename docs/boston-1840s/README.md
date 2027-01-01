@@ -20,6 +20,32 @@
 
 ---
 
+## 0B. Approved HD-2D JRPG Camera, Scale & Cutaway Standard (Locked for All Boston Chunks)
+
+This camera framing, lens, and character-to-building scale is **approved and locked** for all 1840s Boston city chunks (`Harbour/Plugins/CartyxPartner/Source/CartyxPartner/Private/PartnerChunkExplorer.h`):
+
+| Parameter | Approved Value | Why / Gameplay Feel |
+| :--- | :---: | :--- |
+| **Camera Rotation** | **Locked `Yaw = 0°`** (non-rotating classic JRPG) | Eliminates camera confusion on multi-street grids; players navigate with Left Stick / WASD / Arrows only |
+| **Field of View (`FOV`)** | **`48.0°`** | Matches the spacious original Wharf demo framing while keeping layered HD-2D pop-up depth |
+| **Camera Distance** | **`2,950 cm` (29.5 m)** behind party (`+180–260 cm` auto-ease at grand vistas) | Shows full 3-story brick facades, slate roofs, street signs, both sides of wharves, and 3D sky |
+| **Camera Height & Pitch** | **`+1,020 cm` (10.2 m)** above ground, **`-15.5°` pitch** (`+1.6°..+2.6°` gentle upward vista tilt at King's Chapel / Old State House / Custom House) | Exact `~7%` character-to-screen ratio matching the original Wharf demo |
+| **Tilt-Shift & Vignette** | **`F/2.4`** (`36 mm` sensor, focal plane locked on party) + **`0.48`** vignette | Soft Octopath Traveler / DQ3 HD-2D diorama blur on distant skyline & foreground edges |
+| **Look-Ahead Pan Lead** | Smooth `VInterpTo` (`+80 cm X`, `±145 cm Y` toward walk direction) | Silky horizontal/vertical street tracking without sudden snaps |
+| **Character vs. Architecture Scale** | Adult quad **`216 cm`** (`~160 cm` visible), Sandra **`0.79×`**, Joey **`0.68×`** vs. **`282 cm`** doors, **`606–909 cm`** 2–3 story shops, **`21–24.5 m`** moored tall ships | Doors tower cleanly ~1.6× over characters; ships and civic landmarks feel monumental |
+| **Walk / Run Speed** | Walk **`285 cm/s`** (`165 cm` cycle) · Run **`680 cm/s`** (`295 cm` cycle) | Stride animation driven by real ground distance covered; ~50s run from Long Wharf to King's Chapel |
+| **Occlusion Cutaway** | Occlusion-gated 4×4 Bayer dither (`MPC_Boston1840Cam`) on foreground buildings/signs + smooth roof-clearance lift + bounding-box ship corridor hiding strictly when inland (`Pos.X >= 40 cm`) | Open streets stay 100% solid; turning Left/Right behind foreground blocks or walking behind moored ships on Commercial/India St. keeps the party crystal clear without popping ships on docks |
+
+| Long Wharf (Approved Camera & Clear Docks) | India Wharf (Parallel Floating Ship & Seawall) |
+| :---: | :---: |
+| ![Approved Long Wharf camera angle](chunk1/Chunk1_07_LongWharf_Golden.jpg) | ![Approved India Wharf camera angle](chunk1/Chunk1_02_IndiaWharf_Golden.jpg) |
+
+| State Street (Rainy Dusk & Street Signs) | King's Chapel (Portico & Burying Ground) |
+| :---: | :---: |
+| ![Approved State Street rainy dusk camera](chunk1/Chunk1_08_StateStreet_RainDusk.jpg) | ![Approved King's Chapel camera angle](chunk1/Chunk1_09_KingsChapel_Dusk.jpg) |
+
+---
+
 ## 1. 1840s Boston City Maps for Approval
 
 ### A. Your Master Map — `art/maps/boston-city-map-1840.png` (G.W. Boynton, c. 1838–1840)

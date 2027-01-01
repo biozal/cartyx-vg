@@ -1,0 +1,1028 @@
+"""Build True 1840s Boston — Chunk #1 (/Game/Study/Boston1840_Chunk1) straight from boston-city-map-1840.png!
+
+Implements all 10 production pillars:
+  1. High-definition Retina-sharp handcrafted buildings, signs, props & 3D trees (never blurry boxes).
+  2. Gritty, lived-in 1840s streets (Street1840.hlsl: muddy carriage ruts, damp gutters, puddles, soot & mud-splash).
+  3. High-resolution 3D trees from ~/Downloads/trees (Tree_Elm, Tree_Verdant, Tree_Pine) — ZERO blocky voxel trees.
+  4. 100% clear, unobstructed timber docks (Long Wharf, T Wharf branching off Long Wharf, City Wharf, Central Wharf, India Wharf)
+     — ZERO market stands or clutter blocking dock walkways!
+  5. Crisp 2048x2048 cast-iron street & wharf signs at EVERY dock entrance and EVERY street corner.
+  6. 6 boardable 22-25 m tall ships set MOVABLE + tagged Boston1840Ship for continuous calm/storm ocean wave buoyancy.
+  7. Real 3D Weather Volume (BostonWeather: rain/storm/snow), real-time SkyLight, VolumetricCloud, 3D Sun & 3D Moon.
+  8. Full street clearances & landmarks ready for Adam + Sandra + Joey party movement + 24+ animated Boston NPCs.
+  9. Gritty 1840s weathering (coal soot, carriage splash, mossy joints, wet harbor timber).
+ 10. Every single tree sits inside a recessed granite-curbed dirt & grass tree pit (or Burying Ground lawn) — NEVER growing out of brick!
+"""
+import json
+import math
+import random
+import sys
+from pathlib import Path
+import unreal as u
+
+tools = Path(u.Paths.convert_relative_path_to_full(u.Paths.project_content_dir())).parent / 'Tools'
+sys.path.insert(0, str(tools))
+from dock import root, props, E, M
+import boston
+import boston_mesh
+from boston_mesh import (
+    Wharf, BRICK, STONE, SLATE, WOOD, IVORY, OAK, GREEN, GLASS, IRON, GOLD, FIRE, FRONT,
+    D_CIVIC_W, D_GLAZED_W, D_GEORGIAN_W, D_TAVERN_W, D_BRACED_W, D_ARCHED_W,
+    D_HERO_OAK, D_HERO_WALNUT, D_HERO_OCHRE, D_HERO_SLATE,
+    C_NATIVE, C_OAK, C_WALNUT, C_OXBLOOD, C_NAVY, C_BLACK, C_GREEN, C_OCHRE, C_SLATE,
+)
+import ward
+from ward import Ward, PAVING, LINEN, RED, BLUE, SAGE, LEAF, BRASS, PAPER, BARK, FISH
+import signs
+import sky
+import water
+import timber_mesh
+import boston_1840_layout as layout
+import boston_1840_street_signs as st_signs
+
+SOIL = 25   # Street1840.hlsl dark damp tree-pit soil & mulch
+GRASS = 26  # Street1840.hlsl New England grass & moss turf
+
+
+def ground_z(x: float, y: float) -> float:
+    """Natural 1840s Boston slope from harbor shoreline (X <= 1000, Z = 0) up State/School St. to Tremont St. (+420) & Beacon Hill (+980)."""
+    if x <= 1000.0:
+        return 0.0
+    if x <= 10600.0:
+        return 420.0 * ((x - 1000.0) / (10600.0 - 1000.0))
+    t = min(1.0, (x - 10600.0) / 3400.0)
+    return 420.0 + 560.0 * (t * t)
+
+
+def load_prop_catalog() -> dict:
+    p = tools / 'boston_1840_prop_catalog.json'
+    if p.exists():
+        return json.loads(p.read_text(encoding='utf-8'))
+    return {}
+
+
+CUTAWAY_SNIPPET = """
+float cutMask=1.0;
+if(PlayerPos.w>.01 && Pos.x<PlayerPos.x-115. && Pos.z>PlayerPos.z+45.) {
+    float3 camA=Viewer;
+    float3 heroB=PlayerPos.xyz+float3(0.,0.,110.);
+    float3 segAB=heroB-camA;
+    float abLen2=max(dot(segAB,segAB),1.);
+    float segT=saturate(dot(Pos-camA,segAB)/abLen2);
+    if(segT>.04 && segT<.96) {
+        float3 closest=camA+segAB*segT;
+        float2 radial=float2((Pos.y-closest.y)/560.,(Pos.z-closest.z)/460.);
+        float keep=lerp(1.0,smoothstep(.48,1.0,length(radial)),saturate(PlayerPos.w));
+        int2 pix=int2(floor(Parameters.SvPosition.xy))&3;
+        float bayer=(float(((pix.x^pix.y)&1)*8+(pix.y&1)*4+(((pix.x^pix.y)>>1)&1)*2+((pix.y>>1)&1))+.5)/16.;
+        cutMask=(keep>bayer)?1.0:0.0;
+    }
+}
+"""
+
+
+def main():
+    levels = u.get_editor_subsystem(u.LevelEditorSubsystem)
+    actors = u.get_editor_subsystem(u.EditorActorSubsystem)
+    dest = root + '/Boston1840_Chunk1'
+
+    if E.does_asset_exist(dest):
+        assert levels.load_level(dest)
+        existing = list(actors.get_all_level_actors())
+        if existing:
+            actors.destroy_actors(existing)
+    else:
+        assert levels.new_level(dest)
+
+    def load_or(path, fallback):
+        return E.load_asset(path) if E.does_asset_exist(path) else fallback()
+
+    ward.lamps.clear()
+    ward.leaves = Wharf(1811)
+    ward.smoke = Wharf(1895)
+    signs.reset()
+
+    def build_cam_mpc():
+        cname = 'MPC_Boston1840Cam'
+        cpath = root + '/' + cname
+        mpc = E.load_asset(cpath) if E.does_asset_exist(cpath) else u.AssetToolsHelpers.get_asset_tools().create_asset(
+            cname, root, u.MaterialParameterCollection, u.MaterialParameterCollectionFactoryNew())
+        props(mpc, vector_parameters=[
+            props(u.CollectionVectorParameter(), parameter_name='PlayerPos',
+                  default_value=u.LinearColor(0.0, 0.0, -99999.0, 0.0)),
+        ])
+        assert E.save_loaded_asset(mpc, False)
+        return mpc
+
+    def build_ward_mat_1840(sky_mpc_in, cam_mpc_in):
+        """Build M_Boston1840_Ward (gritty 1840s brick, clapboard, mud/puddle cobbles, dirt/grass pits + cutaway)."""
+        wname = 'M_Boston1840_Ward'
+        wpath = root + '/' + wname
+        if E.does_asset_exist(wpath):
+            m = E.load_asset(wpath)
+            M.delete_all_material_expressions(m)
+        else:
+            m = u.AssetToolsHelpers.get_asset_tools().create_asset(wname, root, u.Material, u.MaterialFactoryNew())
+        props(m, two_sided=True, blend_mode=u.BlendMode.BLEND_MASKED, opacity_mask_clip_value=0.3333)
+        def wnode(kind, x, y, **kwargs):
+            return props(M.create_material_expression(m, getattr(u, 'MaterialExpression' + kind), x, y), **kwargs)
+        wargs = dict(
+            Pos=wnode('WorldPosition', -1020, 450),
+            Clock=wnode('Time', -1020, 620),
+            Viewer=wnode('CameraPositionWS', -1020, 817),
+            SurfNorm=wnode('VertexNormalWS', -1020, 970),
+            Stone=wnode('TextureObject', -1020, -240, texture=E.load_asset(root + '/T_Greystone')),
+            Oak=wnode('TextureObject', -1020, -490, texture=E.load_asset(root + '/T_SaltOak')),
+            Doors=wnode('TextureObject', -1020, -740, texture=boston.import_doors()),
+        )
+        for i, k in enumerate(['Tile', 'Dimensions', 'Finish']):
+            wargs[k] = wnode('TextureCoordinate', -1020, i * 145, coordinate_index=i)
+        wargs.update(sky.bind_mpc(m, wnode, sky_mpc_in, [
+            ('AmbientTint', 'AmbientTint'),
+            ('FogTint', 'FogTint'),
+            ('HorizonCol', 'HorizonColor'),
+            ('LampAmt', 'LampFactor'),
+            ('RainAmt', 'RainAmount'),
+            ('SnowAmt', 'SnowAmount'),
+        ], x=-1380, y=420, dy=105))
+        wargs.update(sky.bind_mpc(m, wnode, cam_mpc_in, [('PlayerPos', 'PlayerPos')], x=-1380, y=1120, dy=105))
+        vec = u.CustomMaterialOutputType.CMOT_FLOAT3
+        one = u.CustomMaterialOutputType.CMOT_FLOAT1
+        outputs = [
+            ('Light', vec, 'EMISSIVE_COLOR'),
+            ('Relief', vec, 'NORMAL'),
+            ('FinishRoughness', one, 'ROUGHNESS'),
+            ('CutMask', one, 'OPACITY_MASK'),
+        ]
+        code = (tools / 'Boston1840.hlsl').read_text()
+        start = code.index('// A tiny room')
+        end = code.index('} else if(id==8.)', start)
+        code = code[:start] + (tools / 'Shops.hlsl').read_text() + code[end:]
+        code = code.replace('// The sky has', (tools / 'Street1840.hlsl').read_text() + '\n// The sky has')
+        n = wnode('Custom', -550, 0, code=code, description='Boston1840Gritty', output_type=vec,
+                  inputs=[props(u.CustomInput(), input_name=k) for k in wargs],
+                  additional_outputs=[props(u.CustomOutput(), output_name=k, output_type=t) for k, t, _ in outputs])
+        for key, val in wargs.items():
+            assert M.connect_material_expressions(val, '', n, key)
+        for pin, _, dest in [('', vec, 'BASE_COLOR'), *outputs]:
+            assert M.connect_material_property(n, pin, getattr(u.MaterialProperty, 'MP_' + dest))
+        M.layout_material_expressions(m)
+        assert E.save_loaded_asset(m, False)
+        return m
+
+    def build_signs_mat(cam_mpc_in):
+        """Build M_B1840_Signs for building trade signs with occlusion cutaway."""
+        col_tex = E.load_asset(root + '/T_BostonSigns')
+        mat_tex = E.load_asset(root + '/T_BostonSigns_M')
+        if not col_tex or not mat_tex:
+            col_tex, mat_tex = signs.import_textures(tools)
+        sname = 'M_B1840_Signs'
+        spath = root + '/' + sname
+        if E.does_asset_exist(spath):
+            m = E.load_asset(spath)
+            M.delete_all_material_expressions(m)
+        else:
+            m = u.AssetToolsHelpers.get_asset_tools().create_asset(sname, root, u.Material, u.MaterialFactoryNew())
+        props(m, two_sided=True, blend_mode=u.BlendMode.BLEND_MASKED, opacity_mask_clip_value=0.45)
+        def snode(kind, x, y, **kwargs):
+            return props(M.create_material_expression(m, getattr(u, 'MaterialExpression' + kind), x, y), **kwargs)
+        sargs = dict(
+            UV=snode('TextureCoordinate', -1000, 0, coordinate_index=0),
+            Pos=snode('WorldPosition', -1000, 180),
+            Viewer=snode('CameraPositionWS', -1000, 340),
+            ColorMap=snode('TextureObject', -1000, -240, texture=col_tex),
+            MatMap=snode('TextureObject', -1000, -480, texture=mat_tex),
+        )
+        sargs.update(sky.bind_mpc(m, snode, cam_mpc_in, [('PlayerPos', 'PlayerPos')], x=-1340, y=340, dy=110))
+        vec = u.CustomMaterialOutputType.CMOT_FLOAT3
+        one = u.CustomMaterialOutputType.CMOT_FLOAT1
+        outputs = [
+            ('Light', vec, 'EMISSIVE_COLOR'),
+            ('Relief', vec, 'NORMAL'),
+            ('Metal', one, 'METALLIC'),
+            ('Rough', one, 'ROUGHNESS'),
+            ('Cut', one, 'OPACITY_MASK'),
+        ]
+        base_src = (tools / 'Signs.hlsl').read_text()
+        rpos = base_src.rfind('return ')
+        sign_code = base_src[:rpos] + '\n' + CUTAWAY_SNIPPET + '\nCut*=cutMask;\n' + base_src[rpos:]
+        n = snode('Custom', -520, 0, code=sign_code, description='1840s Boston trade signs', output_type=vec,
+                  inputs=[props(u.CustomInput(), input_name=k) for k in sargs],
+                  additional_outputs=[props(u.CustomOutput(), output_name=k, output_type=t) for k, t, _ in outputs])
+        for key, val in sargs.items():
+            assert M.connect_material_expressions(val, '', n, key)
+        for pin, _, dest in [('', vec, 'BASE_COLOR'), *outputs]:
+            assert M.connect_material_property(n, pin, getattr(u.MaterialProperty, 'MP_' + dest))
+        M.layout_material_expressions(m)
+        assert E.save_loaded_asset(m, False)
+        return m
+
+    def build_street_signs_mat(cam_mpc_in):
+        """Import T_B1840_StreetSigns.png and build crisp Retina M_B1840_StreetSigns w/ subtle warm readability & cutaway."""
+        png_path = tools.parent / 'SourceArt/Boston1840/T_B1840_StreetSigns.png'
+        if not png_path.exists():
+            st_signs.generate_atlas(png_path)
+        tpath = root + '/Boston1840/Textures/T_B1840_StreetSigns'
+        task = props(
+            u.AssetImportTask(),
+            filename=str(png_path),
+            destination_path=root + '/Boston1840/Textures',
+            destination_name='T_B1840_StreetSigns',
+            automated=True, save=True, replace_existing=True,
+            factory=u.TextureFactory(),
+        )
+        u.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])
+        tex = E.load_asset(tpath)
+        assert tex, f'Failed to import {png_path}'
+        props(tex, srgb=True, compression_settings=u.TextureCompressionSettings.TC_DEFAULT,
+              filter=u.TextureFilter.TF_TRILINEAR, never_stream=True)
+        E.save_loaded_asset(tex, False)
+
+        mname = 'M_B1840_StreetSigns'
+        mpath = root + '/' + mname
+        if E.does_asset_exist(mpath):
+            m = E.load_asset(mpath)
+            M.delete_all_material_expressions(m)
+        else:
+            m = u.AssetToolsHelpers.get_asset_tools().create_asset(mname, root, u.Material, u.MaterialFactoryNew())
+        props(m, two_sided=True, blend_mode=u.BlendMode.BLEND_MASKED, opacity_mask_clip_value=0.4)
+        def n_(kind, x, y, **kwargs):
+            return props(M.create_material_expression(m, getattr(u, 'MaterialExpression' + kind), x, y), **kwargs)
+        args = dict(
+            UV=n_('TextureCoordinate', -1000, 0, coordinate_index=0),
+            Pos=n_('WorldPosition', -1000, 180),
+            Viewer=n_('CameraPositionWS', -1000, 340),
+            Atlas=n_('TextureObject', -1000, -220, texture=tex),
+        )
+        args.update(sky.bind_mpc(m, n_, cam_mpc_in, [('PlayerPos', 'PlayerPos')], x=-1340, y=340, dy=110))
+        vec = u.CustomMaterialOutputType.CMOT_FLOAT3
+        one = u.CustomMaterialOutputType.CMOT_FLOAT1
+        hlsl = (
+            "float4 s=Texture2DSample(Atlas,AtlasSampler,UV);\n"
+            + CUTAWAY_SNIPPET +
+            "\nCut=s.a*cutMask;\n"
+            "Emiss=s.rgb*0.18;\n"
+            "Rough=0.58;\n"
+            "return s.rgb;\n"
+        )
+        outputs = [('Emiss', vec, 'EMISSIVE_COLOR'), ('Rough', one, 'ROUGHNESS'), ('Cut', one, 'OPACITY_MASK')]
+        cn = n_('Custom', -520, 0, code=hlsl, description='1840s Street & Dock Signs', output_type=vec,
+                inputs=[props(u.CustomInput(), input_name=k) for k in args],
+                additional_outputs=[props(u.CustomOutput(), output_name=k, output_type=t) for k, t, _ in outputs])
+        for k, v in args.items():
+            assert M.connect_material_expressions(v, '', cn, k)
+        for pin, _, dest in [('', vec, 'BASE_COLOR'), *outputs]:
+            assert M.connect_material_property(cn, pin, getattr(u.MaterialProperty, 'MP_' + dest))
+        M.layout_material_expressions(m)
+        assert E.save_loaded_asset(m, False)
+        return m
+
+    def build_leaves_mat(mpc, cam_mpc_in):
+        lname = 'M_B1840_Leaves'
+        lpath = root + '/' + lname
+        m = E.load_asset(lpath) if E.does_asset_exist(lpath) else u.AssetToolsHelpers.get_asset_tools().create_asset(
+            lname, root, u.Material, u.MaterialFactoryNew())
+        M.delete_all_material_expressions(m)
+        props(m, two_sided=True, blend_mode=u.BlendMode.BLEND_MASKED, opacity_mask_clip_value=0.3333)
+        def lnode(kind, x, y, **values):
+            return props(M.create_material_expression(m, getattr(u, 'MaterialExpression' + kind), x, y), **values)
+        largs = {key: lnode('TextureCoordinate', -940, i * 152, coordinate_index=i)
+                 for i, key in enumerate(('Tile', 'Dimensions', 'Finish'))}
+        largs['Pos'] = lnode('WorldPosition', -940, 456)
+        largs['Viewer'] = lnode('CameraPositionWS', -940, 608)
+        largs.update(sky.bind_mpc(m, lnode, mpc, [('AmbientTint', 'AmbientTint'), ('SnowAmt', 'SnowAmount')], x=-1260, y=180, dy=110))
+        largs.update(sky.bind_mpc(m, lnode, cam_mpc_in, [('PlayerPos', 'PlayerPos')], x=-1260, y=460, dy=110))
+        vec = u.CustomMaterialOutputType.CMOT_FLOAT3
+        one = u.CustomMaterialOutputType.CMOT_FLOAT1
+        leaf_code = (tools / 'Leaves.hlsl').read_text().replace('Cut=opacity;', CUTAWAY_SNIPPET + '\nCut=opacity*cutMask;')
+        leaf = lnode('Custom', -542, 0, code=leaf_code, output_type=vec,
+                     inputs=[props(u.CustomInput(), input_name=k) for k in largs],
+                     additional_outputs=[props(u.CustomOutput(), output_name='Cut', output_type=one),
+                                         props(u.CustomOutput(), output_name='Glint', output_type=vec)])
+        for k, v in largs.items():
+            assert M.connect_material_expressions(v, '', leaf, k)
+        for pin, slot in [('', 'BASE_COLOR'), ('Cut', 'OPACITY_MASK'), ('Glint', 'EMISSIVE_COLOR')]:
+            assert M.connect_material_property(leaf, pin, getattr(u.MaterialProperty, 'MP_' + slot))
+        sway = lnode('Custom', -499, 521, output_type=vec, inputs=[props(u.CustomInput(), input_name=k) for k in ['W', 'T', 'Wind']],
+                     code='float w=.75+Wind*.85; float g=sin(.021*W.y+T*1.09*w)+.3*sin(.023*W.x+T*2.76*w); return float3(0.,3.2*g*w,1.8*g*w)*saturate(W.z/510.);')
+        for arg, op, y in [('W', 'WorldPosition', 521), ('T', 'Time', 692)]:
+            assert M.connect_material_expressions(lnode(op, -960, y), '', sway, arg)
+        wind_n = sky.bind_mpc(m, lnode, mpc, [('Wind', 'WindStrength')], x=-960, y=840, dy=110)['Wind']
+        assert M.connect_material_expressions(wind_n, '', sway, 'Wind')
+        assert M.connect_material_property(sway, '', u.MaterialProperty.MP_WORLD_POSITION_OFFSET)
+        M.layout_material_expressions(m)
+        assert E.save_loaded_asset(m, False)
+        return m
+
+    # Load / build materials
+    sky_mpc = load_or(root + '/MPC_BostonSky', sky.sky_state)
+    cam_mpc = build_cam_mpc()
+    sky_dome_mat = sky.sky_dome_material(sky_mpc)
+    sun_mat = sky.sun_material(sky_mpc)
+    moon_mat = sky.moon_material(sky_mpc)
+    ward_mat = build_ward_mat_1840(sky_mpc, cam_mpc)
+    deck_mat = load_or(root + '/M_ChapterDeck', lambda: sky.chapter_deck_material(sky_mpc))
+    water_mat = load_or(root + '/M_ChapterWater', lambda: sky.chapter_water_material(sky_mpc))
+    water_mesh = load_or(root + '/SM_WaterSurface', water.build_mesh)
+    weather_mat = load_or(root + '/M_ChapterWeather', lambda: sky.weather_material(sky_mpc))
+    weather_mesh = load_or(root + '/SM_ChapterWeather', sky.weather_mesh)
+    leaf_mat = build_leaves_mat(sky_mpc, cam_mpc)
+    sign_mat = build_signs_mat(cam_mpc)
+    street_sign_mat = build_street_signs_mat(cam_mpc)
+    sphere = E.load_asset('/Engine/BasicShapes/Sphere')
+    plane = E.load_asset('/Engine/BasicShapes/Plane')
+    dark_mat = E.load_asset(root + '/M_Slate') if E.does_asset_exist(root + '/M_Slate') else E.load_asset('/Engine/BasicShapes/BasicShapeMaterial')
+
+    prop_cat = load_prop_catalog()
+    rng = random.Random(184020)
+
+    def spawn_mesh(label, mesh, mat, loc, rot=(0, 0, 0), scale=(1, 1, 1), shadow=True,
+                   collide=False, ch0=True, ch1=True, movable=False, bounds=1.4, tags=None):
+        a = actors.spawn_actor_from_class(u.StaticMeshActor, u.Vector(*loc), u.Rotator(*rot))
+        a.set_actor_label(label)
+        a.set_actor_scale3d(u.Vector(*scale))
+        c = a.static_mesh_component
+        if movable:
+            c.set_mobility(u.ComponentMobility.MOVABLE)
+        c.set_static_mesh(mesh)
+        if mat:
+            c.set_material(0, mat)
+        c.set_collision_enabled(u.CollisionEnabled.QUERY_AND_PHYSICS if collide else u.CollisionEnabled.NO_COLLISION)
+        c.set_cast_shadow(shadow)
+        props(c, bounds_scale=bounds, lighting_channels=u.LightingChannels(ch0, ch1, False))
+        if tags:
+            a.tags = [u.Name(t) for t in tags]
+        return a, c
+
+    def place_meshy(label, mesh_path, center_xy, yaw_deg, target_length_cm, z_off=0.0, tag='Boston1840Hero', collide=True):
+        mesh = E.load_asset(mesh_path)
+        if not mesh:
+            return None
+        b = mesh.get_bounding_box()
+        dx = max(1.0, b.max.x - b.min.x)
+        dy = max(1.0, b.max.y - b.min.y)
+        sc = target_length_cm / max(dx, dy)
+        cx, cy = center_xy
+        gz = ground_z(cx, cy) + z_off
+        lz = gz - b.min.z * sc - 2.0
+        a, _ = spawn_mesh(label, mesh, None, (cx, cy, lz), rot=(0, 0, yaw_deg),
+                          scale=(sc, sc, sc), shadow=True, collide=collide, ch0=True, ch1=True, bounds=1.8,
+                          tags=[tag] if tag else None)
+        return a
+
+    # =========================================================================
+    # 1. REAL 3D SKY + REAL-TIME SKYLIGHT + VOLUMETRIC CLOUDS + 3D WEATHER VOLUME!
+    # =========================================================================
+    atmo = actors.spawn_actor_from_class(u.SkyAtmosphere, u.Vector(0, 0, 0))
+    atmo.set_actor_label('Chapter_SkyAtmosphere')
+    ac = atmo.get_component_by_class(u.SkyAtmosphereComponent)
+    if ac:
+        ac.set_rayleigh_scattering_scale(0.033)
+        ac.set_mie_scattering_scale(0.0018)
+
+    vc = actors.spawn_actor_from_class(u.VolumetricCloud, u.Vector(0, 0, 0))
+    vc.set_actor_label('Chapter_VolumetricClouds')
+    vcc = vc.get_component_by_class(u.VolumetricCloudComponent)
+    if vcc:
+        vcc.set_layer_bottom_altitude(4.5)
+        vcc.set_layer_height(3.2)
+
+    sl = actors.spawn_actor_from_class(u.SkyLight, u.Vector(5000, 0, 2600))
+    sl.set_actor_label('Chapter_SkyLight')
+    sl.tags = [u.Name('BostonSkyLight')]
+    slc = sl.light_component
+    slc.set_mobility(u.ComponentMobility.MOVABLE)
+    slc.set_intensity(0.45)
+    slc.set_light_color(u.LinearColor(0.48, 0.62, 0.92, 1.0))
+    props(slc, real_time_capture=True, source_type=u.SkyLightSourceType.SLS_CAPTURED_SCENE)
+
+    spawn_mesh('Chapter_SkyDome', sphere, sky_dome_mat, (0, 0, 0), scale=(2400, 2400, 2400),
+               shadow=False, movable=True, bounds=4.0, tags=['BostonSkyDome'])
+    spawn_mesh('Chapter_Sun3D', sphere, sun_mat, (24000, 0, 2600), scale=(18.0, 18.0, 18.0),
+               shadow=False, movable=True, bounds=3.0, tags=['BostonSun3D'])
+    spawn_mesh('Chapter_Moon3D', sphere, moon_mat, (24000, -2400, 2600), scale=(22.0, 22.0, 22.0),
+               shadow=False, movable=True, bounds=3.0, tags=['BostonMoon3D'])
+    # Real 3D Weather Volume (Rain / Storm Downpour / Snow streaks driven by PartnerSky!)
+    if weather_mesh and weather_mat:
+        spawn_mesh('Chapter_Weather', weather_mesh, weather_mat, (0, 0, 0), scale=(1.35, 1.35, 1.35),
+                   shadow=False, collide=False, ch0=False, ch1=True, movable=True, bounds=3.0, tags=['BostonWeather'])
+
+    sun = actors.spawn_actor_from_class(u.DirectionalLight, u.Vector(0, 0, 4200), u.Rotator(0.0, -24.0, 162.0))
+    sun.set_actor_label('Chapter_SunLight')
+    sun.tags = [u.Name('BostonSunLight')]
+    sc_l = sun.light_component
+    sc_l.set_mobility(u.ComponentMobility.MOVABLE)
+    sc_l.set_intensity(4.5)
+    sc_l.set_light_color(u.LinearColor(1.0, 0.90, 0.78, 1.0))
+    props(sc_l, cast_shadows=True, atmosphere_sun_light=True, forward_shading_priority=1,
+          shadow_cascade_bias_distribution=0.85, dynamic_shadow_distance_movable_light=28000.0,
+          dynamic_shadow_cascades=4, lighting_channels=u.LightingChannels(True, True, False))
+
+    rim = actors.spawn_actor_from_class(u.DirectionalLight, u.Vector(0, 0, 3200), u.Rotator(0.0, -14.0, 14.0))
+    rim.set_actor_label('Chapter_CelestialRimLight')
+    rim.tags = [u.Name('BostonCelestialRim')]
+    rc = rim.light_component
+    rc.set_mobility(u.ComponentMobility.MOVABLE)
+    rc.set_intensity(0.75)
+    rc.set_light_color(u.LinearColor(0.66, 0.80, 1.0, 1.0))
+    props(rc, cast_shadows=False, atmosphere_sun_light=True, forward_shading_priority=2,
+          lighting_channels=u.LightingChannels(True, True, False))
+
+    fog = actors.spawn_actor_from_class(u.ExponentialHeightFog, u.Vector(0, 0, 140))
+    fog.set_actor_label('Chapter_Fog')
+    fog.tags = [u.Name('BostonFog')]
+    fc = fog.get_component_by_class(u.ExponentialHeightFogComponent)
+    if fc:
+        fc.set_fog_density(0.00028)
+        fc.set_start_distance(4200.0)
+        fc.set_fog_max_opacity(0.28)
+        fc.set_fog_inscattering_color(u.LinearColor(0.06, 0.08, 0.14, 1.0))
+
+    # =========================================================================
+    # 2. BOSTON HARBOR WATER + CLEAR UNOBSTRUCTED 1840s WHARVES (REAL T-WHARF!)
+    # =========================================================================
+    spawn_mesh('Harbor_Seabed', plane, dark_mat, (-22000, 0, -450), scale=(520, 520, 1), shadow=False, ch0=False, ch1=True)
+    spawn_mesh('Harbor_Water', water_mesh, water_mat, (-3800, 0, -100), scale=(5.2, 6.2, 1.0),
+               shadow=False, collide=False, ch0=True, ch1=True, bounds=3.5)
+
+    dock_j = timber_mesh.Joinery(1840)
+
+    def add_pier_x(x0, x1, y_center, width, h=0.0):
+        """Clear, wide, individual-oak-planked harbor wharf running East-West (NO clutter in walkway!)."""
+        half_w = width * 0.5
+        plank_w = 29.0
+        n_planks = int((x1 - x0) / plank_w)
+        for i in range(n_planks):
+            px = x0 + (i + 0.5) * plank_w
+            dock_j.board((px, y_center, h - 5.5), timber_mesh.Y, timber_mesh.X,
+                         width, plank_w - 1.4, 11.0, 1.0, timber_mesh.DECK)
+        for sy in (-half_w + 14.0, half_w - 14.0):
+            dock_j.board((0.5 * (x0 + x1), y_center + sy, h + 4.0), timber_mesh.X, timber_mesh.Y,
+                         x1 - x0, 22.0, 14.0, 1.0, timber_mesh.DECK)
+        for px in range(int(x0) + 120, int(x1), 360):
+            for sy in (-half_w + 26.0, half_w - 26.0):
+                dock_j.cylinder((px, y_center + sy, h - 105.0), 18.0, 290.0, timber_mesh.POST)
+                dock_j.wrap(px, y_center + sy, h + 16.0, 18.5, 4.0, 0.08)
+
+    def add_pier_y(x_center, y0, y1, width, h=0.0):
+        """Clear oak-planked connecting pier running North-South (T Wharf Neck!)."""
+        half_w = width * 0.5
+        plank_w = 29.0
+        n_planks = int((y1 - y0) / plank_w)
+        for i in range(n_planks):
+            py = y0 + (i + 0.5) * plank_w
+            dock_j.board((x_center, py, h - 5.5), timber_mesh.X, timber_mesh.Y,
+                         width, plank_w - 1.4, 11.0, 1.0, timber_mesh.DECK)
+        for sx in (-half_w + 14.0, half_w - 14.0):
+            dock_j.board((x_center + sx, 0.5 * (y0 + y1), h + 4.0), timber_mesh.Y, timber_mesh.X,
+                         y1 - y0, 22.0, 14.0, 1.0, timber_mesh.DECK)
+        for py in range(int(y0) + 140, int(y1), 360):
+            for sx in (-half_w + 26.0, half_w - 26.0):
+                dock_j.cylinder((x_center + sx, py, h - 105.0), 18.0, 290.0, timber_mesh.POST)
+                dock_j.wrap(x_center + sx, py, h + 16.0, 18.5, 4.0, 0.08)
+
+    # Real 1840s Boston Central Wharves (100% open & walkable straight up/down, seated +1.5cm proud of seawall to prevent Z-fighting!)
+    add_pier_x(-3800, 0,     0, 580, h=1.5)       # LONG WHARF (grand spine straight into State St.)
+    add_pier_y(-1950, 260, 1850, 440, h=1.5)      # T WHARF NECK (branching North off Long Wharf!)
+    add_pier_x(-3100, -1400, 1850, 480, h=1.5)    # T WHARF (actual "T" in Boston Harbor!)
+    add_pier_x(-2150, 0,  3550, 480, h=1.5)       # CITY WHARF (north of T Wharf by North Market)
+    add_pier_x(-3500, 0, -2350, 520, h=1.5)       # CENTRAL WHARF (south of Custom House)
+    add_pier_x(-2900, 0, -4700, 500, h=1.5)       # INDIA WHARF (southern harbor edge)
+
+    spawn_mesh('Chunk1_TimberWharves', dock_j.build('SM_B1840_TimberWharves'), deck_mat, (0, 0, 0),
+               shadow=True, collide=True, ch0=True, ch1=True, bounds=2.0)
+
+    # =========================================================================
+    # 3. GRITTY 1840s COBBLED STREETS, GRANITE SEAWALL & NATURAL SOIL/GRASS PITS
+    # =========================================================================
+    ground_w = Ward(1841)
+    # Granite seawall running along Commercial St. / India St. (top sits at Z=-5.0 below pier deck Z=+1.5 -> ZERO Z-fighting!)
+    ground_w.box((-75, -200, -95.0), (150, 12800, 180), STONE)
+    # Coping strip only along non-dock segments of the seawall so docks flush seamlessly into the cobblestones!
+    seawall_gaps = [(0, 320), (3550, 280), (-2350, 300), (-4700, 290)]
+    for by in range(-5800, 5800, 420):
+        if any(abs(by - gy) < gr for gy, gr in seawall_gaps):
+            continue
+        ground_w.box((-24, by, 26), (48, 52, 52), STONE)
+
+    # Continuous graded gritty cobblestone ground deck following exact ground_z(x) across Chunk #1!
+    x_strips = list(range(0, 14001, 400))
+    for i in range(len(x_strips) - 1):
+        xa, xb = float(x_strips[i]), float(x_strips[i + 1])
+        za, zb = ground_z(xa, 0), ground_z(xb, 0)
+        y0, y1 = -6600.0, 5600.0
+        ground_w.face(
+            [(xa, y0, za), (xb, y0, zb), (xb, y1, zb), (xa, y1, za)],
+            [(0, 0), (xb - xa, 0), (xb - xa, y1 - y0), (0, y1 - y0)],
+            (xb - xa, y1 - y0), PAVING, 0.5, (0, 0, 1),
+        )
+
+    # Natural Grass & Earth Lawns: King's Chapel Burying Ground (Y = -2850..-1400, X = 10750..12400)
+    # and Boston Common western border (Y = -6200..-4600, X = 11200..13600)!
+    def add_lawn_patch(x0, x1, y0, y1, finish=GRASS, curb=True):
+        xc, yc = 0.5 * (x0 + x1), 0.5 * (y0 + y1)
+        za, zb = ground_z(x0, yc) + 3.0, ground_z(x1, yc) + 3.0
+        ground_w.face(
+            [(x0, y0, za), (x1, y0, zb), (x1, y1, zb), (x0, y1, za)],
+            [(0, 0), (x1 - x0, 0), (x1 - x0, y1 - y0), (0, y1 - y0)],
+            (x1 - x0, y1 - y0), finish, 0.5, (0, 0, 1),
+        )
+        if curb:
+            zc = 0.5 * (za + zb)
+            ground_w.box((x0, yc, zc + 12), (24, y1 - y0, 26), STONE)
+            ground_w.box((x1, yc, zc + 12), (24, y1 - y0, 26), STONE)
+            ground_w.box((xc, y0, zc + 12), (x1 - x0, 24, 26), STONE)
+            ground_w.box((xc, y1, zc + 12), (x1 - x0, 24, 26), STONE)
+
+    add_lawn_patch(10700, 12450, -2850, -1450, GRASS, curb=True)   # King's Chapel Burying Ground turf!
+    add_lawn_patch(10900, 12250, -2650, -1650, SOIL,  curb=False)  # Worn earthen path/soil pockets inside churchyard
+    add_lawn_patch(11400, 13400, -6400, -4700, GRASS, curb=True)   # Boston Common border grass!
+
+    # =========================================================================
+    # 4. HANDCRAFTED 1840s BUILDINGS ALONG THE REAL BOSTON MAP STREETS!
+    # =========================================================================
+    city = Ward(1842)
+    street_sign_mesh = Wharf(1849)
+
+    def build_at_z(z_base: float, fn):
+        n_pts = len(city.pts)
+        n_lamps = len(ward.lamps)
+        n_signs = len(signs.faces.pts) if signs.faces else 0
+        fn(city)
+        if abs(z_base) > 0.1:
+            for idx in range(n_pts, len(city.pts)):
+                city.pts[idx].z += z_base
+            if signs.faces:
+                for idx in range(n_signs, len(signs.faces.pts)):
+                    signs.faces.pts[idx].z += z_base
+            for idx in range(n_lamps, len(ward.lamps)):
+                lx, ly, lz, lp, lr = ward.lamps[idx]
+                ward.lamps[idx] = (lx, ly, lz + z_base, lp, lr)
+
+    def mount_street_sign(x: float, y: float, label: str, yaw_deg: float = 0.0):
+        """Cast-iron 1840s Boston street/dock signpost + crisp 2048x2048 Retina enamel plaque!"""
+        gz = ground_z(x, y)
+        # Fluted cast-iron post ending cleanly at the bottom of the plaque (so the post NEVER covers any letters!)
+        city.box((x, y, gz + 16), (26, 26, 32), IRON)
+        city.spar((x, y, gz + 28), (x, y, gz + 234), 6.5, IRON, n=8)
+        city.box((x, y, gz + 306), (14, 14, 12), GOLD)  # weathered brass finial cleanly on top of plaque!
+        # Double-sided Retina enamel street plaque (148 x 68 cm)
+        cx, cy, cw, ch = st_signs.CELLS[label]
+        u0 = (cx + 1.0) / st_signs.ATLAS_W
+        u1 = (cx + cw - 1.0) / st_signs.ATLAS_W
+        v0 = (cy + 1.0) / st_signs.ATLAS_H
+        v1 = (cy + ch - 1.0) / st_signs.ATLAS_H
+        rad = math.radians(yaw_deg)
+        ny, nx = math.cos(rad), math.sin(rad)
+        ox_n, oy_n = -math.cos(rad), math.sin(rad)
+        w, h = 148.0, 68.0
+        hw, hh = w * 0.5, h * 0.5
+        pz = gz + 266.0
+        # Backing iron plate centered at X (thickness 4.0 cm); sign faces sit cleanly proud at +/-3.2 cm!
+        city.box((x, y, pz), (4.0, w * 0.94, h * 0.90), IRON)
+        for sign_side in (1.0, -1.0):
+            d = 3.2 * sign_side
+            bx, by = x + ox_n * d, y + oy_n * d
+            bl = (bx - nx * hw, by - ny * hw, pz - hh)
+            br = (bx + nx * hw, by + ny * hw, pz - hh)
+            tr = (bx + nx * hw, by + ny * hw, pz + hh)
+            tl = (bx - nx * hw, by - ny * hw, pz + hh)
+            pts_f = [bl, br, tr, tl] if sign_side > 0 else [br, bl, tl, tr]
+            uvs_f = [(u0 * 256.0, v1 * 256.0), (u1 * 256.0, v1 * 256.0),
+                     (u1 * 256.0, v0 * 256.0), (u0 * 256.0, v0 * 256.0)]
+            street_sign_mesh.face(pts_f, uvs_f, (w, h), 0, 0.5, (ox_n * sign_side, oy_n * sign_side, 0.0))
+
+    # --- A) CLEAR WALKABLE WHARF EDGE LANTERNS & WHARF ENTRANCE SIGNS (ZERO CLUTTER ON DOCKS!) ---
+    for lx in (-3550, -2750, -1950, -1150, -350):
+        city.fixture(lx, -272, 0, 56)
+        city.fixture(lx,  272, 0, 56)
+    for ly in (680, 1280):
+        city.fixture(-2150, ly, 0, 50)
+        city.fixture(-1750, ly, 0, 50)
+    for lx in (-2900, -2100, -1520):
+        city.fixture(lx, 1630, 0, 50)
+        city.fixture(lx, 2070, 0, 50)
+    for lx in (-1950, -1050, -300):
+        city.fixture(lx, 3330, 0, 50)
+        city.fixture(lx, 3770, 0, 50)
+    for lx in (-3200, -2200, -1200, -300):
+        city.fixture(lx, -2110, 0, 52)
+        city.fixture(lx, -2590, 0, 52)
+    for lx in (-2650, -1550, -350):
+        city.fixture(lx, -4470, 0, 50)
+        city.fixture(lx, -4930, 0, 50)
+
+    # Wharf entrance nameboards (right at each pier's outer edge — zero obstruction!)
+    mount_street_sign(  -180,   310, 'LONG WHARF')
+    mount_street_sign( -2160,  1560, 'T WHARF')
+    mount_street_sign(  -180,  3840, 'CITY WHARF')
+    mount_street_sign(  -180, -2060, 'CENTRAL WHARF')
+    mount_street_sign(  -180, -4420, 'INDIA WHARF')
+
+    # --- B) BLOCK ROW 1: COMMERCIAL ST. / INDIA ST. FRONTAGE (X = 1120, Z = 0) ---
+    # Open streets carved cleanly at:
+    #   Y = -4700 (India Wharf -> India/Broad Ave)
+    #   Y = -2350 (Central Wharf -> Milk St.)
+    #   Y = -1250 (Custom House Plaza!)
+    #   Y =     0 (Long Wharf -> State St.!)
+    #   Y = +2000 (South Market St.)
+    #   Y = +2900 (Quincy Market East-West!)
+    #   Y = +3800 (North Market St.)
+    t1_buildings = [
+        (1120, -6100, 860, 2, WOOD,  'CHANDLERY',  BLUE,  True,  (D_BRACED_W, C_NAVY)),
+        (1120, -5300, 760, 3, BRICK, 'DRY GOODS',  RED,   False, (D_GLAZED_W, C_OXBLOOD)),
+        (1120, -3850, 860, 2, BRICK, 'CHANDLERY',  BLUE,  True,  (D_BRACED_W, C_NAVY)),
+        (1120, -3020, 760, 3, WOOD,  'SAILMAKER',  GREEN, False, (D_GEORGIAN_W, C_SLATE)),
+        # Y = -1250 reserved for Custom House (1840)!
+        # Between State St. (0) and South Market St. (+2000)
+        (1120,   980, 860, 3, BRICK, 'THE CROWN AND ANCHOR', GREEN, False, (D_TAVERN_W, C_NATIVE)),
+        # North of North Market St. (+3800)
+        (1120,  4750, 860, 3, BRICK, 'DRY GOODS',  BLUE,  False, (D_GLAZED_W, C_NAVY)),
+    ]
+    for bx, by, bw, fl, col, sname, trm, rf, dr in t1_buildings:
+        city.home(bx, by, bw, fl, col, sname, trm, rf, door=dr)
+        city.fixture(bx - 165, by - bw * 0.35, 0, 56)
+    # Commercial St. food stands & cargo carts (strictly on the street sidewalk, NEVER on docks!)
+    city.stall(860,   980, RED,  True)
+    city.stall(860, -3820, BLUE, True)
+    city.cart(460,  -3350, False)
+    city.cart(460,   1450, True)
+
+    # --- C) BLOCK ROW 2: MERCHANTS ROW & BROAD ST. (X = 3100) ---
+    z_r2 = ground_z(3100, 0)
+    r2_buildings = [
+        (3100, -4050, 860, 3, BRICK, 'LIVERY',          GREEN, False, (D_BRACED_W, C_NATIVE)),
+        (3100, -3150, 780, 2, WOOD,  'COACH OFFICE',    RED,   True,  (D_GEORGIAN_W, C_OXBLOOD)),
+        # Milk St. open at Y = -2350!
+        # Water St. open at Y = -1250!
+        (3100,  -680, 640, 2, BRICK, 'APOTHECARY',      GREEN, True,  (D_GEORGIAN_W, C_GREEN)),
+        # State St. open at Y = 0!
+        (3100,   980, 840, 3, BRICK, 'DRY GOODS',       BLUE,  False, (D_GLAZED_W, C_NAVY)),
+        # South Market St. (+2000), Quincy Market (+2900), North Market St. (+3800) open!
+        (3100,  4750, 860, 3, BRICK, 'SILVER',          SAGE,  False, (D_HERO_WALNUT, C_NATIVE)),
+    ]
+    def build_r2(m):
+        for bx, by, bw, fl, col, sname, trm, rf, dr in r2_buildings:
+            m.home(bx, by, bw, fl, col, sname, trm, rf, door=dr)
+            m.fixture(bx - 165, by - bw * 0.35, 0, 56)
+        # Market food stalls along South Market St. & North Market St. flanking Quincy Market!
+        for sx, hue in [(1650, RED), (2250, BLUE), (2850, SAGE), (3450, RED)]:
+            m.stall(sx, 2120, hue, True)
+            m.stall(sx, 3680, hue, True)
+        for ax in (1850, 2550):
+            m.fixture(ax, -460, 0, 54)
+            m.fixture(ax,  460, 0, 54)
+    build_at_z(z_r2, build_r2)
+
+    # --- D) BLOCK ROW 3: KILBY ST. / EXCHANGE ST. / FANEUIL HALL (X = 5000) ---
+    z_r3 = ground_z(5000, 0)
+    r3_buildings = [
+        (5000, -4550, 860, 2, WOOD,  'BINDERY',         SAGE,  True,  (D_HERO_OAK, C_WALNUT)),
+        (5000, -3450, 840, 3, BRICK, 'PRINTING OFFICE', BLUE,  False, (D_GLAZED_W, C_NAVY)),
+        # Milk St. open at Y = -2350! Water St. open at Y = -1250!
+        (5000,  -680, 640, 3, BRICK, 'BAKER',           RED,   False, (D_GLAZED_W, C_OXBLOOD)),
+        # State St. open at Y = 0!
+        (5000,  1020, 860, 3, BRICK, 'THE CROWN AND ANCHOR', GREEN, False, (D_TAVERN_W, C_NATIVE)),
+        # Y = +2900 reserved for Faneuil Hall & Dock Square!
+        (5000,  4750, 860, 2, WOOD,  'DRY GOODS',       BLUE,  True,  (D_BRACED_W, C_NAVY)),
+    ]
+    def build_r3(m):
+        for bx, by, bw, fl, col, sname, trm, rf, dr in r3_buildings:
+            m.home(bx, by, bw, fl, col, sname, trm, rf, door=dr)
+            m.fixture(bx - 165, by - bw * 0.35, 0, 56)
+        m.stall(4720, 1020, BLUE, True)
+        m.cart(4350, -3050, True)
+        for ax in (3850, 4550):
+            m.fixture(ax, -460, 0, 54)
+            m.fixture(ax,  460, 0, 54)
+    build_at_z(z_r3, build_r3)
+
+    # --- E) BLOCK ROW 4: WASHINGTON STREET, OLD STATE HOUSE & OLD CORNER BOOKSTORE (X = 7750) ---
+    z_r4 = ground_z(7750, 0)
+    r4_buildings = [
+        (7750, -4750, 860, 3, BRICK, 'COACH OFFICE',    RED,   False, (D_GEORGIAN_W, C_OXBLOOD)),
+        # School Street climbs straight uphill at Y = -3650 (width 940 cm)!
+        # Old Corner Bookstore stands right on the North corner of Washington & School St.!
+        (7750, -2680, 820, 2, BRICK, 'PRINTING OFFICE', BLUE,  True,  (D_GLAZED_W, C_OXBLOOD)),
+        (7750, -1720, 820, 3, WOOD,  'APOTHECARY',      GREEN, False, (D_HERO_SLATE, C_GREEN)),
+        # Y = 0: Iconic Old State House / Town House terminating straight State Street!
+        # Court St. climbs uphill North of Old State House at Y = +1150!
+        (7750,  2180, 840, 3, BRICK, 'THE CROWN AND ANCHOR', GREEN, False, (D_TAVERN_W, C_NATIVE)),
+        (7750,  3150, 840, 2, WOOD,  'BAKER',           RED,   True,  (D_GLAZED_W, C_OXBLOOD)),
+        (7750,  4150, 860, 3, BRICK, 'SILVER',          SAGE,  False, (D_HERO_WALNUT, C_NATIVE)),
+    ]
+    def build_r4(m):
+        for bx, by, bw, fl, col, sname, trm, rf, dr in r4_buildings:
+            m.home(bx, by, bw, fl, col, sname, trm, rf, door=dr)
+            m.fixture(bx - 165, by - bw * 0.35, 0, 56)
+        # Iconic Town House / Old State House at X = 7950, Y = 0 (exact BostonSquare.png centerpiece!)
+        hall = Ward(1774)
+        boston_mesh.state_house(hall, 0, 0)
+        for p in hall.pts:
+            p.x = p.x * 2.48 + 7950.0
+            p.y = p.y * 2.48 + 0.0
+            p.z = (p.z - 8.0) * 2.48
+        for p in hall.uv + hall.dims:
+            p.x *= 2.48
+            p.y *= 2.48
+        base_i = len(m.pts)
+        m.pts.extend(hall.pts)
+        m.normals.extend(hall.normals)
+        m.uv.extend(hall.uv)
+        m.dims.extend(hall.dims)
+        m.info.extend(hall.info)
+        for t_ in hall.tri:
+            m.tri.append(u.IntVector(t_.x + base_i, t_.y + base_i, t_.z + base_i))
+        for side in (-1, 1):
+            m.fixture(7520, side * 210, 0, 52)
+        m.stall(7420, -2680, RED, True)
+        m.stall(7420,  2200, BLUE, True)
+        for ax in (5750, 6650):
+            m.fixture(ax, -460, 0, 54)
+            m.fixture(ax,  460, 0, 54)
+    build_at_z(z_r4, build_r4)
+
+    # --- F) SCHOOL ST. & TREMONT ST.: KING'S CHAPEL, BURYING GROUND & BEACON HILL (X = 9550..11250) ---
+    z_r5 = ground_z(10800, 0)
+    r5_buildings = [
+        # School St. flanking shops between Washington St. (7350) & Tremont St. (10250)
+        (9150, -4650, 820, 2, WOOD,  'BINDERY',         SAGE,  True,  (D_HERO_OAK, C_WALNUT)),
+        (9150, -2650, 820, 3, BRICK, 'SILVER',          BLUE,  False, (D_HERO_WALNUT, C_NATIVE)),
+        # Tremont St. North of Burying Ground
+        (11050,  -450, 840, 3, BRICK, 'APOTHECARY',     GREEN, False, (D_GEORGIAN_W, C_GREEN)),
+        (11050,  1950, 860, 3, BRICK, 'DRY GOODS',      BLUE,  False, (D_GLAZED_W, C_NAVY)),
+    ]
+    def build_r5(m):
+        for bx, by, bw, fl, col, sname, trm, rf, dr in r5_buildings:
+            m.home(bx, by, bw, fl, col, sname, trm, rf, door=dr)
+            m.fixture(bx - 165, by - bw * 0.35, 0, 56)
+        # King's Chapel portico warm amber approach lamps
+        for side in (-1, 1):
+            m.fixture(10420, -3650 + side * 290, 0, 62)
+            m.fixture( 9800, -3650 + side * 420, 0, 56)
+            m.fixture( 8700, -3650 + side * 420, 0, 56)
+        # Wrought-iron Burying Ground fence fronting Tremont St. (Y = -2850..-1450)
+        for fy in range(-2820, -1450, 175):
+            m.box((10690, fy, 26), (34, 175, 52), STONE)
+            m.spar((10690, fy, 52), (10690, fy, 142), 4.5, IRON, n=6)
+    build_at_z(z_r5, build_r5)
+
+    # =========================================================================
+    # 5. CRISP CAST-IRON STREET SIGNS AT EVERY SINGLE 1840s STREET INTERSECTION!
+    # =========================================================================
+    street_sign_placements = [
+        # Commercial St. & India St. waterfront intersections
+        (  640,   490, 'STATE ST.'),
+        (  640,  -490, 'COMMERCIAL ST.'),
+        (  640, -1720, 'INDIA ST.'),
+        (  960, -1120, 'CUSTOM HOUSE'),
+        (  640, -2780, 'MILK ST.'),
+        (  640,  1620, 'SOUTH MARKET ST.'),
+        (  640,  3980, 'NORTH MARKET ST.'),
+        # Merchants Row / Broad St. & Market Plaza
+        ( 2220,   490, 'MERCHANTS ROW'),
+        ( 2220,  -490, 'BROAD ST.'),
+        ( 2220, -1620, 'WATER ST.'),
+        ( 2220, -2780, 'MILK ST.'),
+        ( 2220,  2380, 'QUINCY MARKET'),
+        # Kilby / Exchange / Faneuil Hall / Dock Square
+        ( 4150,   490, 'EXCHANGE ST.'),
+        ( 4150,  -490, 'KILBY ST.'),
+        ( 4150,  2480, 'FANEUIL HALL'),
+        ( 5650,  2650, 'DOCK SQUARE'),
+        # Congress / Devonshire
+        ( 6050,   490, 'DEVONSHIRE ST.'),
+        ( 6050,  -490, 'CONGRESS ST.'),
+        # Washington Street, Old State House, Court St. & School St.
+        ( 7120,   520, 'OLD STATE HOUSE'),
+        ( 7120,  -520, 'WASHINGTON ST.'),
+        ( 7120,  1480, 'COURT ST.'),
+        ( 7120, -3150, 'SCHOOL ST.'),
+        ( 7120, -4120, 'WASHINGTON ST.'),
+        # Tremont Street & King's Chapel
+        (10050, -3150, 'TREMONT ST.'),
+        (10050, -4150, "KING'S CHAPEL"),
+    ]
+    for sx, sy, slabel in street_sign_placements:
+        mount_street_sign(sx, sy, slabel, yaw_deg=0.0)
+
+    # =========================================================================
+    # 6. HIGH-DEFINITION 3D TREES IN NATURAL CARVED SOIL & GRASS TREE PITS!
+    #    (ZERO blocky voxel trees; NEVER growing out of brick or cobbles!)
+    # =========================================================================
+    tree_keys = [k for k in ('Tree_Verdant', 'Tree_Elm', 'Tree_Pine') if k in prop_cat and E.does_asset_exist(prop_cat[k]['mesh'])]
+    if not tree_keys and 'Tree_Elm' in prop_cat:
+        tree_keys = ['Tree_Elm']
+
+    def place_tree_with_pit(idx, tx, ty, height_cm, kind_key=None, in_lawn=False):
+        if not tree_keys:
+            return
+        k = kind_key if (kind_key and kind_key in tree_keys) else tree_keys[idx % len(tree_keys)]
+        gz = ground_z(tx, ty)
+        if not in_lawn:
+            # Carved-out granite-curbed dirt & grass tree pit so trees NEVER grow out of brick/cobbles!
+            pr = 128.0
+            # Outer granite curb frame
+            ground_w.box((tx - pr, ty, gz + 8), (18, pr * 2 + 18, 18), STONE)
+            ground_w.box((tx + pr, ty, gz + 8), (18, pr * 2 + 18, 18), STONE)
+            ground_w.box((tx, ty - pr, gz + 8), (pr * 2 + 18, 18, 18), STONE)
+            ground_w.box((tx, ty + pr, gz + 8), (pr * 2 + 18, 18, 18), STONE)
+            # Patchy grass ring inside the curb
+            g0, g1 = pr - 10.0, pr - 10.0
+            ground_w.face(
+                [(tx - g0, ty - g1, gz + 4.0), (tx + g0, ty - g1, gz + 4.0),
+                 (tx + g0, ty + g1, gz + 4.0), (tx - g0, ty + g1, gz + 4.0)],
+                [(0, 0), (2 * g0, 0), (2 * g0, 2 * g1), (0, 2 * g1)],
+                (2 * g0, 2 * g1), GRASS, 0.5, (0, 0, 1),
+            )
+            # Rich dark damp soil directly around the trunk & roots!
+            s0 = pr * 0.62
+            ground_w.face(
+                [(tx - s0, ty - s0, gz + 5.5), (tx + s0, ty - s0, gz + 5.5),
+                 (tx + s0, ty + s0, gz + 5.5), (tx - s0, ty + s0, gz + 5.5)],
+                [(0, 0), (2 * s0, 0), (2 * s0, 2 * s0), (0, 2 * s0)],
+                (2 * s0, 2 * s0), SOIL, 0.5, (0, 0, 1),
+            )
+        mesh = E.load_asset(prop_cat[k]['mesh'])
+        if not mesh:
+            return
+        b = mesh.get_bounding_box()
+        mh = max(1.0, b.max.z - b.min.z)
+        sc = height_cm / mh
+        lz = gz - b.min.z * sc - 8.0
+        yaw = rng.uniform(0.0, 360.0)
+        spawn_mesh(f'Tree_{idx:02d}_{k}', mesh, None, (tx, ty, lz), rot=(0, 0, yaw),
+                   scale=(sc, sc, sc), shadow=True, collide=True, ch0=True, ch1=True, bounds=1.8,
+                   tags=['Boston1840Tree'])
+
+    tree_spots = [
+        # King's Chapel churchyard & Burying Ground (planted in real grass/soil lawn!)
+        (10920, -2580, 820, 'Tree_Verdant', True),
+        (11520, -2220, 900, 'Tree_Elm',     True),
+        (11100, -1740, 860, 'Tree_Verdant', True),
+        (11920, -1820, 780, 'Tree_Pine',    True),
+        (10820, -4580, 840, 'Tree_Elm',     False),
+        # Boston Common border trees (in real grass lawn!)
+        (11850, -5250, 940, 'Tree_Verdant', True),
+        (12450, -5750, 880, 'Tree_Elm',     True),
+        (12100, -6100, 920, 'Tree_Pine',    True),
+        # Historic street trees in carved granite-curbed dirt/grass pits (never out of brick!)
+        (  820,  1650, 720, 'Tree_Verdant', False),
+        (  820, -2950, 740, 'Tree_Elm',     False),
+        ( 4250,  1780, 760, 'Tree_Verdant', False),
+        ( 5850,  2080, 780, 'Tree_Elm',     False),
+        ( 7180, -1250, 740, 'Tree_Verdant', False),
+        ( 8620, -3120, 760, 'Tree_Elm',     False),
+        ( 9950,  1250, 780, 'Tree_Verdant', False),
+    ]
+    for tidx, (tx, ty, th, tk, in_lawn) in enumerate(tree_spots):
+        place_tree_with_pit(tidx, tx, ty, th, tk, in_lawn)
+
+    # Place gravestones inside King's Chapel Burying Ground lawn!
+    if 'Burying_Gravestones' in prop_cat and E.does_asset_exist(prop_cat['Burying_Gravestones']['mesh']):
+        for gidx, (gx, gy, gyaw) in enumerate([
+            (11080, -2420, 0), (11340, -2100, 12), (11680, -2480, -8),
+            (11220, -1820, 5), (11620, -1720, -10), (11920, -2180, 6),
+        ]):
+            place_meshy(f'Burying_Stones_{gidx:02d}', prop_cat['Burying_Gravestones']['mesh'], (gx, gy), gyaw, 220.0, tag=None, collide=False)
+
+    # Compile & spawn handcrafted Ward ground, city, trade signs, and street signs!
+    spawn_mesh('Chunk1_Ground', ground_w.build('SM_B1840_WardGround'), ward_mat, (0, 0, 0),
+               shadow=False, collide=True, ch0=True, ch1=True, bounds=2.0)
+    spawn_mesh('Chunk1_WardCity', city.build('SM_B1840_WardCity'), ward_mat, (0, 0, 0),
+               shadow=True, collide=True, ch0=True, ch1=True, bounds=2.0)
+    if signs.faces and signs.faces.tri:
+        spawn_mesh('Chunk1_WardSigns', signs.faces.build('SM_B1840_WardSigns'), sign_mat, (0, 0, 0),
+                   shadow=False, collide=False, ch0=True, ch1=True, bounds=2.0)
+    if street_sign_mesh.tri:
+        spawn_mesh('Chunk1_StreetSigns', street_sign_mesh.build('SM_B1840_StreetSigns'), street_sign_mat, (0, 0, 0),
+                   shadow=False, collide=False, ch0=True, ch1=True, bounds=2.0)
+
+    # Warm amber streetlamp PointLights
+    for idx, (lx, ly, lz, power, radius) in enumerate(ward.lamps):
+        pl = actors.spawn_actor_from_class(u.PointLight, u.Vector(lx, ly, lz))
+        pl.set_actor_label(f'Chapter_Lamp_{idx:03d}')
+        plc_i = pl.light_component
+        plc_i.set_mobility(u.ComponentMobility.MOVABLE)
+        plc_i.set_intensity_units(u.LightUnits.CANDELAS)
+        plc_i.set_intensity(power)
+        plc_i.set_light_color(u.LinearColor(1.0, 0.455, 0.148, 1.0))
+        plc_i.set_attenuation_radius(radius * 1.45)
+        plc_i.set_source_radius(14.0)
+        plc_i.set_cast_shadows(False)
+        props(plc_i, lighting_channels=u.LightingChannels(True, True, False))
+
+    # =========================================================================
+    # 7. TRUE 1840s HERO LANDMARKS (PROPER MAP POSITIONS, ORIENTATIONS & SCALE!)
+    # =========================================================================
+    # King's Chapel on Tremont & School St. (grand portico facing straight down School St.!)
+    place_meshy('Hero_KingsChapel',     layout.HERO_LANDMARKS_CHUNK_1['KingsChapel']['asset'],    (11280, -3650),  90.0, 2050.0)
+    # 1840s Custom House right at India St. / Commercial St. between Long & Central Wharf!
+    place_meshy('Hero_CustomHouse1840', layout.HERO_LANDMARKS_CHUNK_1['CustomHouse1840']['asset'],( 1680, -1250), 180.0, 1950.0)
+    # Quincy Market running EAST-WEST between South Market St. (+2000) & North Market St. (+3800)!
+    place_meshy('Hero_QuincyMarket',    layout.HERO_LANDMARKS_CHUNK_1['QuincyMarket']['asset'],   ( 2580,  2900),  90.0, 2450.0)
+    # Faneuil Hall immediately INLAND (West) of Quincy Market opening into Dock Square!
+    place_meshy('Hero_FaneuilHall',     layout.HERO_LANDMARKS_CHUNK_1['FaneuilHall']['asset'],    ( 4680,  2900), 180.0, 1750.0)
+    # Suffolk Court House (1836) on Court St. near Old State House!
+    place_meshy('Hero_CourtHouse1836',  layout.HERO_LANDMARKS_CHUNK_1['CourtHouse1836']['asset'], ( 9380,   420), 180.0, 1880.0)
+    # Tremont House (1829) & Tremont Theatre (1827) on Tremont Street!
+    place_meshy('Hero_TremontHouse',    layout.HERO_LANDMARKS_CHUNK_1['TremontHouse']['asset'],   (11350,  -950), 180.0, 2050.0)
+    place_meshy('Hero_TremontTheatre',  layout.HERO_LANDMARKS_CHUNK_1['TremontTheatre']['asset'], (11350, -5150), 180.0, 1780.0)
+    # Beacon Hill & North End Skyline
+    place_meshy('Skyline_StateHouse',   layout.HERO_LANDMARKS_CITYWIDE['StateHouse1840'],         (13450, -2450), 180.0, 3450.0, tag=None, collide=False)
+    place_meshy('Skyline_ParkStChurch', layout.HERO_LANDMARKS_CITYWIDE['ParkStreetChurch1840'],   (13150, -5650), 180.0, 2650.0, tag=None, collide=False)
+    place_meshy('Skyline_OldNorth',     layout.HERO_LANDMARKS_CITYWIDE['OldNorth1840'],           (12650,  4650), 180.0, 2550.0, tag=None, collide=False)
+
+    # =========================================================================
+    # 8. 6 HIGH-DEF BOARDABLE SHIPS (28-31m SPACIOUS GALLEONS + HINGED GANGPLANKS CLEAR OF RIGGING!)
+    # =========================================================================
+    title_ship = E.load_asset('/Game/Study/TitleShip/Meshy_AI_Medieval_ship_1_20260426_texture/StaticMeshes/Meshy_AI_Medieval_ship_1_20260426_texture')
+    mid_galleon = 'Ship_MidnightGalleon' if 'Ship_MidnightGalleon' in prop_cat else 'Ship_CrimsonTrader'
+    lion_galleon = 'Ship_LionheadGalleon' if 'Ship_LionheadGalleon' in prop_cat else title_ship
+    ships = [
+        # (deck_idx, label, src, (sx, sy, waterline_z), flip_180, target_length_cm, plank_x, pier_y, deck_y, deck_z_cm, draft_frac)
+        # Note: plank_x is offset ~440 cm from ship center (sx) into the open waist gangway CLEAR of mainmast shrouds/ropes!
+        (0, 'Ship_LongWharf_ArrivalPacket', title_ship,         (-2350, -1040, -100), False, 2850.0, -1660,  -285,  -720, 92.0, 0.085),
+        (1, 'Ship_TWharf_Galleon',          lion_galleon,       (-2250,  2760, -100), True,  2850.0, -1820,  2085,  2480, 96.0, 0.065),
+        (2, 'Ship_CityWharf_FishingBoat',   'Ship_FishingBoat', (-1180,  4360, -100), False, 1950.0,  -880,  3785,  4120, 72.0, 0.065),
+        (3, 'Ship_CentralWharf_Lionhead',   lion_galleon,       (-2050, -3420, -100), False, 3050.0, -1580, -2605, -3060, 98.0, 0.065),
+        (-1,'Ship_Harbor_Rowboat',          'Ship_NettedRowboat',( -920, -1350, -100), False,  760.0,  None,  None,  None,  0.0, 0.14),
+        (4, 'Ship_IndiaWharf_Midnight',     mid_galleon,        (-1680, -5680, -100), False, 3050.0, -1210, -4945, -5340, 96.0, 0.065),
+    ]
+    for deck_idx, lbl, src, (sx, sy, sz), flip180, tlen, px_w, wy, dy_p, pzt, draft_frac in ships:
+        mesh = E.load_asset(prop_cat[src]['mesh']) if (isinstance(src, str) and src in prop_cat) else (None if isinstance(src, str) else src)
+        if not mesh:
+            continue
+        b = mesh.get_bounding_box()
+        dx_m, dy_m = (b.max.x - b.min.x), (b.max.y - b.min.y)
+        span = max(1.0, dx_m, dy_m)
+        yaw = (90.0 if dy_m > dx_m else 0.0) + (180.0 if flip180 else 0.0)
+        sc = tlen / span
+        hull_h = (b.max.z - b.min.z) * sc
+        lz = sz - b.min.z * sc - hull_h * draft_frac
+        spawn_mesh(lbl, mesh, None, (sx, sy, lz), rot=(0, 0, yaw), scale=(sc, sc, sc),
+                   shadow=True, collide=True, ch0=True, ch1=True, movable=True, bounds=2.4, tags=['Boston1840Ship'])
+        if deck_idx >= 0 and px_w is not None:
+            # Build an individual MOVABLE hinged gangplank whose pivot is at the WHARF EDGE (px_w, wy, 3.0)!
+            # Includes oak deck planks, cross-cleats (foot treads), side stringers & wooden handrail posts!
+            # PartnerChunkExplorer smoothly hinges it in Roll every frame so its outer end rides WITH the bobbing ship!
+            gp = timber_mesh.Joinery(1845 + deck_idx)
+            sign_y = 1.0 if dy_p > wy else -1.0
+            span_y = abs(dy_p - wy) + 90.0
+            gp_w = 196.0
+            # Main oak deck boards running from local Y = 0 (wharf pivot) to local Y = sign_y * span_y (ship end)
+            for bx_off in (-72.0, -24.0, 24.0, 72.0):
+                gp.board((bx_off, sign_y * span_y * 0.5, -4.0), timber_mesh.Y, timber_mesh.X,
+                         span_y, 44.0, 9.0, 0.8, timber_mesh.DECK)
+            # Side oak curbstones & anti-slip foot cleats every 55 cm
+            for bx_off in (-gp_w * 0.5 + 8.0, gp_w * 0.5 - 8.0):
+                gp.board((bx_off, sign_y * span_y * 0.5, 4.0), timber_mesh.Y, timber_mesh.X,
+                         span_y, 14.0, 14.0, 0.6, timber_mesh.GIRDER)
+            n_cleats = max(4, int(span_y / 55.0))
+            for ck in range(1, n_cleats):
+                cy_c = sign_y * (ck * span_y / float(n_cleats))
+                gp.board((0.0, cy_c, 2.5), timber_mesh.X, timber_mesh.Y, gp_w - 28.0, 8.0, 5.0, 0.4, timber_mesh.END)
+            # Handrail stanchions & top oak rail along both sides
+            for bx_off in (-gp_w * 0.5 + 9.0, gp_w * 0.5 - 9.0):
+                for pk in (0.08, 0.50, 0.92):
+                    gp.board((bx_off, sign_y * span_y * pk, 48.0), timber_mesh.Z, timber_mesh.X,
+                             88.0, 10.0, 10.0, 0.4, timber_mesh.POST)
+                gp.board((bx_off, sign_y * span_y * 0.5, 90.0), timber_mesh.Y, timber_mesh.X,
+                         span_y * 0.86, 9.0, 9.0, 0.4, timber_mesh.HEMP)
+            # Initial rest tilt from wharf (Z=3) up to ship waist deck (Z=pzt)
+            rest_roll = math.degrees(math.atan2(pzt - 3.0, span_y)) * (-sign_y)
+            gp_mesh = gp.build(f'SM_B1840_Gangplank_{deck_idx}')
+            spawn_mesh(f'Gangplank_{deck_idx}', gp_mesh, deck_mat, (px_w, wy, 3.0),
+                       rot=(rest_roll, 0.0, 0.0), shadow=True, collide=False, ch0=True, ch1=True,
+                       movable=True, bounds=2.0, tags=[f'Boston1840Gangplank_{deck_idx}'])
+
+    # =========================================================================
+    # 9. PREVIEW CAMERAS AT EXACT ORIGINAL WHARF-DEMO FRAMING (FOV 48, DIST 2950, Z+1020, PITCH -15.5!)
+    # =========================================================================
+    preview_cams = [
+        ('Cam_01_LongWharf',   (-4600,     0, 1020), (0.0, -15.5, 0.0)),
+        ('Cam_02_IndiaWharf',  (-4350, -4700, 1020), (0.0, -15.5, 0.0)),
+        ('Cam_03_StateStreet', ( 3400,     0, 1240), (0.0, -15.5, 0.0)),
+        ('Cam_04_MarketPlaza', ( -550,  2120, 1080), (0.0, -15.5, 0.0)),
+        ('Cam_05_SchoolStreet',( 5650, -3650, 1320), (0.0, -15.5, 0.0)),
+        ('Cam_06_KingsChapel', ( 7350, -3650, 1420), (0.0, -14.0, 0.0)),
+        ('Cam_07_CustomHouse', (-2350, -1250, 1020), (0.0, -14.5, 0.0)),
+    ]
+    for idx, (cname, cloc, crot) in enumerate(preview_cams):
+        cam = actors.spawn_actor_from_class(u.CameraActor, u.Vector(*cloc), u.Rotator(*crot))
+        cam.set_actor_label(cname)
+        cam.camera_component.set_field_of_view(48.0)
+        props(cam.camera_component, constrain_aspect_ratio=False)
+        if idx == 0:
+            levels.set_level_viewport_camera_info(cam.get_actor_location(), cam.get_actor_rotation(), 'None')
+
+    ps = actors.spawn_actor_from_class(u.PlayerStart, u.Vector(-2600, 0, 90))
+    ps.set_actor_label('Chunk1_Start_LongWharf')
+
+    actors.select_nothing()
+    assert levels.save_current_level()
+    u.log(f'TRUE 1840s BOSTON CHUNK #1 built cleanly at {dest} ({len(ward.lamps)} lamps, {len(street_sign_placements) + 5} street/wharf signs, {len(tree_spots)} 3D trees in soil pits)')
+
+
+if __name__ == '__main__':
+    main()

@@ -1,0 +1,477 @@
+{
+  "Stall_Market": {
+    "mesh": "/Game/Study/Boston1840/Props/Stall_Market/Meshy_AI_Market_Stall_20261118_texture/StaticMeshes/Meshy_AI_Market_Stall_20261118_texture",
+    "min": [
+      -95.18,
+      -58.26,
+      -54.6
+    ],
+    "max": [
+      94.98,
+      58.22,
+      55.34
+    ]
+  },
+  "Stall_RusticWood": {
+    "mesh": "/Game/Study/Boston1840/Props/Stall_RusticWood/Meshy_AI_Rustic_Wooden_Market_Stall_20261114_texture/StaticMeshes/Meshy_AI_Rustic_Wooden_M_t_Stall_20261114_texture",
+    "min": [
+      -95.19,
+      -59.08,
+      -91.63
+    ],
+    "max": [
+      94.87,
+      59.39,
+      93.72
+    ]
+  },
+  "Stall_Harvest": {
+    "mesh": "/Game/Study/Boston1840/Props/Stall_Harvest/Meshy_AI_Rustic_Harvest_Stall_20261115_texture/StaticMeshes/Meshy_AI_Rustic_Harvest_Stall_20261115_texture",
+    "min": [
+      -95.02,
+      -70.38,
+      -90.29
+    ],
+    "max": [
+      94.95,
+      70.91,
+      90.01
+    ]
+  },
+  "Stall_Weathered": {
+    "mesh": "/Game/Study/Boston1840/Props/Stall_Weathered/Meshy_AI_Weathered_Market_Stall_20261116_texture/StaticMeshes/Meshy_AI_Weathered_Market_Stall_20261116_texture",
+    "min": [
+      -72.32,
+      -55.15,
+      -95.23
+    ],
+    "max": [
+      72.94,
+      54.09,
+      94.92
+    ]
+  },
+  "NoticeBoard": {
+    "mesh": "/Game/Study/Boston1840/Props/NoticeBoard/Meshy_AI_Medieval_Notice_Board_20261103_image-to-3d-texture/StaticMeshes/Meshy_AI_Medieval_Notic_103_image-to-3d-texture",
+    "min": [
+      -75.1,
+      -36.08,
+      -95.21
+    ],
+    "max": [
+      74.87,
+      35.91,
+      95.07
+    ]
+  },
+  "Cart_HorseSacks": {
+    "mesh": "/Game/Study/Boston1840/Props/Cart_HorseSacks/Meshy_AI_Horse_Drawn_Cart_Loaded_With_Sacks_20261119_texture/StaticMeshes/Meshy_AI_Horse_Drawn_acks_20261119_texture",
+    "min": [
+      -95.17,
+      -37.2,
+      -31.04
+    ],
+    "max": [
+      95.14,
+      37.32,
+      31.29
+    ]
+  },
+  "Wagon_Wooden": {
+    "mesh": "/Game/Study/Boston1840/Props/Wagon_Wooden/Meshy_AI_Weathered_Wooden_Wagon_20261115_texture/StaticMeshes/Meshy_AI_Weathered_Wooden_Wagon_20261115_texture",
+    "min": [
+      -95.16,
+      -56.96,
+      -54.44
+    ],
+    "max": [
+      95.08,
+      56.74,
+      53.91
+    ]
+  },
+  "Horse_Draft": {
+    "mesh": "/Game/Study/Boston1840/Props/Horse_Draft/Meshy_AI_Draft_Horse_in_Harness_20260917_texture/StaticMeshes/Meshy_AI_Draft_Horse_in_Harness_20260917_texture",
+    "min": [
+      -95.47,
+      -29.25,
+      -29.24
+    ],
+    "max": [
+      95.11,
+      29.25,
+      28.25
+    ]
+  },
+  "Lamp_Victorian": {
+    "mesh": "/Game/Study/Boston1840/Props/Lamp_Victorian/Meshy_AI_Victorian_Street_Lantern_20261204_texture/StaticMeshes/Meshy_AI_Victorian_Street_Lantern_20261204_texture",
+    "min": [
+      -10.76,
+      -9.4,
+      -95.01
+    ],
+    "max": [
+      10.74,
+      9.3,
+      95.16
+    ]
+  },
+  "Lamp_Vintage": {
+    "mesh": "/Game/Study/Boston1840/Props/Lamp_Vintage/Meshy_AI_Vintage_Street_Lamp_20261115_texture/StaticMeshes/Meshy_AI_Vintage_Street_Lamp_20261115_texture",
+    "min": [
+      -10.83,
+      -9.45,
+      -95.27
+    ],
+    "max": [
+      10.84,
+      9.4,
+      95.88
+    ]
+  },
+  "Bollard_Black": {
+    "mesh": "/Game/Study/Boston1840/Props/Bollard_Black/Meshy_AI_Black_Street_Bollard_20261105_texture/StaticMeshes/Meshy_AI_Black_Street_Bollard_20261105_texture",
+    "min": [
+      -19.22,
+      -19.86,
+      -95.25
+    ],
+    "max": [
+      19.47,
+      19.57,
+      95.05
+    ]
+  },
+  "Bench_Park": {
+    "mesh": "/Game/Study/Boston1840/Props/Bench_Park/Meshy_AI_park_bench_20251009_texture/StaticMeshes/Meshy_AI_park_bench_20251009_texture",
+    "min": [
+      -95.2,
+      -35.87,
+      -44.8
+    ],
+    "max": [
+      95.2,
+      36.9,
+      44.81
+    ]
+  },
+  "Pump_Hand": {
+    "mesh": "/Game/Study/Boston1840/Props/Pump_Hand/Meshy_AI_Rusty_Hand_Pump_20261024_texture/StaticMeshes/Meshy_AI_Rusty_Hand_Pump_20261024_texture",
+    "min": [
+      -30.4,
+      -14.09,
+      -47.53
+    ],
+    "max": [
+      30.83,
+      14.09,
+      47.53
+    ]
+  },
+  "Well_Wooden": {
+    "mesh": "/Game/Study/Boston1840/Props/Well_Wooden/Meshy_AI_Old_Wooden_Well_20261018_texture/StaticMeshes/Meshy_AI_Old_Wooden_Well_20261018_texture",
+    "min": [
+      -46.95,
+      -31.96,
+      -47.68
+    ],
+    "max": [
+      46.07,
+      32.15,
+      47.63
+    ]
+  },
+  "Dock_Crane": {
+    "mesh": "/Game/Study/Boston1840/Props/Dock_Crane/Meshy_AI_crane_20261225_image-to-3d-texture/StaticMeshes/Meshy_AI_crane_20261225_image-to-3d-texture",
+    "min": [
+      -91.51,
+      -41.4,
+      -95.17
+    ],
+    "max": [
+      94.83,
+      41.05,
+      93.87
+    ]
+  },
+  "Dock_Anchor": {
+    "mesh": "/Game/Study/Boston1840/Props/Dock_Anchor/Meshy_AI_18th_century_anchor_20260805_image-to-3d-texture/StaticMeshes/Meshy_AI_18th_century_an_0805_image-to-3d-texture",
+    "min": [
+      -95.07,
+      -46.94,
+      -58.5
+    ],
+    "max": [
+      94.86,
+      46.77,
+      58.33
+    ]
+  },
+  "Dock_FishRack": {
+    "mesh": "/Game/Study/Boston1840/Props/Dock_FishRack/Meshy_AI_fish_rack_20261224_image-to-3d-texture/StaticMeshes/Meshy_AI_fish_rack_20261224_image-to-3d-texture",
+    "min": [
+      -49.98,
+      -23.36,
+      -38.11
+    ],
+    "max": [
+      49.98,
+      23.36,
+      38.11
+    ]
+  },
+  "Dock_CargoStash": {
+    "mesh": "/Game/Study/Boston1840/Props/Dock_CargoStash/Meshy_AI_Rustic_Cargo_Stash_20261027_texture/StaticMeshes/Meshy_AI_Rustic_Cargo_Stash_20261027_texture",
+    "min": [
+      -94.18,
+      -95.09,
+      -74.72
+    ],
+    "max": [
+      93.3,
+      95.18,
+      73.45
+    ]
+  },
+  "Dock_StackedCrates": {
+    "mesh": "/Game/Study/Boston1840/Props/Dock_StackedCrates/Meshy_AI_High_Detailed_PBR_3D_Model_A_stacked_20260427_texture/StaticMeshes/Meshy_AI_High_Deta_d_20260427_texture",
+    "min": [
+      -94.39,
+      -95.05,
+      -74.7
+    ],
+    "max": [
+      94.24,
+      94.88,
+      74.5
+    ]
+  },
+  "Church_IronFence": {
+    "mesh": "/Game/Study/Boston1840/Props/Church_IronFence/Meshy_AI_Gothic_Iron_Fence_with_Stone_Columns_20260630_generate/StaticMeshes/Meshy_AI_Gothic_Ir_s_20260630_generate",
+    "min": [
+      -95.07,
+      -13.27,
+      -66.39
+    ],
+    "max": [
+      94.87,
+      13.09,
+      66.04
+    ]
+  },
+  "Church_IronGate": {
+    "mesh": "/Game/Study/Boston1840/Props/Church_IronGate/Meshy_AI_Gothic_Iron_Gate_20260914_texture/StaticMeshes/Meshy_AI_Gothic_Iron_Gate_20260914_texture",
+    "min": [
+      -95.18,
+      -9.73,
+      -45.22
+    ],
+    "max": [
+      95.14,
+      9.75,
+      45.19
+    ]
+  },
+  "Church_Gravestone": {
+    "mesh": "/Game/Study/Boston1840/Props/Church_Gravestone/Meshy_AI_Weathered_Gravestone_20261115_texture/StaticMeshes/Meshy_AI_Weathered_Gravestone_20261115_texture",
+    "min": [
+      -58.16,
+      -95.96,
+      -72.71
+    ],
+    "max": [
+      58.11,
+      95.14,
+      73.03
+    ]
+  },
+  "Church_Headstones": {
+    "mesh": "/Game/Study/Boston1840/Props/Church_Headstones/Meshy_AI_creami_20_lapidi_vittoriane_senza_20260903_generate/StaticMeshes/Meshy_AI_creami_20__za_20260903_generate",
+    "min": [
+      -93.78,
+      -11.8,
+      -95.19
+    ],
+    "max": [
+      94.48,
+      9.59,
+      95.07
+    ]
+  },
+  "Ship_TimberGalleon": {
+    "mesh": "/Game/Study/Boston1840/Props/Ship_TimberGalleon/Meshy_AI_Timber_Galleon_20260301_texture/StaticMeshes/Meshy_AI_Timber_Galleon_20260301_texture",
+    "min": [
+      -94.93,
+      -47.12,
+      -80.54
+    ],
+    "max": [
+      94.78,
+      46.92,
+      80.14
+    ]
+  },
+  "Ship_CrimsonTrader": {
+    "mesh": "/Game/Study/Boston1840/Props/Ship_CrimsonTrader/Meshy_AI_Crimson_Sail_Trader_20261026_texture/StaticMeshes/Meshy_AI_Crimson_Sail_Trader_20261026_texture",
+    "min": [
+      -95.36,
+      -28.27,
+      -65.28
+    ],
+    "max": [
+      95.07,
+      28.18,
+      65.19
+    ]
+  },
+  "Ship_FishingBoat": {
+    "mesh": "/Game/Study/Boston1840/Props/Ship_FishingBoat/Meshy_AI_Old_Fishing_Boat_3D_20261129_image-to-3d-texture/StaticMeshes/Meshy_AI_Old_Fishing__29_image-to-3d-texture",
+    "min": [
+      -95.09,
+      -36.94,
+      -59.67
+    ],
+    "max": [
+      95.03,
+      36.96,
+      59.63
+    ]
+  },
+  "Ship_NettedRowboat": {
+    "mesh": "/Game/Study/Boston1840/Props/Ship_NettedRowboat/Meshy_AI_Netted_Rowboat_20260704_texture_remesh_tri/StaticMeshes/Meshy_AI_Netted_Rowboat_60704_texture_remesh_tri",
+    "min": [
+      -95.58,
+      -37.42,
+      -23.02
+    ],
+    "max": [
+      95.48,
+      37.34,
+      22.62
+    ]
+  },
+  "Tree_Conifer": {
+    "mesh": "/Game/Study/Boston1840/Props/Tree_Conifer/Meshy_AI_Conifer_Collection_20261112_texture_remesh_tri/StaticMeshes/Meshy_AI_Conifer_Collect_261112_texture_remesh_tri",
+    "min": [
+      -93.17,
+      -16.99,
+      -60.94
+    ],
+    "max": [
+      94.52,
+      15.54,
+      60.21
+    ]
+  },
+  "Tree_Elm": {
+    "mesh": "/Game/Study/Boston1840/Props/Tree_Elm/Meshy_AI_Ancient_Guardian_20260812_texture/StaticMeshes/Meshy_AI_Ancient_Guardian_20260812_texture",
+    "min": [
+      -79.62,
+      -74.48,
+      -97.18
+    ],
+    "max": [
+      78.8,
+      72.0,
+      95.18
+    ]
+  },
+  "Animal_Dog": {
+    "mesh": "/Game/Study/Boston1840/Props/Animal_Dog/Meshy_AI_Golden_Retriever_Triangle_Remesh_40k_20261222_texture_remesh_tri/StaticMeshes/Meshy_AI_Golden__exture_remesh_tri",
+    "min": [
+      -23.43,
+      -96.27,
+      -57.82
+    ],
+    "max": [
+      23.26,
+      93.75,
+      57.57
+    ]
+  },
+  "Animal_Rat": {
+    "mesh": "/Game/Study/Boston1840/Props/Animal_Rat/Meshy_AI_Whisker_Wonder_20261116_texture/StaticMeshes/Meshy_AI_Whisker_Wonder_20261116_texture",
+    "min": [
+      -72.17,
+      -94.91,
+      -41.14
+    ],
+    "max": [
+      80.47,
+      92.31,
+      41.47
+    ]
+  },
+  "Tree_Verdant": {
+    "mesh": "/Game/Study/Boston1840/Props/Tree_Verdant/Meshy_AI_Verdant_Solitude_20261102_texture/StaticMeshes/Meshy_AI_Verdant_Solitude_20261102_texture",
+    "min": [
+      -60.09,
+      -58.37,
+      -95.24
+    ],
+    "max": [
+      63.11,
+      58.27,
+      93.79
+    ],
+    "size": [
+      123.2,
+      116.63,
+      189.03
+    ]
+  },
+  "Tree_Pine": {
+    "mesh": "/Game/Study/Boston1840/Props/Tree_Pine/Meshy_AI_pine_tree_3d_20261113_image-to-3d-texture/StaticMeshes/Meshy_AI_pine_tree_3d_20261113_image-to-3d-texture",
+    "min": [
+      -64.78,
+      -57.26,
+      -95.02
+    ],
+    "max": [
+      65.37,
+      57.84,
+      95.32
+    ],
+    "size": [
+      130.15,
+      115.1,
+      190.35
+    ]
+  },
+  "Ship_MidnightGalleon": {
+    "mesh": "/Game/Study/Boston1840/Props/Ship_MidnightGalleon/Meshy_AI_Crimson_Sails_Of_The_Midnight_Galleon_20261202_texture/StaticMeshes/Meshy_AI_Crimson__20261202_texture",
+    "min": [
+      -95.15,
+      -24.81,
+      -61.9
+    ],
+    "max": [
+      95.03,
+      25.07,
+      61.83
+    ],
+    "size": [
+      190.18,
+      49.88,
+      123.73
+    ]
+  },
+  "Ship_LionheadGalleon": {
+    "mesh": "/Game/Study/Boston1840/Props/Ship_LionheadGalleon/Meshy_AI_The_Lionhead_Galleon_20261202_texture/StaticMeshes/Meshy_AI_The_Lionhead_Galleon_20261202_texture",
+    "min": [
+      -95.1,
+      -33.24,
+      -60.79
+    ],
+    "max": [
+      95.18,
+      33.23,
+      60.73
+    ],
+    "size": [
+      190.28,
+      66.47,
+      121.52
+    ]
+  }
+}

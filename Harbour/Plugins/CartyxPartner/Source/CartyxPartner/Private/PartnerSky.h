@@ -49,6 +49,7 @@ struct FSkyState
     FString CloudName() const;
     FString WeatherName() const;
     FString Summary() const;
+    void SetWeatherOrigin(const FVector& Loc);
 
     static float PhaseToHour(ESkyPhase P);
     static float CloudModeToCover(ECloudMode C);

@@ -23,6 +23,8 @@ During play, press **Esc** (or click **Menu**) to open the **Pause Menu** to Res
 
 ## Play the Boston opening
 
+> **1840s Boston Multi-Street Explorer (`Explore 1840s Boston.command`):** Run `./"Explore 1840s Boston.command"` (or `./Play.command --boston1840`) to explore the real 1840s Boston Chunk #1 map (Long Wharf, T Wharf, City/Central/India Wharves, Quincy Market, Faneuil Hall, State St., Old State House, Washington St., School St., and King's Chapel) with Adam, Sandra, and Joey. Uses the **approved non-rotating HD-2D JRPG camera** (`FOV 48°`, `29.5 m` distance, `+10.2 m` height, `-15.5°` pitch, `F/2.4` tilt-shift, `0.48` vignette, occlusion-gated foreground cutaway, and automatic landmark vista framing — full spec & reference renders in [docs/boston-1840s/README.md](../docs/boston-1840s/README.md#0b-approved-hd-2d-jrpg-camera-scale--cutaway-standard-locked-for-all-boston-chunks)).
+
 From **New Game**, name the partner who answers a freight notice for a job from Boston to Nashville. Choose a species and class, adjust the rest of the sheet, then sign the notice. To start quickly, choose **Suggest a name**, **Review contract with these choices**, then **Sign and enter**. Choose **Customize** to edit appearance, background, equipment, scores and skills. Use the arrows under the character to rotate it and **Portrait**, **Gear**, **Walk** or **Run** to compare the class portrait and travel poses. Head right past Customs to the man in the black cloak by the red awning.
 
 | Control | In Boston |

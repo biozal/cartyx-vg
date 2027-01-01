@@ -643,21 +643,32 @@ void FSkyState::PushToWorld(UWorld* World, double FocusY, bool Indoors)
     const float LampFactor = FMath::Clamp(FMath::Max(K.Lamp, Rain * 0.48f + Snow * 0.58f), 0.f, 1.f);
 
     // Compute true 3D celestial orbit directions for the real 3D Sun & 3D Moon spheres.
-    // Camera faces +X with +Y to the right; celestial bodies sweep smoothly across the open sky
-    // between the Boston skyline and the top HUD bar, remaining 100% unclipped in every phase.
+    // On BostonChapter (compact harbour set), celestial bodies sweep across the open sky gap above the skyline.
+    // On Boston1840_* (near-1:1 streamed city), they orbit at 1.15 km altitude above Beacon Hill & the harbor.
+    const bool LargeCity = World && World->GetMapName().Contains(TEXT("Boston1840"));
     const float SunT = (K.Hour - 5.25f) / 14.10f; // 0 = sunrise (5:15), 0.5 = noon (12:18), 1 = sunset (19:21)
     const bool SunAbove = (SunT >= 0.0f && SunT <= 1.0f);
     const float SunArc = SunAbove ? FMath::Sin(SunT * PI) : 0.0f;
-    const float SunAzimDeg = FMath::Lerp(-10.5f, 11.5f, FMath::Clamp(SunT, -0.15f, 1.15f));
-    const float SunPitchDeg = SunAbove ? FMath::Lerp(-2.95f, -1.65f, FMath::Pow(SunArc, 0.72f)) : -8.5f;
+    const float SunAzimDeg = LargeCity
+        ? FMath::Lerp(-32.0f, 38.0f, FMath::Clamp(SunT, -0.15f, 1.15f))
+        : FMath::Lerp(-10.5f, 11.5f, FMath::Clamp(SunT, -0.15f, 1.15f));
+    const float SunPitchDeg = SunAbove
+        ? (LargeCity ? FMath::Lerp(7.0f, 25.0f, FMath::Pow(SunArc, 0.72f))
+                     : FMath::Lerp(-2.95f, -1.65f, FMath::Pow(SunArc, 0.72f)))
+        : -8.5f;
     const FVector SunDir3D = FRotator(SunPitchDeg, SunAzimDeg, 0.0f).Vector().GetSafeNormal();
 
     const float MoonHr = (K.Hour >= 12.0f) ? (K.Hour - 18.60f) : (K.Hour + 5.40f);
     const float MoonT = MoonHr / 11.20f; // 0 = moonrise (18:36), 0.5 = midnight (0:12), 1 = moonset (5:48)
     const bool MoonAbove = (MoonT >= 0.0f && MoonT <= 1.0f);
     const float MoonArc = MoonAbove ? FMath::Sin(MoonT * PI) : 0.0f;
-    const float MoonAzimDeg = FMath::Lerp(-9.5f, 10.5f, FMath::Clamp(MoonT, -0.15f, 1.15f));
-    const float MoonPitchDeg = MoonAbove ? FMath::Lerp(-2.85f, -1.55f, FMath::Pow(MoonArc, 0.72f)) : -8.5f;
+    const float MoonAzimDeg = LargeCity
+        ? FMath::Lerp(-26.0f, 32.0f, FMath::Clamp(MoonT, -0.15f, 1.15f))
+        : FMath::Lerp(-9.5f, 10.5f, FMath::Clamp(MoonT, -0.15f, 1.15f));
+    const float MoonPitchDeg = MoonAbove
+        ? (LargeCity ? FMath::Lerp(8.0f, 23.0f, FMath::Pow(MoonArc, 0.72f))
+                     : FMath::Lerp(-2.85f, -1.55f, FMath::Pow(MoonArc, 0.72f)))
+        : -8.5f;
     const FVector MoonDir3D = FRotator(MoonPitchDeg, MoonAzimDeg, 0.0f).Vector().GetSafeNormal();
 
     const float EffSunVis = K.SunVis * FMath::Clamp(1.f - 0.78f * Overcast - 0.65f * Precip, 0.f, 1.f);
@@ -672,7 +683,7 @@ void FSkyState::PushToWorld(UWorld* World, double FocusY, bool Indoors)
             CamOrigin = VT->GetActorLocation();
         }
     }
-    constexpr double OrbitDist = 22000.0;
+    const double OrbitDist = LargeCity ? 115000.0 : 22000.0;
     if (SkyDomeActor.IsValid())
     {
         SkyDomeActor->SetActorLocation(CamOrigin, false, nullptr, ETeleportType::TeleportPhysics);
@@ -684,7 +695,7 @@ void FSkyState::PushToWorld(UWorld* World, double FocusY, bool Indoors)
         if (ShowSun)
         {
             SunActor->SetActorLocation(CamOrigin + SunDir3D * OrbitDist, false, nullptr, ETeleportType::TeleportPhysics);
-            const float SunScale = FMath::Lerp(6.2f, 5.2f, SunArc);
+            const float SunScale = LargeCity ? FMath::Lerp(34.0f, 26.0f, SunArc) : FMath::Lerp(6.2f, 5.2f, SunArc);
             SunActor->SetActorScale3D(FVector(SunScale));
         }
     }
@@ -695,7 +706,7 @@ void FSkyState::PushToWorld(UWorld* World, double FocusY, bool Indoors)
         if (ShowMoon)
         {
             MoonActor->SetActorLocation(CamOrigin + MoonDir3D * OrbitDist, false, nullptr, ETeleportType::TeleportPhysics);
-            MoonActor->SetActorScale3D(FVector(7.2f));
+            MoonActor->SetActorScale3D(FVector(LargeCity ? 38.0f : 7.2f));
         }
     }
 
@@ -809,11 +820,11 @@ void FSkyState::PushToWorld(UWorld* World, double FocusY, bool Indoors)
         if (auto* FC = FogActor->GetComponent())
         {
             FC->SetFogInscatteringColor(FogInscatter);
-            FC->SetFogDensity(K.FogDensity * FMath::Lerp(1.0f, 0.62f, Daylight) + 0.008f * Overcast + 0.015f * Rain + 0.018f * Snow);
-            FC->SetStartDistance(FMath::Max(2200.f, BaseFogStart - 1600.f * Rain - 1800.f * Snow));
-            FC->SetFogMaxOpacity(FMath::Clamp(0.22f + 0.34f * (1.f - Daylight) + 0.28f * Precip, 0.20f, 0.84f));
-            // Sky backdrop sits at X=11340 (14280+ cm from camera); cut off fog cleanly behind 3D town.
-            FC->SetFogCutoffDistance(13400.f);
+            const float CityFogScale = LargeCity ? 0.30f : 1.0f;
+            FC->SetFogDensity((K.FogDensity * FMath::Lerp(1.0f, 0.62f, Daylight) + 0.008f * Overcast + 0.015f * Rain + 0.018f * Snow) * CityFogScale);
+            FC->SetStartDistance(LargeCity ? 12000.f : FMath::Max(2200.f, BaseFogStart - 1600.f * Rain - 1800.f * Snow));
+            FC->SetFogMaxOpacity(FMath::Clamp((LargeCity ? 0.16f : 0.22f) + 0.26f * (1.f - Daylight) + 0.28f * Precip, 0.16f, 0.84f));
+            FC->SetFogCutoffDistance(LargeCity ? 95000.f : 13400.f);
         }
     }
 
@@ -838,6 +849,14 @@ void FSkyState::PushToWorld(UWorld* World, double FocusY, bool Indoors)
         {
             WeatherActor->SetActorLocation(FVector(0.0, FocusY, 0.0), false, nullptr, ETeleportType::TeleportPhysics);
         }
+    }
+}
+
+void FSkyState::SetWeatherOrigin(const FVector& Loc)
+{
+    if (WeatherActor.IsValid() && !WeatherActor->IsHidden())
+    {
+        WeatherActor->SetActorLocation(Loc, false, nullptr, ETeleportType::TeleportPhysics);
     }
 }
 }
