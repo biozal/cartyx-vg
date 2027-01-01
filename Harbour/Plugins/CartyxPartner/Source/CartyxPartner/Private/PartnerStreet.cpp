@@ -703,7 +703,7 @@ bool FStreet::Walkable(FVector2D P)
     {
         // Allow walking cleanly across the Long Wharf gangplank and onto the moored galleon's decks!
         if (OnBerthGangplank(P) || OnBerthShipDeck(P)) return true;
-        if (X< -155||X>128) return false;
+        if (X< -495||X>128) return false;
         // Test the foot position, not the transparent margins of the billboard.
         // All dimensions below are half extents in cm before adding clearance.
         auto Block=[&](double CX,double CY,double HX,double HY)
@@ -723,9 +723,9 @@ bool FStreet::Walkable(FVector2D P)
             if (Block(145,At,35,35)||Block(131,At+100,44,39)||Block(114,At+185,27,27)) return false;
         for (int At:{-3380,-2310,-1270,1990,3120,4190}) if (Block(156,At,19,19)) return false;
         for (int At:{-635,315}) if (Block(161,At,13,13)) return false;
-        for (int At:{-635,906}) if (Block(-192,At,18,18)) return false;
+        for (int At:{-635,906}) if (Block(-532,At,18,18)) return false;
         for (int Section:{-2920,0,2920})
-            for (int At=-960;At<=960;At+=240) if (Block(-202,Section+At,22,22)) return false;
+            for (int At=-960;At<=960;At+=240) if (Block(-542,Section+At,22,22)) return false;
         return true;
     }
     // Allow walking right through the open wrought-iron churchyard gate up the flagstone path to the church doors!
@@ -922,9 +922,9 @@ void FStreet::Step(FVector2D Axis,bool Sprint,double Dt)
     const float Aboard=FMath::SmoothStep(180.f,620.f,float(Focus.X))*(1.f-FMath::SmoothStep(-600.f,-300.f,float(Focus.Y)));
     float Square=1-FMath::SmoothStep(393.f,1585.f,float(FMath::Abs(Focus.Y-9610)));
     float Church=1-FMath::SmoothStep(315.f,1375.f,float(FMath::Abs(Focus.Y-13747)));
-    Camera->GetCameraComponent()->SetFieldOfView(47.5f+Land*2.5f+Square*2.5f+Church*5.f+Aboard*4.f);
-    Camera->SetActorLocationAndRotation({-2940+Focus.X*.75-Land*118.-Aboard*180.,Focus.Y,1230+Land*183.+Aboard*165.},
-                                         FRotator(-13.48-4.51*Land+Square*1.6+Church*3.51-Aboard*1.2,0.,0.));
+    Camera->GetCameraComponent()->SetFieldOfView(49.0f+Land*1.0f+Square*2.5f+Church*5.f+Aboard*4.f);
+    Camera->SetActorLocationAndRotation({-3240+Focus.X*.75+Land*182.-Aboard*180.,Focus.Y,1345+Land*68.+Aboard*165.},
+                                         FRotator(-15.00-2.99*Land+Square*1.6+Church*3.51-Aboard*1.2,0.,0.));
     Sky.Tick(Camera->GetWorld(),Clock,float(Dt),Focus.Y,false);
 }
 FString FStreet::District() const

@@ -47,7 +47,8 @@ def material(state):
     shared=dict(Pos=loc,Clock=time,**harbour_fish.controls(mat,state))
     def shader(file,y,inputs,outputs):
         prefix=('float4 MidCol=float4(.036,.082,.184,1.);float4 HorizonCol=float4(.148,.204,.305,1.);'
-                'float4 SunGlowCol=float4(.285,.175,.075,.85);float LampAmt=1.,RainAmt=0.,SnowAmt=0.;\n') if file=='Surface.hlsl' else ''
+                'float4 SunGlowCol=float4(.285,.175,.075,.85);float LampAmt=1.,RainAmt=0.,SnowAmt=0.;'
+                'float FrontPostX=-202.,NearEdgeX=-228.,NearLampX=-192.;\n') if file=='Surface.hlsl' else ''
         src=(code_dir/'Swell.hlsl').read_text()+'\n'+prefix+(code_dir/file).read_text()
         shader=node('Custom',-720,y,description=file,code=src,output_type=vec,
                     inputs=[props(u.CustomInput(),input_name=k) for k in inputs],

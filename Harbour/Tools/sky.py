@@ -363,7 +363,7 @@ def chapter_deck_material(state):
     return mat
 
 
-def chapter_water_material(state):
+def chapter_water_material(state, near_x=-228.0):
     """Build /Game/Study/M_ChapterWater from Surface.hlsl with dynamic sky tint & rain ripples."""
     import harbour_fish
     from quay_layout import NEAR_LAMPS_Y
@@ -393,8 +393,13 @@ def chapter_water_material(state):
     time = node('Time', -1350, -260)
     shared = dict(Pos=loc, Clock=time, **harbour_fish.controls(mat, tide_state))
 
+    front_post_x = near_x + 26.0
+    near_lamp_x = near_x + 36.0
+    pier_prefix = f'float FrontPostX={front_post_x:.1f},NearEdgeX={near_x:.1f},NearLampX={near_lamp_x:.1f};\n'
+
     def shader(file, y, inputs, outputs):
-        src = (TOOLS / 'Swell.hlsl').read_text() + '\n' + (TOOLS / file).read_text()
+        prefix = pier_prefix if file == 'Surface.hlsl' else ''
+        src = (TOOLS / 'Swell.hlsl').read_text() + '\n' + prefix + (TOOLS / file).read_text()
         sh = node(
             'Custom', -720, y, description=file, code=src, output_type=vec,
             inputs=[props(u.CustomInput(), input_name=k) for k in inputs],

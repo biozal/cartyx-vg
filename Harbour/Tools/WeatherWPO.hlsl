@@ -49,7 +49,7 @@ if (kind > 0.5) {
     bool onWater = false;
     bool valid = true;
     if (wy < 4400.0) {
-        if (abs(wx) <= 210.0) {
+        if (wx >= -550.0 && wx <= 210.0) {
             wz = 1.8;
         } else if (wx > -1060.0 && wx < 2520.0) {
             wz = -95.5;
