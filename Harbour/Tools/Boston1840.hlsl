@@ -346,7 +346,7 @@ Light=glow;
 // shines straight through cleanly framed by a crisp architectural foundation curb!
 float cutMask=1.0;
 if(StreetCut.w>.01 && id!=12. && id!=25. && id!=26. && id!=27. && id!=28. && Pos.x<StreetCut.x) {
-    float surfZ=(Pos.x<=5600.)?0.:(Pos.x<=14500.?420.*((Pos.x-5600.)/8900.):420.+560.*pow(min(1.,(Pos.x-14500.)/5200.),2.));
+    float surfZ=(Pos.x<=5600.)?0.:(Pos.x<=15200.?420.*((Pos.x-5600.)/9600.):420.+560.*pow(min(1.,(Pos.x-15200.)/5600.),2.));
     float fade=(Pos.x<StreetCut.y)?1.0:saturate(StreetCut.z);
     if(Pos.z>surfZ+10. || SurfNorm.z>0.45) {
         float keep=1.0-fade;

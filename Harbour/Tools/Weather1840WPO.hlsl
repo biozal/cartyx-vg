@@ -33,7 +33,7 @@ if (kind > 1.5 && kind < 2.5) {
     if (rain < 0.22) return float3(0.0, 0.0, -5000.0);
     float layerIdx = floor(seedA * 5.0 + 0.01);
     float homeX = originX - 1100.0 + layerIdx * 780.0;
-    float baseZ = (homeX <= 5600.0) ? 0.0 : (homeX <= 14500.0 ? 420.0 * ((homeX - 5600.0) / 8900.0) : 420.0 + 560.0 * pow(min(1.0, (homeX - 14500.0) / 5200.0), 2.0));
+    float baseZ = (homeX <= 5600.0) ? 0.0 : (homeX <= 15200.0 ? 420.0 * ((homeX - 5600.0) / 9600.0) : 420.0 + 560.0 * pow(min(1.0, (homeX - 15200.0) / 5600.0), 2.0));
     float3 center = float3(homeX, originY, baseZ + 680.0);
     float3 target = center + float3(0.0, q.x * 3600.0, q.y * 860.0);
     return target - Pos;
@@ -63,9 +63,9 @@ if (kind > 0.5) {
     bool onWater = false;
     if (wx >= -20.0) {
         if (wx <= 5600.0) wz = 5.5;
-        else if (wx <= 14500.0) wz = 420.0 * ((wx - 5600.0) / 8900.0) + 5.5;
+        else if (wx <= 15200.0) wz = 420.0 * ((wx - 5600.0) / 9600.0) + 5.5;
         else {
-            float t = min(1.0, (wx - 14500.0) / 5200.0);
+            float t = min(1.0, (wx - 15200.0) / 5600.0);
             wz = 420.0 + 560.0 * (t * t) + 5.5;
         }
     } else {

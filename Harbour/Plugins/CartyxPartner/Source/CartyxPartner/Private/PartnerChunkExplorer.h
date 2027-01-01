@@ -98,13 +98,13 @@ public:
             { 5700, -5600, 5700,  5200, false}, // Kilby / Exchange St.
             { 8700, -5600, 8700,  4200, false}, // Congress / Devonshire St. / Dock Sq.
             { 8900, -5600, 8900,  4400, false}, // Washington St.
-            {13800, -6200,13800,  2600, false}, // Tremont St.
+            {14300, -7000,14300,  2600, false}, // Tremont St.
             {  480,  1820, 6200,  1820, false}, // South Market St.
             {  480,  4300, 6200,  4300, false}, // North Market St.
             {  480, -3950, 8900, -3950, false}, // Milk St.
             { 3850, -1450, 8900, -1450, false}, // Water St.
-            { 8900,  1150,13800,  1150, false}, // Court St.
-            { 8900, -4300,13800, -4300, false}, // School St. -> King's Chapel & Tremont House
+            { 8900,  1150,14300,  1150, false}, // Court St.
+            { 8900, -5100,14300, -5100, false}, // School St. -> King's Chapel & Tremont House
         };
         for (const auto& S : SegsList)
         {
@@ -134,13 +134,13 @@ public:
 
         struct FPin { double X, Y; FLinearColor Col; float Sz; };
         static const FPin Pins[] = {
-            {12150, -2950, FLinearColor(0.25f, 0.96f, 0.78f, 1.f), 10.f }, // King's Chapel (NE corner of School & Tremont!)
+            {12350, -3520, FLinearColor(0.25f, 0.96f, 0.78f, 1.f), 10.f }, // King's Chapel (NE corner of School & Tremont!)
             { 2265, -2050, FLinearColor(0.95f, 0.82f, 0.42f, 1.f),  7.f }, // Custom House
             { 9500,     0, FLinearColor(0.95f, 0.82f, 0.42f, 1.f),  7.f }, // Old State House
             { 3295,  3046, FLinearColor(0.95f, 0.82f, 0.42f, 1.f),  7.f }, // Quincy Market
             { 7360,  3046, FLinearColor(0.95f, 0.82f, 0.42f, 1.f),  7.f }, // Faneuil Hall
-            {11650, -1150, FLinearColor(0.86f, 0.88f, 0.96f, 1.f),  6.f }, // Court House (Court Square SW of Old State House!)
-            {14950, -4050, FLinearColor(0.96f, 0.76f, 0.52f, 1.f),  7.f }, // Tremont House (across Tremont St. from King's Chapel!)
+            {12050, -1480, FLinearColor(0.86f, 0.88f, 0.96f, 1.f),  6.f }, // Court House (Court Square SW of Old State House!)
+            {15450, -4750, FLinearColor(0.96f, 0.76f, 0.52f, 1.f),  7.f }, // Tremont House (across Tremont St. from King's Chapel!)
         };
         for (const auto& Pin : Pins)
         {
@@ -314,8 +314,8 @@ public:
             { TEXT("3. Custom House & India St."),           FVector(  620.0, -2050.0,   4.0) },
             { TEXT("4. Quincy Market & Faneuil Hall"),       FVector( 5680.0,  2050.0,   4.0) },
             { TEXT("5. State Street -> Old State House"),    FVector( 8200.0,     0.0, 126.0) },
-            { TEXT("6. School St., Court Sq. & King's Chapel"),FVector(10250.0, -4300.0, 224.0) },
-            { TEXT("7. Tremont St., Chapel & Tremont House"), FVector(13800.0, -4050.0, 392.0) },
+            { TEXT("6. School St., Court Sq. & King's Chapel"),FVector(10350.0, -5100.0, 212.0) },
+            { TEXT("7. Tremont St., Chapel & Tremont House"), FVector(14300.0, -4750.0, 385.0) },
         };
         return Pts;
     }
@@ -668,8 +668,8 @@ public:
             { 18, 1.00f,  8250,   240,  8250,   240,   0.0, ENPCActivity::Converse, 2, 0 },
             { 19, 0.97f,  8250,   365,  8250,   365,   0.0, ENPCActivity::Converse, 6, 1 },
             // Pair 5: Parishioners talking by King's Chapel portico on School & Tremont St.
-            { 21, 0.97f, 10750, -3250, 10750, -3250,   0.0, ENPCActivity::Converse, 2, 0 },
-            { 27, 0.99f, 10750, -3125, 10750, -3125,   0.0, ENPCActivity::Converse, 6, 1 },
+            { 21, 0.97f, 10550, -3750, 10550, -3750,   0.0, ENPCActivity::Converse, 2, 0 },
+            { 27, 0.99f, 10550, -3625, 10550, -3625,   0.0, ENPCActivity::Converse, 6, 1 },
 
             // --- D) VERIFIED OPEN-CORRIDOR STROLLERS (4-direction sheets on North/South avenues, zero clipping!) ---
             {  6, 1.01f, -1950,   360, -1950,  1720, 128.0, ENPCActivity::Patrol,   2, 0 }, // T Wharf Neck (open Y pier)
@@ -680,8 +680,8 @@ public:
             { 20, 1.00f,  1300,  -160,  8050,  -160, 146.0, ENPCActivity::Patrol,   2, 0 }, // State St. uphill (100% clear!)
             { 22, 0.97f,  5700, -4800,  5700,  1650, 134.0, ENPCActivity::Patrol,   2, 0 }, // Kilby / Exchange St. (strictly in X=5700 open roadway!)
             { 25, 0.99f,  8680, -4850,  8680,  1950, 142.0, ENPCActivity::Patrol,   2, 0 }, // Washington St. (strictly in X=8680 open lane clear of Old State House!)
-            { 28, 0.96f,  9350, -4300, 13450, -4300, 136.0, ENPCActivity::Patrol,   2, 0 }, // School St. uphill between King's Chapel & Tremont Theatre!
-            { 29, 1.00f, 13800, -5600, 13800, -1850, 130.0, ENPCActivity::Patrol,   2, 0 }, // Tremont St. right in front of Tremont House!
+            { 28, 0.96f,  9350, -5100, 13900, -5100, 136.0, ENPCActivity::Patrol,   2, 0 }, // School St. uphill between King's Chapel & Tremont Theatre!
+            { 29, 1.00f, 14300, -6400, 14300, -2450, 130.0, ENPCActivity::Patrol,   2, 0 }, // Tremont St. right in front of Tremont House!
         };
         // Onboard Working Ship Crew: Sailors actively HAULING ROPES, WORKING RIGGING & STANDING LOOKOUT on ALL 5 ships!
         struct FShipCrewSpec { int32 DeckIdx; int32 CastIdx; double OffAX, OffAY, OffBX, OffBY, Speed; ENPCActivity Act; int32 FixFace; };
@@ -986,8 +986,8 @@ public:
     static double AnalyticalGroundZ(double X, double)
     {
         if (X <= 5600.0) return 4.0;
-        if (X <= 14500.0) return 420.0 * ((X - 5600.0) / (14500.0 - 5600.0)) + 4.0;
-        const double T = FMath::Min(1.0, (X - 14500.0) / 5200.0);
+        if (X <= 15200.0) return 420.0 * ((X - 5600.0) / (15200.0 - 5600.0)) + 4.0;
+        const double T = FMath::Min(1.0, (X - 15200.0) / 5600.0);
         return 420.0 + 560.0 * (T * T) + 4.0;
     }
 
@@ -1136,15 +1136,36 @@ public:
 
         const double TryGround = SampleWalkableGroundZ(TryPos.X, TryPos.Y, FromPos.Z);
         if (TryGround - FromPos.Z > 48.0) return false; // Too tall to step up (wall / counter)
+        // Stay cleanly inside the curbed waterfront & city chunk bounds (never walk off seawall extremes!)
+        if (TryPos.Y < -7600.0 || TryPos.Y > 6200.0 || TryPos.X > 16400.0) return false;
 
         FCollisionQueryParams Params(SCENE_QUERY_STAT(ChunkWalk), true);
         AddIgnoredSprites(Params);
 
+        const FVector Delta = TryPos - FromPos;
+        const FVector Dir2D = FVector(Delta.X, Delta.Y, 0.0).GetSafeNormal();
+
+        // Low knee-height curb/apron guard: when Adam is NOT climbing onto a walkable stair/apron
+        // (TryGround <= FromPos.Z + 4 cm), block vertical 20-60 cm stone aprons & ledges so Adam NEVER
+        // clips through a building's raised sidewalk apron!
+        if (TryGround <= FromPos.Z + 4.0)
+        {
+            FHitResult LowHit;
+            const FVector LowStart(FromPos.X, FromPos.Y, FromPos.Z + 30.0);
+            const FVector LowEnd(TryPos.X + Dir2D.X * 6.0, TryPos.Y + Dir2D.Y * 6.0, FromPos.Z + 30.0);
+            if (W->SweepSingleByChannel(LowHit, LowStart, LowEnd, FQuat::Identity, ECC_Visibility,
+                                        FCollisionShape::MakeSphere(15.f), Params))
+            {
+                if (!LowHit.bStartPenetrating && LowHit.ImpactNormal.Z < 0.42f)
+                {
+                    return false;
+                }
+            }
+        }
+
         // Torso 3D capsule lifted cleanly above knee/step-riser height (bottom sits at +60 cm above tread):
         // climbs every Meshy & granite staircase effortlessly without snagging risers, while keeping cart wheels,
         // market stalls, columns, trees & building walls 100% solid!
-        const FVector Delta = TryPos - FromPos;
-        const FVector Dir2D = FVector(Delta.X, Delta.Y, 0.0).GetSafeNormal();
         const double SweepBaseZ = FMath::Max(FromPos.Z, TryGround);
         const FCollisionShape TorsoCap = FCollisionShape::MakeCapsule(22.f, 42.f);
         const FVector StartCap(FromPos.X, FromPos.Y, SweepBaseZ + 102.0);
@@ -1279,10 +1300,11 @@ public:
         double TargetHeight = 1020.0 + ExtraHeight;
         float TargetPitch = -15.5f + PitchOffset;
 
-        // Full-Street South Cutaway: cleanly hides ENTIRE street rows South (camera-side) of Adam's current street!
-        // Street row back edges: Row 1 / CustomHouse (3460), Row 2 (5020), Row 3 (6960), Row 4 (10100), Row 5 East Tremont (13320).
-        static const double RowEnterX[5] = { 3420.0, 5000.0, 6940.0, 10080.0, 13300.0 };
-        static const double RowCutX[6]   = { -99999.0, 3460.0, 5020.0, 6960.0, 10100.0, 13320.0 };
+        // Full-Street South Cutaway: cleanly hides ENTIRE procedural street rows the INSTANT you step behind
+        // their back wall (multi-row Hero Landmarks stay solid via RealBox.Max.X >= Pos.X - 30 until passed!).
+        // Exact back walls: Row 1 (1750), Row 2 (4930), Row 3 (6880), Row 4 + Old State House (10182), Row 5 (11930).
+        static const double RowEnterX[5] = { 1790.0, 4970.0, 6920.0, 10200.0, 12050.0 };
+        static const double RowCutX[6]   = { -99999.0, 1840.0, 5020.0, 6970.0, 10260.0, 12120.0 };
         int32 TargetRow = 0;
         for (int32 r = 0; r < 5; ++r)
         {
