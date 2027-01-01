@@ -16,8 +16,14 @@ Before **any story recommendation or change**, including brainstorming in chat, 
 
 Check the relevant passages in [biozal/cartyx-lore](https://github.com/biozal/cartyx-lore) or its local checkout. Cite the evidence and revision, distinguish game decisions and new proposals from established lore, and check the final result again. Flag conflicting or missing evidence. If no lore source is accessible, hold dependent recommendations and edits until it is available. Preserve GM-only information and keep lore access read-only during game work.
 
-## Character artwork
+## Character, NPC, and monster artwork & animation
 
-Use [$cartyx-character-art](.agents/skills/cartyx-character-art/SKILL.md) for player, NPC and story character artwork, generation prompts, clothing, equipment, face fitting, dyes, sprite animation and character rendering. Agents without skill discovery should read that file directly.
+Use [$cartyx-character-art](.agents/skills/cartyx-character-art/SKILL.md) for player, companion, NPC, monster, and creature artwork, generation prompts, clothing, equipment, face fitting, dyes, sprite animation and character rendering. Agents without skill discovery should read that file directly.
 
 Start with the [illustrated Long Wharf guide](docs/character-art.md) and its assembled player and resident examples. The approved style lives in the double-detail dock comparison. The playable Boston chapter uses the [animated cast and modular creator](art/review/README.md#animated-boston-cast). Keep new candidates in review until the user approves them for gameplay.
+
+**Mandatory animation standard for all characters, NPCs, monsters, and creatures:** Every new character, companion, NPC, monster, or creature created for Cartyx must implement the improved HD-2D animation standard documented in [docs/character-art.md](docs/character-art.md#motion-and-daily-life) — never ship 4-frame sheared placeholders or incomplete facings:
+- **True 8-frame locomotion**: Hand-painted 8-frame walk and run (or creature equivalent: prowl, charge, fly, slither) cycles with distinct foot, knee, limb, wing, or body breakdown poses (Contact, Down/Recoil, Passing, High/Push-Off; airborne/drive poses when running).
+- **True 4-direction 3D-map facing**: Dedicated **South** (looking straight ahead directly at the camera — never a 3/4-turned head on a front-facing body), **Left / Right** profile views, and **North** rear view (showing the full back of the head/body/tail).
+- **Grounded HD-2D secondary motion**: Crisp upright heads with **no pixel-distorting face rotation**, grounded vertical bounce (1 px walk / 2 px run) with 1-frame head follow-through lag, and 1–2 frame overlapping follow-through wave on hair, capes, cloaks, coat tails, wings, or monster tails.
+- **Fluent environmental & combat animations**: Smooth sit-down, seated, and stand-up animations (anchored boots, constant head scale) for characters who sit in pub/inn chairs, benches, or church pews, and distinct multi-frame idle, attack, reaction, and defeat cycles for monsters and combat actors.

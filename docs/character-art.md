@@ -98,9 +98,33 @@ These are wardrobe choices for the art direction. Equipment eligibility belongs 
 
 ## Motion and daily life
 
+**Every character, companion, NPC, monster, and creature created for Cartyx must ship with the improved HD-2D animation standard.** Do not introduce new actors with stiff 4-frame loops, sheared placeholder in-betweens, 3/4-turned heads on front-walking bodies, or pixel-distorting head rotations.
+
+### Required animation standard (characters, NPCs, monsters & creatures)
+
+1. **True 8-frame locomotion with hand-painted breakdown poses**
+   - **Walking (8 frames per direction)**: Paint distinct **Contact → Down/Recoil → Passing → High/Push-Off** poses for both strides so foot, ankle, knee, hip, and arm/limb movement is unmistakable at gameplay distance (see `walk-mid-{sex}-{0..2}.png` → `mid-{sex}-{0..2}.png` for players).
+   - **Running / charging (8 frames per direction)**: Paint distinct **Contact → Down/Absorb → Drive → Airborne/Flight** poses with stronger forward lean, higher knee lift, clear off-ground flight frames, and billowing coat tails or capes (see `run-mid-{sex}-{0..2}.png`).
+   - **Monsters, beasts, and creatures**: Apply the same 8-frame breakdown standard to whatever locomotion fits the creature's anatomy — quadruped paw/leg strides and bounds, avian/winged flapping cycles, serpentine slithers, multi-legged scuttles, or hovering/undulating motion — plus distinct multi-frame idle breathing, attack/telegraph, hit-reaction, and defeat animations. Never simulate extra frames by merely shearing or bobbing a static silhouette.
+2. **True 4-direction facing for 3D maps**
+   - Because Cartyx plays on 3D streets, interiors, and wilderness maps where actors travel North/South toward and away from the camera as well as East/West, every playable character, companion, NPC, and monster must support all four cardinal directions:
+     - **South (walking toward the camera)**: Dedicated **straight-ahead front-facing** head, face, eyes, hair, beard, snout, or creature front looking directly at the camera (for players: `front-bare.png`, `front-hair-{sex}.png`, `front-beards.png`). Never reuse a 3/4-turned head on a front-facing body.
+     - **East / West (Left & Right)**: Clean profile or 3/4-profile strides (mirrored cleanly when symmetrical, or separately drawn when asymmetrical gear/anatomy requires it).
+     - **North (walking away from the camera)**: Full **back-of-head and rear-body** artwork showing rear hair, cloaks, shells, backpacks, wings, or tails.
+3. **Grounded HD-2D head, hair, cape, and secondary motion**
+   - Follow classic HD-2D / *Animator's Survival Kit* principles rather than arbitrary procedural warping:
+     - **Zero pixel-distorting face rotation** during walk or run cycles; keep facial features crisp, upright, and legible on every frame.
+     - **Grounded vertical bounce with head follow-through**: Use subtle vertical body bounce (**1 px on walk**, **2 px athletic crouch/lift on run**) with a **1-frame follow-through lag on the head** (and at most a 1 world-px forward sprint lead on profile drive frames).
+     - **Overlapping trailing motion**: Animate **hair, capes, cloaks, coat tails, ribbons, sashes, wings, manes, and monster tails** with a **1–2 frame overlapping follow-through wave** that trails behind body motion (implemented in [motion-fx.mjs](../art/review/motion-fx.mjs) and [PartnerTailor.cpp](../Harbour/Plugins/CartyxPartner/Source/CartyxPartner/Private/PartnerTailor.cpp)).
+4. **Fluent sitting and environmental animations**
+   - Playable characters, companions (such as Adam, Sandra, and Joey), and any story NPCs that sit on pub/inn chairs, benches, or church pews must have dedicated multi-frame **Stand → Sit-Down → Seated → Stand-Up** animations (`sit-*` sheets).
+   - Keep boots anchored to the floor line (`Sole`) and preserve uniform anatomical head and torso scale while lowering onto the seat so characters never shrink or pop. Include subtle seated idle/neighbor-glance frames for multi-character scenes (such as the Boston Church pew meeting).
+
+### Daily life and staging
+
 Plan the sequence before drawing the poses. A porter approaches a crate empty-handed, lifts it, crosses the gangplank, sets it down, then returns unladen. Draw the loaded and unloaded states and align the hands at pickup and release. A shopper travels between stalls, inspects goods and speaks to a seller. A sailor checks a line, stops to confer with a crewmate and heads to the next station. Stagger their pauses and routes.
 
-Use separate idle, walk and run drawings. Walking is the default. Holding Shift runs with a longer stride, stronger arm swing and forward lean. Match foot contact to distance traveled. Register at the supporting foot across views. Watch a full loop on the dock for sliding, hovering, popping collars, flickering dyes, changing faces and props passing through hands.
+Walking is the default. Holding Shift runs with a longer stride, stronger arm swing and forward lean. Match foot contact to distance traveled. Register at the supporting foot across views. Watch a full loop on the dock or street at play speed for sliding, hovering, popping collars, flickering dyes, changing faces, clipped extremities, and props passing through hands.
 
 ## Example art briefs
 
@@ -159,8 +183,8 @@ For the fourth cooper face, run `./"Preview Dock.command" -DockFace=4 -DockZoom`
 | Resident and sailor joints | [neck-rig.mjs](../art/review/neck-rig.mjs) and [skin-palette.mjs](../art/review/skin-palette.mjs) keep the head registered and the skin consistent through work and conversation. |
 | Player height and build defaults | [partner_catalog.py](../Harbour/Tools/partner_catalog.py) generates the species scales in [Catalog.json](../Harbour/Plugins/CartyxPartner/Resources/Catalog.json). [PartnerSheet.h](../Harbour/Plugins/CartyxPartner/Source/CartyxPartner/Private/PartnerSheet.h) holds the player’s relative height and separate Dwarf build. |
 | Unreal sampling and registration | [PartnerArt.cpp](../Harbour/Plugins/CartyxPartner/Source/CartyxPartner/Private/PartnerArt.cpp). Use the same sampling and light response for residents and players. |
-| Animated source sheets, poses, tints and cast membership | [harbor](../art/review/harbor/), [build-harbor.mjs](../art/review/build-harbor.mjs), [harbor-cast.mjs](../art/review/harbor-cast.mjs) |
+| Animated source sheets, poses, tints and cast membership | [harbor](../art/review/harbor/), [harbor-v2](../art/review/harbor-v2/) (`front-*`, `walk-mid-*`, `run-mid-*`, `sit-*`), [build-harbor.mjs](../art/review/build-harbor.mjs), [motion-fx.mjs](../art/review/motion-fx.mjs), [harbor-cast.mjs](../art/review/harbor-cast.mjs) |
 | Beard alignment on each male portrait | [beard-fit.mjs](../art/review/beard-fit.mjs). Compare the same head, hairstyle and beard with **Show first fit** in the cast book. |
-| Animated wardrobe and daily routines | [PartnerTailor.cpp](../Harbour/Plugins/CartyxPartner/Source/CartyxPartner/Private/PartnerTailor.cpp), [PartnerRoutines.cpp](../Harbour/Plugins/CartyxPartner/Source/CartyxPartner/Private/PartnerRoutines.cpp) |
+| Animated wardrobe, 8-frame gaits, sitting and daily routines | [PartnerTailor.cpp](../Harbour/Plugins/CartyxPartner/Source/CartyxPartner/Private/PartnerTailor.cpp), [PartnerStreet.cpp](../Harbour/Plugins/CartyxPartner/Source/CartyxPartner/Private/PartnerStreet.cpp), [PartnerRoutines.cpp](../Harbour/Plugins/CartyxPartner/Source/CartyxPartner/Private/PartnerRoutines.cpp) |
 
 The six images in this guide are fixed copies of the dock export from commit `c90ebdd`. In reading order their filenames under `Harbour/Saved/DockFit/` were `trade-female-0.png`, `female-1.png`, `male-1.png`, `trade-male-0.png`, `trade-female-10.png` and `trade-male-3.png`. The exporter regenerates working files there and leaves the guide unchanged.
