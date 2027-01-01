@@ -98,6 +98,26 @@ if (id==12.) {
     float2 bBevel=(2.*step(.5,bf)-1.)*(1.-smoothstep(.2,1.9,bd));
     Relief=normalize(float3(bBevel*.45+relief*1.1,1.));
     FinishRoughness=lerp(.76,.18,wetW);
+} else if (id==28.) {
+    // Architectural Building Footprint Pad (revealed whenever a building or landmark is cut away!):
+    // Dark charcoal-slate interior flagstones with subtle diagonal blueprint cross-hatching and a crisp
+    // warm parchment/limestone perimeter border so the player immediately sees the exact building boundary!
+    float2 edgeDist=min(p,size-p);
+    float border=min(edgeDist.x,edgeDist.y);
+    float outerRim=1.-smoothstep(10.,18.,border);
+    float innerRule=smoothstep(22.,26.,border)*(1.-smoothstep(28.,33.,border));
+    // Subtle diagonal architectural hatch lines (45 deg, spaced every 44 cm) + soft flagstone grain
+    float diag=abs(frac((Pos.x+Pos.y)/44.)-0.5);
+    float hatch=1.-smoothstep(0.03,0.085,diag);
+    float2 fg=floor(Pos.xy/65.);
+    float fRnd=frac(sin(dot(fg,float2(127.1,311.7)))*43758.5453);
+    float3 interior=lerp(float3(.042,.048,.058),float3(.068,.076,.090),fRnd)*(.82+.35*stone);
+    interior=lerp(interior,float3(.115,.130,.155),hatch*.55);
+    float3 rimCol=float3(.34,.31,.25)*(.82+.35*grain);
+    col=lerp(interior,rimCol,saturate(outerRim+innerRule*.75));
+    glow+=col*float3(.10,.11,.13)+rimCol*(outerRim*.16+innerRule*.12);
+    Relief=normalize(float3(relief*.35,1.));
+    FinishRoughness=.72;
 } else if (id>=13. && id<=16.) {
     // Weathered 1840s striped canvas awnings (soot-kissed hems & rain-streaked cloth)
     float3 paint=id==13.?float3(.66,.47,.24):id==14.?float3(.31,.036,.022):id==15.?float3(.026,.082,.138):float3(.108,.144,.064);

@@ -212,6 +212,7 @@ class FCartyxPartner : public IModuleInterface
                 {7, Crew::ESkyPhase::Golden, Crew::EWeatherMode::Dry,      TEXT("13_CentralWharf_Golden"),  -1},
                 {2, Crew::ESkyPhase::Day,    Crew::EWeatherMode::Snow,     TEXT("14_StateStreet_SnowDay"),  -1},
                 {0, Crew::ESkyPhase::Dusk,   Crew::EWeatherMode::Downpour, TEXT("15_LongWharf_Downpour"),   -1},
+                {2, Crew::ESkyPhase::Day,    Crew::EWeatherMode::Dry,      TEXT("16_StreetCutaway_Pads"),   -1},
             };
 
             const int32 Warmup = 45;
@@ -255,8 +256,17 @@ class FCartyxPartner : public IModuleInterface
                             {
                                 UKismetMaterialLibrary::SetVectorParameterValue(W, CamMPC, TEXT("PlayerPos"),
                                     FLinearColor(float(AX), float(AY), float(AZ), 0.0f));
-                                UKismetMaterialLibrary::SetVectorParameterValue(W, CamMPC, TEXT("StreetCut"),
-                                    FLinearColor(-99999.f, -99999.f, 0.f, 0.f));
+                                if (FCString::Strstr(S.Suffix, TEXT("StreetCutaway")) != nullptr)
+                                {
+                                    // Demonstrate full-street South cutaway (Row 1..3 dissolved -> architectural footprint pads!)
+                                    UKismetMaterialLibrary::SetVectorParameterValue(W, CamMPC, TEXT("StreetCut"),
+                                        FLinearColor(5740.f, 5740.f, 1.0f, 1.0f));
+                                }
+                                else
+                                {
+                                    UKismetMaterialLibrary::SetVectorParameterValue(W, CamMPC, TEXT("StreetCut"),
+                                        FLinearColor(-99999.f, -99999.f, 0.f, 0.f));
+                                }
                                 if (S.BoardDeckIdx >= 0 && Decks.IsValidIndex(S.BoardDeckIdx))
                                 {
                                     const auto& D = Decks[S.BoardDeckIdx];

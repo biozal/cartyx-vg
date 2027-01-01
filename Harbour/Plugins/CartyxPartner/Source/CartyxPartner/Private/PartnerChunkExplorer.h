@@ -280,6 +280,7 @@ public:
     TArray<FVector> PartyTrail;    // Breadcrumb trail so Sandra & Joey follow Adam smoothly around corners!
     TArray<FBobbingShip> Ships;    // Moored tall ships bobbing continuously in calm & storm waves!
     TArray<FHingedGangplank> Gangplanks; // Hinged gangplanks pivoting at wharf edge & riding smoothly with each ship!
+    TArray<TPair<TWeakObjectPtr<AActor>, TWeakObjectPtr<AActor>>> HeroPads; // Exact ground footprint pads paired 1:1 with each Hero Landmark!
     TSharedPtr<SChunkMiniMap> MiniMap;
     TSharedPtr<FChunkExplorerInput> InputProcessor;
     FSkyState Sky;
@@ -822,6 +823,30 @@ public:
                 }
             }
         }
+        // Pass 3: Pair every Hero Landmark (Boston1840Hero) 1:1 with its dedicated ground footprint pad (Boston1840HeroPad)!
+        HeroPads.Reset();
+        TMap<FName, AActor*> KeyToHero;
+        for (TActorIterator<AStaticMeshActor> It(InWorld); It; ++It)
+        {
+            if (!It->ActorHasTag(FName(TEXT("Boston1840Hero")))) continue;
+            for (const FName& T : It->Tags)
+            {
+                if (T.ToString().StartsWith(TEXT("HeroKey:"))) { KeyToHero.Add(T, *It); break; }
+            }
+        }
+        for (TActorIterator<AStaticMeshActor> It(InWorld); It; ++It)
+        {
+            if (!It->ActorHasTag(FName(TEXT("Boston1840HeroPad")))) continue;
+            It->SetActorHiddenInGame(true);
+            for (const FName& T : It->Tags)
+            {
+                if (AActor** FoundHero = KeyToHero.Find(T))
+                {
+                    HeroPads.Add(TPair<TWeakObjectPtr<AActor>, TWeakObjectPtr<AActor>>(*FoundHero, *It));
+                    break;
+                }
+            }
+        }
     }
 
     void TickShips()
@@ -1292,17 +1317,57 @@ public:
             const FVector EyeCam(Pos.X - Dist + CamLookLead.X, Pos.Y + CamLookLead.Y, Pos.Z + TargetHeight);
             const FVector AdamCenter(Pos.X, Pos.Y, Pos.Z + 125.0);
 
-            if (EffectiveCutX > -9000.0)
+            // Compute exact un-inflated world bounds for Meshy landmarks & trees (ignoring bounds_scale=1.8!):
+            // - A multi-row landmark (Custom House, Quincy Market, Faneuil Hall, Court House) NEVER disappears while
+            //   its northern half still extends beside/ahead of the party (RealBox.Max.X >= Pos.X - 30 cm), preventing
+            //   walking into an invisible building!
+            // - Once the ENTIRE building is South of EffectiveCutX (OR strictly South of the party AND blocking the
+            //   camera sightline), it cleanly hides and reveals its dark cross-hatched architectural footprint pad!
+            const FVector CamPts[2] = { EyeCam, Snap ? EyeCam : CamCurrentPos };
+            for (TActorIterator<AStaticMeshActor> It(W); It; ++It)
             {
-                for (TActorIterator<AStaticMeshActor> It(W); It; ++It)
+                const bool IsHero = It->ActorHasTag(FName(TEXT("Boston1840Hero")));
+                const bool IsTree = It->ActorHasTag(FName(TEXT("Boston1840Tree")));
+                const bool IsShip = It->ActorHasTag(FName(TEXT("Boston1840Ship")));
+                if (!IsHero && !IsTree && !IsShip) continue;
+
+                FBox RealBox(ForceInit);
+                if (auto* SMC = It->GetStaticMeshComponent())
                 {
-                    if (It->ActorHasTag(FName(TEXT("Boston1840Hero")))
-                        || It->ActorHasTag(FName(TEXT("Boston1840Tree")))
-                        || It->ActorHasTag(FName(TEXT("Boston1840Ship"))))
+                    if (UStaticMesh* SM = SMC->GetStaticMesh())
                     {
-                        if (It->GetActorLocation().X < EffectiveCutX)
+                        RealBox = SM->GetBoundingBox().TransformBy(It->GetActorTransform());
+                    }
+                }
+                if (!RealBox.IsValid) RealBox = It->GetComponentsBoundingBox(true);
+
+                if (IsShip)
+                {
+                    if (EffectiveCutX > -9000.0 && RealBox.Max.X < EffectiveCutX)
+                    {
+                        BlockingMeshy.Add(*It);
+                    }
+                    continue;
+                }
+
+                // Multi-row safety: NEVER hide a hero landmark while its northern wall is still beside/ahead of Adam!
+                if (IsHero && RealBox.Max.X >= Pos.X - 30.0) continue;
+
+                if (EffectiveCutX > -9000.0 && RealBox.Max.X < EffectiveCutX + (IsHero ? 80.0 : 0.0))
+                {
+                    BlockingMeshy.Add(*It);
+                }
+                else if (IsHero && RealBox.Max.X < Pos.X - 30.0)
+                {
+                    // Also hide a multi-row landmark the moment the party walks directly behind its back wall!
+                    const FBox PadBox = RealBox.ExpandBy(FVector(60.0, 120.0, 120.0));
+                    for (const auto& Member : Party)
+                    {
+                        const FVector MPt(Member.Pos.X, Member.Pos.Y, Member.Pos.Z + 115.0);
+                        if (FMath::LineBoxIntersection(PadBox, EyeCam, MPt, MPt - EyeCam))
                         {
                             BlockingMeshy.Add(*It);
+                            break;
                         }
                     }
                 }
@@ -1314,7 +1379,6 @@ public:
             // NEVER popping ships out when exploring out on the harbor piers (Pos.X < -75 cm)!
             if (Pos.X >= -75.0)
             {
-                const FVector CamPts[2] = { EyeCam, Snap ? EyeCam : CamCurrentPos };
                 for (const auto& BS : Ships)
                 {
                     if (!BS.Actor.IsValid()) continue;
@@ -1362,6 +1426,18 @@ public:
                 {
                     B->SetActorHiddenInGame(true);
                     HiddenOccluders.Add(B);
+                }
+            }
+
+            // Reveal each Hero Landmark's dark cross-hatched architectural footprint pad on the exact frame the
+            // landmark is cut away, and hide it cleanly whenever the landmark is visible!
+            for (const auto& Pair : HeroPads)
+            {
+                if (!Pair.Key.IsValid() || !Pair.Value.IsValid()) continue;
+                const bool ShowPad = Pair.Key->IsHidden();
+                if (Pair.Value->IsHidden() == ShowPad)
+                {
+                    Pair.Value->SetActorHiddenInGame(!ShowPad);
                 }
             }
 

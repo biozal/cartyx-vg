@@ -341,16 +341,23 @@ glow=lerp(glow,FogTint.rgb,.81*distanceFade);
 col*=1.-.88*distanceFade;
 Light=glow;
 // Full-Street South Cutaway: cleanly dissolves ENTIRE street rows South of the party's current street!
-// Never slices individual buildings in half, and keeps cobblestone streets, brick sidewalks, curbs & lawns 100% solid!
+// Keeps cobblestone streets, brick sidewalks, curbs, lawns & architectural building footprint pads (id==28) 100% solid,
+// clips building plinth tops (SurfNorm.z > 0.45) and walls above +10 cm so the dark cross-hatched footprint pad
+// shines straight through cleanly framed by a crisp architectural foundation curb!
 float cutMask=1.0;
-if(StreetCut.w>.01 && id!=12. && id!=25. && id!=26. && id!=27. && Pos.x<StreetCut.x) {
+if(StreetCut.w>.01 && id!=12. && id!=25. && id!=26. && id!=27. && id!=28. && Pos.x<StreetCut.x) {
     float surfZ=(Pos.x<=1000.)?0.:(Pos.x<=10600.?420.*((Pos.x-1000.)/9600.):420.+560.*pow(min(1.,(Pos.x-10600.)/3400.),2.));
-    if(Pos.z>surfZ+22.) {
-        float fade=(Pos.x<StreetCut.y)?1.0:saturate(StreetCut.z);
+    float fade=(Pos.x<StreetCut.y)?1.0:saturate(StreetCut.z);
+    if(Pos.z>surfZ+10. || SurfNorm.z>0.45) {
         float keep=1.0-fade;
         int2 pix=int2(floor(Parameters.SvPosition.xy))&3;
         float bayer=(float(((pix.x^pix.y)&1)*8+(pix.y&1)*4+(((pix.x^pix.y)>>1)&1)*2+((pix.y>>1)&1))+.5)/16.;
         cutMask=(keep>bayer)?1.0:0.0;
+    } else if(fade>.25) {
+        // Crisp warm architectural limestone rim along the cut-away ground curb
+        float rimT=smoothstep(surfZ+2.,surfZ+10.,Pos.z)*fade;
+        col=lerp(col,float3(.34,.31,.25),rimT*.82);
+        Light+=float3(.08,.07,.055)*rimT;
     }
 }
 CutMask=cutMask;

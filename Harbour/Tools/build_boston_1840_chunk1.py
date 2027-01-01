@@ -43,6 +43,7 @@ import boston_1840_street_signs as st_signs
 SOIL = 25       # Street1840.hlsl dark damp tree-pit soil & mulch
 GRASS = 26      # Street1840.hlsl New England grass & moss turf
 BRICK_WALK = 27 # Street1840.hlsl aged mossy red-brick Boston sidewalk (Acorn St. style!)
+FOOTPRINT = 28  # Street1840.hlsl dark cross-hatched architectural pad revealed when a building is cut away!
 
 
 def ground_z(x: float, y: float) -> float:
@@ -754,8 +755,38 @@ def main():
             a.tags = [u.Name(t) for t in tags]
         return a, c
 
+    hero_pad_counter = [0]
+
+    def add_footprint_pad(x0, x1, y0, y1):
+        """Flush dark cross-hatched architectural footprint pad tucked strictly inside a procedural building's plinth
+        (100% hidden while solid, instantly revealed on the ground whenever the building is cut away!)."""
+        za, zb = ground_z(x0, 0) + 5.2, ground_z(x1, 0) + 5.2
+        ground_w.face(
+            [(x0, y0, za), (x1, y0, zb), (x1, y1, zb), (x0, y1, za)],
+            [(0, 0), (x1 - x0, 0), (x1 - x0, y1 - y0), (0, y1 - y0)],
+            (x1 - x0, y1 - y0), FOOTPRINT, 0.5, (0, 0, 1),
+        )
+
+    def spawn_hero_footprint_pad(label, x0, x1, y0, y1):
+        """Dedicated sloped ground-conforming footprint pad for a Hero Landmark: starts HIDDEN while the landmark
+        is visible (zero protrusion around steps/porticos) and toggles ON the exact frame the landmark is cut away!"""
+        idx = hero_pad_counter[0]
+        hero_pad_counter[0] += 1
+        pad_w = Ward(1860 + idx)
+        za, zb = ground_z(x0, 0) + 5.5, ground_z(x1, 0) + 5.5
+        pad_w.face(
+            [(x0, y0, za), (x1, y0, zb), (x1, y1, zb), (x0, y1, za)],
+            [(0, 0), (x1 - x0, 0), (x1 - x0, y1 - y0), (0, y1 - y0)],
+            (x1 - x0, y1 - y0), FOOTPRINT, 0.5, (0, 0, 1),
+        )
+        pad_mesh = pad_w.build(f'SM_B1840_HeroPad_{idx}')
+        pa, _ = spawn_mesh(f'HeroPad_{label}', pad_mesh, ward_mat, (0, 0, 0),
+                           shadow=False, collide=False, ch0=True, ch1=True, bounds=1.5,
+                           tags=['Boston1840HeroPad', f'HeroKey:{label}'])
+        pa.set_actor_hidden_in_game(True)
+
     def place_meshy(label, mesh_path, center_xy, yaw_deg, target_length_cm=None, z_off=0.0, tag='Boston1840Hero',
-                    collide=True, target_height_cm=None, scale_xyz=None):
+                    collide=True, target_height_cm=None, scale_xyz=None, stamp_footprint=True):
         mesh = E.load_asset(mesh_path)
         if not mesh:
             return None
@@ -774,9 +805,16 @@ def main():
         cx, cy = center_xy
         gz = ground_z(cx, cy) + z_off
         lz = gz - b.min.z * sz - 2.0
+        tags_list = [tag, f'HeroKey:{label}'] if (tag == 'Boston1840Hero') else ([tag] if tag else None)
         a, _ = spawn_mesh(label, mesh, None, (cx, cy, lz), rot=(0, 0, yaw_deg),
                           scale=(sx, sy, sz), shadow=True, collide=collide, ch0=True, ch1=True, bounds=1.8,
-                          tags=[tag] if tag else None)
+                          tags=tags_list)
+        if stamp_footprint and tag == 'Boston1840Hero':
+            rad = math.radians(yaw_deg)
+            c, s_r = abs(math.cos(rad)), abs(math.sin(rad))
+            wx = 0.5 * (dx * sx * c + dy * sy * s_r)
+            wy = 0.5 * (dx * sx * s_r + dy * sy * c)
+            spawn_hero_footprint_pad(label, cx - wx, cx + wx, cy - wy, cy + wy)
         return a
 
     # =========================================================================
@@ -1074,6 +1112,7 @@ def main():
     for bx, by, bw, fl, col, sname, trm, rf, dr in t1_buildings:
         city.home(bx, by, bw, fl, col, sname, trm, rf, door=dr)
         city.fixture(bx - 165, by - bw * 0.35, 0, 56)
+        add_footprint_pad(bx - 10.0, bx + min(bw, 630.0) + 10.0, by - bw * 0.5 - 2.0, by + bw * 0.5 + 2.0)
     # Clean, uncluttered Commercial St. stand & cargo carts (plenty of walking room!)
     city.stall(860,   980, RED,  True)
     city.cart(460,  -3350, False)
@@ -1096,6 +1135,7 @@ def main():
         for bx, by, bw, fl, col, sname, trm, rf, dr in r2_buildings:
             m.home(bx, by, bw, fl, col, sname, trm, rf, door=dr)
             m.fixture(bx - 165, by - bw * 0.35, 0, 56)
+            add_footprint_pad(bx - 10.0, bx + min(bw, 630.0) + 10.0, by - bw * 0.5 - 2.0, by + bw * 0.5 + 2.0)
         # Just 2 spaciously placed historic market stalls along Quincy Market's South Market plaza (uncluttered!)
         for sx, hue in [(2150, RED), (3450, BLUE)]:
             m.stall(sx, 2120, hue, True)
@@ -1120,6 +1160,7 @@ def main():
         for bx, by, bw, fl, col, sname, trm, rf, dr in r3_buildings:
             m.home(bx, by, bw, fl, col, sname, trm, rf, door=dr)
             m.fixture(bx - 165, by - bw * 0.35, 0, 56)
+            add_footprint_pad(bx - 10.0, bx + min(bw, 630.0) + 10.0, by - bw * 0.5 - 2.0, by + bw * 0.5 + 2.0)
         m.stall(4720, 1020, BLUE, True)
         m.cart(4350, -3050, True)
         for ax in (3850, 4550):
@@ -1145,6 +1186,8 @@ def main():
         for bx, by, bw, fl, col, sname, trm, rf, dr in r4_buildings:
             m.home(bx, by, bw, fl, col, sname, trm, rf, door=dr)
             m.fixture(bx - 165, by - bw * 0.35, 0, 56)
+            add_footprint_pad(bx - 10.0, bx + min(bw, 630.0) + 10.0, by - bw * 0.5 - 2.0, by + bw * 0.5 + 2.0)
+        add_footprint_pad(7765.0, 8420.0, -345.0, 345.0)  # Old State House footprint pad (tucked inside brick walls!)
         # Iconic Town House / Old State House at X = 7950, Y = 0 (exact BostonSquare.png centerpiece!)
         hall = Ward(1774)
         boston_mesh.state_house(hall, 0, 0)
@@ -1184,6 +1227,7 @@ def main():
         for bx, by, bw, fl, col, sname, trm, rf, dr in r5_buildings:
             m.home(bx, by, bw, fl, col, sname, trm, rf, door=dr)
             m.fixture(bx - 165, by - bw * 0.35, 0, 56)
+            add_footprint_pad(bx - 10.0, bx + min(bw, 630.0) + 10.0, by - bw * 0.5 - 2.0, by + bw * 0.5 + 2.0)
         # King's Chapel portico warm amber approach lamps
         for side in (-1, 1):
             m.fixture(10420, -3650 + side * 290, 0, 62)
@@ -1314,7 +1358,21 @@ def main():
         ]):
             place_meshy(f'Burying_Stones_{gidx:02d}', prop_cat['Burying_Gravestones']['mesh'], (gx, gy), gyaw, 220.0, tag=None, collide=False)
 
-    # Compile & spawn handcrafted Ward ground, city, trade signs, and street signs!
+    # =========================================================================
+    # 7. TRUE 1840s HERO LANDMARKS (placed BEFORE compiling Chunk1_Ground so their footprint pads are baked in!)
+    # =========================================================================
+    place_meshy('Hero_KingsChapel',     layout.HERO_LANDMARKS_CHUNK_1['KingsChapel']['asset'],    (11280, -3650),  90.0, target_height_cm=1350.0)
+    place_meshy('Hero_CustomHouse1840', layout.HERO_LANDMARKS_CHUNK_1['CustomHouse1840']['asset'],( 1680, -1250), 180.0, target_height_cm=1180.0)
+    place_meshy('Hero_QuincyMarket',    layout.HERO_LANDMARKS_CHUNK_1['QuincyMarket']['asset'],   ( 2950,  2900),   0.0, scale_xyz=(15.5, 19.5, 20.5))
+    place_meshy('Hero_FaneuilHall',     layout.HERO_LANDMARKS_CHUNK_1['FaneuilHall']['asset'],    ( 5350,  2900), 180.0, target_height_cm=1450.0)
+    place_meshy('Hero_CourtHouse1836',  layout.HERO_LANDMARKS_CHUNK_1['CourtHouse1836']['asset'], ( 9380,  1120), 180.0, target_height_cm=1020.0)
+    place_meshy('Hero_TremontHouse',    layout.HERO_LANDMARKS_CHUNK_1['TremontHouse']['asset'],   (11450,  -750), 180.0, target_height_cm=1180.0)
+    place_meshy('Hero_TremontTheatre',  layout.HERO_LANDMARKS_CHUNK_1['TremontTheatre']['asset'], (11450, -5250), 180.0, target_height_cm=1180.0)
+    place_meshy('Skyline_StateHouse',   layout.HERO_LANDMARKS_CITYWIDE['StateHouse1840'],         (13450, -2450), 180.0, target_height_cm=2650.0, tag=None, collide=False, stamp_footprint=False)
+    place_meshy('Skyline_ParkStChurch', layout.HERO_LANDMARKS_CITYWIDE['ParkStreetChurch1840'],   (13150, -5650), 180.0, target_height_cm=3400.0, tag=None, collide=False, stamp_footprint=False)
+    place_meshy('Skyline_OldNorth',     layout.HERO_LANDMARKS_CITYWIDE['OldNorth1840'],           (12650,  4650), 180.0, target_height_cm=3100.0, tag=None, collide=False, stamp_footprint=False)
+
+    # Compile & spawn handcrafted Ward ground (including all building & hero footprint pads!), city, trade signs, and street signs!
     spawn_mesh('Chunk1_Ground', ground_w.build('SM_B1840_WardGround'), ward_mat, (0, 0, 0),
                shadow=False, collide=True, ch0=True, ch1=True, bounds=2.0)
     spawn_mesh('Chunk1_WardCity', city.build('SM_B1840_WardCity'), ward_mat, (0, 0, 0),
@@ -1340,28 +1398,7 @@ def main():
         plc_i.set_cast_shadows(False)
         props(plc_i, lighting_channels=u.LightingChannels(True, True, False))
 
-    # =========================================================================
-    # 7. TRUE 1840s HERO LANDMARKS (TRUE ARCHITECTURAL STORY/DOOR SCALE!)
-    #    Matched directly to our 303 cm/floor & 282 cm doors (remember get_actor_bounds includes bounds_scale=1.8!).
-    # =========================================================================
-    # King's Chapel on Tremont & School St. (true 1350 cm church + bell tower, 285 cm grand doorway!)
-    place_meshy('Hero_KingsChapel',     layout.HERO_LANDMARKS_CHUNK_1['KingsChapel']['asset'],    (11280, -3650),  90.0, target_height_cm=1350.0)
-    # 1840s Custom House at India St. / Commercial St. (true 1180 cm Doric granite rotunda + dome!)
-    place_meshy('Hero_CustomHouse1840', layout.HERO_LANDMARKS_CHUNK_1['CustomHouse1840']['asset'],( 1680, -1250), 180.0, target_height_cm=1180.0)
-    # Quincy Market running TRUE EAST-WEST (yaw=0!) between South Market St. (+2000) & North Market St. (+3800)!
-    # True 1095 cm copper dome + ~690 cm 2-story granite wings (2.5x taller than market stalls, clean South Market St.!)
-    place_meshy('Hero_QuincyMarket',    layout.HERO_LANDMARKS_CHUNK_1['QuincyMarket']['asset'],   ( 2950,  2900),   0.0, scale_xyz=(15.5, 19.5, 20.5))
-    # Faneuil Hall immediately INLAND (West) of Quincy Market opening onto Dock Square (true 1450 cm 3-story + cupola!)
-    place_meshy('Hero_FaneuilHall',     layout.HERO_LANDMARKS_CHUNK_1['FaneuilHall']['asset'],    ( 5350,  2900), 180.0, target_height_cm=1450.0)
-    # Suffolk Court House (1836) on Court St. (true 1020 cm grand 3-story granite courthouse, cleanly North of Old State House!)
-    place_meshy('Hero_CourtHouse1836',  layout.HERO_LANDMARKS_CHUNK_1['CourtHouse1836']['asset'], ( 9380,  1120), 180.0, target_height_cm=1020.0)
-    # Tremont House (1829) & Tremont Theatre (1827) on Tremont Street (true 1180 cm grand 4-story granite hotel & theatre!)
-    place_meshy('Hero_TremontHouse',    layout.HERO_LANDMARKS_CHUNK_1['TremontHouse']['asset'],   (11450,  -750), 180.0, target_height_cm=1180.0)
-    place_meshy('Hero_TremontTheatre',  layout.HERO_LANDMARKS_CHUNK_1['TremontTheatre']['asset'], (11450, -5250), 180.0, target_height_cm=1180.0)
-    # Beacon Hill & North End Skyline
-    place_meshy('Skyline_StateHouse',   layout.HERO_LANDMARKS_CITYWIDE['StateHouse1840'],         (13450, -2450), 180.0, target_height_cm=2650.0, tag=None, collide=False)
-    place_meshy('Skyline_ParkStChurch', layout.HERO_LANDMARKS_CITYWIDE['ParkStreetChurch1840'],   (13150, -5650), 180.0, target_height_cm=3400.0, tag=None, collide=False)
-    place_meshy('Skyline_OldNorth',     layout.HERO_LANDMARKS_CITYWIDE['OldNorth1840'],           (12650,  4650), 180.0, target_height_cm=3100.0, tag=None, collide=False)
+    # (Hero landmarks were placed above prior to baking Chunk1_Ground footprint pads!)
 
     # =========================================================================
     # 8. 6 HIGH-DEF BOARDABLE SHIPS (28-31m SPACIOUS GALLEONS + HINGED GANGPLANKS CLEAR OF RIGGING!)
