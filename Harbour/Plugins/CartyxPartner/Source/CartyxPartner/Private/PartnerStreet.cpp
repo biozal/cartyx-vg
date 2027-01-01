@@ -69,7 +69,11 @@ static int FaceMove(FVector2D Move)
 {
     return (FMath::RoundToInt(FMath::Atan2(Move.Y,-Move.X)*4./UE_DOUBLE_PI)+8)%8;
 }
-void FWalker::Update(FVector2D Where,int Direction,bool Moving,bool Running,double Time)
+int FWalker::SitBaseFrame() const
+{
+    return Costume==22?FArt::PlayerSit:Motion::CompanionSit;
+}
+void FWalker::Update(FVector2D Where,int Direction,bool Moving,bool Running,double Time,int CastShift)
 {
     if (!Body.IsValid()||!Material.IsValid()) return;
     const bool Local=Costume>=0;
@@ -82,29 +86,48 @@ void FWalker::Update(FVector2D Where,int Direction,bool Moving,bool Running,doub
     if (Moving)
     {
         const double Cycle=HasGaits()?FGait::Cycle(Running,StrideScale*Height/272.f):
-            Local?(Costume==14||Costume==9?166.:190.):FGait::Cycle(Running,Height/272.f);
+            Local?(Running?240.:(Costume==14||Costume==9?166.:190.)):FGait::Cycle(Running,Height/272.f);
         Phase=FMath::Frac(Phase+FVector2D::Distance(Where,Pos)/Cycle);
     }
     int Frame;
     if (!Local) Frame=Moving?FGait::Frame(Phase,Running):int(Time*5.5)%8;
     else
     {
-        int Step=int(Phase*4)&3;
+        const int Step8=int(Phase*8)&7;
+        const int Step=Step8>>1;
         bool Flip=Facing>=5;
         if (ReviewPose()||Pose>=0) Frame=Pose;
         else if (HasGaits())
         {
-            int View=FMath::Min(Facing,8-Facing);
-            Frame=Moving?(Running?16:4)+(View==0?0:View>=3?8:4)+Step:FMath::Min(3,View);
+            const int View=FMath::Min(Facing,8-Facing);
+            const int Dir=View==0?0:View>=3?2:1;
+            if (Moving)
+            {
+                const int OddBase=Costume==22
+                    ?(Running?FArt::PlayerRunOdd:FArt::PlayerWalkOdd)
+                    :(Running?Motion::CompanionRunOdd:Motion::CompanionWalkOdd);
+                Frame=(Step8&1)?OddBase+Dir*4+Step:(Running?16:4)+Dir*4+Step;
+            }
+            else Frame=FMath::Min(3,View);
         }
         else if (Costume==12)
         {
+            const auto* Art=(ResidentIndex>=0&&ResidentIndex<30)?&Motion::Cast[CastShift][ResidentIndex]:nullptr;
             if (!Moving) Frame=Carrying?1:20;
+            else if (!Carrying&&Running&&Art&&Art->RunStart>0) Frame=Art->RunStart+Step8;
+            else if (!Carrying&&Art&&Art->WalkMid>0) Frame=(Step8&1)?Art->WalkMid+Step:4+Step;
             else Frame=Step+(!Carrying?4:Facing==4?12:Facing==0?8:0);
         }
         else
         {
-            Frame=Moving?4+Step:(int(Time*2.1)&3);
+            const auto* Art=(ResidentIndex>=0&&ResidentIndex<30)?&Motion::Cast[CastShift][ResidentIndex]:nullptr;
+            if (Moving)
+            {
+                if (Running&&Art&&Art->RunStart>0) Frame=Art->RunStart+Step8;
+                else if (Art&&Art->WalkMid>0) Frame=(Step8&1)?Art->WalkMid+Step:4+Step;
+                else Frame=4+Step;
+            }
+            else Frame=(int(Time*2.1)&3);
         }
         if (Flipped!=Flip)
         {
@@ -115,7 +138,8 @@ void FWalker::Update(FVector2D Where,int Direction,bool Moving,bool Running,doub
     if (Frame!=LastFrame) Material->SetScalarParameterValue(TEXT("Frame"),Frame);
     // A held breath is one world-art pixel per step. Leave the boot
     // position unchanged and return to the base pose before a stride.
-    int Rise=HasGaits()&&!Moving?FMath::RoundToInt(1.+FMath::Sin(Time*2.13)):0;
+    const bool SittingTransition=SeatState==ESeatState::SittingDown||SeatState==ESeatState::StandingUp;
+    int Rise=HasGaits()&&!Moving&&!SittingTransition?FMath::RoundToInt((SeatState==ESeatState::Seated?.5:1.)*(1.+FMath::Sin(Time*2.13))):0;
     float Span=Height*(1+Rise/178.f);
     if (Rise!=Breath)
     {
@@ -185,6 +209,10 @@ void FStreet::Stop(UWorld* World)
     }
     People.Reset();
     Trail.Reset();
+    Seats.Reset();
+    ChurchSceneActive=false;
+    ChurchSceneDone=false;
+    ChurchSceneTime=0;
     Cancel();
     Chat = {};
     Started = false;
@@ -249,6 +277,7 @@ bool FStreet::Start(UWorld* World,FSheet& Source)
         W.Facing=Facing;
         W.Phase=FMath::Frac(People.Num()*.37);
         W.Costume=Costume;
+        if (People.Num()>4) W.ResidentIndex=People.Num()-5;
         W.OnDeck=Deck!=0;
         W.CanBoard=!DockPreview && People.Num()<=4;
         W.Delay=People.Num()*1.723;
@@ -367,6 +396,7 @@ bool FStreet::Start(UWorld* World,FSheet& Source)
     UE_LOG(LogTemp,Display,TEXT("Boston roster %d figures, %d sailors on deck, Quay/Boston shift %d"),People.Num(),OnDeck,CastShift);
     if (OnDeck!=4) return false;
     DirectResidents();
+    InitSeats();
     Sky.Init(World);
     Started=true;
     Jump(Player);
@@ -376,28 +406,279 @@ bool FStreet::Start(UWorld* World,FSheet& Source)
 
 // These coordinates are shared with Tools/workrooms.py. A room is a real
 // part of the level, so the normal save position also restores its interior.
-static constexpr double Rooms[]={0.,-15400.,-19900.,-24400.};
+// 1=Sail loft, 2=Crown and Anchor Inn, 3=Printing office, 4=Boston Church sanctuary.
+static constexpr double Rooms[]={0.,-15400.,-19900.,-24400.,-28900.};
 static int WhichRoom(double Y)
 {
-    for (int I=1;I<=3;++I) if (FMath::Abs(Y-Rooms[I])<1020.) return I;
+    for (int I=1;I<=4;++I) if (FMath::Abs(Y-Rooms[I])<1020.) return I;
     return 0;
 }
 int FStreet::Room() const {return WhichRoom(Player.Y);}
-static const TCHAR* HouseNames[]={TEXT(""),TEXT("Sail loft"),TEXT("Crown and Anchor"),TEXT("Printing office")};
-static const FVector2D Outside[]={{0,0},{-65,3450},{143,6602},{265,10702}};
-static const FVector2D Shopkeep[]={{0,0},{91,3449},{367,6602},{523,10702}};
+static const TCHAR* HouseNames[]={TEXT(""),TEXT("Sail loft"),TEXT("Crown and Anchor"),TEXT("Printing office"),TEXT("Boston Church")};
+static const FVector2D Outside[]={{0,0},{-65,3450},{143,6602},{265,10702},{680,13747}};
+static const FVector2D Shopkeep[]={{0,0},{91,3449},{367,6602},{523,10702},{840,13747}};
 FStop FStreet::Host() const
 {
     const int I=Room();
-    const TCHAR* PeopleHere[]={TEXT(""),TEXT("Sailmaker"),TEXT("Innkeeper"),TEXT("Printer")};
+    const TCHAR* PeopleHere[]={TEXT(""),TEXT("Sailmaker"),TEXT("Innkeeper"),TEXT("Printer"),TEXT("Sanctuary")};
+    if (I==4) return {TEXT(""),{125.,Rooms[4]+675.},0.f};
     return {PeopleHere[I],{I==2?72.:120.,Rooms[I]+110.},343};
 }
 void FStreet::Leave()
 {
     if (!Room()) return;
+    ClearAllSeats();
     Cancel();
     Jump(Outside[Room()]);
     Save();
+}
+void FStreet::InitSeats()
+{
+    Seats.Reset();
+    // Room 4: Boston Church sanctuary horizontal pews (facing -X toward the nave & camera)
+    // so the Player, Adam, Sandra and Joey sit side-by-side in full unobstructed view!
+    // Seats 0..3 form the hero front pew at X = +28:
+    //   Seat 0 (Player): Y = -155, facing 3/4 right toward Adam, Sandra & Joey
+    //   Seat 1 (Adam):   Y =  -40, facing 3/4 left toward Player
+    //   Seat 2 (Sandra): Y =  +58, facing 3/4 left toward Player & Adam
+    //   Seat 3 (Joey):   Y = +140, facing 3/4 left toward Player
+    const double CY=Rooms[4];
+    Seats.Add({TEXT("Church pew"),4,{28.,CY-155.},{-62.,CY-155.},1,ESeatKind::Pew,ESeatStyle::ThreeQuarter,-1});
+    Seats.Add({TEXT("Church pew"),4,{28.,CY-40.},{-62.,CY-40.},7,ESeatKind::Pew,ESeatStyle::ThreeQuarter,-1});
+    Seats.Add({TEXT("Church pew"),4,{28.,CY+58.},{-62.,CY+58.},7,ESeatKind::Pew,ESeatStyle::ThreeQuarter,-1});
+    Seats.Add({TEXT("Church pew"),4,{28.,CY+140.},{-62.,CY+140.},7,ESeatKind::Pew,ESeatStyle::ThreeQuarter,-1});
+    // Back pew row (X = +222)
+    for (double Py:{-160.,-40.,80.,190.})
+        Seats.Add({TEXT("Church pew"),4,{222.,CY+Py},{148.,CY+Py},1,ESeatKind::Pew,ESeatStyle::ThreeQuarter,-1});
+    // Room 2: Crown and Anchor Inn benches & wooden pub chairs (both tavern tables)
+    const double IY=Rooms[2];
+    for (double Side:{-1.,1.})
+    {
+        const double Ty=IY+Side*579.;
+        Seats.Add({TEXT("Inn bench"),2,{11.,Ty-58.},{-34.,Ty-58.},1,ESeatKind::Bench,ESeatStyle::ThreeQuarter,-1});
+        Seats.Add({TEXT("Inn bench"),2,{11.,Ty+58.},{-34.,Ty+58.},1,ESeatKind::Bench,ESeatStyle::ThreeQuarter,-1});
+        Seats.Add({TEXT("Tavern chair"),2,{-72.,Ty-72.},{-114.,Ty-72.},2,ESeatKind::Chair,ESeatStyle::Side,-1});
+        Seats.Add({TEXT("Tavern chair"),2,{-72.,Ty+72.},{-114.,Ty+72.},6,ESeatKind::Chair,ESeatStyle::Side,-1});
+    }
+}
+int FStreet::NearestFreeSeat(FVector2D At,int InRoom,float MaxDist) const
+{
+    int Best=-1;
+    double BestD=MaxDist;
+    for (int I=0;I<Seats.Num();++I)
+    {
+        const auto& S=Seats[I];
+        if (S.Room!=InRoom||S.Occupant>=0) continue;
+        const double D=FMath::Min(FVector2D::Distance(At,S.Pos),FVector2D::Distance(At,S.Approach));
+        if (D<BestD) {BestD=D;Best=I;}
+    }
+    return Best;
+}
+bool FStreet::BeginSit(int ActorIdx,int SeatIdx,const TArray<FVector2D>& Waypoints)
+{
+    if (!People.IsValidIndex(ActorIdx)||!Seats.IsValidIndex(SeatIdx)) return false;
+    auto& W=*People[ActorIdx];
+    auto& S=Seats[SeatIdx];
+    if (!W.CanSit()||(S.Occupant>=0&&S.Occupant!=ActorIdx)) return false;
+    if (W.SeatIndex>=0&&Seats.IsValidIndex(W.SeatIndex)&&Seats[W.SeatIndex].Occupant==ActorIdx)
+        Seats[W.SeatIndex].Occupant=-1;
+    S.Occupant=ActorIdx;
+    W.SeatIndex=SeatIdx;
+    W.SeatState=ESeatState::Approaching;
+    W.SeatTimer=0;
+    W.SeatPath=Waypoints;
+    if (W.SeatPath.IsEmpty()||FVector2D::Distance(W.SeatPath.Last(),S.Approach)>12.)
+        W.SeatPath.Add(S.Approach);
+    W.SeatPath.Add(S.Pos);
+    return true;
+}
+void FStreet::BeginStand(int ActorIdx)
+{
+    if (!People.IsValidIndex(ActorIdx)) return;
+    auto& W=*People[ActorIdx];
+    if (W.SeatState==ESeatState::Standing||W.SeatState==ESeatState::StandingUp) return;
+    if (W.SeatState==ESeatState::Approaching)
+    {
+        if (Seats.IsValidIndex(W.SeatIndex)&&Seats[W.SeatIndex].Occupant==ActorIdx)
+            Seats[W.SeatIndex].Occupant=-1;
+        W.SeatIndex=-1;
+        W.SeatState=ESeatState::Standing;
+        W.SeatPath.Reset();
+        W.Pose=-1;
+        return;
+    }
+    W.SeatState=ESeatState::StandingUp;
+    W.SeatTimer=0;
+    W.SeatStartPos=W.Pos;
+    W.SeatPath.Reset();
+}
+void FStreet::ClearAllSeats()
+{
+    for (int I=0;I<People.Num();++I)
+    {
+        auto& W=*People[I];
+        W.SeatState=ESeatState::Standing;
+        W.SeatIndex=-1;
+        W.SeatTimer=0;
+        W.SeatPath.Reset();
+        W.Pose=-1;
+    }
+    for (auto& S:Seats) S.Occupant=-1;
+    ChurchSceneActive=false;
+}
+void FStreet::StartChurchPewScene()
+{
+    if (Room()!=4||People.Num()<4) return;
+    const double CY=Rooms[4];
+    ChurchSceneActive=true;
+    ChurchSceneTime=0;
+    // Place Adam, Sandra and Joey at the left sanctuary nave entrance along the crimson runner,
+    // staggered naturally so they walk fluently right across the aisle in full profile view,
+    // step up to the player's horizontal pew, and sit down side-by-side beside the player!
+    const FVector2D Starts[3]={{-165.,CY-480.},{-175.,CY-570.},{-160.,CY-655.}};
+    // Choose the 3 open seats on the hero front pew (indices 0..3) ordered from closest to Player outward!
+    TArray<int> OpenPewSeats;
+    const FVector2D PlayerSeatPos=Seats.IsValidIndex(People[0]->SeatIndex)?Seats[People[0]->SeatIndex].Pos:FVector2D(28.,CY-155.);
+    for (int S=0;S<4;++S)
+        if (Seats[S].Occupant<0) OpenPewSeats.Add(S);
+    OpenPewSeats.Sort([&](int A,int B)
+    {
+        return FVector2D::Distance(Seats[A].Pos,PlayerSeatPos)<FVector2D::Distance(Seats[B].Pos,PlayerSeatPos);
+    });
+    // Order: Adam (1) sits right beside the player, Sandra (3) next to Adam, Joey (2) beside Sandra!
+    const int CastOrder[3]={1,3,2};
+    for (int K=0;K<3&&K<OpenPewSeats.Num();++K)
+    {
+        const int ActorIdx=CastOrder[K];
+        const int SeatIdx=OpenPewSeats[K];
+        auto& W=*People[ActorIdx];
+        W.Pos=Starts[K];
+        W.Facing=2;
+        W.LastFrame=-1;
+        W.Pose=-1;
+        // Walk fluently along the wide crimson aisle (-155) right up to their pew spot,
+        // turn smoothly toward the bench (-62), then step onto the seat and sit down!
+        TArray<FVector2D> Path;
+        Path.Add({-155.,Seats[SeatIdx].Pos.Y});
+        Path.Add(Seats[SeatIdx].Approach);
+        BeginSit(ActorIdx,SeatIdx,Path);
+    }
+}
+void FStreet::StepSeatedActor(int ActorIdx,double Dt)
+{
+    auto& W=*People[ActorIdx];
+    if (!Seats.IsValidIndex(W.SeatIndex)) {W.SeatState=ESeatState::Standing;return;}
+    const auto& S=Seats[W.SeatIndex];
+    const int SitBase=W.SitBaseFrame();
+    if (W.SeatState==ESeatState::Approaching)
+    {
+        const double WalkSpd=(ActorIdx==2||ActorIdx==3)?138.:158.;
+        FVector2D Next=W.Pos;
+        int Face=W.Facing;
+        bool Moved=false;
+        if (!W.SeatPath.IsEmpty())
+        {
+            const FVector2D GoalPt=W.SeatPath[0];
+            const FVector2D Delta=GoalPt-W.Pos;
+            const double Dist=Delta.Size();
+            const double StepDist=WalkSpd*Dt;
+            if (Dist<=FMath::Max(4.,StepDist))
+            {
+                Next=GoalPt;
+                W.SeatPath.RemoveAt(0);
+            }
+            else
+            {
+                Next=W.Pos+Delta*(StepDist/Dist);
+            }
+            if (Dist>1.) {Face=FaceMove(Delta);Moved=true;}
+        }
+        W.Pose=-1;
+        if (ActorIdx==0) Player=Next;
+        W.Update(Next,Face,Moved,false,Clock+ActorIdx*.69,CastShift);
+        if (W.SeatPath.IsEmpty())
+        {
+            W.SeatState=ESeatState::SittingDown;
+            W.SeatTimer=0;
+            W.SeatStartPos=W.Pos;
+        }
+        return;
+    }
+    if (W.SeatState==ESeatState::SittingDown)
+    {
+        constexpr double Duration=0.68;
+        W.SeatTimer+=Dt;
+        const double T=FMath::Clamp(W.SeatTimer/Duration,0.,1.);
+        const FVector2D PosNow=FMath::Lerp(W.SeatStartPos,S.Pos,FMath::SmoothStep(0.,0.35,T));
+        const int Stage=FMath::Clamp(int(T*4.),0,3);
+        static constexpr int Seq3Q[4]={0,1,2,3};
+        static constexpr int SeqSide[4]={8,9,10,11};
+        static constexpr int SeqFront[4]={0,1,12,12};
+        static constexpr int SeqRear[4]={0,1,14,14};
+        const int Offset=S.Style==ESeatStyle::Side?SeqSide[Stage]:
+            S.Style==ESeatStyle::Front?SeqFront[Stage]:
+            S.Style==ESeatStyle::Rear?SeqRear[Stage]:Seq3Q[Stage];
+        W.Pose=SitBase+Offset;
+        if (ActorIdx==0) Player=PosNow;
+        W.Update(PosNow,S.Facing,false,false,Clock+ActorIdx*.69,CastShift);
+        if (W.SeatTimer>=Duration)
+        {
+            W.SeatState=ESeatState::Seated;
+            W.SeatTimer=0;
+            // When the player settles onto the hero pew in the Boston Church, launch the fluent meeting arrival!
+            if (ActorIdx==0&&Room()==4&&W.SeatIndex<4&&!ChurchSceneActive&&!ChurchSceneDone)
+                StartChurchPewScene();
+        }
+        return;
+    }
+    if (W.SeatState==ESeatState::Seated)
+    {
+        W.SeatTimer+=Dt;
+        const bool IsSpeaking=LineActor()==ActorIdx;
+        int Offset=4;
+        if (S.Style==ESeatStyle::Side) Offset=11;
+        else if (S.Style==ESeatStyle::Front) Offset=IsSpeaking?13:12;
+        else if (S.Style==ESeatStyle::Rear)
+            Offset=((int((W.SeatTimer+W.Delay)/3.2)%4)==2)?15:14;
+        else
+        {
+            // Organic living seated cycle: relaxed idle, warm glance toward neighbor, attentive listen, or speak!
+            if (IsSpeaking) Offset=7;
+            else
+            {
+                const int Beat=int((W.SeatTimer+ActorIdx*1.35)/2.4)%6;
+                static constexpr int SeatedCycle[6]={4,4,5,6,4,5};
+                Offset=SeatedCycle[Beat];
+            }
+        }
+        W.Pose=SitBase+Offset;
+        if (ActorIdx==0) Player=S.Pos;
+        W.Update(S.Pos,S.Facing,false,false,Clock+ActorIdx*.69,CastShift);
+        return;
+    }
+    if (W.SeatState==ESeatState::StandingUp)
+    {
+        constexpr double Duration=0.52;
+        W.SeatTimer+=Dt;
+        const double T=FMath::Clamp(W.SeatTimer/Duration,0.,1.);
+        const FVector2D PosNow=FMath::Lerp(W.SeatStartPos,S.Approach,FMath::SmoothStep(0.35,1.,T));
+        const int Stage=FMath::Clamp(3-int(T*4.),0,3);
+        const int Offset=S.Style==ESeatStyle::Side?(8+Stage):
+            S.Style==ESeatStyle::Front?(Stage>=2?12:Stage):
+            S.Style==ESeatStyle::Rear?(Stage>=2?14:Stage):Stage;
+        W.Pose=SitBase+Offset;
+        if (ActorIdx==0) Player=PosNow;
+        W.Update(PosNow,S.Facing,false,false,Clock+ActorIdx*.69,CastShift);
+        if (W.SeatTimer>=Duration)
+        {
+            if (Seats[W.SeatIndex].Occupant==ActorIdx) Seats[W.SeatIndex].Occupant=-1;
+            W.SeatIndex=-1;
+            W.SeatState=ESeatState::Standing;
+            W.SeatTimer=0;
+            W.Pose=-1;
+            if (ActorIdx==0) Player=S.Approach;
+        }
+    }
 }
 bool FStreet::Walkable(FVector2D P)
 {
@@ -405,6 +686,11 @@ bool FStreet::Walkable(FVector2D P)
     if (int I=WhichRoom(Y))
     {
         double Local=Y-Rooms[I];
+        if (I==4)
+        {
+            if (X< -397||X>175||Local< -781||Local>495) return false;
+            return true;
+        }
         if (X< -397||X>135||FMath::Abs(Local)>781) return false;
         if (FMath::Abs(Local)>699&&X< -50&&X> -301) return false;
         if (I==2 && FMath::Abs(Local)>399 && X> -61) return false;
@@ -442,7 +728,9 @@ bool FStreet::Walkable(FVector2D P)
             for (int At=-960;At<=960;At+=240) if (Block(-202,Section+At,22,22)) return false;
         return true;
     }
-    if (X< -570 || X> (Y<5910?372:Y<7190?727:Y<8040?435:Y<9070?871:Y<10143?1051:Y<11270?793:Y<12030?523:Y<12950?430:Y<14509?723:487)) return false;
+    // Allow walking right through the open wrought-iron churchyard gate up the flagstone path to the church doors!
+    if (Y>=13630 && Y<=13864 && X>=420 && X<=860) return true;
+    if (X< -570 || X> (Y<5910?372:Y<7190?727:Y<8040?435:Y<9070?871:Y<10143?1051:Y<11270?793:Y<12030?523:Y<12950?430:Y<14509?520:487)) return false;
     // Solid footprints are expanded by the radius of the character's feet.
     static const int R[][4]={
         {412,14718,91,110},{412,15841,91,109},{412,16287,91,112},{579,11344,76,94},{481,11770,67,67},
@@ -499,11 +787,13 @@ FVector2D FStreet::ClearPlace(FVector2D Place) const
 
 void FStreet::Jump(FVector2D Place)
 {
+    ClearAllSeats();
+    if (WhichRoom(Place.Y)!=4) ChurchSceneDone=false;
     Chat={};
     Focus=Player=Place;
     static constexpr int Hosts[]={0,5,7,9};
     for (int I=1;I<=3;++I)
-        People[Hosts[I]]->Update(Room()==I?Host().Pos:Shopkeep[I],0,false,false,Clock);
+        People[Hosts[I]]->Update(Room()==I?Host().Pos:Shopkeep[I],0,false,false,Clock,CastShift);
     Focus=Player=ClearPlace(Place);
     Trail.Reset();
     Trail.Add(Player);
@@ -535,30 +825,56 @@ void FStreet::Step(FVector2D Axis,bool Sprint,double Dt)
     Dt=FMath::Min(.066,Dt);
     Clock+=Dt;
     if (DockPreview||Dialog()||Map) Axis=FVector2D::ZeroVector;
+    // Allow player to stand up smoothly by pressing movement while seated.
+    if (People[0]->SeatState==ESeatState::Seated && Axis.SizeSquared()>0.04 && !ChurchSceneActive)
+    {
+        BeginStand(0);
+        for (int K=1;K<=3;++K)
+            if (People[K]->SeatState!=ESeatState::Standing) BeginStand(K);
+    }
+    const bool PlayerSeatLocked=People[0]->SeatState!=ESeatState::Standing;
+    if (PlayerSeatLocked) Axis=FVector2D::ZeroVector;
     FVector2D Move=Axis.GetClampedToMaxSize(1.)*Dt*(Sprint?FGait::Run:FGait::Walk);
     FVector2D Prev=Player;
     const int Count=FMath::Max(1,FMath::CeilToInt(Move.Size()/7));
-    for (int I=0;I<Count;++I)
+    if (!PlayerSeatLocked)
     {
-        FVector2D Next=Player;
-        Next.X+=Move.X/Count;
-        if (CanStand(Next)) Player=Next;
-        Next=Player;
-        Next.Y+=Move.Y/Count;
-        if (CanStand(Next)) Player=Next;
-        while (FVector2D::Distance(Player,Trail[0])>=9.)
-            Trail.Insert(Trail[0]+(Player-Trail[0]).GetSafeNormal()*9.,0);
-        if (Trail.Num()>58) Trail.SetNum(58,EAllowShrinking::No);
+        for (int I=0;I<Count;++I)
+        {
+            FVector2D Next=Player;
+            Next.X+=Move.X/Count;
+            if (CanStand(Next)) Player=Next;
+            Next=Player;
+            Next.Y+=Move.Y/Count;
+            if (CanStand(Next)) Player=Next;
+            while (FVector2D::Distance(Player,Trail[0])>=9.)
+                Trail.Insert(Trail[0]+(Player-Trail[0]).GetSafeNormal()*9.,0);
+            if (Trail.Num()>58) Trail.SetNum(58,EAllowShrinking::No);
+        }
     }
     const double Fraction=FMath::Clamp(FVector2D::Distance(Player,Trail[0])/9.,0.,1.);
     const int Party=Joined();
+    if (ChurchSceneActive)
+    {
+        ChurchSceneTime+=Dt;
+        if (People[1]->SeatState==ESeatState::Seated&&People[2]->SeatState==ESeatState::Seated&&People[3]->SeatState==ESeatState::Seated)
+        {
+            ChurchSceneActive=false;
+            ChurchSceneDone=true;
+        }
+    }
     for (int I=0;I<4;++I)
     {
         auto& W=*People[I];
         if (DockPreview)
         {
             if (!W.ReviewResident()) W.Pose=FitBuild;
-            W.Update(W.Pos,W.Facing,false,false,Clock+I*.69);
+            W.Update(W.Pos,W.Facing,false,false,Clock+I*.69,CastShift);
+            continue;
+        }
+        if (W.SeatState!=ESeatState::Standing)
+        {
+            StepSeatedActor(I,Dt);
             continue;
         }
         FVector2D At=W.Pos;
@@ -583,7 +899,7 @@ void FStreet::Step(FVector2D Axis,bool Sprint,double Dt)
             static constexpr int Wait[][6]={{},{7,6,0,2,1,0},{4,7,0,1,2,1},{6,7,4,7,6,0}};
             Face=Wait[I][Beat];
         }
-        W.Update(At,Face,Moving,Sprint,Clock+I*.69);
+        W.Update(At,Face,Moving,Sprint,Clock+I*.69,CastShift);
     }
     MoveResidents(Dt);
     Focus+=(Player-Focus)*(1.-FMath::Exp(-9.*Dt));
@@ -649,14 +965,26 @@ static const TArray<FStop> Stops={
     {TEXT("Customs"),{94,836}},{TEXT("Sailmaker"),{91,3449}},{TEXT("Fishmonger"),{109,4934}},
     {TEXT("Innkeeper"),{367,6602}},{TEXT("Town House"),{761,9356}},{TEXT("Well"),{28,9620}},
     {TEXT("Printing office"),{523,10702}},{TEXT("Apothecary"),{167,12328}},{TEXT("Minister"),{181,13810}},
+    {TEXT("Boston Church"),{840,13747},260.f},
     {TEXT("Coachman"),{127,14938}},{TEXT("Derrick"),{170,2220}}};
 FStop FStreet::Nearby() const
 {
     if (int I=Room())
     {
+        if (People.IsValidIndex(0)&&People[0]->SeatState==ESeatState::Seated)
+            return {ChurchSceneActive?TEXT(""):TEXT("Stand up"),Player};
+        if (People.IsValidIndex(0)&&People[0]->SeatState!=ESeatState::Standing)
+            return {TEXT(""),Player};
         if (Player.X< -296 && FMath::Abs(Player.Y-Rooms[I])<195) return {TEXT("Return to the street"),Player};
-        if (Player.Y<Rooms[I]-429.) return {I==1?TEXT("Inspect the folded sail"):I==2?TEXT("Listen by the table"):TEXT("Read the discarded proof"),Player};
-        if (Host().Near(Player)) return Goal().Label.StartsWith(TEXT("Speak"))?Goal():Host();
+        if (I<=3&&Player.Y<Rooms[I]-429.) return {I==1?TEXT("Inspect the folded sail"):I==2?TEXT("Listen by the table"):TEXT("Read the discarded proof"),Player};
+        const int SeatIdx=NearestFreeSeat(Player,I,I==4?165.f:125.f);
+        if (SeatIdx>=0)
+        {
+            const auto& S=Seats[SeatIdx];
+            const TCHAR* Prompt=S.Kind==ESeatKind::Pew?TEXT("Sit in pew"):S.Kind==ESeatKind::Bench?TEXT("Sit on bench"):TEXT("Sit in chair");
+            return {Prompt,S.Pos};
+        }
+        if (I<=3&&Host().Near(Player)) return Goal().Label.StartsWith(TEXT("Speak"))?Goal():Host();
         return {TEXT(""),Player};
     }
     if (Sheet->P.ChapterStep<6&&Goal().Near(Player)) return Goal();
@@ -736,9 +1064,34 @@ void FStreet::Act(int Choice)
     if (Target.Label.IsEmpty()) return;
     if (Room())
     {
+        if (Target.Label==TEXT("Stand up"))
+        {
+            BeginStand(0);
+            for (int K=1;K<=3;++K)
+                if (People[K]->SeatState!=ESeatState::Standing) BeginStand(K);
+            return;
+        }
+        if (Target.Label==TEXT("Sit in pew")||Target.Label==TEXT("Sit on bench")||Target.Label==TEXT("Sit in chair"))
+        {
+            const int SeatIdx=NearestFreeSeat(Player,Room(),190.f);
+            if (SeatIdx>=0 && BeginSit(0,SeatIdx))
+            {
+                // In the Crown and Anchor Inn, let joined companions also take nearby seats at the same table!
+                if (Room()==2)
+                {
+                    const int Party=Joined();
+                    for (int K=1;K<=Party;++K)
+                    {
+                        const int Adj=NearestFreeSeat(Seats[SeatIdx].Pos,2,260.f);
+                        if (Adj>=0) BeginSit(K,Adj);
+                    }
+                }
+            }
+            return;
+        }
         if (Target.Label==TEXT("Return to the street")) {Leave();return;}
         if (Target.Pos==Player && Target.Label!=Host().Label) {Inspect();return;}
-        if (Target.Label!=Goal().Label)
+        if (Room()<=3&&Target.Label!=Goal().Label)
         {
             const TCHAR* Aside[]={TEXT(""),TEXT("Check the seam on the folded sail to your left. They’ve been sewing their bills into the cloth."),
                 TEXT("I wouldn’t interrupt those two at the left table. You might learn something if you listen."),
@@ -748,10 +1101,10 @@ void FStreet::Act(int Choice)
     }
     else
     {
-        for (int I=1;I<=3;++I)
+        for (int I=1;I<=4;++I)
             if (Target.Pos==Shopkeep[I])
             {
-                Jump({-123,Rooms[I]-271.});
+                Jump({I==4?-215.:-123.,Rooms[I]+(I==4?-380.:-271.)});
                 Save();return;
             }
     }
@@ -824,9 +1177,10 @@ void FStreet::Act(int Choice)
         TEXT("They send a new list of forbidden names every week. I keep the old type in a drawer."),
         TEXT("Feverfew for the headache. Ginger for a long ride. If it’s the Empire you’re sick of, I’m out of remedies."),
         TEXT("They took our school register. Yesterday three mothers came to ask whether I’d put their children’s names in it."),
+        TEXT("The sanctuary is quiet inside. Step through the arched door if you need a bench to rest on."),
         TEXT("Southbound freight leaves after the next bell. The gate guards want a stamped pass for every wagon."),
         TEXT("The rope is wet. A fresh length of hemp runs down to a crate marked for Nashville.")};
-    static constexpr int Speakers[]={-1,11,4,-1,5,6,7,8,-1,9,12,13,10,-1};
+    static constexpr int Speakers[]={-1,11,4,-1,5,6,7,8,-1,9,12,13,-1,10,-1};
     for (int I=0;I<Stops.Num();++I) if (Stops[I].Label==Target.Label) Say(Target.Label,Local[I],Speakers[I]);
 }
 }

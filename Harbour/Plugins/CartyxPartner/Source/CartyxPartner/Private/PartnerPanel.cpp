@@ -222,16 +222,16 @@ void SPartnerPanel::InitTitleStage(UWorld* InWorld)
         //   0=Adam (1.18), 1=Sandra (0.86), 2=Joey (0.73),
         //   3=Helmsman (1.08), 4=Rigging Sailor (1.05), 5=Swabbing Sailor (1.05), 6=Foremast Watch (1.05)
         static constexpr float Scales[FArt::TitleCrewCount]={1.18f,0.86f,0.73f,1.08f,1.05f,1.05f,1.05f};
-        static constexpr float Rows[FArt::TitleCrewCount]={13.f,13.f,13.f,11.f,11.f,11.f,12.f};
         for (int I=0;I<FArt::TitleCrewCount;++I)
         {
             if (!Art.TitleCrew[I].Texture.IsValid()) continue;
             auto* Mid=UMaterialInstanceDynamic::Create(BaseMat,InWorld);
             const float H=272.f*Scales[I];
             const float W=H;
+            const float TexRows=float(Art.TitleCrew[I].Texture->GetSizeY())/272.f;
             Mid->SetTextureParameterValue(TEXT("Strip"),Art.TitleCrew[I].Texture.Get());
             Mid->SetScalarParameterValue(TEXT("Columns"),4.f);
-            Mid->SetScalarParameterValue(TEXT("Rows"),Rows[I]);
+            Mid->SetScalarParameterValue(TEXT("Rows"),TexRows);
             Mid->SetScalarParameterValue(TEXT("Width"),W);
             Mid->SetScalarParameterValue(TEXT("Height"),H);
             Mid->SetScalarParameterValue(TEXT("Frame"),I<3?1.f:0.f);
@@ -945,19 +945,41 @@ void SPartnerPanel::Draw(FPage& D)
     }
     double Time=FPlatformTime::Seconds();
     const bool Running=Preview==2;
+    const bool SittingPreview=P.Look.Boston&&Preview==3;
     double Pace=Running?FGait::Run:FGait::Walk;
     double Phase=FMath::Frac(Time*Pace/FGait::Cycle(Running,Sheet.Kind().Scale*P.Look.Height*.01f*Sheet.StrideScale()));
     int Pose=Preview?FGait::Frame(Phase,Running):int64(Time*5.5)%8;
     const float Span=P.Look.Boston?.25f:.125f;
-    float U=P.Look.Boston?(Preview?(int(Phase*4)&3)*Span:0.f):Pose%8*Span;
-    float V=(Pose/8)/3.f;
+    const float RowSpan=P.Look.Boston?(1.f/float(FArt::PlayerPreviewRows)):(1.f/3.f);
+    float U=0.f,V=0.f;
     const bool Portrait=P.Look.Boston&&ClassPortrait&&!Preview;
-    if (Portrait) U=Span;
+    if (P.Look.Boston)
+    {
+        int Cell=Portrait?1:0;
+        if (SittingPreview)
+        {
+            static constexpr int SitSeq[]={0,0,1,2,3,3,3,3,2,1};
+            Cell=20+SitSeq[int(Time*3.6)%10];
+        }
+        else if (Preview==1||Preview==2)
+        {
+            const int Step8=int(Phase*8)&7;
+            Cell=(Running?12:4)+Step8;
+        }
+        U=(Cell%4)*Span;
+        V=(Cell/4)*RowSpan;
+    }
+    else
+    {
+        U=(Pose%8)*Span;
+        V=(Pose/8)*RowSpan;
+    }
     if (Tab==1 && CloseUp)
     {
         if (!P.Look.Boston) V+=(1-Sheet.Kind().Shape[1])*.154f;
-        V+=Sheet.CollarDrop()/1632.f;
-        Art.Sprite.Brush.SetUVRegion(FBox2f({U+Span*.25f,V+.014f},{U+Span*.75f,V+.197f}));
+        const float ScaleH=3.f*RowSpan;
+        V+=Sheet.CollarDrop()/(544.f*(P.Look.Boston?float(FArt::PlayerPreviewRows):3.f));
+        Art.Sprite.Brush.SetUVRegion(FBox2f({U+Span*.25f,V+.014f*ScaleH},{U+Span*.75f,V+.197f*ScaleH}));
         D.Box(105,139,430,470,Ink::White,&Art.Sprite.Brush);
     }
     else
@@ -966,15 +988,17 @@ void SPartnerPanel::Draw(FPage& D)
         if (P.Look.Boston&&!Preview) H*=1.f+FMath::RoundToInt(1.+FMath::Sin(Time*2.13))/178.f;
         // Boston fits the garment inside the atlas. Keep the head square.
         float W=P.Look.Boston?H:5.22f*Sheet.Kind().Scale*P.Look.Build;
-        Art.Sprite.Brush.SetUVRegion(FBox2f({U,V},{U+Span,V+1.f/3.f}));
+        Art.Sprite.Brush.SetUVRegion(FBox2f({U,V},{U+Span,V+RowSpan}));
         D.Box(320-W*.5f,618-H*114.f/136,W,H,Ink::White,&Art.Sprite.Brush);
     }
     if (P.Look.Boston&&!(Tab==1&&CloseUp))
     {
         const FString Caption=!Sheet.HasWardrobe()?Title(P.Species)+TEXT("   ·   Body preview"):
+            SittingPreview?TEXT("Seated   ·   Chair / Pew"):
             Portrait?Title(P.CharacterClass)+TEXT(" portrait"):FString(FSheet::OutfitName(Sheet.Outfit()))+TEXT("   ·   Travel gear");
-        D.Frame(181,126,278,35,Fade(Dark,.86f),Bronze);
-        D.Label(181,144,Caption,12,Paper,1,278);
+        D.Frame(154,126,278,35,Fade(Dark,.86f),Bronze);
+        D.Label(154,144,Caption,12,Paper,1,278);
+        D.Button(442,126,76,35,TEXT("Sit"),[this]{ClassPortrait=false;Preview=3;},SittingPreview,false,12);
     }
     D.Button(66,647,48,42,TEXT("<"),[this]{ClassPortrait=false;Facing=(Facing+7)%8;Refresh();});
     if (P.Look.Boston)

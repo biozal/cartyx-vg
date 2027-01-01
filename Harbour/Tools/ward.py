@@ -190,6 +190,22 @@ class Ward(Wharf):
             px,py=x+r*cos(t),y+r*sin(t)
             k=self.rand.choice([SAGE,BARK,LEAF,BRASS])
             self.sheet([(px-5,py,1),(px,py-3,1),(px+6,py+1,1),(px+1,py+4,1)],Z,k)
+    def shrub(self,x,y,r=52,h=68):
+        # Colonial boxwood shrub / low churchyard hedge cluster matching Ward.tree foliage.
+        self.spar((x,y,0),(x,y,h*.42),r*.22,BARK,r*.14,n=6)
+        for i in range(14):
+            a=i*2.399
+            dist=r*self.rand.uniform(.18,.78)
+            ox=x+dist*cos(a)
+            oy=y+dist*sin(a)
+            oz=h*self.rand.uniform(.35,.88)
+            w=r*self.rand.uniform(.95,1.55)
+            t=self.rand.uniform(-.8,.8)
+            tips=[(ox+u*sin(t)+.18*v,oy+u*cos(t),oz+v) for u,v in
+                  [(-w*.5,-w*.36),(w*.5,-w*.36),(w*.5,w*.36),(-w*.5,w*.36)]]
+            leaves.sheet(tips,FRONT,LEAF,self.rand.uniform(.18,.88))
+        # Dark woody/leafy core so shrubs read solidly from every angle
+        self.spar((x,y,6),(x,y,h*.62),r*.58,GREEN,r*.42,n=8)
 
     def press(self,x,y):
         self.box((x,y,72),(99,210,20),OAK)
@@ -360,11 +376,61 @@ def square():
 def common():
     m=Ward(1690)
     m.home(509,12480,891,3,BRICK,'APOTHECARY',SAGE,False,door=(D_GLAZED,C_GREEN))
-    m.home(1115,13747,1390,2,BRICK,'',GREEN,False,door=(D_GEORGIAN_W,C_OXBLOOD))
-    m.tower(947,13747,door=(D_ARCHED,C_BLACK))
-    for y in (12962,13315,14190,14563): m.tree(511,y,.84+m.rand.random()*.24)
-    m.fixture(510,13550)
-    m.fixture(510,13944)
+    # Spacious Boston Churchyard surrounding the Klosters Church (Y = 12960..14534, X = 560..3220):
+    # Lush lawn, flagstone path, low stone & wrought-iron perimeter fence with open gate,
+    # boxwood shrubs/hedges, trees on left/right/back, and warm churchyard lanterns.
+    # 1. Raised churchyard turf & stone sidewalk curb
+    m.box((1890,13747,3),(2660,1580,8),GREEN)
+    for dy in range(-720,721,180):
+        for dx in range(680,3100,260):
+            if abs(dy)<140 and dx<940: continue
+            m.box((dx+m.rand.uniform(-35,35),13747+dy+m.rand.uniform(-35,35),7.2),(140,110,1.5),SAGE if (dx+dy)%3==0 else GREEN)
+    # 2. Flagstone walkway from the street through the open gate right up to the church portal
+    for ix in range(7):
+        px=540+ix*64
+        for jy in (-72,0,72):
+            m.box((px+m.rand.uniform(-3,3),13747+jy+m.rand.uniform(-3,3),8.5),(58,66,4),STONE)
+    # 3. Low stone plinth & wrought-iron perimeter fence along the street (open gate at Y = 13610..13884)
+    for seg_y,seg_w in [(13290,640),(14204,640)]:
+        m.box((570,seg_y,22),(30,seg_w,44),STONE)
+        m.box((570,seg_y,47),(36,seg_w+6,7),STONE)
+        m.spar((570,seg_y-seg_w*.5,98),(570,seg_y+seg_w*.5,98),4,IRON,n=6)
+        m.spar((570,seg_y-seg_w*.5,56),(570,seg_y+seg_w*.5,56),3,IRON,n=6)
+        n_bars=int(seg_w//26)
+        for b in range(n_bars+1):
+            by=seg_y-seg_w*.5+b*(seg_w/n_bars)
+            m.spar((570,by,48),(570,by,108),2.5,IRON,1.2,n=4)
+    # Stone gate piers & churchyard side/rear garden walls
+    for gy in (12970,13608,13886,14524):
+        m.box((570,gy,62),(46,46,124),STONE)
+        m.box((570,gy,128),(54,54,10),STONE)
+    for side_y in (12965,14529):
+        m.box((1895,side_y,46),(2650,28,92),STONE)
+        m.box((1895,side_y,95),(2658,36,8),STONE)
+    # Recessed back stone churchyard wall well behind the apse (X = 3210)
+    m.box((3210,13747,68),(38,1580,136),STONE)
+    m.box((3210,13747,140),(46,1590,10),STONE)
+    # 4. Churchyard shrubs & boxwood hedges framing the lawn, entry path, and church walls
+    for sx,sy,sr in [
+        (640,13515,48),(640,13979,48),(790,13530,44),(790,13964,44),
+        (650,13180,56),(650,14314,56),(1040,13095,58),(1040,14399,58),
+        (1460,13110,54),(1460,14384,54),(2050,13110,58),(2050,14384,58),
+        (2680,13160,60),(2680,14334,60),(3020,13380,62),(3020,13747,58),(3020,14114,62),
+    ]:
+        m.shrub(sx,sy,sr,sr*1.25)
+    # 5. Mature churchyard trees with generous breathing room around the Klosters Church
+    for tx,ty,ts in [
+        (760,13085,0.92),(760,14409,0.96),
+        (1580,13055,1.08),(1580,14439,1.05),
+        (2480,13085,1.12),(2480,14409,1.10),
+        (3040,13340,1.18),(3040,14154,1.15),
+    ]:
+        m.tree(tx,ty,ts)
+    # 6. Warm churchyard lanterns flanking the gate & church portal
+    m.fixture(535,13565)
+    m.fixture(535,13929)
+    m.fixture(880,13585,0,48)
+    m.fixture(880,13909,0,48)
     m.fixture(284,12051)
     m.fixture(-519,13241)
     m.fixture(-518,15067)
@@ -390,10 +456,23 @@ def hillside():
         y=4321
         while y<18700:
             w=m.rand.randint(481,799)
-            m.store(x+m.rand.randrange(144),y+w/2,z,w,m.rand.randint(171,221),
-                    m.rand.choice([2,3,3,4]),m.rand.choice([WOOD,BRICK,BRICK]))
+            cy=y+w/2
+            ox=m.rand.randrange(144)
+            dh=m.rand.randint(171,221)
+            fl=m.rand.choice([2,3,3,4])
+            mat_k=m.rand.choice([WOOD,BRICK,BRICK])
+            # Keep the entire Boston Churchyard (Y = 12720..14780) completely clear of buildings
+            # on the first two hillside tiers so ZERO buildings ever touch or clip the church!
+            if not (x<3500 and (y+w)>12720 and y<14780):
+                m.store(x+ox,cy,z,w,dh,fl,mat_k)
             y+=w+m.rand.randint(43,127)
-        if z: m.box((x+474,11553,z/2-8),(1081,14600,z+12),STONE)
+        if z:
+            if x<3500:
+                # Split the mid-hillside retaining terrace cleanly around the churchyard green!
+                m.box((x+474,8486,z/2-8),(1081,8466,z+12),STONE)
+                m.box((x+474,16816,z/2-8),(1081,4074,z+12),STONE)
+            else:
+                m.box((x+474,11553,z/2-8),(1081,14600,z+12),STONE)
     m.tower(3020,6550,door=(D_ARCHED_W,C_GREEN))
     m.tower(3717,12340,door=(D_ARCHED_W,C_WALNUT))
     return m

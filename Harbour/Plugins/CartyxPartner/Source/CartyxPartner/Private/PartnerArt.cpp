@@ -206,7 +206,7 @@ bool FNeighbors::Cast(FPicture& Picture,int Index,int Shift,FPicture* Low)
         default: Path=FString::Printf(TEXT("cast-%d-%d"),Shift,Index); break;
     }
     FImage Fine;
-    const int Rows=Index<4?13:Motion::Cast[Shift][Index-4].Rows;
+    const int Rows=Index<4?Motion::CompanionRows:Motion::Cast[Shift][Index-4].Rows;
     if (!Decode(TEXT("Quay/Boston/")+Path+TEXT(".png"),Fine)||Fine.SizeX!=1088||
         Fine.SizeY!=272*Rows)
     {

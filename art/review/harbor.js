@@ -311,9 +311,21 @@ function frame(person){
   // Pause at the two ends of the sweep. Turn through center at normal speed.
   return 8+[0,0,0,1,2,3,4,4,4,5,6,7][tick%12]
  }
- const i=tick%4,move=[0,1,2,3,3,2,1,0][tick%8]
- if(person.who)return action===0?1:(action===1?8:20)+i
- if(person.slot!==15)return action===0?8+(candidate&&!previous?tick%8:move):action===1?4+i:i
+ const i=tick%4,move=[0,1,2,3,3,2,1,0][tick%8],step8=tick%8
+ if(person.who){
+  if(action===0)return 1
+  if(action===1)return (step8&1)?4+(step8>>1):8+(step8>>1)
+  if(action===2)return (step8&1)?16+(step8>>1):20+(step8>>1)
+  if(action===5)return [0,0,1,2,3,4,5,4,3,2,1,0][tick%12]
+  if(action===6)return 4+[0,0,1,1,2,2,3,3][tick%8]
+  return 1
+ }
+ if(person.slot!==15){
+  if(action===0)return 8+(candidate&&!previous?tick%8:move)
+  if(action===1)return 4+i
+  if(action===5&&mode<2)return step8
+  return i
+ }
  if(action!==0)return action===1?4+i:20+i
  const t=tick%20
  return t<4?16+t:t<8?i:t<12?12+i:t<16?19-i:4+i
@@ -363,8 +375,21 @@ function paint(){
     // Scale about the soles, using the same anchor as the conversation poses.
     const scale=stature(person)
     c.imageSmoothingEnabled=false
-    const key=candidate&&!previous&&!person.who?actorKey(sprite):(previous||sprite==='guide'?'':prefix)+sprite
-    tile(c,key,frame(person),4,272,85-136*scale,228-228*scale,272*scale)
+    const step8=tick%8
+    if(person.who&&candidate&&!previous&&(action===5||action===6)){
+     tile(c,'review-sit-'+person.who,frame(person),4,272,85-136*scale,228-228*scale,272*scale)
+    }else if(person.who&&candidate&&!previous&&(action===1||action===2)&&(step8&1)){
+     const oddTile=(action===1?4:16)+(step8>>1)
+     tile(c,'review-inbetween-'+person.who,oddTile,4,272,85-136*scale,228-228*scale,272*scale)
+    }else if(!person.who&&!person.sample&&candidate&&!previous&&action===1&&(step8&1)){
+     tile(c,'review-gait-'+actorId(person),(step8>>1),4,272,85-136*scale,228-228*scale,272*scale)
+    }else if(!person.who&&!person.sample&&candidate&&!previous&&action===5&&mode===1){
+     tile(c,'review-gait-'+actorId(person),4+step8,4,272,85-136*scale,228-228*scale,272*scale)
+    }else{
+     const key=candidate&&!previous&&!person.who?actorKey(sprite):(previous?'':prefix)+sprite
+     const idx=person.who&&(action===1||action===2)?(action===1?8:20)+(step8>>1):frame(person)
+     tile(c,key,idx,4,272,85-136*scale,228-228*scale,272*scale)
+    }
   }else{
    c.save();head(c,person);c.restore()
   }
@@ -497,9 +522,11 @@ function render(){
  }
  $('section').classList.remove('pairs')
  const castMode=mode<2
- const motion=castMode||mode===9?['Working','Walking','Resting']:['Idle','Walk','Run']
+ const motion=castMode||mode===9?['Working','Walking (8f)','Resting']:['Idle','Walk (8f)','Run (8f)']
  if(candidate)motion.push('Talking','Listening')
  if(candidate&&mode===0)motion.push('Ready')
+ if(candidate&&mode===1)motion.push('Running (8f)')
+ if(candidate&&mode===2)motion.push('Sit down','Seated')
  if(mode<3||mode===9)filter('Motion',motion,action,v=>{action=v;variant=0;tick=0;previous=false})
  if(candidate&&mode===2)filter('Scale',['In game','Equal height'],worldScale?0:1,v=>worldScale=v===0)
  if(ready())filter('Weapon',window.SailorGear.names,weapon,v=>weapon=v)
@@ -650,6 +677,6 @@ window.addEventListener('hashchange',view)
 view()
 function play(){
  if(!paused&&inMotion()&&!document.hidden){tick++;paint()}
- setTimeout(play,chatting()?125*(1+slow):ready()?260:mode<2&&action===0?265:action===2&&mode===2?96:155)
+ setTimeout(play,chatting()?125*(1+slow):ready()?260:mode<2&&action===0?265:action===2&&mode===2?70:action===5&&mode===1?78:(action===1&&mode<=2)?105:action===5&&mode===2?190:155)
 }
 play()

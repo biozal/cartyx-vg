@@ -74,7 +74,7 @@ void SPartnerPanel::Overlay(FPage& D)
             D.Label(U-70,Up?304:470,Names[I],12,Paper,1,140);
         }
         const int Inside=Street.Room();
-        const float HousePos[]={0,3450,6602,10702};
+        const float HousePos[]={0,3450,6602,10702,13747};
         float Here=Inside?HousePos[Inside]:Street.Player.Y;
         D.Jewel(X(Here),388,11,Teal);
         D.Jewel(X(Here),388,6,Dark);
@@ -154,7 +154,8 @@ void SPartnerPanel::Overlay(FPage& D)
             // Same portrait and custom head as the contract, cropped to the
             // same 112-unit bust as the companions in their half-size cells.
             const float Drop=Sheet.CollarDrop();
-            Art.Sprite.Brush.SetUVRegion(FBox2f({704.f/2176.f,(84.f+Drop)/1632.f},{928.f/2176.f,(308.f+Drop)/1632.f}));
+            const float PreviewH=float(FArt::PlayerPreviewRows*544);
+            Art.Sprite.Brush.SetUVRegion(FBox2f({704.f/2176.f,(84.f+Drop)/PreviewH},{928.f/2176.f,(308.f+Drop)/PreviewH}));
             D.Box(162,149,192,192,Ink::White,&Art.Sprite.Brush);
         }
         else if (Portrait)
@@ -750,7 +751,8 @@ void SPartnerPanel::TestStep()
     if (TestFrame==160) Key(EKeys::D,true);
     if (TestFrame==166)
     {
-        Verify(Street.Started&&Street.People[0]->LastFrame>=4&&Street.People[0]->LastFrame<16,TEXT("default walk gait"));
+        const int F=Street.People[0]->LastFrame;
+        Verify(Street.Started&&((F>=4&&F<16)||(F>=FArt::PlayerWalkOdd&&F<FArt::PlayerRunOdd)),TEXT("default walk gait"));
         Key(EKeys::LeftShift,true);
     }
     if (TestFrame==172)
@@ -991,7 +993,8 @@ void SPartnerPanel::TestStep()
     }
     if (TestFrame==182)
     {
-        Verify(Street.Player.Y> -137&&Street.People[0]->LastFrame>=4&&Street.People[0]->LastFrame<16,TEXT("stick moves player"));
+        const int F=Street.People[0]->LastFrame;
+        Verify(Street.Player.Y> -137&&((F>=4&&F<16)||(F>=FArt::PlayerWalkOdd&&F<FArt::PlayerRunOdd)),TEXT("stick moves player"));
         Key(EKeys::Gamepad_RightShoulder,true);
     }
     if (TestFrame==188)
@@ -1127,7 +1130,35 @@ void SPartnerPanel::TestStep()
     if (TestFrame==956) Shot(TEXT("BostonTavern"));
     if (TestFrame==965) {Street.Leave();Street.Jump({353,10705});Street.Act();}
     if (TestFrame==1029) Shot(TEXT("BostonPrintroom"));
-    if (TestFrame==1042)
+    if (TestFrame==1040)
+    {
+        Street.Leave();
+        // Enter the Boston Church sanctuary (Room 4) from the flagstone church walkway!
+        Street.Jump({740,13747});
+        Street.Act();
+        Verify(Street.Room()==4,TEXT("entered Boston Church"));
+        Street.Jump({-62,-28900-155});
+        Street.Act();
+        Verify(Street.People[0]->SeatState==ESeatState::Approaching||Street.People[0]->SeatState==ESeatState::SittingDown,TEXT("player begins sitting in church pew"));
+        // Step deterministically 3.0s so the player is seated and Adam, Sandra & Joey are walking across the nave aisle!
+        for (int K=0;K<60;++K) Street.Step({},false,0.05);
+        Verify(Street.People[0]->SeatState==ESeatState::Seated&&Street.ChurchSceneActive,TEXT("player seated and companions walking up church aisle"));
+    }
+    if (TestFrame==1055)
+    {
+        Shot(TEXT("BostonChurchApproach"));
+        // Step deterministically 8.0s so Adam, Sandra and Joey finish walking up and sitting down beside the player!
+        for (int K=0;K<160;++K) Street.Step({},false,0.05);
+        Verify(Street.People[0]->SeatState==ESeatState::Seated&&
+            Street.People[1]->SeatState==ESeatState::Seated&&
+            Street.People[2]->SeatState==ESeatState::Seated&&
+            Street.People[3]->SeatState==ESeatState::Seated,TEXT("all four characters seated fluently on church pew"));
+    }
+    if (TestFrame==1070)
+    {
+        Shot(TEXT("BostonChurchPew"));
+    }
+    if (TestFrame==1082)
     {
         Street.Leave();
         UE_LOG(LogTemp,Display,TEXT("CHAPTER checks finished"));

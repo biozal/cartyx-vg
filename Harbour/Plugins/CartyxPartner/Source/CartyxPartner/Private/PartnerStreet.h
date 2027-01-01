@@ -9,7 +9,21 @@ namespace Crew
 {
 // An actor owns its own repeating script. Coordinates are foot positions,
 // including the height of a moving deck. Interaction anchors never move.
-enum class EAct { Walk, Work, Look, Talk, Lift, Lower };
+enum class EAct { Walk, Run, Work, Look, Talk, Lift, Lower };
+enum class ESeatState : uint8 { Standing, Approaching, SittingDown, Seated, StandingUp };
+enum class ESeatKind : uint8 { Chair, Bench, Pew };
+enum class ESeatStyle : uint8 { ThreeQuarter, Side, Front, Rear };
+struct FSeat
+{
+    FString Label;
+    int Room=0;
+    FVector2D Pos=FVector2D::ZeroVector;
+    FVector2D Approach=FVector2D::ZeroVector;
+    int Facing=2;
+    ESeatKind Kind=ESeatKind::Chair;
+    ESeatStyle Style=ESeatStyle::ThreeQuarter;
+    int Occupant=-1;
+};
 struct FCue
 {
     EAct Act;
@@ -27,6 +41,7 @@ struct FWalker
     FVector2D Pos=FVector2D::ZeroVector;
     double Phase=0;
     int Costume=-1;
+    int ResidentIndex=-1;
     static constexpr int ReviewWoman=23,ReviewMan=24,ReviewSeller=25,ReviewCooper=26,Guide=27;
     bool ReviewPose() const {return Costume>=ReviewWoman&&Costume<=ReviewCooper;}
     bool ReviewResident() const {return Costume==ReviewSeller||Costume==ReviewCooper;}
@@ -39,9 +54,16 @@ struct FWalker
     bool OnDeck=false,CanBoard=false,Carrying=false,Flipped=false;
     bool Roaming() const {return Speed>0;}
     bool HasGaits() const {return Costume>=20;}
+    bool CanSit() const {return Costume==22||Costume==Guide||Costume==20||Costume==21;}
+    ESeatState SeatState=ESeatState::Standing;
+    int SeatIndex=-1;
+    double SeatTimer=0;
+    FVector2D SeatStartPos=FVector2D::ZeroVector;
+    TArray<FVector2D> SeatPath;
     float Height=272,DepthOffset=0,StrideScale=1;
     int Facing=0, LastFrame=-1, Breath=0;
-    void Update(FVector2D Where,int Direction,bool Moving,bool Running,double Time);
+    void Update(FVector2D Where,int Direction,bool Moving,bool Running,double Time,int CastShift=0);
+    int SitBaseFrame() const;
 };
 struct FLine
 {
@@ -60,6 +82,9 @@ struct FStreet
     TWeakObjectPtr<ACameraActor> Camera;
     TArray<TUniquePtr<FWalker>> People;
     TArray<FVector2D> Trail;
+    TArray<FSeat> Seats;
+    bool ChurchSceneActive=false,ChurchSceneDone=false;
+    double ChurchSceneTime=0;
     TArray<FLine> Lines;
     int32 Line=0, Pending=-1;
     bool Choosing=false,Map=false,SaveFailed=false,Started=false;
@@ -103,6 +128,13 @@ struct FStreet
     FVector2D ClearPlace(FVector2D Place) const;
     void DirectResidents();
     void MoveResidents(double Dt);
+    void InitSeats();
+    int NearestFreeSeat(FVector2D At,int InRoom,float MaxDist=210.f) const;
+    bool BeginSit(int ActorIdx,int SeatIdx,const TArray<FVector2D>& Waypoints={});
+    void BeginStand(int ActorIdx);
+    void ClearAllSeats();
+    void StartChurchPewScene();
+    void StepSeatedActor(int ActorIdx,double Dt);
     TWeakObjectPtr<AStaticMeshActor> PierBox,ShipBox;
     int FreightSide=0,Transfers=0,Exchanges=0;
     void Freight(int Side);
