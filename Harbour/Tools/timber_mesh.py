@@ -133,7 +133,14 @@ def deck(near_x=-228):
         y=(lo+hi)/2
         width=hi-lo-r.uniform(1.38,1.84)
         cuts=[near_x+r.uniform(-1.5,1.5),228+r.uniform(-1.5,1.5)]
-        if near_x<-300:
+        if near_x<-480:
+            # Staggered 2- or 3-joint planks across the extra-wide wharf keep authentic timber lengths.
+            if r.random()<.55:
+                cuts[1:1]=[r.choice([-330,-250])+r.uniform(-6,6),r.choice([-35,55])+r.uniform(-6,6)]
+            else:
+                cuts[1:1]=[r.choice([-395,-345])+r.uniform(-6,6),r.choice([-175,-110])+r.uniform(-6,6),
+                           r.choice([45,95])+r.uniform(-6,6)]
+        elif near_x<-300:
             # Staggered butt joints keep widened wharf planks at realistic timber lengths.
             if r.random()<.55:
                 cuts[1:1]=[r.choice([-255,-175])+r.uniform(-6,6),r.choice([15,95])+r.uniform(-6,6)]

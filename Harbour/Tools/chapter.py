@@ -8,10 +8,10 @@ import boston, ward, workrooms, berth, signs, counting_house, sky, timber_mesh
 from dock import root, props, E, M
 from quay_layout import NEAR_LAMPS_Y
 
-# Widen Long Wharf by 220 cm toward the camera (-X) so players and NPCs pass cargo crates comfortably.
-PIER_NEAR_X = -448.0
-PIER_WIDEN = -228.0 - PIER_NEAR_X  # 220.0 cm
-PIER_NEAR_LAMP_X = PIER_NEAR_X + 36.0  # -412.0 cm
+# Widen Long Wharf by 340 cm toward the camera (-X) so players and NPCs pass cargo crates comfortably.
+PIER_NEAR_X = -568.0
+PIER_WIDEN = -228.0 - PIER_NEAR_X  # 340.0 cm
+PIER_NEAR_LAMP_X = PIER_NEAR_X + 36.0  # -532.0 cm
 
 actors=u.get_editor_subsystem(u.EditorActorSubsystem)
 levels=u.get_editor_subsystem(u.LevelEditorSubsystem)

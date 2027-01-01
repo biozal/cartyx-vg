@@ -807,9 +807,9 @@ void SPartnerPanel::TestStep()
         for (auto P:{FVector2D(62,-893),FVector2D(80,-784),FVector2D(78,-685),
                      FVector2D(118,259),FVector2D(114,-1320),FVector2D(8,4211)})
             Verify(!Street.Walkable(P),TEXT("cargo footprint"));
-        for (auto P:{FVector2D(-340,-893),FVector2D(-340,-1010),FVector2D(-340,4211),FVector2D(-260,-138)})
+        for (auto P:{FVector2D(-460,-893),FVector2D(-460,-1010),FVector2D(-460,4211),FVector2D(-360,-138)})
             Verify(Street.Walkable(P),TEXT("widened dock promenade walkable"));
-        for (auto P:{FVector2D(-385,-138),FVector2D(-412,-635),FVector2D(-412,906),FVector2D(-370,0)})
+        for (auto P:{FVector2D(-505,-138),FVector2D(-532,-635),FVector2D(-532,906),FVector2D(-490,0)})
             Verify(!Street.Walkable(P),TEXT("widened dock edge and front pilings"));
         Street.Jump({-118,-893});
         for (int I=0;I<14;++I) Street.Step({1,0},true,.05);
