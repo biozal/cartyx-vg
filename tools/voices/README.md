@@ -1,6 +1,6 @@
 # Local voice audition
 
-The first session uses original synthetic voices, six studio phrases and two existing Wharf watch lines from PartnerStreet.cpp. The harbor master is a casting brief only. All
+The first session uses original synthetic voices, six studio phrases and two existing Wharf watch lines from PartnerStreet.cpp. The harbor master is a casting brief only. Generated
 WAVs, metadata, models and the Python environment stay under the ignored
 `.audition/` directory in this worktree. Nothing is imported into Unreal.
 
@@ -58,3 +58,20 @@ Qwen Base uses the French language setting with English text to encourage
 accent retention. VoxCPM2 gets an explicit English delivery instruction.
 The A/B/C reel plays the VoxCPM2 opening for each speaker. The page includes
 both engines. Save the reference WAV and sidecar for any voice you keep.
+
+### Selected voice for Adam
+
+Use **B with VoxCPM2** for Adam Paquette. The exact synthetic French reference
+and its generation settings are versioned in `adam_b/` so the selection survives
+removal of local renders. Use that WAV directly. The age in the synthesis prompt
+is a casting parameter. English dialogue comes from the guide in PartnerStreet.cpp.
+
+After setup, render all nine lines and review them locally with
+
+```sh
+.audition/venv/bin/python -B tools/voices/adam_selected.py
+open .audition/adam/selected/index.html
+```
+
+The reel includes the boat-only line. Voice selection does not approve
+individual performances for shipping.

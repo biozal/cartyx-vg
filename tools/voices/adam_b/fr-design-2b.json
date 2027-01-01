@@ -1,0 +1,11 @@
+{
+  "settings": {
+    "text": "Vous avez r\u00e9pondu \u00e0 l'annonce ? Montrez-moi vos mains. J'esp\u00e9rais qu'elles seraient s\u00fbres.",
+    "seed": 182,
+    "instruct": "French male, 48 years old, deep resonant gravelly baritone, native French from France, tired and guarded, intimate, understated delivery.",
+    "lang_code": "french"
+  },
+  "sample_rate": 24000,
+  "seconds": 6.4,
+  "render_seconds": 2.7380449171178043
+}
