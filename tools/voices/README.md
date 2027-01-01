@@ -100,3 +100,19 @@ open .audition/siblings/index.html
 
 The short reel plays Sandra 1 followed by Joey 1. The individual reels play
 choices 1 through 3, happy first and scared second for each voice.
+
+### Selected sibling voices
+
+Sandra 1 uses Sandra-E with VoxCPM2. Joey 1 uses Joey-A with Qwen Base.
+Keep the original French references in `siblings_1/` for new lines.
+The voice selections are settled. The happy performances remain under review.
+
+Run `.audition/venv/bin/python -B tools/voices/sibling_edits.py` and open
+`.audition/siblings/selected/index.html` for the comparison. This edit uses
+fixed source takes because the timing of each pause is specific to that WAV.
+
+- Sandra's retake uses seed 581, “Look! I did it! Come here, I'll show you how.”
+  and the direction “English with a French accent, gently laughing, sweet, happy, unhurried and inviting”.
+- Joey's retake uses seed 733 with “I did it! I did it!” and the original
+  French transcript and language setting. Only the first exclamation is used.
+- Both scared recordings are retained unchanged.

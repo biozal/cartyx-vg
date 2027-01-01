@@ -1,0 +1,11 @@
+{
+  "settings": {
+    "text": "Regarde ! Je l'ai fait tout seul. Tu as vu ? Je peux le refaire !",
+    "seed": 220,
+    "instruct": "A real five-year-old French boy, native French from France. adorable tiny preschool boy, high soft voice, round vowels, short hesitant phrases. Natural little child's voice, intimate and spontaneous.",
+    "lang_code": "french"
+  },
+  "sample_rate": 24000,
+  "seconds": 4.4,
+  "render_seconds": 1.5217702919617295
+}
