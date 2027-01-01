@@ -4,6 +4,10 @@
 
 For writers and agents, the [story skill](../.agents/skills/cartyx-story/SKILL.md) and [continuity notes](../.agents/skills/cartyx-story/references/story.md) distinguish the playable opening, game decisions and proposed scenes. Follow the [lore check](../.agents/skills/cartyx-lore-check/SKILL.md) before recommending or editing any story detail.
 
+## World era and visual baseline
+
+Although Cartyx's in-world calendar year is **1652 AD**, the world's material era, architecture, real-world city maps, and street names correspond to **real-world 1840s Earth**. Southern cities embrace steampunk and crystal-powered technology, whereas the Echor Empire deliberately chooses not to embrace that technology — keeping Echor cities like Boston grounded in an 1840s brick-and-granite maritime look while preserving real historical street and landmark names.
+
 ## The name on the page
 
 The first name the player writes is their own, on a public freight contract. On the road, a girl asks them to leave two names off a letter that could save a harvest. When Valecross offers up the names of everyone the Empire took, the player must decide whose hands can be trusted with the list.

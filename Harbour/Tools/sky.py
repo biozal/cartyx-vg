@@ -29,8 +29,8 @@ VECTOR_DEFAULTS = [
     ('MidSkyColor', (0.036, 0.082, 0.184, 1.0)),
     ('HorizonColor', (0.148, 0.204, 0.305, 1.0)),
     ('SunGlowColor', (0.285, 0.175, 0.075, 0.85)),
-    ('SunDir', (0.05, -0.14, 0.0, 0.0)),
-    ('MoonDir', (0.18, 0.62, 0.0, 0.0)),
+    ('SunDir', (0.94, 0.30, -0.14, 0.0)),
+    ('MoonDir', (0.96, -0.22, 0.15, 0.0)),
     ('CloudLitColor', (0.235, 0.275, 0.365, 1.0)),
     ('CloudShadowColor', (0.034, 0.054, 0.108, 1.0)),
     ('AmbientTint', (0.038, 0.052, 0.082, 1.0)),
@@ -67,6 +67,221 @@ def bind_mpc(mat, node, state, specs, x=-1380, y=900, dy=115):
     for i, (inp, pname) in enumerate(specs):
         out[inp] = node('CollectionParameter', x, y + i * dy, collection=state, parameter_name=pname)
     return out
+
+
+def sky_dome_material(state):
+    """Build /Game/Study/M_ChapterSkyDome: 360-degree Title-Screen 3D sky & starfield dome."""
+    name = 'M_ChapterSkyDome'
+    path = root + '/' + name
+    if E.does_asset_exist(path):
+        m = E.load_asset(path)
+        M.delete_all_material_expressions(m)
+    else:
+        m = u.AssetToolsHelpers.get_asset_tools().create_asset(
+            name, root, u.Material, u.MaterialFactoryNew()
+        )
+    props(m, two_sided=True, shading_model=u.MaterialShadingModel.MSM_UNLIT)
+    if hasattr(m, 'b_is_sky'):
+        m.set_editor_property('b_is_sky', True)
+
+    def node(kind, x, y, **args):
+        return props(M.create_material_expression(m, getattr(u, 'MaterialExpression' + kind), x, y), **args)
+
+    args = dict(
+        Pos=node('WorldPosition', -1100, -140),
+        Viewer=node('CameraPositionWS', -1100, 0),
+        Clock=node('Time', -1100, 140),
+    )
+    args.update(bind_mpc(m, node, state, [
+        ('TimeOfDay', 'TimeOfDay'),
+        ('CloudCover', 'CloudCover'),
+        ('CloudDark', 'CloudDarkness'),
+        ('RainAmt', 'RainAmount'),
+        ('SnowAmt', 'SnowAmount'),
+        ('WindAmt', 'WindStrength'),
+        ('StarVis', 'StarVisibility'),
+        ('SunVis', 'SunVisibility'),
+        ('MoonVis', 'MoonVisibility'),
+        ('ZenithCol', 'ZenithColor'),
+        ('MidCol', 'MidSkyColor'),
+        ('HorizonCol', 'HorizonColor'),
+        ('SunGlowCol', 'SunGlowColor'),
+        ('SunDir', 'SunDir'),
+        ('MoonDir', 'MoonDir'),
+        ('CloudLit', 'CloudLitColor'),
+        ('CloudShad', 'CloudShadowColor'),
+        ('FogTint', 'FogTint'),
+    ], x=-1380, y=280, dy=95))
+
+    vec = u.CustomMaterialOutputType.CMOT_FLOAT3
+    custom = node(
+        'Custom', -520, 0,
+        code=(TOOLS / 'ChapterSkyDome.hlsl').read_text(),
+        description='ChapterSkyDome3D',
+        output_type=vec,
+        inputs=[props(u.CustomInput(), input_name=k) for k in args],
+    )
+    for k, v in args.items():
+        assert M.connect_material_expressions(v, '', custom, k), k
+    assert M.connect_material_property(custom, '', u.MaterialProperty.MP_EMISSIVE_COLOR)
+    assert E.save_loaded_asset(m, False)
+    return m
+
+
+def sun_material(state):
+    """Build /Game/Study/M_ChapterSun: real 3D solar sphere with animated granulation & corona."""
+    name = 'M_ChapterSun'
+    path = root + '/' + name
+    if E.does_asset_exist(path):
+        m = E.load_asset(path)
+        M.delete_all_material_expressions(m)
+    else:
+        m = u.AssetToolsHelpers.get_asset_tools().create_asset(
+            name, root, u.Material, u.MaterialFactoryNew()
+        )
+    props(m, two_sided=False, shading_model=u.MaterialShadingModel.MSM_UNLIT)
+
+    def node(kind, x, y, **args):
+        return props(M.create_material_expression(m, getattr(u, 'MaterialExpression' + kind), x, y), **args)
+
+    code = '''
+    float3 n = normalize(WorldN);
+    float3 v = normalize(Eye - Pos);
+    float ndv = saturate(dot(n, v));
+
+    struct Solar {
+        float hash(float3 p) {
+            p = frac(p * 0.3183099 + 0.1);
+            p *= 17.0;
+            return frac(p.x * p.y * p.z * (p.x + p.y + p.z));
+        }
+        float noise(float3 x) {
+            float3 i = floor(x);
+            float3 f = frac(x);
+            f = f * f * (3.0 - 2.0 * f);
+            return lerp(
+                lerp(lerp(hash(i + float3(0,0,0)), hash(i + float3(1,0,0)), f.x),
+                     lerp(hash(i + float3(0,1,0)), hash(i + float3(1,1,0)), f.x), f.y),
+                lerp(lerp(hash(i + float3(0,0,1)), hash(i + float3(1,0,1)), f.x),
+                     lerp(hash(i + float3(0,1,1)), hash(i + float3(1,1,1)), f.x), f.y), f.z);
+        }
+        float fbm(float3 p) {
+            float s = 0.0, a = 0.5;
+            [unroll] for (int k = 0; k < 4; k++) { s += a * noise(p); p *= 2.15; a *= 0.5; }
+            return s;
+        }
+    };
+    Solar Sol;
+    float t = Clock * 0.16;
+    float gran = Sol.fbm(n * 6.5 + float3(t, -t * 0.7, t * 0.4));
+    float fine = Sol.fbm(n * 15.0 + float3(-t * 1.1, t * 0.8, 0.0));
+    float cells = 0.82 + 0.24 * gran + 0.12 * fine;
+
+    // Hot white-gold core transitioning cleanly to warm amber/crimson limb at low sun
+    float3 warmLimb = normalize(SunGlowCol.rgb + float3(0.05, 0.02, 0.0)) * 1.45;
+    float3 hotCore = lerp(warmLimb, float3(1.0, 0.97, 0.86), 0.72);
+    float limbCurve = pow(ndv, 0.48);
+    float3 photosphere = lerp(warmLimb * 0.95, hotCore * 2.45, limbCurve) * cells;
+
+    // Subtle soft corona edge shimmer
+    float corona = pow(1.0 - ndv, 2.2) * 0.55;
+    float vis = saturate(SunVis * 1.25);
+    return (photosphere + warmLimb * corona) * vis * 1.85;
+    '''
+    vec = u.CustomMaterialOutputType.CMOT_FLOAT3
+    args = dict(
+        Pos=node('WorldPosition', -900, -140),
+        Eye=node('CameraPositionWS', -900, 0),
+        WorldN=node('VertexNormalWS', -900, 140),
+        Clock=node('Time', -900, 280),
+    )
+    args.update(bind_mpc(m, node, state, [
+        ('SunGlowCol', 'SunGlowColor'),
+        ('SunVis', 'SunVisibility'),
+    ], x=-1180, y=380, dy=110))
+    custom = node('Custom', -420, 0, code=code, description='ChapterSun3D', output_type=vec,
+                  inputs=[props(u.CustomInput(), input_name=k) for k in args])
+    for k, v in args.items():
+        assert M.connect_material_expressions(v, '', custom, k), k
+    assert M.connect_material_property(custom, '', u.MaterialProperty.MP_EMISSIVE_COLOR)
+    assert E.save_loaded_asset(m, False)
+    return m
+
+
+def moon_material(state):
+    """Build /Game/Study/M_ChapterMoon: Title-Screen 3D lunar surface with procedural maria & craters."""
+    name = 'M_ChapterMoon'
+    path = root + '/' + name
+    if E.does_asset_exist(path):
+        m = E.load_asset(path)
+        M.delete_all_material_expressions(m)
+    else:
+        m = u.AssetToolsHelpers.get_asset_tools().create_asset(
+            name, root, u.Material, u.MaterialFactoryNew()
+        )
+    props(m, two_sided=False, shading_model=u.MaterialShadingModel.MSM_UNLIT)
+
+    def node(kind, x, y, **args):
+        return props(M.create_material_expression(m, getattr(u, 'MaterialExpression' + kind), x, y), **args)
+
+    code = '''
+    float3 n = normalize(WorldN);
+    float3 v = normalize(Eye - Pos);
+    struct Lunar {
+        float hash(float3 p) {
+            p = frac(p * 0.3183099 + 0.1);
+            p *= 17.0;
+            return frac(p.x * p.y * p.z * (p.x + p.y + p.z));
+        }
+        float noise(float3 x) {
+            float3 i = floor(x);
+            float3 f = frac(x);
+            f = f * f * (3.0 - 2.0 * f);
+            return lerp(
+                lerp(lerp(hash(i + float3(0,0,0)), hash(i + float3(1,0,0)), f.x),
+                     lerp(hash(i + float3(0,1,0)), hash(i + float3(1,1,0)), f.x), f.y),
+                lerp(lerp(hash(i + float3(0,0,1)), hash(i + float3(1,0,1)), f.x),
+                     lerp(hash(i + float3(0,1,1)), hash(i + float3(1,1,1)), f.x), f.y), f.z);
+        }
+        float fbm(float3 p) {
+            float s = 0.0, a = 0.5;
+            [unroll] for (int k = 0; k < 5; k++) { s += a * noise(p); p *= 2.07; a *= 0.5; }
+            return s;
+        }
+    };
+    Lunar L;
+    float mare = L.fbm(n * 3.1 + float3(1.4, -0.7, 2.2));
+    float detail = L.fbm(n * 11.5 + float3(-2.1, 3.4, 0.8));
+    float craters = L.fbm(n * 24.0 + float3(4.2, -1.9, 1.1));
+    float mariaMask = smoothstep(0.42, 0.64, mare);
+
+    float3 highland = float3(0.86, 0.88, 0.92);
+    float3 seaBasalt = float3(0.42, 0.46, 0.54);
+    float3 albedo = lerp(seaBasalt, highland, mariaMask);
+    albedo *= (0.82 + 0.30 * detail) * (0.88 + 0.22 * craters);
+
+    float3 sunPhase = normalize(float3(-0.88, 0.34, 0.32));
+    float ndl = saturate(dot(n, sunPhase));
+    float lit = 0.22 + 0.78 * pow(ndl, 0.55);
+    float ndv = saturate(dot(n, v));
+    float limb = smoothstep(0.0, 0.42, ndv);
+
+    return albedo * lit * (0.55 + 0.45 * limb) * 1.48 * saturate(MoonVis * 1.35);
+    '''
+    vec = u.CustomMaterialOutputType.CMOT_FLOAT3
+    args = dict(
+        Pos=node('WorldPosition', -850, -120),
+        Eye=node('CameraPositionWS', -850, 20),
+        WorldN=node('VertexNormalWS', -850, 160),
+    )
+    args.update(bind_mpc(m, node, state, [('MoonVis', 'MoonVisibility')], x=-1120, y=300, dy=100))
+    custom = node('Custom', -420, 0, code=code, description='ChapterMoon3D', output_type=vec,
+                  inputs=[props(u.CustomInput(), input_name=k) for k in args])
+    for k, v in args.items():
+        assert M.connect_material_expressions(v, '', custom, k), k
+    assert M.connect_material_property(custom, '', u.MaterialProperty.MP_EMISSIVE_COLOR)
+    assert E.save_loaded_asset(m, False)
+    return m
 
 
 def sky_mesh():

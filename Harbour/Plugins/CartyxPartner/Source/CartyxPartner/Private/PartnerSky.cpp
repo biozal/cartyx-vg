@@ -3,11 +3,14 @@
 #include "Engine/DirectionalLight.h"
 #include "Engine/ExponentialHeightFog.h"
 #include "Engine/PointLight.h"
+#include "Engine/SkyLight.h"
 #include "Engine/StaticMeshActor.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/PointLightComponent.h"
+#include "Components/SkyLightComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "GameFramework/PlayerController.h"
 #include "Materials/MaterialParameterCollection.h"
 #include "Kismet/KismetMaterialLibrary.h"
 #include "Misc/CommandLine.h"
@@ -359,16 +362,30 @@ void FSkyState::Init(UWorld* World)
     TideMPC = LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/Study/MPC_HarbourTide.MPC_HarbourTide"));
     BuildingLight.Reset();
     PierLight.Reset();
+    CelestialRimLight.Reset();
+    SkyLightActor.Reset();
     FogActor.Reset();
+    SkyDomeActor.Reset();
+    SunActor.Reset();
+    MoonActor.Reset();
     WeatherActor.Reset();
     OutdoorLamps.Reset();
 
     for (TActorIterator<ADirectionalLight> It(World); It; ++It)
     {
+        if (It->ActorHasTag(TEXT("BostonCelestialRim")))
+        {
+            CelestialRimLight = *It;
+            continue;
+        }
         auto* C = Cast<UDirectionalLightComponent>(It->GetLightComponent());
         if (!C) continue;
         if (C->LightingChannels.bChannel1 && !C->LightingChannels.bChannel0) BuildingLight = *It;
         else if (C->LightingChannels.bChannel0) PierLight = *It;
+    }
+    if (TActorIterator<ASkyLight> It(World); It)
+    {
+        SkyLightActor = *It;
     }
     if (TActorIterator<AExponentialHeightFog> It(World); It)
     {
@@ -377,11 +394,10 @@ void FSkyState::Init(UWorld* World)
     }
     for (TActorIterator<AStaticMeshActor> It(World); It; ++It)
     {
-        if (It->ActorHasTag(TEXT("BostonWeather")))
-        {
-            WeatherActor = *It;
-            break;
-        }
+        if (It->ActorHasTag(TEXT("BostonWeather"))) WeatherActor = *It;
+        else if (It->ActorHasTag(TEXT("BostonSkyDome"))) SkyDomeActor = *It;
+        else if (It->ActorHasTag(TEXT("BostonSun3D"))) SunActor = *It;
+        else if (It->ActorHasTag(TEXT("BostonMoon3D"))) MoonActor = *It;
     }
     for (TActorIterator<APointLight> It(World); It; ++It)
     {
@@ -626,6 +642,63 @@ void FSkyState::PushToWorld(UWorld* World, double FocusY, bool Indoors)
     // Warm lanterns turn on at dusk/night, and glow softly during daytime storms/snowfall.
     const float LampFactor = FMath::Clamp(FMath::Max(K.Lamp, Rain * 0.48f + Snow * 0.58f), 0.f, 1.f);
 
+    // Compute true 3D celestial orbit directions for the real 3D Sun & 3D Moon spheres.
+    // Camera faces +X with +Y to the right; celestial bodies sweep smoothly across the open sky
+    // between the Boston skyline and the top HUD bar, remaining 100% unclipped in every phase.
+    const float SunT = (K.Hour - 5.25f) / 14.10f; // 0 = sunrise (5:15), 0.5 = noon (12:18), 1 = sunset (19:21)
+    const bool SunAbove = (SunT >= 0.0f && SunT <= 1.0f);
+    const float SunArc = SunAbove ? FMath::Sin(SunT * PI) : 0.0f;
+    const float SunAzimDeg = FMath::Lerp(-10.5f, 11.5f, FMath::Clamp(SunT, -0.15f, 1.15f));
+    const float SunPitchDeg = SunAbove ? FMath::Lerp(-2.95f, -1.65f, FMath::Pow(SunArc, 0.72f)) : -8.5f;
+    const FVector SunDir3D = FRotator(SunPitchDeg, SunAzimDeg, 0.0f).Vector().GetSafeNormal();
+
+    const float MoonHr = (K.Hour >= 12.0f) ? (K.Hour - 18.60f) : (K.Hour + 5.40f);
+    const float MoonT = MoonHr / 11.20f; // 0 = moonrise (18:36), 0.5 = midnight (0:12), 1 = moonset (5:48)
+    const bool MoonAbove = (MoonT >= 0.0f && MoonT <= 1.0f);
+    const float MoonArc = MoonAbove ? FMath::Sin(MoonT * PI) : 0.0f;
+    const float MoonAzimDeg = FMath::Lerp(-9.5f, 10.5f, FMath::Clamp(MoonT, -0.15f, 1.15f));
+    const float MoonPitchDeg = MoonAbove ? FMath::Lerp(-2.85f, -1.55f, FMath::Pow(MoonArc, 0.72f)) : -8.5f;
+    const FVector MoonDir3D = FRotator(MoonPitchDeg, MoonAzimDeg, 0.0f).Vector().GetSafeNormal();
+
+    const float EffSunVis = K.SunVis * FMath::Clamp(1.f - 0.78f * Overcast - 0.65f * Precip, 0.f, 1.f);
+    const float EffMoonVis = K.MoonVis * FMath::Clamp(1.f - 0.72f * Overcast - 0.65f * Precip, 0.f, 1.f);
+
+    // Anchor celestial dome & orbiting 3D Sun / 3D Moon around the active camera (true celestial infinity).
+    FVector CamOrigin(-3240.0, FocusY, 1345.0);
+    if (APlayerController* PC = World->GetFirstPlayerController())
+    {
+        if (AActor* VT = PC->GetViewTarget())
+        {
+            CamOrigin = VT->GetActorLocation();
+        }
+    }
+    constexpr double OrbitDist = 22000.0;
+    if (SkyDomeActor.IsValid())
+    {
+        SkyDomeActor->SetActorLocation(CamOrigin, false, nullptr, ETeleportType::TeleportPhysics);
+    }
+    if (SunActor.IsValid())
+    {
+        const bool ShowSun = !Indoors && SunAbove && EffSunVis > 0.02f;
+        SunActor->SetActorHiddenInGame(!ShowSun);
+        if (ShowSun)
+        {
+            SunActor->SetActorLocation(CamOrigin + SunDir3D * OrbitDist, false, nullptr, ETeleportType::TeleportPhysics);
+            const float SunScale = FMath::Lerp(6.2f, 5.2f, SunArc);
+            SunActor->SetActorScale3D(FVector(SunScale));
+        }
+    }
+    if (MoonActor.IsValid())
+    {
+        const bool ShowMoon = !Indoors && MoonAbove && EffMoonVis > 0.02f;
+        MoonActor->SetActorHiddenInGame(!ShowMoon);
+        if (ShowMoon)
+        {
+            MoonActor->SetActorLocation(CamOrigin + MoonDir3D * OrbitDist, false, nullptr, ETeleportType::TeleportPhysics);
+            MoonActor->SetActorScale3D(FVector(7.2f));
+        }
+    }
+
     // Push parameters to MPC_BostonSky.
     if (SkyMPC.IsValid())
     {
@@ -641,8 +714,8 @@ void FSkyState::PushToWorld(UWorld* World, double FocusY, bool Indoors)
         SetS(TEXT("WindStrength"), Wind);
         SetS(TEXT("LampFactor"), LampFactor);
         SetS(TEXT("StarVisibility"), K.Stars * FMath::Clamp(1.f - 0.82f * Overcast - 0.75f * Precip, 0.f, 1.f));
-        SetS(TEXT("SunVisibility"), K.SunVis * FMath::Clamp(1.f - 0.78f * Overcast - 0.65f * Precip, 0.f, 1.f));
-        SetS(TEXT("MoonVisibility"), K.MoonVis * FMath::Clamp(1.f - 0.72f * Overcast - 0.65f * Precip, 0.f, 1.f));
+        SetS(TEXT("SunVisibility"), EffSunVis);
+        SetS(TEXT("MoonVisibility"), EffMoonVis);
         SetS(TEXT("WeatherOriginY"), static_cast<float>(FocusY));
         SetS(TEXT("Indoors"), Indoors ? 1.f : 0.f);
 
@@ -650,8 +723,8 @@ void FSkyState::PushToWorld(UWorld* World, double FocusY, bool Indoors)
         SetV(TEXT("MidSkyColor"), Mid);
         SetV(TEXT("HorizonColor"), Horizon);
         SetV(TEXT("SunGlowColor"), SunGlow);
-        SetV(TEXT("SunDir"), FLinearColor(K.SunDir.X, K.SunDir.Y, K.SunDir.Z, 0.f));
-        SetV(TEXT("MoonDir"), FLinearColor(K.MoonDir.X, K.MoonDir.Y, K.MoonDir.Z, 0.f));
+        SetV(TEXT("SunDir"), FLinearColor(SunDir3D.X, SunDir3D.Y, SunDir3D.Z, 0.f));
+        SetV(TEXT("MoonDir"), FLinearColor(MoonDir3D.X, MoonDir3D.Y, MoonDir3D.Z, 0.f));
         SetV(TEXT("CloudLitColor"), CloudLit);
         SetV(TEXT("CloudShadowColor"), CloudShadow);
         SetV(TEXT("AmbientTint"), Ambient);
@@ -664,11 +737,22 @@ void FSkyState::PushToWorld(UWorld* World, double FocusY, bool Indoors)
         UKismetMaterialLibrary::SetScalarParameterValue(World, TideMPC.Get(), TEXT("Swell height"), 0.58f + 0.24f * Rain);
     }
 
-    // Update the two directional lights (buildings channel 1 & pier/characters channel 0).
+    // Derive dynamic shadow-casting directional light angles directly from the moving 3D Sun / 3D Moon arc!
+    const float SunLightWeight = FMath::Clamp(K.SunVis / FMath::Max(0.001f, K.SunVis + K.MoonVis), 0.f, 1.f);
+    const float SunShadowPitch = FMath::Lerp(-18.0f, -48.0f, SunArc);
+    const float SunShadowYaw = FMath::Lerp(18.0f, 66.0f, FMath::Clamp(SunT, 0.f, 1.f));
+    const float MoonShadowPitch = FMath::Lerp(-28.0f, -42.0f, MoonArc);
+    const float MoonShadowYaw = FMath::Lerp(28.0f, 60.0f, FMath::Clamp(MoonT, 0.f, 1.f));
+    const float DynBuildPitch = FMath::Lerp(MoonShadowPitch, SunShadowPitch, SunLightWeight);
+    const float DynBuildYaw = FMath::Lerp(MoonShadowYaw, SunShadowYaw, SunLightWeight);
+    const float DynPierPitch = DynBuildPitch - 8.0f;
+    const float DynPierYaw = DynBuildYaw - 12.0f;
+
+    // Update the two shadow-casting directional lights (buildings channel 1 & pier/characters channel 0).
     const float DirAtten = FMath::Clamp(1.f - 0.34f * Overcast - 0.42f * Rain - 0.30f * Snow, 0.26f, 1.f);
     if (BuildingLight.IsValid())
     {
-        BuildingLight->SetActorRotation(FRotator(K.BuildPitch, K.BuildYaw, 0.f));
+        BuildingLight->SetActorRotation(FRotator(DynBuildPitch, DynBuildYaw, 0.f));
         if (auto* LC = BuildingLight->GetLightComponent())
         {
             LC->SetLightColor(Desat(K.BuildingCol, StormDesat * 0.55f, StormTint));
@@ -677,11 +761,44 @@ void FSkyState::PushToWorld(UWorld* World, double FocusY, bool Indoors)
     }
     if (PierLight.IsValid())
     {
-        PierLight->SetActorRotation(FRotator(K.PierPitch, K.PierYaw, 0.f));
+        PierLight->SetActorRotation(FRotator(DynPierPitch, DynPierYaw, 0.f));
         if (auto* LC = PierLight->GetLightComponent())
         {
             LC->SetLightColor(Desat(K.PierCol, StormDesat * 0.55f, StormTint));
             LC->SetIntensity(K.PierInt * DirAtten);
+        }
+    }
+
+    // Align the atmospheric rim directional light directly with the active 3D Sun / 3D Moon sphere
+    // so SkyAtmosphere, VolumetricClouds, and harbor water reflections follow the visible 3D orb!
+    if (CelestialRimLight.IsValid())
+    {
+        const bool UseSunRim = (K.SunVis >= K.MoonVis && SunAbove);
+        const FVector ActiveDir = UseSunRim ? SunDir3D : MoonDir3D;
+        // Aim light rays from the 3D celestial orb downward across the harbor & skyline.
+        const FVector RayDir = FVector(-ActiveDir.X, -ActiveDir.Y, -FMath::Max(0.18f, FMath::Abs(ActiveDir.Z) + 0.16f)).GetSafeNormal();
+        CelestialRimLight->SetActorRotation(RayDir.Rotation());
+        if (auto* RC = CelestialRimLight->GetLightComponent())
+        {
+            const FLinearColor RimCol = UseSunRim
+                ? Desat(LerpC(K.BuildingCol, FLinearColor(1.0f, 0.88f, 0.68f, 1.f), 0.35f), StormDesat * 0.5f, StormTint)
+                : Desat(FLinearColor(0.62f, 0.78f, 1.0f, 1.f), StormDesat * 0.5f, StormTint);
+            const float RimInt = UseSunRim
+                ? (1.15f * FMath::Clamp(K.SunVis, 0.15f, 1.f) * DirAtten)
+                : (0.68f * FMath::Clamp(K.MoonVis, 0.15f, 1.f) * DirAtten);
+            RC->SetLightColor(RimCol);
+            RC->SetIntensity(RimInt);
+        }
+    }
+
+    // Modulate real-time SkyLight bounce gently with daylight & weather.
+    if (SkyLightActor.IsValid())
+    {
+        if (auto* SLC = SkyLightActor->GetLightComponent())
+        {
+            const FLinearColor SkyTint = LerpC(FLinearColor(0.38f, 0.54f, 0.88f, 1.f), FLinearColor(0.76f, 0.86f, 1.0f, 1.f), Daylight);
+            SLC->SetLightColor(Desat(SkyTint, StormDesat * 0.55f, StormTint));
+            SLC->SetIntensity(FMath::Lerp(0.34f, 0.72f, Daylight) * FMath::Clamp(1.f - 0.25f * Rain, 0.55f, 1.f));
         }
     }
 
@@ -691,9 +808,9 @@ void FSkyState::PushToWorld(UWorld* World, double FocusY, bool Indoors)
         if (auto* FC = FogActor->GetComponent())
         {
             FC->SetFogInscatteringColor(FogInscatter);
-            FC->SetFogDensity(K.FogDensity + 0.008f * Overcast + 0.015f * Rain + 0.018f * Snow);
+            FC->SetFogDensity(K.FogDensity * FMath::Lerp(1.0f, 0.62f, Daylight) + 0.008f * Overcast + 0.015f * Rain + 0.018f * Snow);
             FC->SetStartDistance(FMath::Max(2200.f, BaseFogStart - 1600.f * Rain - 1800.f * Snow));
-            FC->SetFogMaxOpacity(FMath::Clamp(0.36f + 0.24f * (1.f - Daylight) + 0.28f * Precip, 0.30f, 0.84f));
+            FC->SetFogMaxOpacity(FMath::Clamp(0.22f + 0.34f * (1.f - Daylight) + 0.28f * Precip, 0.20f, 0.84f));
             // Sky backdrop sits at X=11340 (14280+ cm from camera); cut off fog cleanly behind 3D town.
             FC->SetFogCutoffDistance(13400.f);
         }

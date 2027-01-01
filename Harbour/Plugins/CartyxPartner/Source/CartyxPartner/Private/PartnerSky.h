@@ -5,6 +5,7 @@ class UWorld;
 class ADirectionalLight;
 class AExponentialHeightFog;
 class APointLight;
+class ASkyLight;
 class AStaticMeshActor;
 class UMaterialParameterCollection;
 
@@ -62,7 +63,12 @@ private:
     TWeakObjectPtr<UMaterialParameterCollection> TideMPC;
     TWeakObjectPtr<ADirectionalLight> BuildingLight;
     TWeakObjectPtr<ADirectionalLight> PierLight;
+    TWeakObjectPtr<ADirectionalLight> CelestialRimLight;
+    TWeakObjectPtr<ASkyLight> SkyLightActor;
     TWeakObjectPtr<AExponentialHeightFog> FogActor;
+    TWeakObjectPtr<AStaticMeshActor> SkyDomeActor;
+    TWeakObjectPtr<AStaticMeshActor> SunActor;
+    TWeakObjectPtr<AStaticMeshActor> MoonActor;
     TWeakObjectPtr<AStaticMeshActor> WeatherActor;
     TArray<FLampEntry> OutdoorLamps;
     float BaseFogStart = 6140.0f;

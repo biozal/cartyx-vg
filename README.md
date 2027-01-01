@@ -1,6 +1,6 @@
 # Cartyx - Âmes Perdues
 
-A single-player RPG prototype built in Unreal Engine 5.9 set in the world of Cartyx - an alternative version of Earth but with magic, dragons, and more.
+A single-player RPG prototype built in Unreal Engine 5.9 set in the world of Cartyx - an alternative version of Earth but with magic, dragons, and more. While the in-world calendar year is **1652 AD**, the material era, cities, architecture, and street maps correspond to real-world **1840s Earth** (Southern cities embrace steampunk and crystal technology, while the Echor Empire chooses not to adopt it).
 
 <p align="center">
   <img src="docs/title-screen.png" width="100%" alt="Cartyx — Episode 1: Âmes Perdues title screen showing a moonlit 17th-century galleon on the open sea">
