@@ -429,11 +429,11 @@ def main():
             "float redDominance = saturate((col.r - max(col.g, col.b)) * 3.2);\n"
             "float3 warmCanvas = float3(0.62, 0.53, 0.40) * (0.66 + 0.36 * luma);\n"
             "float3 sailCol = lerp(col, warmCanvas, SailBleach * saturate(0.45 + redDominance * 0.65));\n"
-            "float sPanel = floor((LocalPos.x + LocalPos.y * 0.7) / 2.65);\n"
+            "float sPanel = floor(LocalPos.y / 2.65);\n"
             "float sSeed = frac(sin(sPanel * 91.7) * 43758.5453);\n"
-            "float sFrac = frac((LocalPos.x + LocalPos.y * 0.7) / 2.65);\n"
+            "float sFrac = frac(LocalPos.y / 2.65);\n"
             "float sSeam = smoothstep(0.015, 0.055, min(sFrac, 1.0 - sFrac));\n"
-            "float weave = sin(LocalPos.x * 38.0) * sin(LocalPos.z * 38.0) * 0.035 + (oak.r - 0.24) * 0.18;\n"
+            "float weave = sin(LocalPos.y * 38.0) * sin(LocalPos.z * 38.0) * 0.032 + (oak.r - 0.24) * 0.14;\n"
             "sailCol = sailCol * lerp(float3(0.86, 0.84, 0.80), float3(1.10, 1.04, 0.94), sSeed) * (0.94 + weave);\n"
             "sailCol *= lerp(0.68, 1.0, sSeam);\n"
             "\n"
@@ -650,6 +650,74 @@ def main():
         assert E.save_loaded_asset(mat, False)
         return mat
 
+    def build_weather_1840_mat(sky_mpc_in, cam_mpc_in):
+        """Build /Game/Study/M_Boston1840_Weather: 100% world-space-locked 3D Rain/Drizzle/Downpour/Snow shader
+        so ground splashes, ripple rings & drops NEVER move with the party, tailored to Chunk #1's sloped
+        terrain, 5 wharves, harbor water & 29.5m HD-2D camera!"""
+        mname = 'M_Boston1840_Weather'
+        mpath = root + '/' + mname
+        if E.does_asset_exist(mpath):
+            m = E.load_asset(mpath)
+            M.delete_all_material_expressions(m)
+        else:
+            m = u.AssetToolsHelpers.get_asset_tools().create_asset(mname, root, u.Material, u.MaterialFactoryNew())
+        props(m, two_sided=True, shading_model=u.MaterialShadingModel.MSM_UNLIT, blend_mode=u.BlendMode.BLEND_TRANSLUCENT)
+
+        def wn(kind, x, y, **args):
+            return props(M.create_material_expression(m, getattr(u, 'MaterialExpression' + kind), x, y), **args)
+
+        vec = u.CustomMaterialOutputType.CMOT_FLOAT3
+        one = u.CustomMaterialOutputType.CMOT_FLOAT1
+        uv0 = wn('TextureCoordinate', -1350, -360, coordinate_index=0)
+        uv1 = wn('TextureCoordinate', -1350, -240, coordinate_index=1)
+        uv2 = wn('TextureCoordinate', -1350, -120, coordinate_index=2)
+        pos_raw = wn('WorldPosition', -1350, 0, world_position_shader_offset=u.WorldPositionIncludedOffsets.WPT_EXCLUDE_ALL_SHADER_OFFSETS)
+        pos_w = wn('WorldPosition', -1350, 120)
+        viewer = wn('CameraPositionWS', -1350, 240)
+        clock = wn('Time', -1350, 360)
+
+        mpc_nodes = sky.bind_mpc(m, wn, sky_mpc_in, [
+            ('RainAmt', 'RainAmount'),
+            ('RainSpd', 'RainSpeed'),
+            ('SnowAmt', 'SnowAmount'),
+            ('WindAmt', 'WindStrength'),
+            ('Indoors', 'Indoors'),
+            ('LampAmt', 'LampFactor'),
+            ('HorizonCol', 'HorizonColor'),
+            ('CloudLit', 'CloudLitColor'),
+        ], x=-1350, y=500, dy=95)
+        ppos_n = sky.bind_mpc(m, wn, cam_mpc_in, [('PlayerPos', 'PlayerPos')], x=-1350, y=1320, dy=95)['PlayerPos']
+
+        wpo_args = dict(
+            Pos=pos_raw, Viewer=viewer, Clock=clock, QuadUV=uv0, SeedAB=uv1, SeedCL=uv2,
+            RainAmt=mpc_nodes['RainAmt'], RainSpd=mpc_nodes['RainSpd'], SnowAmt=mpc_nodes['SnowAmt'],
+            WindAmt=mpc_nodes['WindAmt'], Indoors=mpc_nodes['Indoors'], PlayerPos=ppos_n,
+        )
+        wpo = wn('Custom', -640, -180, code=(tools / 'Weather1840WPO.hlsl').read_text(),
+                 description='Weather1840WPO', output_type=vec,
+                 inputs=[props(u.CustomInput(), input_name=k) for k in wpo_args])
+        for k, v in wpo_args.items():
+            assert M.connect_material_expressions(v, '', wpo, k), k
+        assert M.connect_material_property(wpo, '', u.MaterialProperty.MP_WORLD_POSITION_OFFSET)
+
+        col_args = dict(
+            Pos=pos_w, Viewer=viewer, Clock=clock, QuadUV=uv0, SeedAB=uv1, SeedCL=uv2,
+            RainAmt=mpc_nodes['RainAmt'], RainSpd=mpc_nodes['RainSpd'], SnowAmt=mpc_nodes['SnowAmt'],
+            Indoors=mpc_nodes['Indoors'], LampAmt=mpc_nodes['LampAmt'],
+            HorizonCol=mpc_nodes['HorizonCol'], CloudLit=mpc_nodes['CloudLit'],
+        )
+        col = wn('Custom', -640, 260, code=(tools / 'Weather1840Color.hlsl').read_text(),
+                 description='Weather1840Color', output_type=vec,
+                 inputs=[props(u.CustomInput(), input_name=k) for k in col_args],
+                 additional_outputs=[props(u.CustomOutput(), output_name='Veil', output_type=one)])
+        for k, v in col_args.items():
+            assert M.connect_material_expressions(v, '', col, k), k
+        assert M.connect_material_property(col, '', u.MaterialProperty.MP_EMISSIVE_COLOR)
+        assert M.connect_material_property(col, 'Veil', u.MaterialProperty.MP_OPACITY)
+        M.layout_material_expressions(m)
+        assert E.save_loaded_asset(m, False)
+        return m
+
     # Load / build materials
     sky_mpc = load_or(root + '/MPC_BostonSky', sky.sky_state)
     cam_mpc = build_cam_mpc()
@@ -661,7 +729,7 @@ def main():
     deck_mat = load_or(root + '/M_ChapterDeck', lambda: sky.chapter_deck_material(sky_mpc))
     water_mat = build_harbor_water_1840(sky_mpc)
     water_mesh = load_or(root + '/SM_WaterSurface', water.build_mesh)
-    weather_mat = load_or(root + '/M_ChapterWeather', lambda: sky.weather_material(sky_mpc))
+    weather_mat = build_weather_1840_mat(sky_mpc, cam_mpc)
     weather_mesh = load_or(root + '/SM_ChapterWeather', sky.weather_mesh)
     leaf_mat = build_leaves_mat(sky_mpc, cam_mpc)
     sign_mat = build_signs_mat(cam_mpc)
@@ -739,10 +807,10 @@ def main():
                shadow=False, movable=True, bounds=3.0, tags=['BostonSun3D'])
     spawn_mesh('Chapter_Moon3D', sphere, moon_mat, (24000, -2400, 2600), scale=(22.0, 22.0, 22.0),
                shadow=False, movable=True, bounds=3.0, tags=['BostonMoon3D'])
-    # Real 3D Weather Volume (Rain / Storm Downpour / Snow streaks driven by PartnerSky!)
+    # Real 3D Weather Volume (100% world-locked Rain/Drizzle/Downpour/Snow driven by PartnerSky + PlayerPos!)
     if weather_mesh and weather_mat:
-        spawn_mesh('Chapter_Weather', weather_mesh, weather_mat, (0, 0, 0), scale=(1.35, 1.35, 1.35),
-                   shadow=False, collide=False, ch0=False, ch1=True, movable=True, bounds=3.0, tags=['BostonWeather'])
+        spawn_mesh('Chapter_Weather', weather_mesh, weather_mat, (0, 0, 0), scale=(1.0, 1.0, 1.0),
+                   shadow=False, collide=False, ch0=False, ch1=True, movable=True, bounds=8.0, tags=['BostonWeather'])
 
     sun = actors.spawn_actor_from_class(u.DirectionalLight, u.Vector(0, 0, 4200), u.Rotator(0.0, -24.0, 162.0))
     sun.set_actor_label('Chapter_SunLight')
@@ -1285,7 +1353,6 @@ def main():
         (1, 'Ship_TWharf_Galleon',          lion_galleon,       (-2250,  2760, -100), True,  2850.0, -2250,  2085,  2480, 166.0, 0.065),
         (2, 'Ship_CityWharf_FishingBoat',   'Ship_FishingBoat', (-1180,  4360, -100), False, 1950.0,  -880,  3785,  4120, 148.0, 0.065),
         (3, 'Ship_CentralWharf_Lionhead',   lion_galleon,       (-2050, -3420, -100), False, 3050.0, -2050, -2605, -3060, 168.0, 0.065),
-        (-1,'Ship_Harbor_Rowboat',          'Ship_NettedRowboat',( -920, -1350, -100), False,  760.0,  None,  None,  None,   0.0, 0.14),
         (4, 'Ship_IndiaWharf_Midnight',     mid_galleon,        (-1680, -5680, -100), False, 3050.0, -1680, -4945, -5340, 168.0, 0.065),
     ]
     # Per-ship painterly 1840s Boston palette grading: (hull_lift, sail_bleach, (r, g, b))
