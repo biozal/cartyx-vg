@@ -195,18 +195,20 @@ class FCartyxPartner : public IModuleInterface
             APlayerController* PC = W->GetFirstPlayerController();
             if (!PC) return true;
 
-            struct FChunkShotSpec { int32 CamIdx; Crew::ESkyPhase Phase; Crew::EWeatherMode Weather; const TCHAR* Suffix; };
+            struct FChunkShotSpec { int32 CamIdx; Crew::ESkyPhase Phase; Crew::EWeatherMode Weather; const TCHAR* Suffix; int32 BoardDeckIdx; };
             static const FChunkShotSpec Specs[] = {
-                {0, Crew::ESkyPhase::Day,    Crew::EWeatherMode::Dry,  TEXT("01_LongWharf_Day")},
-                {1, Crew::ESkyPhase::Golden, Crew::EWeatherMode::Dry,  TEXT("02_IndiaWharf_Golden")},
-                {2, Crew::ESkyPhase::Day,    Crew::EWeatherMode::Dry,  TEXT("03_StateStreet_Day")},
-                {3, Crew::ESkyPhase::Day,    Crew::EWeatherMode::Dry,  TEXT("04_MarketPlaza_Day")},
-                {4, Crew::ESkyPhase::Day,    Crew::EWeatherMode::Dry,  TEXT("05_SchoolStreet_Day")},
-                {5, Crew::ESkyPhase::Day,    Crew::EWeatherMode::Dry,  TEXT("06_KingsChapel_Day")},
-                {0, Crew::ESkyPhase::Golden, Crew::EWeatherMode::Dry,  TEXT("07_LongWharf_Golden")},
-                {2, Crew::ESkyPhase::Dusk,   Crew::EWeatherMode::Rain, TEXT("08_StateStreet_RainDusk")},
-                {5, Crew::ESkyPhase::Dusk,   Crew::EWeatherMode::Dry,  TEXT("09_KingsChapel_Dusk")},
-                {6, Crew::ESkyPhase::Day,    Crew::EWeatherMode::Dry,  TEXT("10_CustomHouse_Day")},
+                {0, Crew::ESkyPhase::Day,    Crew::EWeatherMode::Dry,  TEXT("01_LongWharf_Day"),       -1},
+                {1, Crew::ESkyPhase::Golden, Crew::EWeatherMode::Dry,  TEXT("02_IndiaWharf_Golden"),   -1},
+                {2, Crew::ESkyPhase::Day,    Crew::EWeatherMode::Dry,  TEXT("03_StateStreet_Day"),     -1},
+                {3, Crew::ESkyPhase::Day,    Crew::EWeatherMode::Dry,  TEXT("04_MarketPlaza_Day"),     -1},
+                {4, Crew::ESkyPhase::Day,    Crew::EWeatherMode::Dry,  TEXT("05_SchoolStreet_Day"),    -1},
+                {5, Crew::ESkyPhase::Day,    Crew::EWeatherMode::Dry,  TEXT("06_KingsChapel_Day"),     -1},
+                {0, Crew::ESkyPhase::Golden, Crew::EWeatherMode::Dry,  TEXT("07_LongWharf_Golden"),    -1},
+                {2, Crew::ESkyPhase::Dusk,   Crew::EWeatherMode::Rain, TEXT("08_StateStreet_RainDusk"),-1},
+                {5, Crew::ESkyPhase::Dusk,   Crew::EWeatherMode::Dry,  TEXT("09_KingsChapel_Dusk"),    -1},
+                {6, Crew::ESkyPhase::Day,    Crew::EWeatherMode::Dry,  TEXT("10_CustomHouse_Day"),     -1},
+                {1, Crew::ESkyPhase::Golden, Crew::EWeatherMode::Dry,  TEXT("11_IndiaShip_Boarded"),    4},
+                {0, Crew::ESkyPhase::Golden, Crew::EWeatherMode::Dry,  TEXT("12_LongWharfShip_Boarded"),0},
             };
 
             const int32 Warmup = 45;
@@ -226,20 +228,45 @@ class FCartyxPartner : public IModuleInterface
                         {
                             PC->SetViewTarget(Cam);
                             ChunkSky->SetPreset(S.Phase, Crew::ECloudMode::Partly, S.Weather, true);
-                            const FVector CL = Cam->GetActorLocation();
-                            const double AX = CL.X + 2950.0;
-                            const double AY = CL.Y;
-                            const double AZ = Crew::SChunkExplorerOverlay::AnalyticalGroundZ(AX, AY);
+                            double AX = 0.0, AY = 0.0, AZ = 0.0;
+                            FVector CamLoc = Cam->GetActorLocation();
+                            const auto& Decks = Crew::SChunkExplorerOverlay::BoardableDecks();
+                            if (S.BoardDeckIdx >= 0 && Decks.IsValidIndex(S.BoardDeckIdx))
+                            {
+                                const auto& D = Decks[S.BoardDeckIdx];
+                                AX = D.CenterX;
+                                AY = D.CenterY;
+                                AZ = D.DeckZ;
+                                CamLoc = FVector(AX - 2950.0, AY, AZ + 1020.0);
+                                Cam->SetActorLocationAndRotation(CamLoc, FRotator(-15.5f, 0.f, 0.f), false, nullptr, ETeleportType::TeleportPhysics);
+                            }
+                            else
+                            {
+                                AX = CamLoc.X + 2950.0;
+                                AY = CamLoc.Y;
+                                AZ = Crew::SChunkExplorerOverlay::AnalyticalGroundZ(AX, AY);
+                            }
                             if (ShotAdam.IsValid()) ShotAdam->SetActorLocation(FVector(AX, AY, AZ + 216.0 * 46.0 / 136.0 + 1.2), false, nullptr, ETeleportType::TeleportPhysics);
                             if (ShotShadow.IsValid()) ShotShadow->SetActorLocation(FVector(AX, AY, AZ + 3.0), false, nullptr, ETeleportType::TeleportPhysics);
                             if (auto* CamMPC = LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/Study/MPC_Boston1840Cam.MPC_Boston1840Cam")))
                             {
                                 UKismetMaterialLibrary::SetVectorParameterValue(W, CamMPC, TEXT("PlayerPos"),
                                     FLinearColor(float(AX), float(AY), float(AZ), 0.0f));
+                                if (S.BoardDeckIdx >= 0 && Decks.IsValidIndex(S.BoardDeckIdx))
+                                {
+                                    const auto& D = Decks[S.BoardDeckIdx];
+                                    UKismetMaterialLibrary::SetVectorParameterValue(W, CamMPC, TEXT("ShipCut"),
+                                        FLinearColor(float(D.CenterX), float(D.CenterY), float(D.DeckZ + D.SailCutOffset), 1.0f));
+                                }
+                                else
+                                {
+                                    UKismetMaterialLibrary::SetVectorParameterValue(W, CamMPC, TEXT("ShipCut"),
+                                        FLinearColor(0.f, 0.f, 99999.f, 0.f));
+                                }
                             }
                             if (auto* CC = Cam->GetCameraComponent())
                             {
-                                CC->PostProcessSettings.DepthOfFieldFocalDistance = float(FVector::Distance(CL, FVector(AX, AY, AZ + 100.0)));
+                                CC->PostProcessSettings.DepthOfFieldFocalDistance = float(FVector::Distance(CamLoc, FVector(AX, AY, AZ + 100.0)));
                             }
                         }
                         ChunkSky->Tick(W, static_cast<double>(ChunkShotFrame) * 0.016, FMath::Clamp(Dt, 0.005f, 0.05f), Cam->GetActorLocation().Y, false);

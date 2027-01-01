@@ -110,6 +110,8 @@ def main():
         props(mpc, vector_parameters=[
             props(u.CollectionVectorParameter(), parameter_name='PlayerPos',
                   default_value=u.LinearColor(0.0, 0.0, -99999.0, 0.0)),
+            props(u.CollectionVectorParameter(), parameter_name='ShipCut',
+                  default_value=u.LinearColor(0.0, 0.0, 99999.0, 0.0)),
         ])
         assert E.save_loaded_asset(mpc, False)
         return mpc
@@ -314,9 +316,103 @@ def main():
         assert E.save_loaded_asset(m, False)
         return m
 
+    def build_ship_cut_mat(cam_mpc_in):
+        """Build /Game/Study/M_Boston1840_ShipCut: Nanite PBR ship material that cleanly dissolves
+        sails, yardarms & overhead rigging above deck rail height whenever the party boards that ship!"""
+        mname = 'M_Boston1840_ShipCut'
+        mpath = root + '/' + mname
+        if E.does_asset_exist(mpath):
+            m = E.load_asset(mpath)
+            M.delete_all_material_expressions(m)
+        else:
+            m = u.AssetToolsHelpers.get_asset_tools().create_asset(mname, root, u.Material, u.MaterialFactoryNew())
+        props(m, two_sided=True, used_with_nanite=True,
+              blend_mode=u.BlendMode.BLEND_MASKED, opacity_mask_clip_value=0.3333)
+        def sn(kind, x, y, **kwargs):
+            return props(M.create_material_expression(m, getattr(u, 'MaterialExpression' + kind), x, y), **kwargs)
+
+        white_tex = E.load_asset('/Engine/EngineResources/WhiteSquareTexture')
+        mr_tex = E.load_asset('/Game/Study/TitleShip/Meshy_AI_Medieval_ship_1_20260426_texture/Textures/Meshy_AI_Medieval_ship_1_20260426_texture_texture_1')
+        norm_tex = E.load_asset('/Game/Study/TitleShip/Meshy_AI_Medieval_ship_1_20260426_texture/Textures/Meshy_AI_Medieval_ship_1_20260426_texture_texture_2')
+
+        bc = sn('TextureSampleParameter2D', -620, -320, parameter_name='BaseColorTex',
+                texture=white_tex, sampler_type=u.MaterialSamplerType.SAMPLERTYPE_COLOR)
+        nm = sn('TextureSampleParameter2D', -620, -40, parameter_name='NormalTex',
+                texture=norm_tex, sampler_type=u.MaterialSamplerType.SAMPLERTYPE_NORMAL)
+        mr = sn('TextureSampleParameter2D', -620, 240, parameter_name='MetalRoughTex',
+                texture=mr_tex, sampler_type=u.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
+        em = sn('TextureSampleParameter2D', -820, 520, parameter_name='EmissiveTex',
+                texture=white_tex, sampler_type=u.MaterialSamplerType.SAMPLERTYPE_COLOR)
+        em_amt = sn('ScalarParameter', -820, 740, parameter_name='EmissiveAmt', default_value=0.0)
+        em_mul = sn('Multiply', -480, 560)
+        assert M.connect_material_expressions(em, 'RGB', em_mul, 'A')
+        assert M.connect_material_expressions(em_amt, '', em_mul, 'B')
+
+        pos_n = sn('WorldPosition', -820, 920)
+        sc_n = sky.bind_mpc(m, sn, cam_mpc_in, [('ShipCut', 'ShipCut')], x=-820, y=1080, dy=110)['ShipCut']
+        cut_code = (
+            "float mask = 1.0;\n"
+            "if (ShipCut.w > 0.01) {\n"
+            "    float2 d = abs(Pos.xy - ShipCut.xy);\n"
+            "    if (d.x < 1900.0 && d.y < 760.0) {\n"
+            "        float h = saturate((Pos.z - ShipCut.z) / 68.0);\n"
+            "        float keep = 1.0 - h * saturate(ShipCut.w);\n"
+            "        int2 pix = int2(floor(Parameters.SvPosition.xy)) & 3;\n"
+            "        float bayer = (float(((pix.x ^ pix.y) & 1) * 8 + (pix.y & 1) * 4 + (((pix.x ^ pix.y) >> 1) & 1) * 2 + ((pix.y >> 1) & 1)) + 0.5) / 16.0;\n"
+            "        mask = (keep > bayer) ? 1.0 : 0.0;\n"
+            "    }\n"
+            "}\n"
+            "return mask;\n"
+        )
+        cut_n = sn('Custom', -480, 960, code=cut_code, description='BoardedShipSailCutaway',
+                   output_type=u.CustomMaterialOutputType.CMOT_FLOAT1,
+                   inputs=[props(u.CustomInput(), input_name='Pos'), props(u.CustomInput(), input_name='ShipCut')])
+        assert M.connect_material_expressions(pos_n, '', cut_n, 'Pos')
+        assert M.connect_material_expressions(sc_n, '', cut_n, 'ShipCut')
+
+        assert M.connect_material_property(bc, 'RGB', u.MaterialProperty.MP_BASE_COLOR)
+        assert M.connect_material_property(nm, 'RGB', u.MaterialProperty.MP_NORMAL)
+        assert M.connect_material_property(mr, 'B', u.MaterialProperty.MP_METALLIC)
+        assert M.connect_material_property(mr, 'G', u.MaterialProperty.MP_ROUGHNESS)
+        assert M.connect_material_property(em_mul, '', u.MaterialProperty.MP_EMISSIVE_COLOR)
+        assert M.connect_material_property(cut_n, '', u.MaterialProperty.MP_OPACITY_MASK)
+        M.layout_material_expressions(m)
+        assert E.save_loaded_asset(m, False)
+        return m
+
+    def build_ship_mi(ship_cut_parent, mi_name, src_mesh):
+        """Create a per-ship MaterialInstanceConstant copying the mesh's exact glTF PBR textures onto M_Boston1840_ShipCut."""
+        mipath = root + '/' + mi_name
+        if E.does_asset_exist(mipath):
+            mi = E.load_asset(mipath)
+        else:
+            mi = u.AssetToolsHelpers.get_asset_tools().create_asset(
+                mi_name, root, u.MaterialInstanceConstant, u.MaterialInstanceConstantFactoryNew())
+        M.set_material_instance_parent(mi, ship_cut_parent)
+        orig_mi = src_mesh.static_materials[0].material_interface if src_mesh.static_materials else None
+        tex_map = {}
+        if isinstance(orig_mi, u.MaterialInstance):
+            for tp in orig_mi.texture_parameter_values:
+                if tp.parameter_value:
+                    tex_map[str(tp.parameter_info.name)] = tp.parameter_value
+        if 'BaseColorTexture' in tex_map:
+            M.set_material_instance_texture_parameter_value(mi, 'BaseColorTex', tex_map['BaseColorTexture'])
+        if 'NormalTexture' in tex_map:
+            M.set_material_instance_texture_parameter_value(mi, 'NormalTex', tex_map['NormalTexture'])
+        if 'MetallicRoughnessTexture' in tex_map:
+            M.set_material_instance_texture_parameter_value(mi, 'MetalRoughTex', tex_map['MetallicRoughnessTexture'])
+        if 'EmissiveTexture' in tex_map:
+            M.set_material_instance_texture_parameter_value(mi, 'EmissiveTex', tex_map['EmissiveTexture'])
+            M.set_material_instance_scalar_parameter_value(mi, 'EmissiveAmt', 1.0)
+        else:
+            M.set_material_instance_scalar_parameter_value(mi, 'EmissiveAmt', 0.0)
+        assert E.save_loaded_asset(mi, False)
+        return mi
+
     # Load / build materials
     sky_mpc = load_or(root + '/MPC_BostonSky', sky.sky_state)
     cam_mpc = build_cam_mpc()
+    ship_cut_mat = build_ship_cut_mat(cam_mpc)
     sky_dome_mat = sky.sky_dome_material(sky_mpc)
     sun_mat = sky.sun_material(sky_mpc)
     moon_mat = sky.moon_material(sky_mpc)
@@ -942,13 +1038,15 @@ def main():
     ships = [
         # (deck_idx, label, src, (sx, sy, waterline_z), flip_180, target_length_cm, plank_x, pier_y, deck_y, deck_z_cm, draft_frac)
         # Note: plank_x is offset ~440 cm from ship center (sx) into the open waist gangway CLEAR of mainmast shrouds/ropes!
-        (0, 'Ship_LongWharf_ArrivalPacket', title_ship,         (-2350, -1040, -100), False, 2850.0, -1660,  -285,  -720, 92.0, 0.085),
-        (1, 'Ship_TWharf_Galleon',          lion_galleon,       (-2250,  2760, -100), True,  2850.0, -1820,  2085,  2480, 96.0, 0.065),
-        (2, 'Ship_CityWharf_FishingBoat',   'Ship_FishingBoat', (-1180,  4360, -100), False, 1950.0,  -880,  3785,  4120, 72.0, 0.065),
-        (3, 'Ship_CentralWharf_Lionhead',   lion_galleon,       (-2050, -3420, -100), False, 3050.0, -1580, -2605, -3060, 98.0, 0.065),
-        (-1,'Ship_Harbor_Rowboat',          'Ship_NettedRowboat',( -920, -1350, -100), False,  760.0,  None,  None,  None,  0.0, 0.14),
-        (4, 'Ship_IndiaWharf_Midnight',     mid_galleon,        (-1680, -5680, -100), False, 3050.0, -1210, -4945, -5340, 96.0, 0.065),
+        # deck_z_cm matches each GLB's exact measured wooden main-deck plank height!
+        (0, 'Ship_LongWharf_ArrivalPacket', title_ship,         (-2350, -1040, -100), False, 2850.0, -1660,  -285,  -720, 158.0, 0.085),
+        (1, 'Ship_TWharf_Galleon',          lion_galleon,       (-2250,  2760, -100), True,  2850.0, -1820,  2085,  2480, 166.0, 0.065),
+        (2, 'Ship_CityWharf_FishingBoat',   'Ship_FishingBoat', (-1180,  4360, -100), False, 1950.0,  -880,  3785,  4120, 148.0, 0.065),
+        (3, 'Ship_CentralWharf_Lionhead',   lion_galleon,       (-2050, -3420, -100), False, 3050.0, -1580, -2605, -3060, 168.0, 0.065),
+        (-1,'Ship_Harbor_Rowboat',          'Ship_NettedRowboat',( -920, -1350, -100), False,  760.0,  None,  None,  None,   0.0, 0.14),
+        (4, 'Ship_IndiaWharf_Midnight',     mid_galleon,        (-1680, -5680, -100), False, 3050.0, -1210, -4945, -5340, 168.0, 0.065),
     ]
+    ship_mi_cache = {}
     for deck_idx, lbl, src, (sx, sy, sz), flip180, tlen, px_w, wy, dy_p, pzt, draft_frac in ships:
         mesh = E.load_asset(prop_cat[src]['mesh']) if (isinstance(src, str) and src in prop_cat) else (None if isinstance(src, str) else src)
         if not mesh:
@@ -960,7 +1058,13 @@ def main():
         sc = tlen / span
         hull_h = (b.max.z - b.min.z) * sc
         lz = sz - b.min.z * sc - hull_h * draft_frac
-        spawn_mesh(lbl, mesh, None, (sx, sy, lz), rot=(0, 0, yaw), scale=(sc, sc, sc),
+        ship_mat = None
+        if deck_idx >= 0:
+            mi_key = src if isinstance(src, str) else 'TitleShip'
+            if mi_key not in ship_mi_cache:
+                ship_mi_cache[mi_key] = build_ship_mi(ship_cut_mat, f'MI_B1840_Ship_{mi_key}', mesh)
+            ship_mat = ship_mi_cache[mi_key]
+        spawn_mesh(lbl, mesh, ship_mat, (sx, sy, lz), rot=(0, 0, yaw), scale=(sc, sc, sc),
                    shadow=True, collide=True, ch0=True, ch1=True, movable=True, bounds=2.4, tags=['Boston1840Ship'])
         if deck_idx >= 0 and px_w is not None:
             # Build an individual MOVABLE hinged gangplank whose pivot is at the WHARF EDGE (px_w, wy, 3.0)!
