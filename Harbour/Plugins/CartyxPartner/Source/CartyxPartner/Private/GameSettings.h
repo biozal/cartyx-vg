@@ -59,6 +59,7 @@ struct FCartyxControllerSettings
     UPROPERTY() bool InvertX = false;
     UPROPERTY() bool InvertY = false;
     UPROPERTY() bool Vibration = true;
+    UPROPERTY() bool AutoCamera = true;
     // Auto, Xbox, PlayStation, Nintendo
     UPROPERTY() FString PromptStyle = TEXT("Auto");
     UPROPERTY() TMap<FString, FString> Bindings;

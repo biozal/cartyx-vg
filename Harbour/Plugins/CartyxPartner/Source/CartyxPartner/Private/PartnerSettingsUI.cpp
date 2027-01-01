@@ -356,13 +356,15 @@ void SPartnerPanel::DrawSettingsController(FPage& D)
     SettingSlider(D, X + HalfW + 20.f, 290, HalfW, TEXT("Stick Sensitivity"), C.SensitivityPercent, 50, 200, 10,
         [this](int32 V) { Settings.Data.Controller.SensitivityPercent = V; });
 
-    const float ThirdW = (W - 24.f) / 3.f;
-    SettingToggle(D, X, 354, ThirdW, TEXT("Invert X Axis"), C.InvertX,
+    const float QuadW = (W - 36.f) / 4.f;
+    SettingToggle(D, X, 354, QuadW, TEXT("Invert X Axis"), C.InvertX,
         [this] { Settings.Data.Controller.InvertX = !Settings.Data.Controller.InvertX; });
-    SettingToggle(D, X + ThirdW + 12.f, 354, ThirdW, TEXT("Invert Y Axis"), C.InvertY,
+    SettingToggle(D, X + QuadW + 12.f, 354, QuadW, TEXT("Invert Y Axis"), C.InvertY,
         [this] { Settings.Data.Controller.InvertY = !Settings.Data.Controller.InvertY; });
-    SettingToggle(D, X + (ThirdW + 12.f) * 2.f, 354, ThirdW, TEXT("Vibration"), C.Vibration,
+    SettingToggle(D, X + (QuadW + 12.f) * 2.f, 354, QuadW, TEXT("Vibration"), C.Vibration,
         [this] { Settings.Data.Controller.Vibration = !Settings.Data.Controller.Vibration; });
+    SettingToggle(D, X + (QuadW + 12.f) * 3.f, 354, QuadW, TEXT("Auto-Camera"), C.AutoCamera,
+        [this] { Settings.Data.Controller.AutoCamera = !Settings.Data.Controller.AutoCamera; });
 
     D.Label(X, 424, TEXT("CONTROLLER BINDINGS   (click any action, then press a controller button)"), 11, Gold, 1);
 

@@ -6,6 +6,8 @@ void SPartnerPanel::ClearInput()
 {
     Keys.Reset();
     Stick=FVector2D::ZeroVector;
+    RightStick=FVector2D::ZeroVector;
+    CamDragging=false;
     LastDirection=FIntPoint::ZeroValue;
     RepeatDelay=0;
 }
@@ -43,14 +45,16 @@ FReply SPartnerPanel::OnAnalogValueChanged(const FGeometry&,const FAnalogInputEv
 {
     const FKey K=E.GetKey();
     if (!K.IsGamepadKey()) return FReply::Unhandled();
-    if (!Settings.Data.Controller.Enabled) {Stick=FVector2D::ZeroVector; return FReply::Handled();}
+    if (!Settings.Data.Controller.Enabled) {Stick=FVector2D::ZeroVector; RightStick=FVector2D::ZeroVector; return FReply::Handled();}
     // World +X is inland (stick up), world +Y is screen right.
     const float InvY=Settings.Data.Controller.InvertY?-1.f:1.f;
     const float InvX=Settings.Data.Controller.InvertX?-1.f:1.f;
     if (K==EKeys::Gamepad_LeftY) Stick.X=E.GetAnalogValue()*InvY;
     else if (K==EKeys::Gamepad_LeftX) Stick.Y=E.GetAnalogValue()*InvX;
+    else if (K==EKeys::Gamepad_RightX) RightStick.X=E.GetAnalogValue()*InvX;
+    else if (K==EKeys::Gamepad_RightY) RightStick.Y=E.GetAnalogValue()*InvY;
     const double Dead=FMath::Clamp(Settings.Data.Controller.DeadzonePercent/100.,0.10,0.45);
-    if (Stick.SizeSquared()>Dead*Dead) PadActive=true;
+    if (Stick.SizeSquared()>Dead*Dead || RightStick.SizeSquared()>Dead*Dead) PadActive=true;
     return FReply::Handled();
 }
 
@@ -255,6 +259,7 @@ void SPartnerPanel::PadPress(FKey K)
                 if (Settings.MatchesPad(EPadAction::CycleOutfit,K)) Command(Settings.GetKey(EGameAction::CycleOutfit));
                 if (Settings.MatchesPad(EPadAction::ToggleWaves,K)) Command(Settings.GetKey(EGameAction::ToggleWaves));
                 if (K==EKeys::Gamepad_RightThumbstick) Command(EKeys::G);
+                if (K==EKeys::Gamepad_LeftThumbstick) Street.ResetCamera();
                 return;
             }
         }

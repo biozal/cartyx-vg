@@ -22,6 +22,7 @@ SCALAR_DEFAULTS = [
     ('MoonVisibility', 0.28),
     ('WeatherOriginY', 0.0),
     ('Indoors', 0.0),
+    ('CameraYaw', 0.0),
 ]
 
 VECTOR_DEFAULTS = [

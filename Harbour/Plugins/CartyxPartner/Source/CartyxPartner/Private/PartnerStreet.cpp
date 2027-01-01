@@ -73,9 +73,14 @@ int FWalker::SitBaseFrame() const
 {
     return Costume==22?FArt::PlayerSit:Motion::CompanionSit;
 }
-void FWalker::Update(FVector2D Where,int Direction,bool Moving,bool Running,double Time,int CastShift)
+void FWalker::Update(FVector2D Where,int Direction,bool Moving,bool Running,double Time,int CastShift,float CamYawDeg)
 {
     if (!Body.IsValid()||!Material.IsValid()) return;
+    if (FMath::Abs(CamYawDeg-LastCamYaw)>0.05f)
+    {
+        LastCamYaw=CamYawDeg;
+        Body->SetActorRotation(FRotator(90.f,CamYawDeg,0.f));
+    }
     const bool Local=Costume>=0;
     if (LastFrame<0 || Direction!=Facing)
     {
@@ -819,6 +824,23 @@ int FStreet::DialogueTile(int Actor) const
     const int Variant=(Actor+Line+Sheet->P.ChapterStep+Beat/32)%4;
     return Motion::Dialogue[Actor-1][int(LineActor()==Actor)][Variant][FMath::Min(23,Beat%32)];
 }
+void FStreet::OrbitCamera(float DeltaYawDeg,float DeltaPitchDeg)
+{
+    TargetCamYaw=FMath::UnwindDegrees(TargetCamYaw+DeltaYawDeg);
+    TargetCamPitchOffset=FMath::Clamp(TargetCamPitchOffset+DeltaPitchDeg,-14.f,6.f);
+    ManualCamUntil=Clock+3.5;
+}
+void FStreet::ZoomCamera(float DeltaZoom)
+{
+    TargetCamZoom=FMath::Clamp(TargetCamZoom+DeltaZoom,0.62f,1.48f);
+}
+void FStreet::ResetCamera()
+{
+    TargetCamYaw=0.f;
+    TargetCamPitchOffset=0.f;
+    TargetCamZoom=1.f;
+    ManualCamUntil=Clock+1.5;
+}
 void FStreet::Step(FVector2D Axis,bool Sprint,double Dt)
 {
     if (!Started || !Camera.IsValid()) return;
@@ -834,7 +856,25 @@ void FStreet::Step(FVector2D Axis,bool Sprint,double Dt)
     }
     const bool PlayerSeatLocked=People[0]->SeatState!=ESeatState::Standing;
     if (PlayerSeatLocked) Axis=FVector2D::ZeroVector;
-    FVector2D Move=Axis.GetClampedToMaxSize(1.)*Dt*(Sprint?FGait::Run:FGait::Walk);
+    // Rotate movement input by current camera yaw so WASD / Left Stick always steer relative to screen view.
+    const float YawRad=FMath::DegreesToRadians(CamYaw);
+    const float CosY=FMath::Cos(YawRad), SinY=FMath::Sin(YawRad);
+    const FVector2D WorldAxis(Axis.X*CosY-Axis.Y*SinY, Axis.X*SinY+Axis.Y*CosY);
+    FVector2D Move=WorldAxis.GetClampedToMaxSize(1.)*Dt*(Sprint?FGait::Run:FGait::Walk);
+    // Gentle Smart Auto-Follow Camera when navigating turning streets (yields whenever player manually steers).
+    if (AutoCamera && !DockPreview && !Room() && Clock>ManualCamUntil && Axis.SizeSquared()>0.18)
+    {
+        const float WalkYaw=FMath::RadiansToDegrees(FMath::Atan2(float(WorldAxis.Y),float(WorldAxis.X)));
+        const float Diff=FMath::FindDeltaAngleDegrees(TargetCamYaw,WalkYaw);
+        if (FMath::Abs(Diff)>14.f && FMath::Abs(Diff)<125.f)
+            TargetCamYaw=FMath::UnwindDegrees(TargetCamYaw+Diff*FMath::Min(1.f,float(Dt)*0.75f));
+    }
+    const float CamBlend=1.f-FMath::Exp(-float(Dt)*9.f);
+    CamYaw=FMath::UnwindDegrees(CamYaw+FMath::FindDeltaAngleDegrees(CamYaw,TargetCamYaw)*CamBlend);
+    CamPitchOffset=FMath::Lerp(CamPitchOffset,TargetCamPitchOffset,CamBlend);
+    CamZoom=FMath::Lerp(CamZoom,TargetCamZoom,CamBlend);
+    const float EffCamYaw=(DockPreview||Room())?0.f:CamYaw;
+    Sky.CameraYawRad=FMath::DegreesToRadians(EffCamYaw);
     FVector2D Prev=Player;
     const int Count=FMath::Max(1,FMath::CeilToInt(Move.Size()/7));
     if (!PlayerSeatLocked)
@@ -882,7 +922,10 @@ void FStreet::Step(FVector2D Axis,bool Sprint,double Dt)
         else if (I<=Party) At=FMath::Lerp(Trail[I*14],Trail[I*14-1],Fraction);
         const FVector2D Delta=At-W.Pos;
         const bool Moving=I<=Party && Prev!=Player && !Delta.IsNearlyZero() && Delta.SizeSquared()<6400.;
-        int Face=Moving?FaceMove(Delta):W.Facing;
+        // Map world motion vector into camera-relative space so 4-direction sprites match any 360-deg orbit angle.
+        const float CYR=FMath::DegreesToRadians(EffCamYaw);
+        const FVector2D RelDelta(Delta.X*FMath::Cos(CYR)+Delta.Y*FMath::Sin(CYR), -Delta.X*FMath::Sin(CYR)+Delta.Y*FMath::Cos(CYR));
+        int Face=Moving?FaceMove(RelDelta):W.Facing;
         W.Pose=-1;
         const int Speaking=LineActor();
         if (Speaking>=0 && (I<=Party||I==Speaking||FVector2D::Distance(Player,At)<325.))
@@ -890,7 +933,9 @@ void FStreet::Step(FVector2D Axis,bool Sprint,double Dt)
             // The traveler keeps their created appearance. Companions use
             // complete registered drawings, including the collar and hands.
             const int Target=Speaking!=I?Speaking:I==0?1:0;
-            Face=People[Target]->Pos.Y<At.Y?6:2;
+            const FVector2D ToT=People[Target]->Pos-At;
+            const double RelRight=-ToT.X*FMath::Sin(CYR)+ToT.Y*FMath::Cos(CYR);
+            Face=RelRight<0.?6:2;
             if (I>0) W.Pose=28+DialogueTile(I);
         }
         else if (I>Party && I>0 && !Dialog())
@@ -899,7 +944,7 @@ void FStreet::Step(FVector2D Axis,bool Sprint,double Dt)
             static constexpr int Wait[][6]={{},{7,6,0,2,1,0},{4,7,0,1,2,1},{6,7,4,7,6,0}};
             Face=Wait[I][Beat];
         }
-        W.Update(At,Face,Moving,Sprint,Clock+I*.69,CastShift);
+        W.Update(At,Face,Moving,Sprint,Clock+I*.69,CastShift,EffCamYaw);
     }
     MoveResidents(Dt);
     Focus+=(Player-Focus)*(1.-FMath::Exp(-9.*Dt));
@@ -923,8 +968,15 @@ void FStreet::Step(FVector2D Axis,bool Sprint,double Dt)
     float Square=1-FMath::SmoothStep(393.f,1585.f,float(FMath::Abs(Focus.Y-9610)));
     float Church=1-FMath::SmoothStep(315.f,1375.f,float(FMath::Abs(Focus.Y-13747)));
     Camera->GetCameraComponent()->SetFieldOfView(49.0f+Land*1.0f+Square*2.5f+Church*5.f+Aboard*4.f);
-    Camera->SetActorLocationAndRotation({-3240+Focus.X*.75+Land*182.-Aboard*180.,Focus.Y,1345+Land*68.+Aboard*165.},
-                                         FRotator(-15.00-2.99*Land+Square*1.6+Church*3.51-Aboard*1.2,0.,0.));
+    const double BaseDist=(3240.-Land*182.+Aboard*180.)*double(CamZoom);
+    const double BaseZ=(1345.+Land*68.+Aboard*165.)*FMath::Lerp(0.75,1.25,double((CamZoom-0.62f)/0.86f));
+    const float FinalPitch=FMath::Clamp(-15.00f-2.99f*Land+Square*1.6f+Church*3.51f-Aboard*1.2f+CamPitchOffset,-34.f,-8.f);
+    const double OrbitRad=FMath::DegreesToRadians(double(CamYaw));
+    // At CamYaw==0 and CamZoom==1, reduces identically to the classic Boston wharf camera offset!
+    const FVector CamPos(Focus.X*(0.75+0.25*(1.-FMath::Cos(OrbitRad)))-BaseDist*FMath::Cos(OrbitRad),
+                         Focus.Y-BaseDist*FMath::Sin(OrbitRad),
+                         FMath::Abs(CamZoom-1.f)<0.001f?(1345.+Land*68.+Aboard*165.):BaseZ);
+    Camera->SetActorLocationAndRotation(CamPos,FRotator(FinalPitch,CamYaw,0.));
     Sky.Tick(Camera->GetWorld(),Clock,float(Dt),Focus.Y,false);
 }
 FString FStreet::District() const

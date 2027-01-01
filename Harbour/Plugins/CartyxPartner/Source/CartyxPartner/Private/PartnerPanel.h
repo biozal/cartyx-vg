@@ -145,6 +145,9 @@ public:
     void TestStep();
     virtual bool SupportsKeyboardFocus() const override {return true;}
     virtual FReply OnMouseButtonDown(const FGeometry& G,const FPointerEvent& E) override;
+    virtual FReply OnMouseButtonUp(const FGeometry& G,const FPointerEvent& E) override;
+    virtual FReply OnMouseMove(const FGeometry& G,const FPointerEvent& E) override;
+    virtual FReply OnMouseWheel(const FGeometry& G,const FPointerEvent& E) override;
     virtual FReply OnTouchStarted(const FGeometry& G,const FPointerEvent& E) override {return OnMouseButtonDown(G,E);}
     virtual FReply OnKeyDown(const FGeometry& G,const FKeyEvent& E) override;
     virtual FReply OnPreviewKeyDown(const FGeometry& G,const FKeyEvent& E) override;
@@ -204,6 +207,9 @@ private:
     bool PadActive=false,PadAttached=false,PadNaming=false,PadUpper=false;
     FString PadName;
     FVector2D Stick=FVector2D::ZeroVector;
+    FVector2D RightStick=FVector2D::ZeroVector;
+    bool CamDragging=false;
+    FVector2D LastMousePos=FVector2D::ZeroVector;
     FVector2D PadFocus={-1,-1};
     FIntPoint LastDirection=FIntPoint::ZeroValue;
     double RepeatDelay=0;

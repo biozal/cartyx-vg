@@ -186,3 +186,43 @@ The entire 1840 peninsula spans **~2,540 m N–S × ~2,110 m E–W**. We divide 
   - **Boston Granite Style Commercial Kit** (State St., Court St., Market flanking blocks)
   - **Federal / Greek Revival Brick Urban Block Kit** (Washington St., School St., Hanover St., Beacon Hill townhouses, hotels & theatres)
   - **Street Life & Market Props** (food stands, awnings, cobblestones, gas/whale-oil lamps, barrels, crates, Burying Ground iron fences & slate headstones).
+
+---
+
+## 6. First 3 Generated Meshy.ai 3D Hero Landmarks (90 Credits Used · 3,010 Remaining)
+
+All three flagship Chunk #1 landmarks were generated from clean studio architectural concepts via `Harbour/Tools/meshy_generate.py` (**30 credits each**, PBR textured, 80K triangles) and imported into Unreal under `/Game/Study/Boston1840/`:
+
+| King's Chapel (`kings_chapel.glb`) | 1840s Custom House (`custom_house_1840s.glb`) | 1830–40s Old State House (`old_state_house_1840s.glb`) |
+| :---: | :---: | :---: |
+| ![King's Chapel 3D Meshy render](meshy_previews/kings_chapel_preview.png) | ![1840s Custom House 3D Meshy render](meshy_previews/custom_house_1840s_preview.png) | ![1830-40s Old State House 3D Meshy render](meshy_previews/old_state_house_1840s_preview.png) |
+
+---
+
+## 7. Meshy Community Shopping List (Free Web-UI Downloads While We Build)
+
+Since you already have great **trees** (`~/Downloads/trees`), **7 sailing ships & boats** (`~/Downloads/ships`), and **street rats** (`~/Downloads/rats`), here are the highest-value **1840s street, market, dock, and churchyard props** to grab from the Meshy Community (`meshy.ai/discover`) — drop them into categorized folders like `~/Downloads/props/` or `~/Downloads/vehicles/`:
+
+### Highest Priority for Chunk #1 (Long Wharf → State St. → King's Chapel)
+1. **Market & Food Stands** (`~/Downloads/stalls/`)
+   - Wooden market stall with striped cloth awning (2–3 variations: bakery/bread, fruit/produce, fish/oysters)
+   - Pushcart / wooden hand-barrow with spoked wheels (hot pies, roasted chestnuts, fish)
+   - Display baskets / crates of apples, bread loaves, salted fish, and vegetables
+2. **1840s Horse-Drawn Vehicles & Horses** (`~/Downloads/vehicles/`)
+   - 19th-century horse-drawn wooden cargo dray / freight wagon (for Long Wharf & State St.)
+   - 1840s horse-drawn passenger carriage / stagecoach / omnibus (like the one in Philip Harry's 1843 Tremont St. painting!)
+   - Draft horse & carriage horse (harnessed or standing)
+3. **Street Furniture & Lighting** (`~/Downloads/street_props/`)
+   - 19th-century cast-iron gas streetlamp post (black iron pole + hexagonal glass lantern)
+   - Cast-iron street bollards & granite hitching posts
+   - Wooden park / street benches (for King's Chapel courtyard & Boston Common)
+   - Vintage wooden drinking fountain / town water pump
+4. **Waterfront & Dock Props** (`~/Downloads/dock_props/`)
+   - Heavy wooden cargo crane / jib hoist (for Long & Central Wharves)
+   - Coiled hemp mooring ropes, wooden barrels / hogshead casks, wooden shipping crates, burlap grain/coffee sacks
+   - Iron ship anchors, lobster traps / fishing nets, wooden gangplank
+5. **King's Chapel Burying Ground & City Details** (`~/Downloads/church_props/`)
+   - Wrought-iron cemetery fence sections & arched iron gate
+   - Weathered 17th/18th-century dark slate headstones & tabletop box tombs
+   - Pigeons / seagulls (harbor & street ambience alongside your rats!)
+   - Stray dogs / cats (optional street life)

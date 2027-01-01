@@ -660,6 +660,18 @@ void SPartnerPanel::ExitPreview()
 FReply SPartnerPanel::OnMouseButtonDown(const FGeometry& G,const FPointerEvent& E)
 {
     PadActive=false;
+    const bool InStreet=Screen==EGameScreen::Playing && !Paused && Street.Started && !Street.DockPreview && !Street.Map && !Street.Dialog();
+    if (InStreet && E.GetEffectingButton()==EKeys::RightMouseButton)
+    {
+        CamDragging=true;
+        LastMousePos=E.GetScreenSpacePosition();
+        return FReply::Handled().SetUserFocus(SharedThis(this)).CaptureMouse(SharedThis(this));
+    }
+    if (InStreet && E.GetEffectingButton()==EKeys::MiddleMouseButton)
+    {
+        Street.ResetCamera();
+        return FReply::Handled().SetUserFocus(SharedThis(this));
+    }
     auto At=Design(G).AbsoluteToLocal(E.GetScreenSpacePosition());
     if (Screen==EGameScreen::Creator && NameBox->GetVisibility().IsVisible() && FSlateRect(684,201,1124,253).ContainsPoint(At))
         return FReply::Handled().SetUserFocus(NameBox.ToSharedRef());
@@ -669,6 +681,37 @@ FReply SPartnerPanel::OnMouseButtonDown(const FGeometry& G,const FPointerEvent& 
         Action Invoke=Hits[I].Invoke; Invoke();break;
     }
     return Result;
+}
+FReply SPartnerPanel::OnMouseButtonUp(const FGeometry&,const FPointerEvent& E)
+{
+    if (CamDragging && E.GetEffectingButton()==EKeys::RightMouseButton)
+    {
+        CamDragging=false;
+        return FReply::Handled().ReleaseMouseCapture();
+    }
+    return FReply::Unhandled();
+}
+FReply SPartnerPanel::OnMouseMove(const FGeometry&,const FPointerEvent& E)
+{
+    if (CamDragging)
+    {
+        const FVector2D Cur=E.GetScreenSpacePosition();
+        const FVector2D Delta=Cur-LastMousePos;
+        LastMousePos=Cur;
+        const float Sens=FMath::Clamp(Settings.Data.Controller.SensitivityPercent/100.f,0.5f,2.0f);
+        Street.OrbitCamera(float(Delta.X)*0.28f*Sens, float(-Delta.Y)*0.16f*Sens);
+        return FReply::Handled();
+    }
+    return FReply::Unhandled();
+}
+FReply SPartnerPanel::OnMouseWheel(const FGeometry&,const FPointerEvent& E)
+{
+    if (Screen==EGameScreen::Playing && !Paused && Street.Started && !Street.DockPreview && !Street.Map && !Street.Dialog())
+    {
+        Street.ZoomCamera(-E.GetWheelDelta()*0.08f);
+        return FReply::Handled();
+    }
+    return FReply::Unhandled();
 }
 FReply SPartnerPanel::OnKeyDown(const FGeometry&,const FKeyEvent& E)
 {
@@ -856,6 +899,23 @@ void SPartnerPanel::Tick(const FGeometry& G,const double Time,const float Delta)
             (Keys.Contains(Settings.GetPadKey(EPadAction::Sprint)) ||
              Keys.Contains(EKeys::Gamepad_RightShoulder) || Keys.Contains(EKeys::Gamepad_RightTrigger));
         const bool Run=Settings.IsActionHeld(EGameAction::Sprint,Keys)||PadRun;
+        Street.AutoCamera=Settings.Data.Controller.AutoCamera && !Test;
+        if (!Street.DockPreview && !Street.Map && !Street.Dialog())
+        {
+            const float Sens=FMath::Clamp(Settings.Data.Controller.SensitivityPercent/100.f,0.5f,2.0f);
+            if (Settings.Data.Controller.Enabled)
+            {
+                const double Dead=FMath::Clamp(Settings.Data.Controller.DeadzonePercent/100.,0.10,0.45);
+                if (RightStick.SizeSquared()>Dead*Dead)
+                {
+                    const FVector2D Rs=RightStick.GetSafeNormal()*FMath::Clamp((RightStick.Size()-Dead)/FMath::Max(0.1,0.92-Dead),0.,1.);
+                    Street.OrbitCamera(float(Rs.X)*115.f*Sens*Delta, float(Rs.Y)*42.f*Sens*Delta);
+                }
+            }
+            const int KeyOrbit=int(Keys.Contains(EKeys::RightBracket))-int(Keys.Contains(EKeys::LeftBracket));
+            if (KeyOrbit!=0) Street.OrbitCamera(float(KeyOrbit)*88.f*Sens*Delta, 0.f);
+            if (Keys.Contains(EKeys::H)) Street.ResetCamera();
+        }
         Street.Step(MoveAxis(),Run,Delta);
     }
     Invalidate(EInvalidateWidgetReason::Paint);

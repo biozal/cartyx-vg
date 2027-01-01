@@ -29,6 +29,7 @@ struct FSkyState
     float CurRain = 0.0f;
     float CurRainSpeed = 0.72f;
     float CurSnow = 0.0f;
+    float CameraYawRad = 0.0f;
     double ChangedAt = -100.0;
 
     void Init(UWorld* World);

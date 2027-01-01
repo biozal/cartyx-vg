@@ -718,6 +718,7 @@ void FSkyState::PushToWorld(UWorld* World, double FocusY, bool Indoors)
         SetS(TEXT("MoonVisibility"), EffMoonVis);
         SetS(TEXT("WeatherOriginY"), static_cast<float>(FocusY));
         SetS(TEXT("Indoors"), Indoors ? 1.f : 0.f);
+        SetS(TEXT("CameraYaw"), CameraYawRad);
 
         SetV(TEXT("ZenithColor"), Zenith);
         SetV(TEXT("MidSkyColor"), Mid);

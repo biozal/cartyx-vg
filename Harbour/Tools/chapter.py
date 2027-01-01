@@ -81,10 +81,12 @@ def traveler(deck=False):
              SpanZ=node('ScalarParameter',-1220,425,parameter_name='Height',default_value=272.),
              Columns=node('ScalarParameter',-1220,716,parameter_name='Columns',default_value=8.),
              Rows=node('ScalarParameter',-1220,860,parameter_name='Rows',default_value=3.),
-             Phase=node('ScalarParameter',-1220,580,parameter_name='Frame',default_value=0.))
+             Phase=node('ScalarParameter',-1220,580,parameter_name='Frame',default_value=0.),
+             CamYaw=node('CollectionParameter',-1220,995,collection=sky_mpc,parameter_name='CameraYaw'))
     uv=node('Custom',-850,0,output_type=u.CustomMaterialOutputType.CMOT_FLOAT2,
         inputs=[props(u.CustomInput(),input_name=k) for k in inp],code='''
-        float2 uv=clamp(float2(.5,.5)+(W.yz-Centre.yz)/float2(SpanY,-SpanZ),.002,.998);
+        float horiz=dot(W.xy-Centre.xy,float2(-sin(CamYaw),cos(CamYaw)));
+        float2 uv=clamp(float2(.5,.5)+float2(horiz,W.z-Centre.z)/float2(SpanY,-SpanZ),.002,.998);
         return (float2(fmod(Phase,Columns),floor(Phase/Columns))+uv)/float2(Columns,Rows);
         ''')
     for k,v in inp.items(): assert M.connect_material_expressions(v,'',uv,k)
