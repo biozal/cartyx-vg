@@ -94,17 +94,17 @@ public:
             // True 1840s Boston Streets
             {    0,     0, 7350,     0, false}, // State St. -> Old State House
             {  480, -5200,  480,  4800, false}, // Commercial / India St.
-            { 2450, -5200, 2450,  4800, false}, // Merchants Row / Broad St.
-            { 4350, -5200, 4350,  4800, false}, // Kilby / Exchange St.
-            { 6150, -5200, 6150,  3600, false}, // Congress / Devonshire St. / Dock Sq.
+            { 2880, -5200, 2880,  4800, false}, // Merchants Row / Broad St.
+            { 4520, -5200, 4520,  4800, false}, // Kilby / Exchange St.
+            { 6480, -5200, 6480,  3600, false}, // Congress / Devonshire St. / Dock Sq.
             { 7350, -5200, 7350,  4200, false}, // Washington St.
-            {10250, -5400,10250,  2400, false}, // Tremont St.
+            {11800, -5800,11800,  2600, false}, // Tremont St.
             {  480,  2000, 4700,  2000, false}, // South Market St.
             {  480,  3800, 4700,  3800, false}, // North Market St.
             {  480, -2350, 7350, -2350, false}, // Milk St.
-            { 2450, -1250, 7350, -1250, false}, // Water St.
-            { 7350,  1150,10250,  1150, false}, // Court St.
-            { 7350, -3650,10450, -3650, false}, // School St. -> King's Chapel
+            { 2880, -1250, 7350, -1250, false}, // Water St.
+            { 7350,  1150,11800,  1150, false}, // Court St.
+            { 7350, -3920,11800, -3920, false}, // School St. -> King's Chapel & Tremont House
         };
         for (const auto& S : SegsList)
         {
@@ -134,11 +134,13 @@ public:
 
         struct FPin { double X, Y; FLinearColor Col; float Sz; };
         static const FPin Pins[] = {
-            {10650, -3650, FLinearColor(0.25f, 0.96f, 0.78f, 1.f), 10.f }, // King's Chapel
-            { 1680, -1250, FLinearColor(0.95f, 0.82f, 0.42f, 1.f),  7.f }, // Custom House
-            { 7750,     0, FLinearColor(0.95f, 0.82f, 0.42f, 1.f),  7.f }, // Old State House
-            { 2580,  2900, FLinearColor(0.95f, 0.82f, 0.42f, 1.f),  7.f }, // Quincy Market
-            { 4680,  2900, FLinearColor(0.95f, 0.82f, 0.42f, 1.f),  7.f }, // Faneuil Hall
+            {10350, -2680, FLinearColor(0.25f, 0.96f, 0.78f, 1.f), 10.f }, // King's Chapel (NE corner of School & Tremont!)
+            { 1780, -1300, FLinearColor(0.95f, 0.82f, 0.42f, 1.f),  7.f }, // Custom House
+            { 7950,     0, FLinearColor(0.95f, 0.82f, 0.42f, 1.f),  7.f }, // Old State House
+            { 2680,  2900, FLinearColor(0.95f, 0.82f, 0.42f, 1.f),  7.f }, // Quincy Market
+            { 5560,  2900, FLinearColor(0.95f, 0.82f, 0.42f, 1.f),  7.f }, // Faneuil Hall
+            { 9650, -1150, FLinearColor(0.86f, 0.88f, 0.96f, 1.f),  6.f }, // Court House (Court Square SW of Old State House!)
+            {12900, -3550, FLinearColor(0.96f, 0.76f, 0.52f, 1.f),  7.f }, // Tremont House (across Tremont St. from King's Chapel!)
         };
         for (const auto& Pin : Pins)
         {
@@ -309,11 +311,11 @@ public:
         static const TArray<FWarpPoint> Pts = {
             { TEXT("1. Long Wharf & Arrival Packet Ship"),   FVector(-2550.0,     0.0,   8.0) },
             { TEXT("2. T Wharf & Harbor Slips"),             FVector(-2100.0,  1850.0,   8.0) },
-            { TEXT("3. Custom House & Commercial St."),      FVector(  580.0, -1250.0,   8.0) },
-            { TEXT("4. Quincy Market & Faneuil Hall"),       FVector( 2450.0,  2120.0,  68.0) },
-            { TEXT("5. State Street -> Old State House"),    FVector( 6350.0,     0.0, 238.0) },
-            { TEXT("6. School Street & Old Corner Shop"),    FVector( 8550.0, -3650.0, 335.0) },
-            { TEXT("7. King's Chapel & Burying Ground"),     FVector(10300.0, -3650.0, 412.0) },
+            { TEXT("3. Custom House & Commercial St."),      FVector(  620.0, -1300.0,   4.0) },
+            { TEXT("4. Quincy Market & Faneuil Hall"),       FVector( 2680.0,  2080.0,   4.0) },
+            { TEXT("5. State Street -> Old State House"),    FVector( 6480.0,     0.0, 136.0) },
+            { TEXT("6. School St., Court Sq. & King's Chapel"),FVector( 8450.0, -3920.0, 212.0) },
+            { TEXT("7. Tremont St., Chapel & Tremont House"), FVector(11800.0, -3550.0, 392.0) },
         };
         return Pts;
     }
@@ -665,9 +667,9 @@ public:
             // Pair 4: Bankers conversing on State St. approaching Old State House
             { 18, 1.00f,  6620,   240,  6620,   240,   0.0, ENPCActivity::Converse, 2, 0 },
             { 19, 0.97f,  6620,   365,  6620,   365,   0.0, ENPCActivity::Converse, 6, 1 },
-            // Pair 5: Parishioners talking by King's Chapel portico on Tremont St.
-            { 21, 0.97f, 10220, -3380, 10220, -3380,   0.0, ENPCActivity::Converse, 2, 0 },
-            { 27, 0.99f, 10220, -3255, 10220, -3255,   0.0, ENPCActivity::Converse, 6, 1 },
+            // Pair 5: Parishioners talking by King's Chapel portico on School & Tremont St.
+            { 21, 0.97f,  9120, -2950,  9120, -2950,   0.0, ENPCActivity::Converse, 2, 0 },
+            { 27, 0.99f,  9120, -2825,  9120, -2825,   0.0, ENPCActivity::Converse, 6, 1 },
 
             // --- D) VERIFIED OPEN-CORRIDOR STROLLERS (4-direction sheets on North/South avenues, zero clipping!) ---
             {  6, 1.01f, -1950,   360, -1950,  1720, 128.0, ENPCActivity::Patrol,   2, 0 }, // T Wharf Neck (open Y pier)
@@ -676,10 +678,10 @@ public:
             { 13, 0.98f,  1550,  1820,  4150,  1820, 138.0, ENPCActivity::Patrol,   2, 0 }, // South Market St. open south lane (clear of stalls at Y=2120!)
             { 17, 1.00f,  1550,  3880,  4350,  3880, 136.0, ENPCActivity::Patrol,   2, 0 }, // North Market St. (100% clear!)
             { 20, 1.00f,  1300,  -160,  6450,  -160, 146.0, ENPCActivity::Patrol,   2, 0 }, // State St. uphill (100% clear!)
-            { 22, 0.97f,  4280, -4200,  4280,  1650, 134.0, ENPCActivity::Patrol,   2, 0 }, // Kilby / Exchange St. (strictly in X=4280 open roadway!)
+            { 22, 0.97f,  4520, -4200,  4520,  1650, 134.0, ENPCActivity::Patrol,   2, 0 }, // Kilby / Exchange St. (strictly in X=4520 open roadway!)
             { 25, 0.99f,  6960, -4250,  6960,  1950, 142.0, ENPCActivity::Patrol,   2, 0 }, // Washington St. (strictly in X=6960 open lane clear of Old State House!)
-            { 28, 0.96f,  7580, -3650,  9950, -3650, 136.0, ENPCActivity::Patrol,   2, 0 }, // School St. uphill to King's Chapel (100% clear!)
-            { 29, 1.00f, 10250, -4850, 10250, -1650, 130.0, ENPCActivity::Patrol,   2, 0 }, // Tremont St. (strictly clear of King's Chapel & Burying Ground!)
+            { 28, 0.96f,  7580, -3920, 11450, -3920, 136.0, ENPCActivity::Patrol,   2, 0 }, // School St. uphill between King's Chapel & Tremont Theatre!
+            { 29, 1.00f, 11800, -5200, 11800, -1650, 130.0, ENPCActivity::Patrol,   2, 0 }, // Tremont St. right in front of Tremont House!
         };
         // Onboard Working Ship Crew: Sailors actively HAULING ROPES, WORKING RIGGING & STANDING LOOKOUT on ALL 5 ships!
         struct FShipCrewSpec { int32 DeckIdx; int32 CastIdx; double OffAX, OffAY, OffBX, OffBY, Speed; ENPCActivity Act; int32 FixFace; };
@@ -983,9 +985,9 @@ public:
 
     static double AnalyticalGroundZ(double X, double)
     {
-        if (X <= 1000.0) return 4.0;
-        if (X <= 10600.0) return 420.0 * ((X - 1000.0) / (10600.0 - 1000.0)) + 4.0;
-        const double T = FMath::Min(1.0, (X - 10600.0) / 3400.0);
+        if (X <= 4600.0) return 4.0;
+        if (X <= 12400.0) return 420.0 * ((X - 4600.0) / (12400.0 - 4600.0)) + 4.0;
+        const double T = FMath::Min(1.0, (X - 12400.0) / 4200.0);
         return 420.0 + 560.0 * (T * T) + 4.0;
     }
 
@@ -1264,10 +1266,9 @@ public:
         float TargetPitch = -15.5f + PitchOffset;
 
         // Full-Street South Cutaway: cleanly hides ENTIRE street rows South (camera-side) of Adam's current street!
-        // Never slices single buildings in half or pops corners in/out while sprinting!
-        // Street row back edges: Row 1 (1860), Row 2 (3840), Row 3 (5740), Row 4 (8620), Row 5 (9880).
-        static const double RowEnterX[5] = { 1820.0, 3800.0, 5700.0, 8580.0, 9840.0 };
-        static const double RowCutX[6]   = { -99999.0, 1860.0, 3840.0, 5740.0, 8620.0, 9880.0 };
+        // Street row back edges: Row 1 (2480), Row 2 (4040), Row 3 (5860), Row 4 (8560), Row 5 East Tremont (11360).
+        static const double RowEnterX[5] = { 2440.0, 4020.0, 5840.0, 8540.0, 11340.0 };
+        static const double RowCutX[6]   = { -99999.0, 2480.0, 4040.0, 5860.0, 8560.0, 11360.0 };
         int32 TargetRow = 0;
         for (int32 r = 0; r < 5; ++r)
         {

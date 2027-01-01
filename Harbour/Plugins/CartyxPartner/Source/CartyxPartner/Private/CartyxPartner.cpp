@@ -213,6 +213,8 @@ class FCartyxPartner : public IModuleInterface
                 {2, Crew::ESkyPhase::Day,    Crew::EWeatherMode::Snow,     TEXT("14_StateStreet_SnowDay"),  -1},
                 {0, Crew::ESkyPhase::Dusk,   Crew::EWeatherMode::Downpour, TEXT("15_LongWharf_Downpour"),   -1},
                 {2, Crew::ESkyPhase::Day,    Crew::EWeatherMode::Dry,      TEXT("16_StreetCutaway_Pads"),   -1},
+                {8, Crew::ESkyPhase::Day,    Crew::EWeatherMode::Dry,      TEXT("17_TremontRow_Day"),       -1},
+                {9, Crew::ESkyPhase::Day,    Crew::EWeatherMode::Dry,      TEXT("18_TremontTheatre_Day"),   -1},
             };
 
             const int32 Warmup = 45;
@@ -260,7 +262,7 @@ class FCartyxPartner : public IModuleInterface
                                 {
                                     // Demonstrate full-street South cutaway (Row 1..3 dissolved -> architectural footprint pads!)
                                     UKismetMaterialLibrary::SetVectorParameterValue(W, CamMPC, TEXT("StreetCut"),
-                                        FLinearColor(5740.f, 5740.f, 1.0f, 1.0f));
+                                        FLinearColor(5860.f, 5860.f, 1.0f, 1.0f));
                                 }
                                 else
                                 {
