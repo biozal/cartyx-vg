@@ -220,8 +220,7 @@ def main():
     def build_street_signs_mat(cam_mpc_in):
         """Import T_B1840_StreetSigns.png and build crisp Retina M_B1840_StreetSigns w/ subtle warm readability & cutaway."""
         png_path = tools.parent / 'SourceArt/Boston1840/T_B1840_StreetSigns.png'
-        if not png_path.exists():
-            st_signs.generate_atlas(png_path)
+        st_signs.generate_atlas(png_path)
         tpath = root + '/Boston1840/Textures/T_B1840_StreetSigns'
         task = props(
             u.AssetImportTask(),
@@ -1121,16 +1120,42 @@ def main():
     mount_street_sign(  -180, -2060, 'CENTRAL WHARF')
     mount_street_sign(  -180, -4420, 'INDIA WHARF')
 
-    def build_home_grounded(bx, by, bw, fl, col, sname, trm, rf, dr):
-        """Place a single procedural 1840s Boston building seated cleanly at its own exact ground height.
-        On sloped streets (X > 4600), sits level at its uphill back edge (gz_back) with a solid Quincy granite
-        retaining plinth down to gz_front - 35 cm + walkable front granite steps so ZERO walls ever bury or float!"""
+    building_catalog = []
+
+    def mount_wall_plaque(x: float, y: float, pz: float, label: str, w: float = 210.0, h: float = 84.0, yaw_deg: float = 0.0):
+        """Sleek wall-mounted 1840s Boston brass/enamel nameplate directly on a building or landmark facade (zero street clutter!)."""
+        if label not in st_signs.CELLS:
+            return
+        cx, cy, cw, ch = st_signs.CELLS[label]
+        u0 = (cx + 1.0) / st_signs.ATLAS_W
+        u1 = (cx + cw - 1.0) / st_signs.ATLAS_W
+        v0 = (cy + 1.0) / st_signs.ATLAS_H
+        v1 = (cy + ch - 1.0) / st_signs.ATLAS_H
+        rad = math.radians(yaw_deg)
+        ny, nx = math.cos(rad), math.sin(rad)
+        ox_n, oy_n = -math.cos(rad), math.sin(rad)
+        hw, hh = w * 0.5, h * 0.5
+        city.box((x, y, pz), (5.0, w * 0.96, h * 0.92), IRON)
+        d = 3.8
+        bx, by = x + ox_n * d, y + oy_n * d
+        bl = (bx - nx * hw, by - ny * hw, pz - hh)
+        br = (bx + nx * hw, by + ny * hw, pz - hh)
+        tr = (bx + nx * hw, by + ny * hw, pz + hh)
+        tl = (bx - nx * hw, by - ny * hw, pz + hh)
+        uvs_f = [(u0 * 256.0, v1 * 256.0), (u1 * 256.0, v1 * 256.0),
+                 (u1 * 256.0, v0 * 256.0), (u0 * 256.0, v0 * 256.0)]
+        street_sign_mesh.face([bl, br, tr, tl], uvs_f, (w, h), 0, 0.5, (ox_n, oy_n, 0.0))
+
+    def build_home_grounded(bx, by, bw, fl, col, sname, trm, rf, dr, bid='', plaque_label='', street_name=''):
+        """Place a single procedural 1840s Boston building seated cleanly at its own exact ground height,
+        with its own unique brass/enamel facade nameplate and automatic entry in chunk1_buildings.tsv!"""
         depth = min(bw, 630.0)
         gz_front = ground_z(bx, by)
         gz_back = ground_z(bx + depth, by)
         z_base = gz_back if (gz_back - gz_front) > 2.0 else gz_front
         def _one(m):
-            m.home(bx, by, bw, fl, col, sname, trm, rf, door=dr)
+            # Pass sname='' when a crisp unique Retina nameplate replaces the generic repeated trade board
+            m.home(bx, by, bw, fl, col, '' if plaque_label else sname, trm, rf, door=dr)
             if (gz_back - gz_front) > 2.0:
                 rise = gz_back - gz_front
                 p_h = rise + 36.0
@@ -1144,6 +1169,12 @@ def main():
                     st_x = (bx - 14.0) - (si + 0.5) * 30.0
                     m.box((st_x, by, 0.5 * (st_top + st_bot)), (32.0, 210.0, max(8.0, st_top - st_bot)), STONE)
         build_at_z(z_base, _one)
+        if plaque_label:
+            # Mount crisp unique 1840s shop nameplate right above the front door lintel!
+            mount_wall_plaque(bx - 18.0, by, z_base + 305.0, plaque_label, w=228.0, h=86.0)
+        if bid:
+            building_catalog.append((bid, plaque_label or sname, street_name,
+                                     bx, bx + depth, by - bw * 0.5, by + bw * 0.5, z_base, z_base + fl * 303.0))
         # Always pass z=0 to fixture() at the lamp's own ground_z so it draws a full freestanding lamppost!
         lx_f, ly_f = bx - 165, by - bw * 0.35
         build_at_z(ground_z(lx_f, ly_f), lambda m, lx_=lx_f, ly_=ly_f: m.fixture(lx_, ly_, 0, 56))
@@ -1151,14 +1182,10 @@ def main():
 
     # --- B) BLOCK ROW 1: COMMERCIAL ST. / INDIA ST. FRONTAGE (X = 1120, FLAT WATERFRONT Z = 0) ---
     t1_buildings = [
-        (1120, -6100, 860, 3, BRICK, 'CHANDLERY',  BLUE,  False, (D_BRACED_W, C_NAVY)),
-        (1120, -5300, 760, 4, BRICK, 'DRY GOODS',  RED,   False, (D_GLAZED_W, C_OXBLOOD)),
-        # Y = -4700 open for India Wharf -> Milk/Broad Ave!
-        # Y = -3586..-514 reserved for TRUE HUMAN-SCALE #6 Custom House (1840) directly at the head of Central Wharf!
-        # Between State St. (0) and South Market St. (+1820)
-        (1120,   980, 860, 4, BRICK, 'THE CROWN AND ANCHOR', GREEN, False, (D_TAVERN_W, C_NATIVE)),
-        # North of North Market St. (+4300)
-        (1120,  5150, 860, 3, BRICK, 'DRY GOODS',  BLUE,  False, (D_GLAZED_W, C_NAVY)),
+        (1120, -6100, 860, 3, BRICK, 'CHANDLERY',  BLUE,  False, (D_BRACED_W, C_NAVY),     'R1-1', 'INDIA WHARF CHANDLERY', 'India St.'),
+        (1120, -5300, 760, 4, BRICK, 'DRY GOODS',  RED,   False, (D_GLAZED_W, C_OXBLOOD),  'R1-2', 'INDIA ROW DRY GOODS',   'India St.'),
+        (1120,   980, 860, 4, BRICK, 'THE CROWN AND ANCHOR', GREEN, False, (D_TAVERN_W, C_NATIVE), 'R1-3', 'LONG WHARF TAVERN', 'Commercial St.'),
+        (1120,  5150, 860, 3, BRICK, 'DRY GOODS',  BLUE,  False, (D_GLAZED_W, C_NAVY),     'R1-4', 'COMMERCIAL DRY GOODS',  'North Market St.'),
     ]
     for bspec in t1_buildings:
         build_home_grounded(*bspec)
@@ -1168,41 +1195,31 @@ def main():
     city.cart(460,   1450, True)
 
     # --- C) BLOCK ROW 2: MERCHANTS ROW & BROAD ST. (X = 4300, FLAT WATERFRONT Z = 0) ---
-    # Wide 890 cm Broad St. / Merchants Row separates True-Scale Custom House (X<=3410) from Row 2 (X=4300)!
     r2_buildings = [
-        (4300, -5600, 860, 4, BRICK, 'LIVERY',          GREEN, False, (D_BRACED_W, C_NATIVE)),
-        (4300, -4700, 780, 3, BRICK, 'COACH OFFICE',    RED,   True,  (D_GEORGIAN_W, C_OXBLOOD)),
-        # Milk St. open at Y = -3950!
-        (4300, -2950, 840, 3, BRICK, 'PRINTING OFFICE', BLUE,  False, (D_GLAZED_W, C_NAVY)),
-        (4300, -2050, 820, 4, STONE, 'SAILMAKER',       GREEN, False, (D_GEORGIAN_W, C_SLATE)),
-        # Water St. open at Y = -1450!
-        (4300,  -820, 640, 3, BRICK, 'APOTHECARY',      GREEN, True,  (D_GEORGIAN_W, C_GREEN)),
-        # State St. open at Y = 0!
-        (4300,   980, 840, 4, STONE, 'DRY GOODS',       BLUE,  False, (D_GLAZED_W, C_NAVY)),
-        # South Market St. (+1820), True-Scale Quincy Market (+3046), North Market St. (+4300) open!
-        (4300,  5150, 860, 4, BRICK, 'SILVER',          SAGE,  False, (D_HERO_WALNUT, C_NATIVE)),
+        (4300, -5600, 860, 4, BRICK, 'LIVERY',          GREEN, False, (D_BRACED_W, C_NATIVE),    'R2-1', 'BROAD ST. LIVERY',     'Broad St.'),
+        (4300, -4700, 780, 3, BRICK, 'COACH OFFICE',    RED,   True,  (D_GEORGIAN_W, C_OXBLOOD), 'R2-2', 'BROAD ST. COACH',      'Broad St.'),
+        (4300, -2950, 840, 3, BRICK, 'PRINTING OFFICE', BLUE,  False, (D_GLAZED_W, C_NAVY),      'R2-3', 'WATER ST. PRESS',      'Broad St.'),
+        (4300, -2050, 820, 4, STONE, 'SAILMAKER',       GREEN, False, (D_GEORGIAN_W, C_SLATE),   'R2-4', 'HARBOR SAILMAKER',     'Broad St.'),
+        (4300,  -820, 640, 3, BRICK, 'APOTHECARY',      GREEN, True,  (D_GEORGIAN_W, C_GREEN),   'R2-5', 'MERCHANTS APOTHECARY', 'Broad St.'),
+        (4300,   980, 840, 4, STONE, 'DRY GOODS',       BLUE,  False, (D_GLAZED_W, C_NAVY),      'R2-6', 'MERCHANTS DRY GOODS',  'Merchants Row'),
+        (4300,  5150, 860, 4, BRICK, 'SILVER',          SAGE,  False, (D_HERO_WALNUT, C_NATIVE), 'R2-7', 'NORTH MARKET SILVER',  'North Market St.'),
     ]
     for bspec in r2_buildings:
         build_home_grounded(*bspec)
-    # Just 2 spaciously placed historic market stalls along Quincy Market's South Market plaza (uncluttered!)
     for sx, hue in [(2250, RED), (3650, BLUE)]:
         city.stall(sx, 1920, hue, True)
     for ax in (2050, 3150):
         city.fixture(ax, -460, 0, 54)
         city.fixture(ax,  460, 0, 54)
 
-    # --- D) BLOCK ROW 3: KILBY ST. / EXCHANGE ST. / FANEUIL HALL (X = 6250, HILLSIDE CLIMB BEGINS AT X=5600!) ---
+    # --- D) BLOCK ROW 3: KILBY ST. / EXCHANGE ST. / FANEUIL HALL (X = 6250) ---
     r3_buildings = [
-        (6250, -5300, 860, 2, WOOD,  'BINDERY',         SAGE,  True,  (D_HERO_OAK, C_WALNUT)),
-        (6250, -4400, 840, 3, BRICK, 'PRINTING OFFICE', BLUE,  False, (D_GLAZED_W, C_NAVY)),
-        # Milk St. open at Y = -3600!
-        (6250, -2650, 840, 3, BRICK, 'COACH OFFICE',    RED,   True,  (D_GEORGIAN_W, C_OXBLOOD)),
-        # Water St. open at Y = -1450!
-        (6250,  -820, 640, 3, BRICK, 'BAKER',           RED,   False, (D_GLAZED_W, C_OXBLOOD)),
-        # State St. open at Y = 0!
-        (6250,   980, 860, 3, BRICK, 'THE CROWN AND ANCHOR', GREEN, False, (D_TAVERN_W, C_NATIVE)),
-        # Y = +3046 reserved for True-Scale #2 Faneuil Hall & Dock Square!
-        (6250,  5150, 860, 2, WOOD,  'DRY GOODS',       BLUE,  True,  (D_BRACED_W, C_NAVY)),
+        (6250, -5300, 860, 2, WOOD,  'BINDERY',         SAGE,  True,  (D_HERO_OAK, C_WALNUT),    'R3-1', 'KILBY ST. BINDERY',  'Kilby St.'),
+        (6250, -4400, 840, 3, BRICK, 'PRINTING OFFICE', BLUE,  False, (D_GLAZED_W, C_NAVY),      'R3-2', 'KILBY PRESS',        'Kilby St.'),
+        (6250, -2650, 840, 3, BRICK, 'COACH OFFICE',    RED,   True,  (D_GEORGIAN_W, C_OXBLOOD), 'R3-3', 'EXCHANGE COACH',     'Kilby St.'),
+        (6250,  -820, 640, 3, BRICK, 'BAKER',           RED,   False, (D_GLAZED_W, C_OXBLOOD),   'R3-4', 'STATE ST. BAKER',    'Kilby & State St.'),
+        (6250,   980, 860, 3, BRICK, 'THE CROWN AND ANCHOR', GREEN, False, (D_TAVERN_W, C_NATIVE), 'R3-5', 'EXCHANGE TAVERN',  'Exchange St.'),
+        (6250,  5150, 860, 2, WOOD,  'DRY GOODS',       BLUE,  True,  (D_BRACED_W, C_NAVY),      'R3-6', 'NORTH MARKET GOODS', 'North Market St.'),
     ]
     for bspec in r3_buildings:
         build_home_grounded(*bspec)
@@ -1214,16 +1231,11 @@ def main():
 
     # --- E) BLOCK ROW 4: WASHINGTON STREET, OLD STATE HOUSE, OLD CORNER BOOKSTORE & OPEN COURT SQUARE (X = 9300) ---
     r4_buildings = [
-        (9300, -5850, 860, 3, BRICK, 'COACH OFFICE',    RED,   False, (D_GEORGIAN_W, C_OXBLOOD)),
-        # School Street climbs straight uphill at Y = -5100 (width 1,325 cm between King's Chapel & Tremont Theatre)!
-        # Old Corner Bookstore stands right on the North corner of Washington & School St.!
-        (9300, -3750, 820, 2, BRICK, 'PRINTING OFFICE', BLUE,  True,  (D_GLAZED_W, C_OXBLOOD)),
-        # Y = -3300..-420: Open Court Square facing Washington St., leading straight to #7 Court House (1836)!
-        # Y = 0: Iconic #1 Old State House / Town House terminating straight State Street!
-        # Court St. climbs uphill North of Old State House at Y = +420..+1760!
-        (9300,  2180, 840, 3, BRICK, 'THE CROWN AND ANCHOR', GREEN, False, (D_TAVERN_W, C_NATIVE)),
-        (9300,  3150, 840, 2, WOOD,  'BAKER',           RED,   True,  (D_GLAZED_W, C_OXBLOOD)),
-        (9300,  4150, 860, 3, BRICK, 'SILVER',          SAGE,  False, (D_HERO_WALNUT, C_NATIVE)),
+        (9300, -5850, 860, 3, BRICK, 'COACH OFFICE',    RED,   False, (D_GEORGIAN_W, C_OXBLOOD), 'R4-1', 'WASHINGTON COACH',     'Washington St.'),
+        (9300, -3750, 820, 2, BRICK, 'PRINTING OFFICE', BLUE,  True,  (D_GLAZED_W, C_OXBLOOD),   'R4-2', 'OLD CORNER BOOKSTORE', 'Washington & School St.'),
+        (9300,  2180, 840, 3, BRICK, 'THE CROWN AND ANCHOR', GREEN, False, (D_TAVERN_W, C_NATIVE), 'R4-3', 'DOCK SQ. TAVERN',    'Washington St.'),
+        (9300,  3150, 840, 2, WOOD,  'BAKER',           RED,   True,  (D_GLAZED_W, C_OXBLOOD),   'R4-4', 'DOCK SQ. BAKER',       'Washington St.'),
+        (9300,  4150, 860, 3, BRICK, 'SILVER',          SAGE,  False, (D_HERO_WALNUT, C_NATIVE), 'R4-5', 'WASHINGTON SILVER',    'Washington St.'),
     ]
     for bspec in r4_buildings:
         build_home_grounded(*bspec)
@@ -1262,6 +1274,8 @@ def main():
         rise = osh_back_z - osh_front_z
         m.box((9666.0, 0.0, -rise * 0.5 - 10.0), (1030.0, 800.0, rise + 30.0), STONE)
     build_at_z(osh_back_z, build_osh)
+    mount_wall_plaque(9095.0, 0.0, osh_back_z + 300.0, 'OLD STATE HOUSE', w=240.0, h=86.0)
+    building_catalog.append(('B04', 'OLD STATE HOUSE', 'State & Washington St.', 9150.0, 10182.0, -405.0, 405.0, osh_back_z, osh_back_z + 1350.0))
     for side in (-1, 1):
         build_at_z(ground_z(8820, side * 210), lambda m, s_=side: m.fixture(8820, s_ * 210, 0, 52))
     for ax in (7450, 8250):
@@ -1270,9 +1284,9 @@ def main():
 
     # --- F) COURT ST. NORTH & TREMONT ST. NORTH (EXACT 1840 MAP: KING'S CHAPEL & THEATRE OWN SCHOOL/TREMONT!) ---
     r5_buildings = [
-        (11300,  2100, 840, 3, BRICK, 'PRINTING OFFICE', BLUE,  False, (D_GLAZED_W, C_NAVY)),
-        (15000,  1400, 860, 3, BRICK, 'DRY GOODS',       BLUE,  False, (D_GLAZED_W, C_NAVY)),
-        (15000,  2400, 840, 3, BRICK, 'SILVER',          SAGE,  False, (D_HERO_WALNUT, C_NATIVE)),
+        (11300,  2100, 840, 3, BRICK, 'PRINTING OFFICE', BLUE,  False, (D_GLAZED_W, C_NAVY),      'R5-1', 'COURT ST. PRESS',     'Court St.'),
+        (15000,  1400, 860, 3, BRICK, 'DRY GOODS',       BLUE,  False, (D_GLAZED_W, C_NAVY),      'R5-2', 'TREMONT DRY GOODS',   'Tremont St.'),
+        (15000,  2400, 840, 3, BRICK, 'SILVER',          SAGE,  False, (D_HERO_WALNUT, C_NATIVE), 'R5-3', 'TREMONT SILVERSMITH', 'Tremont St.'),
     ]
     for bspec in r5_buildings:
         build_home_grounded(*bspec)
@@ -1292,43 +1306,26 @@ def main():
     build_at_z(bg_z, build_bg_fence)
 
     # =========================================================================
-    # 5. CRISP CAST-IRON STREET SIGNS AT EVERY SINGLE 1840s STREET INTERSECTION!
-    #    (ALL VERIFIED >= 180 CM CLEAR OF EVERY BUILDING & HERO LANDMARK!)
+    # 5. DECLUTTERED CORNER STREET SIGNPOSTS (1 COMPACT POST PER MAJOR INTERSECTION — ~60% FEWER POSTS!)
     # =========================================================================
     street_sign_placements = [
-        # Commercial St. & India St. waterfront intersections (True-Scale Custom House starts at X=1120!)
+        # Waterfront spine (1 clean post per major junction!)
         (  640,   490, 'STATE ST.'),
-        (  640,  -490, 'COMMERCIAL ST.'),
-        (  640, -2750, 'INDIA ST.'),
-        (  840, -1550, 'CUSTOM HOUSE'),
-        (  640, -4150, 'MILK ST.'),
+        (  640, -4150, 'INDIA ST.'),
         (  640,  1620, 'SOUTH MARKET ST.'),
         (  640,  4320, 'NORTH MARKET ST.'),
-        # Merchants Row / Broad St. (open 890 cm avenue X = 3410..4300!) & Market Plaza
+        # Broad St. / Merchants Row
         ( 3850,   490, 'MERCHANTS ROW'),
-        ( 3850,  -490, 'BROAD ST.'),
-        ( 3850, -1450, 'WATER ST.'),
-        ( 3850, -3950, 'MILK ST.'),
-        ( 1040,  1980, 'QUINCY MARKET'),
-        # Kilby / Exchange / Faneuil Hall / Dock Square (open 917 cm Exchange St. X = 5340..6257!)
+        ( 3850, -3950, 'BROAD ST.'),
+        # Kilby / Exchange St.
         ( 5700,   490, 'EXCHANGE ST.'),
-        ( 5700,  -490, 'KILBY ST.'),
-        ( 5850,  1980, 'FANEUIL HALL'),
-        ( 8720,  2650, 'DOCK SQUARE'),
-        # Congress / Devonshire
-        ( 8050,   490, 'DEVONSHIRE ST.'),
-        ( 8050,  -490, 'CONGRESS ST.'),
-        # Washington Street, Old State House, Court Sq. / Court St. & School St.
-        ( 8620,   520, 'OLD STATE HOUSE'),
+        ( 5700, -3600, 'KILBY ST.'),
+        # Washington St., Court Square & School St.
         ( 8620,  -520, 'WASHINGTON ST.'),
-        ( 8620,  1250, 'COURT ST.'),
-        (10250, -1480, 'COURT ST.'),
+        (10250, -1480, 'COURT SQUARE'),
         ( 8620, -4450, 'SCHOOL ST.'),
-        ( 8620, -5280, 'WASHINGTON ST.'),
-        # King's Chapel (NE corner of School & Tremont) & Tremont St. (X = 13702..14897)
-        (10550, -4520, "KING'S CHAPEL"),
-        (14300, -3600, 'TREMONT ST.'),
-        (14300, -5620, 'TREMONT ST.'),
+        # Tremont St.
+        (14300, -4550, 'TREMONT ST.'),
     ]
     for sx, sy, slabel in street_sign_placements:
         mount_street_sign(sx, sy, slabel, yaw_deg=0.0)
@@ -1412,21 +1409,53 @@ def main():
             place_meshy(f'Burying_Stones_{gidx:02d}', prop_cat['Burying_Gravestones']['mesh'], (gx, gy), gyaw, 220.0, tag=None, collide=False)
 
     # =========================================================================
-    # 7. TRUE 1840s HERO LANDMARKS — TRUE 1:1 DOOR-HEIGHT SCALE + FLUSH WALKABLE CURBS + 1840 MAP CORNERS!
+    # 7. TRUE 1840s HERO LANDMARKS — TRUE 1:1 DOOR-HEIGHT SCALE + MOUNTED BRASS PLAQUES + 1840 MAP CORNERS!
     # =========================================================================
+    def place_hero_with_plaque(bid, label, plaque, street, mesh_path, center_xy, yaw_deg, **kwargs):
+        a = place_meshy(label, mesh_path, center_xy, yaw_deg, **kwargs)
+        mesh = E.load_asset(mesh_path)
+        if a and mesh:
+            b = mesh.get_bounding_box()
+            sc = a.get_actor_scale3d()
+            rad = math.radians(yaw_deg)
+            c, s_r = abs(math.cos(rad)), abs(math.sin(rad))
+            wx = 0.5 * ((b.max.x - b.min.x) * sc.x * c + (b.max.y - b.min.y) * sc.y * s_r)
+            wy = 0.5 * ((b.max.x - b.min.x) * sc.x * s_r + (b.max.y - b.min.y) * sc.y * c)
+            h_tot = (b.max.z - b.min.z) * sc.z
+            cx, cy = center_xy
+            base_z = ground_z(cx + wx, cy)
+            # Mount crisp brass/enamel historical landmark plaque cleanly at the front-right edge of its entrance!
+            px = cx - wx - 28.0
+            py = cy + min(wy * 0.42, 460.0)
+            pz = ground_z(px, py) + 230.0
+            city.box((px, py, ground_z(px, py) + 14), (24, 24, 28), IRON)
+            city.spar((px, py, ground_z(px, py) + 24), (px, py, pz - 44), 6.0, IRON, n=8)
+            city.box((px, py, pz + 48), (14, 14, 12), GOLD)
+            mount_wall_plaque(px, py, pz, plaque, w=230.0, h=86.0)
+            building_catalog.append((bid, plaque, street, cx - wx, cx + wx, cy - wy, cy + wy, base_z, base_z + h_tot))
+        return a
+
     # Waterfront flatland landmarks (Z = 0 level; z_off sinks thick Meshy white slab to crisp walkable 14 cm curb!):
-    place_meshy('Hero_CustomHouse1840', layout.HERO_LANDMARKS_CHUNK_1['CustomHouse1840']['asset'],( 2265, -2050),  90.0, target_height_cm=1600.0, z_off=-16.0, plinth_target=city) # #6 Head of Central Wharf on India St.
-    place_meshy('Hero_QuincyMarket',    layout.HERO_LANDMARKS_CHUNK_1['QuincyMarket']['asset'],   ( 3295,  3046),   0.0, scale_xyz=(21.5, 29.0, 32.5), z_off=-26.0, plinth_target=city) # #3 Faneuil Hall Market
+    place_hero_with_plaque('B01', 'Hero_CustomHouse1840', 'CUSTOM HOUSE',    'India St.',         layout.HERO_LANDMARKS_CHUNK_1['CustomHouse1840']['asset'],( 2265, -2050),  90.0, target_height_cm=1600.0, z_off=-16.0, plinth_target=city)
+    place_hero_with_plaque('B02', 'Hero_QuincyMarket',    'QUINCY MARKET',   'Market Plaza',      layout.HERO_LANDMARKS_CHUNK_1['QuincyMarket']['asset'],   ( 3295,  3046),   0.0, scale_xyz=(21.5, 29.0, 32.5), z_off=-26.0, plinth_target=city)
     # Hillside landmarks (leveled at gz_back with solid Quincy granite retaining plinths + walkable front steps!):
-    place_meshy('Hero_FaneuilHall',     layout.HERO_LANDMARKS_CHUNK_1['FaneuilHall']['asset'],    ( 7360,  3046), 180.0, target_height_cm=2480.0, z_off=-20.0, add_steps=True, plinth_target=city) # #2 Faneuil Hall
-    place_meshy('Hero_CourtHouse1836',  layout.HERO_LANDMARKS_CHUNK_1['CourtHouse1836']['asset'], (12050, -1480), 180.0, scale_xyz=(13.6, 17.2, 21.6), z_off=-22.0, add_steps=True, plinth_target=city) # #7 Court Square (1420 cm tall, 195+ cm side door!)
-    place_meshy('Hero_KingsChapel',     layout.HERO_LANDMARKS_CHUNK_1['KingsChapel']['asset'],    (12350, -3520),  90.0, target_height_cm=1760.0, z_off=-18.0, add_steps=True, plinth_target=city) # NE corner of School & Tremont (280 cm arched door!)
-    place_meshy('Hero_TremontTheatre',  layout.HERO_LANDMARKS_CHUNK_1['TremontTheatre']['asset'], (12550, -6480),  90.0, target_height_cm=1280.0, z_off=-18.0, add_steps=True, plinth_target=city) # #14 SE corner of School & Tremont!
-    place_meshy('Hero_TremontHouse',    layout.HERO_LANDMARKS_CHUNK_1['TremontHouse']['asset'],   (15450, -4750),  90.0, target_height_cm=1080.0, z_off=-16.0, add_steps=True, plinth_target=city) # #8 Directly across Tremont St.!
+    place_hero_with_plaque('B03', 'Hero_FaneuilHall',     'FANEUIL HALL',    'Dock Square',       layout.HERO_LANDMARKS_CHUNK_1['FaneuilHall']['asset'],    ( 7360,  3046), 180.0, target_height_cm=2480.0, z_off=-20.0, add_steps=True, plinth_target=city)
+    place_hero_with_plaque('B05', 'Hero_CourtHouse1836',  'COURT HOUSE',     'Court Square',      layout.HERO_LANDMARKS_CHUNK_1['CourtHouse1836']['asset'], (12050, -1480), 180.0, scale_xyz=(13.6, 17.2, 21.6), z_off=-22.0, add_steps=True, plinth_target=city)
+    place_hero_with_plaque('B06', 'Hero_KingsChapel',     "KING'S CHAPEL",   'School & Tremont',  layout.HERO_LANDMARKS_CHUNK_1['KingsChapel']['asset'],    (12350, -3520),  90.0, target_height_cm=1760.0, z_off=-18.0, add_steps=True, plinth_target=city)
+    place_hero_with_plaque('B07', 'Hero_TremontTheatre',  'TREMONT THEATRE', 'School & Tremont',  layout.HERO_LANDMARKS_CHUNK_1['TremontTheatre']['asset'], (12550, -6480),  90.0, target_height_cm=1280.0, z_off=-18.0, add_steps=True, plinth_target=city)
+    place_hero_with_plaque('B08', 'Hero_TremontHouse',    'TREMONT HOUSE',   'Tremont St.',       layout.HERO_LANDMARKS_CHUNK_1['TremontHouse']['asset'],   (15450, -4750),  90.0, target_height_cm=1080.0, z_off=-16.0, add_steps=True, plinth_target=city)
     # Beacon Hill Skyline Backdrop (exact 1840 map quadrants, ZERO overlap, granite terraces!):
     place_meshy('Skyline_StateHouse',   layout.HERO_LANDMARKS_CITYWIDE['StateHouse1840'],         (19000, -2450), 180.0, target_height_cm=2650.0, tag=None, collide=False, stamp_footprint=False, plinth_target=city) # #5 Top of Beacon St.
     place_meshy('Skyline_ParkStChurch', layout.HERO_LANDMARKS_CITYWIDE['ParkStreetChurch1840'],   (18600, -6650), 180.0, target_height_cm=3400.0, tag=None, collide=False, stamp_footprint=False, plinth_target=city) # Park St. & Boston Common
     place_meshy('Skyline_OldNorth',     layout.HERO_LANDMARKS_CITYWIDE['OldNorth1840'],           (17000,  4850), 180.0, target_height_cm=3100.0, tag=None, collide=False, stamp_footprint=False, plinth_target=city) # North End skyline
+
+    # Write authoritative single-source-of-truth building catalog for live HUD & press-L floating label overlay!
+    tsv_path = Path(__file__).resolve().parent.parent / 'Content' / 'Study' / 'Boston1840' / 'chunk1_buildings.tsv'
+    tsv_path.parent.mkdir(parents=True, exist_ok=True)
+    tsv_lines = ['#ID\tName\tStreet\tx0\tx1\ty0\ty1\tz_base\tz_top']
+    for bid, bname, bst, bx0, bx1, by0, by1, zb, zt in building_catalog:
+        tsv_lines.append(f'{bid}\t{bname}\t{bst}\t{bx0:.1f}\t{bx1:.1f}\t{by0:.1f}\t{by1:.1f}\t{zb:.1f}\t{zt:.1f}')
+    tsv_path.write_text('\n'.join(tsv_lines) + '\n', encoding='utf-8')
 
     # Compile & spawn handcrafted Ward ground (including all building & hero footprint pads!), city, trade signs, and street signs!
     spawn_mesh('Chunk1_Ground', ground_w.build('SM_B1840_WardGround'), ward_mat, (0, 0, 0),

@@ -10,6 +10,7 @@
 #include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Fonts/FontMeasure.h"
 #include "Framework/Application/IInputProcessor.h"
 #include "Framework/Application/SlateApplication.h"
 #include "GameFramework/Pawn.h"
@@ -19,6 +20,8 @@
 #include "Kismet/KismetMaterialLibrary.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialParameterCollection.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
 #include "Rendering/DrawElements.h"
 #include "Styling/CoreStyle.h"
 #include "Widgets/Layout/SBorder.h"
@@ -32,8 +35,16 @@ namespace Crew
 {
 class SChunkExplorerOverlay;
 
-// True 1840s Boston Chunk #1 Minimap (Long Wharf + T Wharf + City/Central/India Wharves,
-// Quincy Market / Faneuil Hall, State St. -> Old State House -> Washington St. -> School St. -> King's Chapel!)
+struct FChunkBuildingInfo
+{
+    FString Id;
+    FString Name;
+    FString Street;
+    double X0 = 0.0, X1 = 0.0, Y0 = 0.0, Y1 = 0.0, ZBase = 0.0, ZTop = 0.0;
+};
+
+// High-Resolution 1840s Boston Mariner's Compass & Street Map (smooth 96-seg brass bezel, degree ticks,
+// real harbor/land split, building footprints, AND crisp street, wharf & landmark labels!)
 class SChunkMiniMap : public SLeafWidget
 {
 public:
@@ -41,85 +52,121 @@ public:
     SLATE_END_ARGS()
 
     FVector PlayerPos = FVector::ZeroVector;
+    const TArray<FChunkBuildingInfo>* Buildings = nullptr;
 
-    void Construct(const FArguments&) {}
-    FVector2D ComputeDesiredSize(float) const override { return FVector2D(210.f, 210.f); }
+    void Construct(const FArguments&) { SetVisibility(EVisibility::HitTestInvisible); }
+    FVector2D ComputeDesiredSize(float) const override { return FVector2D(296.f, 296.f); }
 
     int32 OnPaint(const FPaintArgs&, const FGeometry& G, const FSlateRect&,
                   FSlateWindowElementList& Out, int32 Layer, const FWidgetStyle&, bool) const override
     {
         const FVector2D Sz = G.GetLocalSize();
         const FVector2D Center = Sz * 0.5f;
-        const float Radius = FMath::Min(Sz.X, Sz.Y) * 0.46f;
+        const float Radius = FMath::Min(Sz.X, Sz.Y) * 0.455f;
         const FSlateBrush* White = FCoreStyle::Get().GetBrush("WhiteBrush");
+        const TSharedRef<FSlateFontMeasure> Measure = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
+        const FSlateFontInfo StreetFont = FCoreStyle::GetDefaultFontStyle("Bold", 8);
+        const FSlateFontInfo LandmarkFont = FCoreStyle::GetDefaultFontStyle("Bold", 8);
+        const FSlateFontInfo CardinalFont = FCoreStyle::GetDefaultFontStyle("Bold", 10);
 
-        constexpr float Scale = 0.0115f; // pixels per cm
+        constexpr float Scale = 0.0155f; // crisp zoomed-in pixels per cm
         auto ToMap = [&](double WX, double WY) -> FVector2D
         {
             return Center + FVector2D(float(WY - PlayerPos.Y) * Scale, -float(WX - PlayerPos.X) * Scale);
         };
-        auto InDisc = [&](FVector2D P) -> bool
+        auto InDisc = [&](FVector2D P, float Pad = 8.f) -> bool
         {
-            return FVector2D::DistSquared(P, Center) <= (Radius - 6.f) * (Radius - 6.f);
+            return FVector2D::DistSquared(P, Center) <= (Radius - Pad) * (Radius - Pad);
         };
-        auto ClampDisc = [&](FVector2D P) -> FVector2D
+        auto ClampDisc = [&](FVector2D P, float Pad = 10.f) -> FVector2D
         {
             FVector2D V = P - Center;
             const float L = V.Size();
-            if (L > Radius - 6.f && L > 0.001f) V *= (Radius - 6.f) / L;
+            if (L > Radius - Pad && L > 0.001f) V *= (Radius - Pad) / L;
             return Center + V;
         };
 
-        TArray<FVector2D> Ring;
-        constexpr int Segs = 36;
-        Ring.Reserve(Segs + 1);
-        for (int i = 0; i <= Segs; ++i)
+        // 1. Crisp circular compass card background (stacked horizontal scan-chords so it is a TRUE smooth circle,
+        //    with Harbor water vs Boston land split cleanly along the X=0 shoreline!)
+        const float ShoreY = ToMap(0.0, PlayerPos.Y).Y;
+        constexpr float StepY = 2.0f;
+        for (float dy = -Radius + 1.f; dy <= Radius - 1.f; dy += StepY)
         {
-            const float A = float(i) * (2.f * PI / Segs);
-            Ring.Add(Center + FVector2D(FMath::Cos(A), FMath::Sin(A)) * Radius);
+            const float HalfW = FMath::Sqrt(FMath::Max(0.f, Radius * Radius - dy * dy));
+            const float Py = Center.Y + dy;
+            const bool IsHarbor = (Py > ShoreY);
+            const FLinearColor RowCol = IsHarbor
+                ? FLinearColor(0.032f, 0.068f, 0.125f, 0.90f)   // Deep Boston Harbor slate-navy
+                : FLinearColor(0.075f, 0.082f, 0.095f, 0.90f);  // Aged historic Boston city slate
+            FSlateDrawElement::MakeBox(Out, Layer,
+                G.ToPaintGeometry(FVector2D(HalfW * 2.f, StepY + 0.5f), FSlateLayoutTransform(FVector2D(Center.X - HalfW, Py - StepY * 0.5f))),
+                White, ESlateDrawEffect::None, RowCol);
         }
-        FSlateDrawElement::MakeBox(Out, Layer, G.ToPaintGeometry(FVector2D(Radius * 1.92f, Radius * 1.92f),
-            FSlateLayoutTransform(Center - FVector2D(Radius * 0.96f, Radius * 0.96f))),
-            White, ESlateDrawEffect::None, FLinearColor(0.04f, 0.07f, 0.13f, 0.82f));
 
+        // 2. Smooth granite shoreline line at X = 0
+        if (FMath::Abs(ShoreY - Center.Y) < Radius - 4.f)
+        {
+            const float HalfW = FMath::Sqrt(FMath::Max(0.f, (Radius - 2.f) * (Radius - 2.f) - (ShoreY - Center.Y) * (ShoreY - Center.Y)));
+            TArray<FVector2D> ShorePts = { FVector2D(Center.X - HalfW, ShoreY), FVector2D(Center.X + HalfW, ShoreY) };
+            FSlateDrawElement::MakeLines(Out, Layer + 1, G.ToPaintGeometry(), ShorePts, ESlateDrawEffect::None,
+                FLinearColor(0.55f, 0.62f, 0.72f, 0.85f), true, 2.0f);
+        }
+
+        // 3. Draw every building & landmark footprint right on the compass map!
+        if (Buildings)
+        {
+            for (const auto& B : *Buildings)
+            {
+                const FVector2D P0 = ToMap(B.X1, B.Y0);
+                const FVector2D P1 = ToMap(B.X0, B.Y1);
+                const FVector2D Mid = (P0 + P1) * 0.5f;
+                if (!InDisc(Mid, 12.f)) continue;
+                const FVector2D BSize(FMath::Max(3.f, P1.X - P0.X), FMath::Max(3.f, P1.Y - P0.Y));
+                const bool IsLandmark = B.Id.StartsWith(TEXT("B"));
+                const FLinearColor Fill = IsLandmark
+                    ? FLinearColor(0.76f, 0.60f, 0.28f, 0.82f)
+                    : FLinearColor(0.42f, 0.26f, 0.22f, 0.78f);
+                FSlateDrawElement::MakeBox(Out, Layer + 1, G.ToPaintGeometry(BSize, FSlateLayoutTransform(P0)),
+                    White, ESlateDrawEffect::None, Fill);
+            }
+        }
+
+        // 4. Crisp 1840s Boston Wharves & Streets (high-res segmented lines clipped cleanly to the compass disc)
         struct FSeg { double X0, Y0, X1, Y1; bool Wharf; };
         static const FSeg SegsList[] = {
-            // True 1840s Wharves (Long Wharf + T Wharf Neck + T Wharf + City + Central + India)
             {-3800,     0,    0,     0, true},  // Long Wharf
             {-1950,     0,-1950,  1850, true},  // T Wharf Neck
             {-3100,  1850,-1400,  1850, true},  // T Wharf
             {-2150,  3550,    0,  3550, true},  // City Wharf
             {-3500, -2350,    0, -2350, true},  // Central Wharf
             {-2900, -4700,    0, -4700, true},  // India Wharf
-            // True 1840s Boston Streets
-            {    0,     0, 8900,     0, false}, // State St. -> Old State House
-            {  480, -5600,  480,  5200, false}, // Commercial / India St.
-            { 3850, -5600, 3850,  5200, false}, // Merchants Row / Broad St.
-            { 5700, -5600, 5700,  5200, false}, // Kilby / Exchange St.
-            { 8700, -5600, 8700,  4200, false}, // Congress / Devonshire St. / Dock Sq.
-            { 8900, -5600, 8900,  4400, false}, // Washington St.
-            {14300, -7000,14300,  2600, false}, // Tremont St.
+            {    0,     0, 9100,     0, false}, // State St. -> Old State House
+            {  480, -6800,  480,  5800, false}, // Commercial / India St.
+            { 3850, -6200, 3850,  5600, false}, // Merchants Row / Broad St.
+            { 5700, -6000, 5700,  5600, false}, // Kilby / Exchange St.
+            { 8700, -6000, 8700,  4600, false}, // Washington St. / Dock Sq.
+            {14300, -7400,14300,  2800, false}, // Tremont St.
             {  480,  1820, 6200,  1820, false}, // South Market St.
             {  480,  4300, 6200,  4300, false}, // North Market St.
             {  480, -3950, 8900, -3950, false}, // Milk St.
             { 3850, -1450, 8900, -1450, false}, // Water St.
-            { 8900,  1150,14300,  1150, false}, // Court St.
-            { 8900, -5100,14300, -5100, false}, // School St. -> King's Chapel & Tremont House
+            { 8700,  1150,14300,  1150, false}, // Court St.
+            { 8700, -5100,14300, -5100, false}, // School St.
         };
         for (const auto& S : SegsList)
         {
             const FVector2D A = ToMap(S.X0, S.Y0);
             const FVector2D B = ToMap(S.X1, S.Y1);
             TArray<FVector2D> Pts;
-            for (int k = 0; k <= 8; ++k)
+            for (int k = 0; k <= 24; ++k)
             {
-                const FVector2D P = FMath::Lerp(A, B, float(k) / 8.f);
-                if (InDisc(P)) Pts.Add(P);
+                const FVector2D P = FMath::Lerp(A, B, float(k) / 24.f);
+                if (InDisc(P, 5.f)) Pts.Add(P);
                 else if (Pts.Num() >= 2)
                 {
                     FSlateDrawElement::MakeLines(Out, Layer + 2, G.ToPaintGeometry(), Pts, ESlateDrawEffect::None,
-                        S.Wharf ? FLinearColor(0.68f, 0.54f, 0.36f, 0.92f) : FLinearColor(0.76f, 0.78f, 0.84f, 0.90f),
-                        true, S.Wharf ? 5.5f : 4.0f);
+                        S.Wharf ? FLinearColor(0.74f, 0.58f, 0.36f, 0.95f) : FLinearColor(0.84f, 0.86f, 0.92f, 0.92f),
+                        true, S.Wharf ? 6.0f : 4.2f);
                     Pts.Reset();
                 }
                 else Pts.Reset();
@@ -127,36 +174,185 @@ public:
             if (Pts.Num() >= 2)
             {
                 FSlateDrawElement::MakeLines(Out, Layer + 2, G.ToPaintGeometry(), Pts, ESlateDrawEffect::None,
-                    S.Wharf ? FLinearColor(0.68f, 0.54f, 0.36f, 0.92f) : FLinearColor(0.76f, 0.78f, 0.84f, 0.90f),
-                    true, S.Wharf ? 5.5f : 4.0f);
+                    S.Wharf ? FLinearColor(0.74f, 0.58f, 0.36f, 0.95f) : FLinearColor(0.84f, 0.86f, 0.92f, 0.92f),
+                    true, S.Wharf ? 6.0f : 4.2f);
             }
         }
 
-        struct FPin { double X, Y; FLinearColor Col; float Sz; };
-        static const FPin Pins[] = {
-            {12350, -3520, FLinearColor(0.25f, 0.96f, 0.78f, 1.f), 10.f }, // King's Chapel (NE corner of School & Tremont!)
-            { 2265, -2050, FLinearColor(0.95f, 0.82f, 0.42f, 1.f),  7.f }, // Custom House
-            { 9500,     0, FLinearColor(0.95f, 0.82f, 0.42f, 1.f),  7.f }, // Old State House
-            { 3295,  3046, FLinearColor(0.95f, 0.82f, 0.42f, 1.f),  7.f }, // Quincy Market
-            { 7360,  3046, FLinearColor(0.95f, 0.82f, 0.42f, 1.f),  7.f }, // Faneuil Hall
-            {12050, -1480, FLinearColor(0.86f, 0.88f, 0.96f, 1.f),  6.f }, // Court House (Court Square SW of Old State House!)
-            {15450, -4750, FLinearColor(0.96f, 0.76f, 0.52f, 1.f),  7.f }, // Tremont House (across Tremont St. from King's Chapel!)
+        // 5. Crisp Street, Wharf & Major Landmark Labels right on the compass card!
+        struct FMapLabel { double X, Y; const TCHAR* Text; bool IsLandmark; };
+        static const FMapLabel Labels[] = {
+            // Wharves
+            {-2250,     0, TEXT("Long Whf"),     false},
+            {-2300,  1850, TEXT("T Whf"),        false},
+            {-1250,  3550, TEXT("City Whf"),     false},
+            {-2050, -2350, TEXT("Central Whf"),  false},
+            {-1750, -4700, TEXT("India Whf"),    false},
+            // Streets
+            {  520, -4150, TEXT("India St"),     false},
+            {  520,  1200, TEXT("Commercial"),   false},
+            { 2800,     0, TEXT("State St"),     false},
+            { 6800,     0, TEXT("State St"),     false},
+            { 3850, -3950, TEXT("Broad St"),     false},
+            { 3850,  1050, TEXT("Merchants"),    false},
+            { 5700, -3600, TEXT("Kilby St"),     false},
+            { 5700,  1100, TEXT("Exchange"),     false},
+            { 3200,  1820, TEXT("S. Market"),    false},
+            { 3200,  4300, TEXT("N. Market"),    false},
+            { 8700, -2400, TEXT("Washington"),   false},
+            { 8700,  2200, TEXT("Dock Sq"),      false},
+            {10600, -1480, TEXT("Court Sq"),     false},
+            {10600, -5100, TEXT("School St"),    false},
+            {14300, -3200, TEXT("Tremont St"),   false},
+            // Hero Landmarks
+            { 2265, -2050, TEXT("Custom Ho."),   true},
+            { 3295,  3046, TEXT("Quincy Mkt"),   true},
+            { 7360,  3046, TEXT("Faneuil Hall"), true},
+            { 9650,     0, TEXT("Old State"),    true},
+            {12050, -1480, TEXT("Court Ho."),    true},
+            {12350, -3520, TEXT("King's Chapel"),true},
+            {12550, -6480, TEXT("Tremont Thtr"), true},
+            {15450, -4750, TEXT("Tremont Ho."),  true},
         };
-        for (const auto& Pin : Pins)
+        for (const auto& L : Labels)
         {
-            const FVector2D P = ClampDisc(ToMap(Pin.X, Pin.Y));
-            FSlateDrawElement::MakeBox(Out, Layer + 3,
-                G.ToPaintGeometry(FVector2D(Pin.Sz, Pin.Sz), FSlateLayoutTransform(P - FVector2D(Pin.Sz * 0.5f))),
-                White, ESlateDrawEffect::None, Pin.Col);
+            const FVector2D P = ToMap(L.X, L.Y);
+            if (!InDisc(P, 26.f)) continue;
+            const FString Str(L.Text);
+            const FSlateFontInfo& Fnt = L.IsLandmark ? LandmarkFont : StreetFont;
+            const FVector2D TSz = Measure->Measure(Str, Fnt);
+            const FVector2D PadSz = TSz + FVector2D(6.f, 2.f);
+            const FVector2D TL = P - PadSz * 0.5f;
+            FSlateDrawElement::MakeBox(Out, Layer + 3, G.ToPaintGeometry(PadSz, FSlateLayoutTransform(TL)),
+                White, ESlateDrawEffect::None,
+                L.IsLandmark ? FLinearColor(0.16f, 0.10f, 0.04f, 0.84f) : FLinearColor(0.03f, 0.05f, 0.09f, 0.78f));
+            FSlateDrawElement::MakeText(Out, Layer + 4, G.ToPaintGeometry(TSz, FSlateLayoutTransform(TL + FVector2D(3.f, 1.f))),
+                Str, Fnt, ESlateDrawEffect::None,
+                L.IsLandmark ? FLinearColor(0.98f, 0.86f, 0.52f, 1.f) : FLinearColor(0.88f, 0.93f, 0.98f, 0.96f));
         }
 
-        FSlateDrawElement::MakeBox(Out, Layer + 4,
-            G.ToPaintGeometry(FVector2D(9.f, 9.f), FSlateLayoutTransform(Center - FVector2D(4.5f, 4.5f))),
-            White, ESlateDrawEffect::None, FLinearColor(1.0f, 0.92f, 0.35f, 1.f));
-        FSlateDrawElement::MakeLines(Out, Layer + 5, G.ToPaintGeometry(), Ring,
-            ESlateDrawEffect::None, FLinearColor(0.84f, 0.78f, 0.62f, 0.92f), true, 2.5f);
+        // 6. King's Chapel teal objective beacon clamped to bezel when off-compass + player chevron at center
+        const FVector2D ChapelP = ClampDisc(ToMap(12350.0, -3520.0), 12.f);
+        FSlateDrawElement::MakeBox(Out, Layer + 5,
+            G.ToPaintGeometry(FVector2D(8.f, 8.f), FSlateLayoutTransform(ChapelP - FVector2D(4.f, 4.f))),
+            White, ESlateDrawEffect::None, FLinearColor(0.24f, 0.96f, 0.78f, 1.f));
 
-        return Layer + 6;
+        // Player directional gold marker at center
+        FSlateDrawElement::MakeBox(Out, Layer + 6,
+            G.ToPaintGeometry(FVector2D(10.f, 10.f), FSlateLayoutTransform(Center - FVector2D(5.f, 5.f))),
+            White, ESlateDrawEffect::None, FLinearColor(0.10f, 0.08f, 0.04f, 1.f));
+        FSlateDrawElement::MakeBox(Out, Layer + 7,
+            G.ToPaintGeometry(FVector2D(7.f, 7.f), FSlateLayoutTransform(Center - FVector2D(3.5f, 3.5f))),
+            White, ESlateDrawEffect::None, FLinearColor(1.0f, 0.92f, 0.35f, 1.f));
+
+        // 7. Smooth 96-segment double brass compass bezel + 36 degree ticks + cardinal W/E/N/S rose!
+        TArray<FVector2D> OuterRing, InnerRing;
+        constexpr int Segs = 96;
+        OuterRing.Reserve(Segs + 1);
+        InnerRing.Reserve(Segs + 1);
+        for (int i = 0; i <= Segs; ++i)
+        {
+            const float A = float(i) * (2.f * PI / Segs);
+            const FVector2D Dir(FMath::Cos(A), FMath::Sin(A));
+            OuterRing.Add(Center + Dir * (Radius + 2.5f));
+            InnerRing.Add(Center + Dir * (Radius - 1.5f));
+        }
+        for (int t = 0; t < 36; ++t)
+        {
+            const float A = float(t) * (2.f * PI / 36.f);
+            const FVector2D Dir(FMath::Cos(A), FMath::Sin(A));
+            const float Len = (t % 9 == 0) ? 9.f : ((t % 3 == 0) ? 6.f : 3.5f);
+            TArray<FVector2D> Tick = { Center + Dir * (Radius - Len), Center + Dir * (Radius - 1.f) };
+            FSlateDrawElement::MakeLines(Out, Layer + 7, G.ToPaintGeometry(), Tick, ESlateDrawEffect::None,
+                FLinearColor(0.86f, 0.78f, 0.58f, 0.85f), true, (t % 9 == 0) ? 2.0f : 1.0f);
+        }
+        FSlateDrawElement::MakeLines(Out, Layer + 8, G.ToPaintGeometry(), OuterRing,
+            ESlateDrawEffect::None, FLinearColor(0.88f, 0.78f, 0.54f, 0.96f), true, 3.0f);
+        FSlateDrawElement::MakeLines(Out, Layer + 8, G.ToPaintGeometry(), InnerRing,
+            ESlateDrawEffect::None, FLinearColor(0.45f, 0.38f, 0.24f, 0.92f), true, 1.5f);
+
+        // Cardinal directions matching 1840 Boston orientation (+X Up = West/Beacon Hill, -X Down = East/Harbor, +Y Right = North, -Y Left = South)
+        struct FCard { FVector2D Off; const TCHAR* Ch; };
+        static const FCard Cards[4] = {
+            { {  0.f, -(Radius + 10.f) }, TEXT("W") },
+            { {  0.f,  (Radius + 10.f) }, TEXT("E") },
+            { {  (Radius + 10.f), 0.f  }, TEXT("N") },
+            { { -(Radius + 10.f), 0.f  }, TEXT("S") },
+        };
+        for (const auto& C : Cards)
+        {
+            const FString S(C.Ch);
+            const FVector2D CSz = Measure->Measure(S, CardinalFont);
+            const FVector2D P = Center + C.Off - CSz * 0.5f;
+            FSlateDrawElement::MakeBox(Out, Layer + 8,
+                G.ToPaintGeometry(CSz + FVector2D(6.f, 2.f), FSlateLayoutTransform(P - FVector2D(3.f, 1.f))),
+                White, ESlateDrawEffect::None, FLinearColor(0.06f, 0.08f, 0.12f, 0.92f));
+            FSlateDrawElement::MakeText(Out, Layer + 9, G.ToPaintGeometry(CSz, FSlateLayoutTransform(P)),
+                S, CardinalFont, ESlateDrawEffect::None, FLinearColor(0.96f, 0.86f, 0.58f, 1.f));
+        }
+
+        return Layer + 10;
+    }
+};
+
+// Toggleable (press L) 3D-projected floating architectural building nameplates for fast review & note-taking!
+class SBuildingLabelsLayer : public SLeafWidget
+{
+public:
+    SLATE_BEGIN_ARGS(SBuildingLabelsLayer) {}
+    SLATE_END_ARGS()
+
+    TWeakObjectPtr<UWorld> World;
+    const TArray<FChunkBuildingInfo>* Buildings = nullptr;
+    FVector PlayerPos = FVector::ZeroVector;
+    bool bEnabled = false;
+
+    void Construct(const FArguments&) { SetVisibility(EVisibility::HitTestInvisible); }
+    FVector2D ComputeDesiredSize(float) const override { return FVector2D(100.f, 100.f); }
+
+    int32 OnPaint(const FPaintArgs&, const FGeometry& G, const FSlateRect&,
+                  FSlateWindowElementList& Out, int32 Layer, const FWidgetStyle&, bool) const override
+    {
+        if (!bEnabled || !Buildings || !World.IsValid()) return Layer;
+        APlayerController* PC = World->GetFirstPlayerController();
+        if (!PC) return Layer;
+
+        const FSlateBrush* White = FCoreStyle::Get().GetBrush("WhiteBrush");
+        const FSlateFontInfo LabelFont = FCoreStyle::GetDefaultFontStyle("Bold", 11);
+        const TSharedRef<FSlateFontMeasure> Measure = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
+        const FVector2D LocalSz = G.GetLocalSize();
+        const float InvScale = (G.Scale > 0.01f) ? (1.f / G.Scale) : 1.f;
+
+        for (const auto& B : *Buildings)
+        {
+            const double CX = 0.5 * (B.X0 + B.X1);
+            const double CY = 0.5 * (B.Y0 + B.Y1);
+            const double Dist2 = FMath::Square(CX - PlayerPos.X) + FMath::Square(CY - PlayerPos.Y);
+            if (Dist2 > 6200.0 * 6200.0) continue;
+
+            // Anchor cleanly near the front roofline / mid-facade so labels stay in frame and easy to read!
+            const double AnchorZ = FMath::Min(B.ZTop + 45.0, B.ZBase + 720.0);
+            FVector2D ScreenPx;
+            if (!PC->ProjectWorldLocationToScreen(FVector(B.X0 + 180.0, CY, AnchorZ), ScreenPx, true)) continue;
+            const FVector2D Pt = ScreenPx * InvScale;
+            if (Pt.X < 20.f || Pt.X > LocalSz.X - 20.f || Pt.Y < 80.f || Pt.Y > LocalSz.Y - 30.f) continue;
+
+            const FString Text = FString::Printf(TEXT("[%s] %s"), *B.Id, *B.Name);
+            const FVector2D TextSz = Measure->Measure(Text, LabelFont);
+            const FVector2D BoxSz = TextSz + FVector2D(14.f, 7.f);
+            const FVector2D TopLeft = Pt - BoxSz * 0.5f;
+            const bool IsLandmark = B.Id.StartsWith(TEXT("B"));
+            const FLinearColor BgCol = IsLandmark ? FLinearColor(0.18f, 0.11f, 0.06f, 0.88f) : FLinearColor(0.05f, 0.09f, 0.15f, 0.84f);
+            const FLinearColor RimCol = IsLandmark ? FLinearColor(0.92f, 0.76f, 0.42f, 0.96f) : FLinearColor(0.68f, 0.78f, 0.90f, 0.88f);
+
+            FSlateDrawElement::MakeBox(Out, Layer, G.ToPaintGeometry(BoxSz + FVector2D(2.f, 2.f), FSlateLayoutTransform(TopLeft - FVector2D(1.f, 1.f))),
+                White, ESlateDrawEffect::None, RimCol);
+            FSlateDrawElement::MakeBox(Out, Layer + 1, G.ToPaintGeometry(BoxSz, FSlateLayoutTransform(TopLeft)),
+                White, ESlateDrawEffect::None, BgCol);
+            FSlateDrawElement::MakeText(Out, Layer + 2, G.ToPaintGeometry(TextSz, FSlateLayoutTransform(TopLeft + FVector2D(7.f, 3.5f))),
+                Text, LabelFont, ESlateDrawEffect::None, FLinearColor(0.97f, 0.93f, 0.84f, 1.f));
+        }
+        return Layer + 3;
     }
 };
 
@@ -283,7 +479,9 @@ public:
     TArray<FBobbingShip> Ships;    // Moored tall ships bobbing continuously in calm & storm waves!
     TArray<FHingedGangplank> Gangplanks; // Hinged gangplanks pivoting at wharf edge & riding smoothly with each ship!
     TArray<TPair<TWeakObjectPtr<AActor>, TWeakObjectPtr<AActor>>> HeroPads; // Exact ground footprint pads paired 1:1 with each Hero Landmark!
+    TArray<FChunkBuildingInfo> Buildings; // Single-source-of-truth building catalog loaded from chunk1_buildings.tsv!
     TSharedPtr<SChunkMiniMap> MiniMap;
+    TSharedPtr<SBuildingLabelsLayer> LabelsLayer;
     TSharedPtr<FChunkExplorerInput> InputProcessor;
     FSkyState Sky;
 
@@ -304,7 +502,9 @@ public:
     int32 WarpIndex = 0;
     TSet<FKey> HeldKeys;
     double Clock = 0.0;
+    bool bShowBuildingLabels = false;
     FString LocationLabel = TEXT("Long Wharf — Arrival Berth");
+    FString NearestBuildingLabel = TEXT("Harbor Waterfront");
 
     static const TArray<FWarpPoint>& WarpPoints()
     {
@@ -353,10 +553,17 @@ public:
         FSlateFontInfo HintFont = FCoreStyle::GetDefaultFontStyle("Regular", 11);
 
         MiniMap = SNew(SChunkMiniMap);
+        LabelsLayer = SNew(SBuildingLabelsLayer);
 
         ChildSlot
         [
             SNew(SOverlay)
+            + SOverlay::Slot()
+            .HAlign(HAlign_Fill)
+            .VAlign(VAlign_Fill)
+            [
+                LabelsLayer.ToSharedRef()
+            ]
             + SOverlay::Slot()
             .HAlign(HAlign_Left)
             .VAlign(VAlign_Top)
@@ -364,7 +571,7 @@ public:
             [
                 SNew(SBorder)
                 .BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
-                .BorderBackgroundColor(FLinearColor(0.03f, 0.06f, 0.12f, 0.80f))
+                .BorderBackgroundColor(FLinearColor(0.03f, 0.06f, 0.12f, 0.82f))
                 .Padding(FMargin(14.f, 10.f))
                 [
                     SNew(SVerticalBox)
@@ -373,7 +580,7 @@ public:
                         SNew(STextBlock)
                         .Font(TitleFont)
                         .ColorAndOpacity(FLinearColor(0.96f, 0.90f, 0.72f, 1.f))
-                        .Text(FText::FromString(TEXT("CARTYX  |  1840s Boston — Chunk #1 (Real Map · Party & Weather)")))
+                        .Text(FText::FromString(TEXT("CARTYX  |  1840s Boston — Chunk #1")))
                     ]
                     + SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 4.f, 0.f, 0.f))
                     [
@@ -383,8 +590,8 @@ public:
                         .Text_Lambda([this]()
                         {
                             return FText::FromString(FString::Printf(
-                                TEXT("%s   |   %s   |   (%.0fm, %.0fm)"),
-                                *LocationLabel, *Sky.Summary(), Pos.X * 0.01, Pos.Y * 0.01));
+                                TEXT("%s   ·   Near: %s   |   %s"),
+                                *LocationLabel, *NearestBuildingLabel, *Sky.Summary()));
                         })
                     ]
                     + SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 5.f, 0.f, 0.f))
@@ -392,7 +599,12 @@ public:
                         SNew(STextBlock)
                         .Font(HintFont)
                         .ColorAndOpacity(FLinearColor(0.72f, 0.84f, 0.96f, 0.95f))
-                        .Text(FText::FromString(TEXT("L-Stick / WASD / Arrows: Walk   ·   R2 / L1 / Shift: Run   ·   1-7 / B: Landmarks   ·   T / Y: Time/Cycle   ·   V / X: Weather (Rain/Storm/Snow)   ·   C: Clouds   ·   Esc: Quit")))
+                        .Text_Lambda([this]()
+                        {
+                            return FText::FromString(FString::Printf(
+                                TEXT("WASD/Stick: Walk  ·  Shift/R2: Run  ·  1-7/B: Landmarks  ·  L: Building Labels [%s]  ·  T/V/C: Sky/Weather  ·  Esc: Quit"),
+                                bShowBuildingLabels ? TEXT("ON") : TEXT("OFF")));
+                        })
                     ]
                 ]
             ]
@@ -938,6 +1150,14 @@ public:
         }
 
         CollectBobbingShips(InWorld);
+        LoadBuildingCatalog();
+        if (MiniMap.IsValid()) MiniMap->Buildings = &Buildings;
+        if (LabelsLayer.IsValid())
+        {
+            LabelsLayer->World = InWorld;
+            LabelsLayer->Buildings = &Buildings;
+            LabelsLayer->bEnabled = bShowBuildingLabels;
+        }
         SpawnPartyAndNPCs(InWorld);
 
         if (FSlateApplication::IsInitialized() && !InputProcessor.IsValid())
@@ -974,6 +1194,7 @@ public:
         Pos = Pts[Index].Pos;
         LocationLabel = Pts[Index].Name;
         SnapToGround(Pos);
+        UpdateLocationName();
         ResetPartyTrail();
         CamLookLead = FVector::ZeroVector;
         SyncCamera(1.0f, true);
@@ -1203,8 +1424,51 @@ public:
         P.Z = SampleWalkableGroundZ(P.X, P.Y, P.Z);
     }
 
+    void LoadBuildingCatalog()
+    {
+        Buildings.Reset();
+        const FString TsvPath = FPaths::Combine(FPaths::ProjectContentDir(), TEXT("Study/Boston1840/chunk1_buildings.tsv"));
+        FString Raw;
+        if (!FFileHelper::LoadFileToString(Raw, *TsvPath)) return;
+        TArray<FString> Lines;
+        Raw.ParseIntoArrayLines(Lines, true);
+        for (const FString& Line : Lines)
+        {
+            if (Line.StartsWith(TEXT("#"))) continue;
+            TArray<FString> Cols;
+            Line.ParseIntoArray(Cols, TEXT("\t"), false);
+            if (Cols.Num() < 9) continue;
+            FChunkBuildingInfo Info;
+            Info.Id = Cols[0];
+            Info.Name = Cols[1];
+            Info.Street = Cols[2];
+            Info.X0 = FCString::Atod(*Cols[3]);
+            Info.X1 = FCString::Atod(*Cols[4]);
+            Info.Y0 = FCString::Atod(*Cols[5]);
+            Info.Y1 = FCString::Atod(*Cols[6]);
+            Info.ZBase = FCString::Atod(*Cols[7]);
+            Info.ZTop = FCString::Atod(*Cols[8]);
+            Buildings.Add(MoveTemp(Info));
+        }
+    }
+
     void UpdateLocationName()
     {
+        // Always update NearestBuildingLabel from our exact single-source-of-truth building catalog!
+        NearestBuildingLabel = (Pos.X < -80.0) ? TEXT("Boston Harbor Docks") : TEXT("Open Street");
+        double BestDist = 1800.0;
+        for (const auto& B : Buildings)
+        {
+            const double DX = FMath::Max(0.0, FMath::Max(B.X0 - Pos.X, Pos.X - B.X1));
+            const double DY = FMath::Max(0.0, FMath::Max(B.Y0 - Pos.Y, Pos.Y - B.Y1));
+            const double D = FMath::Sqrt(DX * DX + DY * DY);
+            if (D < BestDist)
+            {
+                BestDist = D;
+                NearestBuildingLabel = FString::Printf(TEXT("[%s] %s"), *B.Id, *B.Name);
+            }
+        }
+
         double TmpShipZ = 0.0;
         int32 DeckIdx = -1;
         if (Pos.X < -80.0 && SampleBoardableShipZ(Pos.X, Pos.Y, TmpShipZ, &DeckIdx) && BoardableDecks().IsValidIndex(DeckIdx))
@@ -1220,50 +1484,47 @@ public:
             else if (Pos.Y < -1400.0) LocationLabel = TEXT("Central Wharf");
             else LocationLabel = TEXT("Long Wharf");
         }
-        else if (Pos.X < 1200.0)
+        else if (Pos.X < 1150.0)
         {
-            if (Pos.Y < -600.0) LocationLabel = (FMath::Abs(Pos.Y + 1250.0) < 650.0) ? TEXT("Custom House · India St.") : TEXT("India Street");
-            else LocationLabel = TEXT("Commercial Street");
+            LocationLabel = (Pos.Y < -500.0) ? TEXT("India Street") : TEXT("Commercial Street");
         }
-        else if (Pos.Y > 1550.0 && Pos.Y < 4200.0 && Pos.X < 6200.0)
+        else if (Pos.Y > 1550.0 && Pos.Y < 4750.0 && Pos.X < 8800.0)
         {
-            if (Pos.X > 5100.0) LocationLabel = TEXT("Dock Square");
-            else if (Pos.X > 3900.0) LocationLabel = TEXT("Faneuil Hall");
-            else if (Pos.Y < 2500.0) LocationLabel = TEXT("South Market St. · Quincy Market");
-            else LocationLabel = TEXT("North Market St. · Quincy Market");
+            if (Pos.X > 6200.0) LocationLabel = TEXT("Dock Square · Faneuil Hall");
+            else if (Pos.Y < 2450.0) LocationLabel = TEXT("South Market Street");
+            else LocationLabel = TEXT("North Market Street");
         }
-        else if (FMath::Abs(Pos.Y) < 620.0 && Pos.X < 7100.0)
+        else if (FMath::Abs(Pos.Y) < 620.0 && Pos.X < 9200.0)
         {
             LocationLabel = TEXT("State Street");
         }
-        else if (Pos.X < 3600.0)
+        else if (Pos.X < 4350.0)
         {
             LocationLabel = (Pos.Y >= 0.0) ? TEXT("Merchants Row") : TEXT("Broad Street");
         }
-        else if (Pos.X < 5400.0)
+        else if (Pos.X < 6250.0)
         {
-            LocationLabel = (Pos.Y >= 0.0) ? TEXT("Exchange Street") : TEXT("Kilby Street / Milk St.");
+            LocationLabel = (Pos.Y >= 0.0) ? TEXT("Exchange Street") : TEXT("Kilby Street");
         }
-        else if (Pos.X < 6900.0)
+        else if (Pos.X < 8950.0)
         {
             LocationLabel = (Pos.Y >= 0.0) ? TEXT("Devonshire Street") : TEXT("Congress Street");
         }
-        else if (Pos.X < 8100.0)
+        else if (Pos.X < 10300.0)
         {
-            if (FMath::Abs(Pos.Y) < 850.0) LocationLabel = TEXT("Old State House · Washington St.");
-            else if (FMath::Abs(Pos.Y + 3650.0) < 750.0) LocationLabel = TEXT("Washington St. & School St.");
+            if (FMath::Abs(Pos.Y) < 700.0) LocationLabel = TEXT("Washington St. · Old State House");
+            else if (Pos.Y < -4400.0) LocationLabel = TEXT("Washington St. & School St.");
             else LocationLabel = TEXT("Washington Street");
         }
-        else if (Pos.X < 9900.0)
+        else if (Pos.X < 13800.0)
         {
-            if (Pos.Y > 400.0) LocationLabel = TEXT("Court Street · Court House");
+            if (Pos.Y > 400.0) LocationLabel = TEXT("Court Street");
+            else if (Pos.Y > -2400.0) LocationLabel = TEXT("Court Square");
             else LocationLabel = TEXT("School Street");
         }
         else
         {
-            if (FMath::Abs(Pos.Y + 3650.0) < 900.0) LocationLabel = TEXT("King's Chapel · Tremont St.");
-            else if (Pos.Y > -2900.0 && Pos.Y < -1400.0) LocationLabel = TEXT("King's Chapel Burying Ground");
-            else LocationLabel = TEXT("Tremont Street");
+            LocationLabel = TEXT("Tremont Street");
         }
     }
 
@@ -1572,6 +1833,11 @@ public:
             }
         }
         if (MiniMap.IsValid()) MiniMap->PlayerPos = Pos;
+        if (LabelsLayer.IsValid())
+        {
+            LabelsLayer->PlayerPos = Pos;
+            LabelsLayer->bEnabled = bShowBuildingLabels;
+        }
     }
 
     bool OnGlobalKeyDown(const FKeyEvent& E)
@@ -1588,6 +1854,12 @@ public:
             if (K == EKeys::Five)  { WarpTo(4); return true; }
             if (K == EKeys::Six)   { WarpTo(5); return true; }
             if (K == EKeys::Seven) { WarpTo(6); return true; }
+            if (K == EKeys::L || K == EKeys::Gamepad_Special_Left)
+            {
+                bShowBuildingLabels = !bShowBuildingLabels;
+                if (LabelsLayer.IsValid()) LabelsLayer->bEnabled = bShowBuildingLabels;
+                return true;
+            }
             if (K == EKeys::T || K == EKeys::Gamepad_FaceButton_Top) { Sky.CyclePhase(Clock); return true; }
             if (K == EKeys::C) { Sky.CycleClouds(Clock); return true; }
             if (K == EKeys::V || K == EKeys::Gamepad_FaceButton_Left) { Sky.CycleWeather(Clock); return true; }
