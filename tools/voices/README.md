@@ -75,3 +75,28 @@ open .audition/adam/selected/index.html
 
 The reel includes the boat-only line. Voice selection does not approve
 individual performances for shipping.
+
+## Sandra and Joey
+
+The casting brief is Sandra, eight, and her younger brother Joey, five.
+Both speak English with French accents. The test phrases are original
+audition material only. Each happy and scared pair shares one synthetic
+French reference. The numbered choices in the review page map to the
+following files under `.audition/siblings/`.
+
+| Choice | Sandra | Joey |
+| --- | --- | --- |
+| 1 | E · VoxCPM2 | A · Qwen Base |
+| 2 | B · VoxCPM2 | D · VoxCPM2 |
+| 3 | D · Qwen Base | C · VoxCPM2 |
+
+Qwen takes have a Q suffix after the reference letter. Run after setup.
+
+```sh
+for stage in design vox qwen; do .audition/venv/bin/python -B tools/voices/siblings.py "$stage"; done
+.audition/venv/bin/python -B tools/voices/siblings_review.py
+open .audition/siblings/index.html
+```
+
+The short reel plays Sandra 1 followed by Joey 1. The individual reels play
+choices 1 through 3, happy first and scared second for each voice.
