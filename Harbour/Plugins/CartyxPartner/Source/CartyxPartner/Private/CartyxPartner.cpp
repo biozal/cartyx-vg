@@ -262,7 +262,7 @@ class FCartyxPartner : public IModuleInterface
                                 {
                                     // Demonstrate full-street South cutaway (Row 1..3 dissolved -> architectural footprint pads!)
                                     UKismetMaterialLibrary::SetVectorParameterValue(W, CamMPC, TEXT("StreetCut"),
-                                        FLinearColor(5860.f, 5860.f, 1.0f, 1.0f));
+                                        FLinearColor(6760.f, 6760.f, 1.0f, 1.0f));
                                 }
                                 else
                                 {
