@@ -1,0 +1,12 @@
+{
+  "settings": {
+    "text": "Stand there. Keep your finger on the page. I\u2019ll fetch the clerk.",
+    "seed": 6612,
+    "ref_audio": "W01.wav",
+    "instruct": "Firm, direct and unhurried. Give a clear order in a Boston, Massachusetts accent."
+  },
+  "sample_rate": 48000,
+  "seconds": 4.160166666666667,
+  "render_seconds": 1.7068452078383416,
+  "model": "VoxCPM2"
+}

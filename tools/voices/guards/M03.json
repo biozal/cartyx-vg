@@ -1,0 +1,12 @@
+{
+  "settings": {
+    "text": "Wages or cargo? If you\u2019re collecting wages, come back tomorrow. If it\u2019s cargo, come back with a receipt.",
+    "seed": 6411,
+    "instruct": "Man aged 42, husky scratchy midrange, slightly hoarse, weary, dry humor. Relaxed and conversational. Boston Massachusetts accent, natural clear American English, high fidelity, close microphone.",
+    "lang_code": "english"
+  },
+  "sample_rate": 48000,
+  "seconds": 5.920166666666667,
+  "render_seconds": 2.2027110001072288,
+  "model": "VoxCPM2"
+}

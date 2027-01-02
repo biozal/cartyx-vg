@@ -1,0 +1,12 @@
+{
+  "settings": {
+    "text": "Wages or cargo? If you\u2019re collecting wages, come back tomorrow. If it\u2019s cargo, come back with a receipt.",
+    "seed": 6412,
+    "instruct": "Woman aged 48, low resonant contralto, weathered and slightly husky. Carries quiet authority with a steely edge. Boston Massachusetts accent, natural clear American English, high fidelity, close microphone.",
+    "lang_code": "english"
+  },
+  "sample_rate": 48000,
+  "seconds": 6.080166666666667,
+  "render_seconds": 2.258453208953142,
+  "model": "VoxCPM2"
+}

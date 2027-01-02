@@ -193,3 +193,13 @@ The sermon is audition material only. The existing Minister dialogue in
 PartnerStreet.cpp is preserved in `pastor/02-register.wav`. Both recordings
 have matching JSON settings. Run `.audition/venv/bin/python -B tools/voices/pastor_review.py`
 to build `.audition/pastor/selected/index.html` from the saved takes.
+
+## Boston guard auditions
+
+Run `.audition/venv/bin/python -B tools/voices/guard_cast.py` and open
+`.audition/guards/index.html`. The page checks the two existing Wharf watch
+lines against PartnerStreet.cpp and embeds 20 takes. M01–M06 and W01–W04
+are casting IDs only. Each question WAV in `guards/` is the reusable
+reference for that voice. Its matching order was rendered with VoxCPM2.
+The JSON files record the generation model and settings. Stars are saved
+in browser storage when available and do not assign voices to gameplay.

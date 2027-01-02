@@ -1,0 +1,12 @@
+{
+  "settings": {
+    "text": "Wages or cargo? If you\u2019re collecting wages, come back tomorrow. If it\u2019s cargo, come back with a receipt.",
+    "seed": 4105,
+    "lang_code": "english",
+    "instruct": "Elderly man, 65. Worn, thin, creaky low voice, a hint of breath and age. Unhurried and unimpressed, very firm. Native working-class Boston, Massachusetts accent. American English. Natural speech, clean dry recording."
+  },
+  "sample_rate": 24000,
+  "seconds": 10.48,
+  "render_seconds": 3.4824279581662267,
+  "model": "Qwen3 VoiceDesign"
+}
