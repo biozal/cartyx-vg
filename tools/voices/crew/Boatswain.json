@@ -1,0 +1,24 @@
+{
+  "model": "VoxCPM2",
+  "reference": {
+    "text": "All right, you heard her! Get those lines ready. Easy now!",
+    "seed": 1231,
+    "instruct": "Thick working-class Boston Massachusetts accent, native non-rhotic Boston English. Male Boston dockworker, late fifties, low weathered gravelly bass, gruff and commanding. Calm authority, short firm phrases.",
+    "lang_code": "english"
+  },
+  "takes": [
+    {
+      "text": "All right, you heard her! Get those lines ready. Easy now!",
+      "seed": 1231,
+      "instruct": "Thick working-class Boston Massachusetts accent, native non-rhotic Boston English. Male Boston dockworker, late fifties, low weathered gravelly bass, gruff and commanding. Calm authority, short firm phrases.",
+      "lang_code": "english"
+    },
+    {
+      "text": "Stand clear of that rope! I don't want anybody in the water!",
+      "fixed_take": "Boatswain-2.wav",
+      "seed": 442,
+      "ref_audio": "Boatswain.wav",
+      "instruct": "Thick working-class Boston Massachusetts accent, non-rhotic American English, gruff and commanding"
+    }
+  ]
+}

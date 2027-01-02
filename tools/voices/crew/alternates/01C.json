@@ -1,0 +1,10 @@
+{
+  "text": "See that gap in the fog? There's Boston, right there. Boston Harbor! Long Wharf, just off the starboard bow!",
+  "seed": 311,
+  "instruct": "gruff, strong Boston Massachusetts accent, calling across the deck, high fidelity",
+  "reference_settings": {
+    "text": "See that gap in the fog? There's Boston, right there. Boston Harbor! Long Wharf, just off the starboard bow!",
+    "seed": 1924,
+    "instruct": "60 year old American woman, very gravelly smoker voice, deep and husky, rough around the edges, Boston accent, loud and clear, rough low chest voice."
+  }
+}

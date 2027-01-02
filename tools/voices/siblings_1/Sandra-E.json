@@ -1,0 +1,11 @@
+{
+  "settings": {
+    "text": "Regarde, j'ai r\u00e9ussi ! Viens voir, je vais te montrer comment on fait.",
+    "seed": 224,
+    "instruct": "Voix naturelle d'un enfant fran\u00e7ais, petite fille de huit ans. Une voix douce et mignonne, un peu timide, qui parle tout bas avec tendresse. Tr\u00e8s jeune, l\u00e9g\u00e8re, enfantine.",
+    "lang_code": "french"
+  },
+  "sample_rate": 24000,
+  "seconds": 6.8,
+  "render_seconds": 2.2954332921653986
+}

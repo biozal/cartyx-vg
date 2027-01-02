@@ -1,0 +1,12 @@
+{
+  "settings": {
+    "text": "Wages or cargo? If you\u2019re collecting wages, come back tomorrow. If it\u2019s cargo, come back with a receipt.",
+    "seed": 7210,
+    "instruct": "Male, 45, resonant bass with a little grit, understated authority, matter of fact. Natural New England English, Boston Massachusetts. Measured conversational pace. Clearly separate each thought. Dry studio sound.",
+    "lang_code": "english"
+  },
+  "sample_rate": 24000,
+  "seconds": 6.88,
+  "render_seconds": 2.325831833994016,
+  "model": "Qwen3 VoiceDesign"
+}

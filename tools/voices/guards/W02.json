@@ -1,0 +1,12 @@
+{
+  "settings": {
+    "text": "Wages or cargo? If you\u2019re collecting wages, come back tomorrow. If it\u2019s cargo, come back with a receipt.",
+    "seed": 4107,
+    "lang_code": "english",
+    "instruct": "Woman aged 28, clear bright mezzo with a cutting edge, brisk precise delivery, watchful and no nonsense. Native working-class Boston, Massachusetts accent. American English. Natural speech, clean dry recording."
+  },
+  "sample_rate": 24000,
+  "seconds": 5.6,
+  "render_seconds": 1.8878780829254538,
+  "model": "Qwen3 VoiceDesign"
+}

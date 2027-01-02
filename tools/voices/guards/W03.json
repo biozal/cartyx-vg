@@ -1,0 +1,12 @@
+{
+  "settings": {
+    "text": "Wages or cargo? If you\u2019re collecting wages, come back tomorrow. If it\u2019s cargo, come back with a receipt.",
+    "seed": 4108,
+    "lang_code": "english",
+    "instruct": "Woman aged 55, coarse, very raspy, seasoned working-class voice, gravel in her throat, blunt, stern and dry. Native working-class Boston, Massachusetts accent. American English. Natural speech, clean dry recording."
+  },
+  "sample_rate": 48000,
+  "seconds": 5.760166666666667,
+  "render_seconds": 2.1723389998078346,
+  "model": "VoxCPM2"
+}

@@ -1,0 +1,12 @@
+{
+  "settings": {
+    "text": "Wages or cargo? If you\u2019re collecting wages, come back tomorrow. If it\u2019s cargo, come back with a receipt.",
+    "seed": 5203,
+    "lang_code": "english",
+    "instruct": "Man aged 35. Smooth rich baritone, precise diction. Quietly commanding, restrained, cool and suspicious. Native working-class Boston, Massachusetts accent. American English. Natural speech, clean dry recording."
+  },
+  "sample_rate": 24000,
+  "seconds": 6.56,
+  "render_seconds": 2.243030375102535,
+  "model": "Qwen3 VoiceDesign"
+}
