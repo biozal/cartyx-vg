@@ -170,3 +170,10 @@ open `.audition/crew/review/index.html`. The page embeds a sequence and six
 separate takes. The three synthetic reference WAVs in `crew/` have matching
 settings files. Alternate spellings in model inputs guide pronunciation only.
 These roles and lines are casting proposals for the requested voyage.
+
+### Ship crew, second audition
+
+Run `.audition/venv/bin/python -B tools/voices/crew_review.py` and open
+`.audition/crew/round-two/index.html`. The four VoxCPM2 alternates in
+`crew/alternates/` use standard spelling. The two original boatswain WAVs
+remain the source for every combination. The page only previews choices.
