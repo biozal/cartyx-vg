@@ -621,16 +621,15 @@ def main():
     # 7. MATURE 3RD-STORY TREES (WITH SMOOTH BAYER SIGHTLINE CANOPY CUTAWAY!) + 3D GRASS!
     # =========================================================================
     def build_tree_cut_master_mat(sky_mpc_in, cam_mpc_in):
-        """Smooth Bayer-dither sightline cutaway material for 3D park trees:
-        Whenever a tree's leafy canopy or upper trunk crosses between the camera and the party,
-        it smoothly dissolves with crisp 4x4 Bayer dithering while keeping the ground root base solid!"""
+        """Uniform whole-tree smooth Bayer-dither fade material (TreeOpacity 1->0 driven per-tree in C++):
+        NEVER slices a hollow stump in half! Smoothly fades the entire blocking tree in/out with zero pop!"""
         mpath = root + '/M_B1840_TreeCut'
         if E.does_asset_exist(mpath):
             mat = E.load_asset(mpath)
             M.delete_all_material_expressions(mat)
         else:
             mat = u.AssetToolsHelpers.get_asset_tools().create_asset('M_B1840_TreeCut', root, u.Material, u.MaterialFactoryNew())
-        props(mat, blend_mode=u.BlendMode.BLEND_MASKED, opacity_mask_clip_value=0.5, two_sided=True)
+        props(mat, blend_mode=u.BlendMode.BLEND_MASKED, opacity_mask_clip_value=0.5, two_sided=False)
         def n(kind, x, y, **kw):
             return props(M.create_material_expression(mat, getattr(u, 'MaterialExpression' + kind), x, y), **kw)
         def_base = E.load_asset('/Game/Study/Boston1840/Props/Tree_Elm/Meshy_AI_Ancient_Guardian_20260812_texture/Textures/base_color')
@@ -641,45 +640,24 @@ def main():
                      sampler_type=u.MaterialSamplerType.SAMPLERTYPE_NORMAL,
                      **({'texture': def_norm} if def_norm else {}))
         has_norm = n('ScalarParameter', -960, 420, parameter_name='HasNormal', default_value=1.0)
-        wpos = n('WorldPosition', -960, -360)
-        cpos = n('CameraPositionWS', -960, -700)
-        ppos = n('CollectionParameter', -960, -540, collection=cam_mpc_in, parameter_name='PlayerPos')
+        tree_op = n('ScalarParameter', -960, -360, parameter_name='TreeOpacity', default_value=1.0)
         amb = n('CollectionParameter', -960, 560, collection=sky_mpc_in, parameter_name='AmbientTint')
         hlsl = """
         float cutMask = 1.0;
-        if (PlayerPos.w > 0.01) {
-            float3 camEye = CamPos;
-            float3 target = PlayerPos.xyz + float3(0.0, 0.0, 115.0);
-            float3 ray = target - camEye;
-            float rayLen = max(length(ray), 1.0);
-            float3 rayDir = ray / rayLen;
-            float3 rel = Pos.xyz - camEye;
-            float t = dot(rel, rayDir) / rayLen;
-            if (t > 0.02 && t < 1.16 && Pos.z > PlayerPos.z + 45.0) {
-                float3 closest = camEye + rayDir * (t * rayLen);
-                float3 d = Pos.xyz - closest;
-                // Wide elliptical sightline tunnel covering Adam, Sandra & Joey even while sprinting under overhanging boughs!
-                float dNorm = length(float3(d.x / 620.0, d.y / 820.0, d.z / 580.0));
-                float hMask = smoothstep(PlayerPos.z + 45.0, PlayerPos.z + 105.0, Pos.z);
-                float tMask = smoothstep(0.02, 0.12, t) * (1.0 - smoothstep(1.04, 1.16, t));
-                float fade = (1.0 - smoothstep(0.65, 1.25, dNorm)) * hMask * tMask * PlayerPos.w;
-                if (fade > 0.01) {
-                    float keep = 1.0 - fade * 0.98;
-                    int2 pix = int2(floor(Parameters.SvPosition.xy)) & 3;
-                    float bayer = (float(((pix.x ^ pix.y) & 1) * 8 + (pix.y & 1) * 4 + (((pix.x ^ pix.y) >> 1) & 1) * 2 + ((pix.y >> 1) & 1)) + 0.5) / 16.0;
-                    cutMask = (keep > bayer) ? 1.0 : 0.0;
-                }
-            }
+        if (TreeOpacity < 0.995) {
+            int2 pix = int2(floor(Parameters.SvPosition.xy)) & 3;
+            float bayer = (float(((pix.x ^ pix.y) & 1) * 8 + (pix.y & 1) * 4 + (((pix.x ^ pix.y) >> 1) & 1) * 2 + ((pix.y >> 1) & 1)) + 0.5) / 16.0;
+            cutMask = (TreeOpacity > bayer) ? 1.0 : 0.0;
         }
         CutMask = cutMask;
-        GlowOut = BaseCol * Amb.rgb * 0.55;
+        GlowOut = BaseCol * Amb.rgb * 0.24;
         NormOut = lerp(float3(0.0, 0.0, 1.0), NormIn, saturate(HasNorm));
         return BaseCol;
         """
         vec = u.CustomMaterialOutputType.CMOT_FLOAT3
         one = u.CustomMaterialOutputType.CMOT_FLOAT1
-        cust = n('Custom', -420, -100, code=hlsl, description='TreeSightlineCut', output_type=vec,
-                 inputs=[props(u.CustomInput(), input_name=k) for k in ('BaseCol', 'NormIn', 'HasNorm', 'Pos', 'CamPos', 'PlayerPos', 'Amb')],
+        cust = n('Custom', -420, -100, code=hlsl, description='TreeWholeFade', output_type=vec,
+                 inputs=[props(u.CustomInput(), input_name=k) for k in ('BaseCol', 'NormIn', 'HasNorm', 'TreeOpacity', 'Amb')],
                  additional_outputs=[
                      props(u.CustomOutput(), output_name='GlowOut', output_type=vec),
                      props(u.CustomOutput(), output_name='NormOut', output_type=vec),
@@ -688,9 +666,7 @@ def main():
         assert M.connect_material_expressions(tex_base, 'RGB', cust, 'BaseCol')
         assert M.connect_material_expressions(tex_norm, '', cust, 'NormIn')
         assert M.connect_material_expressions(has_norm, '', cust, 'HasNorm')
-        assert M.connect_material_expressions(wpos, '', cust, 'Pos')
-        assert M.connect_material_expressions(cpos, '', cust, 'CamPos')
-        assert M.connect_material_expressions(ppos, '', cust, 'PlayerPos')
+        assert M.connect_material_expressions(tree_op, '', cust, 'TreeOpacity')
         assert M.connect_material_expressions(amb, '', cust, 'Amb')
         assert M.connect_material_property(cust, '', u.MaterialProperty.MP_BASE_COLOR)
         assert M.connect_material_property(cust, 'GlowOut', u.MaterialProperty.MP_EMISSIVE_COLOR)

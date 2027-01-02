@@ -265,13 +265,13 @@ public:
             {10200, -6300, TEXT("Boylston St"),  false},
             {10200,  5550, TEXT("Beacon St"),    false},
             { 2180,  3750, TEXT("Old South"),    true},
-            { 1750,  1050, TEXT("Bromfield Ho"), true},
-            { 1750, -1550, TEXT("Marlboro'"),    true},
-            { 1870, -3250, TEXT("Lion Thtr"),    true},
-            { 2150, -5250, TEXT("Boylston Mkt"), true},
+            { 1750,  1150, TEXT("Bromfield"),    true},
+            { 1750, -1450, TEXT("Marlboro'"),    true},
+            { 1870, -3300, TEXT("Lion Thtr"),    true},
+            { 2150, -5350, TEXT("Boylston Mkt"), true},
             { 5230,  3550, TEXT("Park St Ch."),  true},
-            { 5230,   550, TEXT("St. Paul's"),   true},
-            { 5130, -2150, TEXT("Masonic Tmpl"), true},
+            { 5230,   650, TEXT("St. Paul's"),   true},
+            { 5130, -2250, TEXT("Masonic"),      true},
             {10100,   700, TEXT("Frog Pond"),    true},
             {10850, -2150, TEXT("Great Elm"),    true},
             {16500,     0, TEXT("Public Gdn"),   true},
@@ -533,10 +533,19 @@ public:
         return Decks;
     }
 
+    struct FFadeTree
+    {
+        TWeakObjectPtr<AStaticMeshActor> Actor;
+        FBox RealBox = FBox(ForceInit);
+        TArray<TWeakObjectPtr<UMaterialInstanceDynamic>> MIDs;
+        float Alpha = 1.0f;
+    };
+
     TWeakObjectPtr<UWorld> World;
     TWeakObjectPtr<ACameraActor> ExplorerCam;
     TWeakObjectPtr<UMaterialParameterCollection> CamMPC;
     TSet<TWeakObjectPtr<AActor>> HiddenOccluders;
+    TArray<FFadeTree> FadeTrees;
     TArray<FSpriteActor> Party;    // [0] Adam, [1] Sandra, [2] Joey
     TArray<FSpriteActor> Townsfolk; // 24 townsfolk + 8 onboard ship crew!
     TArray<FPicture> TailoredNPCs; // 12 distinct 4-direction 8-frame 1840s Boston citizen sheets (South/Side/North!)
@@ -1294,6 +1303,38 @@ public:
         }
 
         CollectBobbingShips(InWorld);
+        FadeTrees.Reset();
+        for (TActorIterator<AStaticMeshActor> ItT(InWorld); ItT; ++ItT)
+        {
+            if (!ItT->ActorHasTag(FName(TEXT("Boston1840Tree")))) continue;
+            FFadeTree FT;
+            FT.Actor = *ItT;
+            if (auto* SMC = ItT->GetStaticMeshComponent())
+            {
+                if (UStaticMesh* SM = SMC->GetStaticMesh())
+                {
+                    FT.RealBox = SM->GetBoundingBox().TransformBy(ItT->GetActorTransform());
+                }
+                const int32 NumMats = SMC->GetNumMaterials();
+                for (int32 m = 0; m < NumMats; ++m)
+                {
+                    if (UMaterialInterface* Mat = SMC->GetMaterial(m))
+                    {
+                        float DummyVal = 1.0f;
+                        if (Mat->GetScalarParameterValue(FName(TEXT("TreeOpacity")), DummyVal))
+                        {
+                            if (UMaterialInstanceDynamic* MID = SMC->CreateAndSetMaterialInstanceDynamic(m))
+                            {
+                                MID->SetScalarParameterValue(FName(TEXT("TreeOpacity")), 1.0f);
+                                FT.MIDs.Add(MID);
+                            }
+                        }
+                    }
+                }
+            }
+            if (!FT.RealBox.IsValid) FT.RealBox = ItT->GetComponentsBoundingBox(true);
+            FadeTrees.Add(MoveTemp(FT));
+        }
         LoadBuildingCatalog();
         if (MiniMap.IsValid())
         {
@@ -1804,9 +1845,8 @@ public:
             for (TActorIterator<AStaticMeshActor> It(W); It; ++It)
             {
                 const bool IsHero = It->ActorHasTag(FName(TEXT("Boston1840Hero")));
-                const bool IsTree = It->ActorHasTag(FName(TEXT("Boston1840Tree")));
                 const bool IsShip = It->ActorHasTag(FName(TEXT("Boston1840Ship")));
-                if (!IsHero && !IsTree && !IsShip) continue;
+                if (!IsHero && !IsShip) continue;
 
                 FBox RealBox(ForceInit);
                 if (auto* SMC = It->GetStaticMeshComponent())
@@ -1848,39 +1888,53 @@ public:
                         }
                     }
                 }
-                else if (IsTree)
+            }
+
+            // Smooth UNIFORM whole-tree Bayer fade (ZERO half-sliced hollow stumps, ZERO pop while running!):
+            // Checks both EyeCam and live trailing CamCurrentPos against all 3 party members (Adam, Sandra & Joey).
+            for (auto& FT : FadeTrees)
+            {
+                if (!FT.Actor.IsValid()) continue;
+                bool ShouldFade = (EffectiveCutX > -9000.0 && FT.RealBox.Max.X < EffectiveCutX);
+                const FVector TC = FT.RealBox.GetCenter();
+                if (!ShouldFade && TC.X < Pos.X + 45.0)
                 {
-                    // Bulletproof walking + sprinting sightline cutaway for ALL 3D park & street trees (Chunk #1 & Chunk #2!):
-                    // Checks BOTH target EyeCam and live trailing CamCurrentPos (critical while running!) against ALL 3 party
-                    // members (Adam, Sandra & Joey) at chest & head height, hiding any South/beside tree whose leaves block view,
-                    // while M_B1840_TreeCut smoothly Bayer-dissolves overhanging branches of trees still ahead of Adam!
-                    const FVector TC = RealBox.GetCenter();
-                    if (TC.X < Pos.X + 25.0)
+                    const FBox CanopyBox = FT.RealBox.ExpandBy(FVector(240.0, 300.0, 220.0));
+                    for (const auto& Member : Party)
                     {
-                        const FBox CanopyBox = RealBox.ExpandBy(FVector(220.0, 280.0, 200.0));
-                        bool BlocksTree = false;
-                        for (const auto& Member : Party)
+                        for (const double HZ : { 95.0, 185.0 })
                         {
-                            for (const double HZ : { 95.0, 185.0 })
+                            const FVector MPt(Member.Pos.X, Member.Pos.Y, Member.Pos.Z + HZ);
+                            for (const FVector& CP : CamPts)
                             {
-                                const FVector MPt(Member.Pos.X, Member.Pos.Y, Member.Pos.Z + HZ);
-                                for (const FVector& CP : CamPts)
+                                if (CanopyBox.IsInsideOrOn(CP) || FMath::LineBoxIntersection(CanopyBox, CP, MPt, MPt - CP))
                                 {
-                                    if (CanopyBox.IsInsideOrOn(CP) || FMath::LineBoxIntersection(CanopyBox, CP, MPt, MPt - CP))
-                                    {
-                                        BlocksTree = true;
-                                        break;
-                                    }
+                                    ShouldFade = true;
+                                    break;
                                 }
-                                if (BlocksTree) break;
                             }
-                            if (BlocksTree) break;
+                            if (ShouldFade) break;
                         }
-                        if (BlocksTree)
+                        if (ShouldFade) break;
+                    }
+                }
+                const float TargetAlpha = ShouldFade ? 0.0f : 1.0f;
+                FT.Alpha = Snap ? TargetAlpha : FMath::FInterpTo(FT.Alpha, TargetAlpha, Dt, ShouldFade ? 12.0f : 7.5f);
+                if (FT.MIDs.Num() > 0)
+                {
+                    const bool FullyGone = (FT.Alpha < 0.025f);
+                    if (FT.Actor->IsHidden() != FullyGone) FT.Actor->SetActorHiddenInGame(FullyGone);
+                    if (!FullyGone)
+                    {
+                        for (const auto& MID : FT.MIDs)
                         {
-                            BlockingMeshy.Add(*It);
+                            if (MID.IsValid()) MID->SetScalarParameterValue(FName(TEXT("TreeOpacity")), FT.Alpha);
                         }
                     }
+                }
+                else
+                {
+                    if (FT.Actor->IsHidden() != ShouldFade) FT.Actor->SetActorHiddenInGame(ShouldFade);
                 }
             }
 
