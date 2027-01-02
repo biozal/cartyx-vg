@@ -170,6 +170,7 @@ def civic_window(w: Ward, cx: float, cy: float, z0: float, ww: float, wh: float,
                  room_cat: float = 0.0):
     """Crisp, 100% watertight 3D recessed Georgian / Greek Revival window facing any cardinal direction.
     NEVER bleeds light, NEVER has blurry double-muntins — uses exact Boston1840.hlsl id==7 glass + 24-room atlas!"""
+    tri_start = len(w.tri)
     base_lit = w.rand.uniform(0.18, 0.92) if lit is None else lit
     seed = room_cat + base_lit
     sgn = -1.0 if side in ('front', 'south') else 1.0
@@ -225,6 +226,9 @@ def civic_window(w: Ward, cx: float, cy: float, z0: float, ww: float, wh: float,
     else:
         # 3. Crisp projecting granite/ivory lintel cap + keystone
         box_oriented(11.0, 0.0, z0 + rect_h + 8.0, 24.0, ww + 28.0, 16.0, lintel_fin)
+    if not hasattr(w, '_openings'):
+        w._openings = []
+    w._openings.append(('window', side, cx, cy, z0, ww, rect_h, tri_start, len(w.tri)))
 
 
 def civic_door(w: Ward, cx: float, cy: float, z0: float, dw: float, dh: float,
@@ -233,6 +237,7 @@ def civic_door(w: Ward, cx: float, cy: float, z0: float, dw: float, dh: float,
                room_cat: float = 0.0):
     """Exact-fit 3D recessed T_BostonDoors civic entrance with molded jamb pilasters, threshold sill,
     and rectangular or semicircular arched fanlight transom — ZERO gaps, ZERO clipped corners!"""
+    tri_start = len(w.tri)
     sgn = -1.0 if side in ('front', 'south') else 1.0
     along_y = side in ('front', 'back')
     seed_d = door_code(slot, color)
@@ -287,6 +292,95 @@ def civic_door(w: Ward, cx: float, cy: float, z0: float, dw: float, dh: float,
         box_oriented(15.0, 0.0, z0 + dh + th + 16.0, 34.0, dw + 54.0, 22.0, trim_fin)
     else:
         box_oriented(15.0, 0.0, z0 + dh + 12.0, 34.0, dw + 52.0, 22.0, trim_fin)
+    if not hasattr(w, '_openings'):
+        w._openings = []
+    w._openings.append(('door', side, cx, cy, z0, dw, dh, tri_start, len(w.tri)))
+
+
+def audit_landmark_openings(w: Ward, name: str):
+    """Geometry audit: verify NO non-door/non-window masonry (watertables, cornices, plinths, walls)
+    protrudes directly across the face of ANY door or window opening (catches brick-over-door bugs!).
+    Returns a list of human-readable violation strings (empty == 100% clean)."""
+    openings = getattr(w, '_openings', [])
+    if not openings:
+        return [f'{name}: has zero recorded doors/windows']
+
+    # Build a set of triangle ranges owned by doors/windows themselves so their frames/sills are skipped
+    own_ranges = [(ts, te) for (_, _, _, _, _, _, _, ts, te) in openings]
+
+    def is_own_tri(ti: int) -> bool:
+        for ts, te in own_ranges:
+            if ts <= ti < te:
+                return True
+        return False
+
+    violations = []
+    # Precompute AABB for every non-opening triangle once
+    ext_tris = []
+    for ti, tri in enumerate(w.tri):
+        if is_own_tri(ti):
+            continue
+        p0, p1, p2 = w.pts[tri.x], w.pts[tri.y], w.pts[tri.z]
+        min_x = min(p0.x, p1.x, p2.x)
+        max_x = max(p0.x, p1.x, p2.x)
+        min_y = min(p0.y, p1.y, p2.y)
+        max_y = max(p0.y, p1.y, p2.y)
+        min_z = min(p0.z, p1.z, p2.z)
+        max_z = max(p0.z, p1.z, p2.z)
+        fin = int(round(w.info[tri.x].x)) if tri.x < len(w.info) else -1
+        ext_tris.append((ti, fin, min_x, max_x, min_y, max_y, min_z, max_z))
+
+    for kind, side, cx, cy, z0, span_w, span_h, ts, te in openings:
+        along_y = side in ('front', 'back')
+        sgn = -1.0 if side in ('front', 'south') else 1.0
+        # Door/window panel sits 4.5-5.0 cm proud of the wall plane (cx or cy).
+        # Flag any external masonry protruding 5.5..48 cm in front of the wall plane that cuts into
+        # the clear interior of the door/window opening (well inside its jambs & above the 8 cm threshold sill!).
+        u_ctr = cy if along_y else cx
+        u_lo = u_ctr - (span_w * 0.5 - 14.0)
+        u_hi = u_ctr + (span_w * 0.5 - 14.0)
+        z_lo = z0 + (12.0 if kind == 'door' else 10.0)
+        z_hi = z0 + span_h - 10.0
+        plane = cx if along_y else cy
+
+        hit_fins = set()
+        hit_z = []
+        for ti, fin, x0, x1, y0, y1, zb, zt in ext_tris:
+            if zt <= z_lo or zb >= z_hi:
+                continue
+            if along_y:
+                if y1 <= u_lo or y0 >= u_hi:
+                    continue
+                # Check outward protrusion past panel face (plane + sgn * 5.0)
+                if sgn < 0:
+                    # front (-X): panel at plane - 4.5; offending masonry has x0 < plane - 5.5 and x1 > plane - 48.0
+                    if x0 < plane - 5.5 and x1 > plane - 48.0:
+                        hit_fins.add(fin)
+                        hit_z.append((zb, zt))
+                else:
+                    if x1 > plane + 5.5 and x0 < plane + 48.0:
+                        hit_fins.add(fin)
+                        hit_z.append((zb, zt))
+            else:
+                if x1 <= u_lo or x0 >= u_hi:
+                    continue
+                if sgn < 0:
+                    if y0 < plane - 5.5 and y1 > plane - 48.0:
+                        hit_fins.add(fin)
+                        hit_z.append((zb, zt))
+                else:
+                    if y1 > plane + 5.5 and y0 < plane + 48.0:
+                        hit_fins.add(fin)
+                        hit_z.append((zb, zt))
+
+        if hit_fins:
+            min_hz = min(a for a, _ in hit_z)
+            max_hz = max(b for _, b in hit_z)
+            violations.append(
+                f'{name}: {kind} ({side} @ {cx:.0f},{cy:.0f} z={z0:.0f}..{z0+span_h:.0f}) '
+                f'occluded by external masonry finish={sorted(hit_fins)} z=[{min_hz:.0f}..{max_hz:.0f}]'
+            )
+    return violations
 
 
 def granite_steps(w: Ward, x_top: float, cy: float, width: float, z_bot: float, z_top: float,
@@ -477,8 +571,8 @@ def build_quincy_market(cx: float, cy: float, gz_front: float, gz_back: float):
     wall_h = 840.0
     z_eave = z_deck + wall_h
     w.box((cx, cy, z_deck + wall_h * 0.5), (wx1 - wx0, wy1 - wy0, wall_h), GRANITE_LIGHT)
-    # Slightly projecting central crossing pavilion beneath the dome
-    w.box((cx, cy, z_deck + (wall_h + 50.0) * 0.5), (960.0, (wy1 - wy0) + 72.0, wall_h + 50.0), GRANITE_LIGHT)
+    # Slightly projecting central crossing pavilion beneath the dome (cleanly framing bays 4 & 5 without clipping bays 3 & 6!)
+    w.box((cx, cy, z_deck + (wall_h + 50.0) * 0.5), (760.0, (wy1 - wy0) + 72.0, wall_h + 50.0), GRANITE_LIGHT)
     # Bold granite belt course & cornice running all 40 meters
     w.box((cx, cy, z_deck + 395.0), (wx1 - wx0 + 30.0, wy1 - wy0 + 44.0, 26.0), WHITE_TRIM)
     w.box((cx, cy, z_eave + 14.0), (x1 - x0 + 40.0, wy1 - wy0 + 96.0, 38.0), GRANITE_LIGHT)

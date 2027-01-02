@@ -87,17 +87,17 @@ def build_massachusetts_state_house(cx: float, cy: float, gz_front: float, gz_ba
     # Portico entablature, triangular white pediment & Bulfinch attic stage above the colonnade!
     w.box((0.5 * (arc_x0 - 10.0 + wx0 + 20.0), cy, col_top + 38.0), (wx0 - arc_x0 + 40.0, 1290.0, 76.0), WHITE_TRIM)
     pediment_front(w, arc_x0 - 14.0, wx0 + 40.0, cy, 1270.0, col_top + 74.0, 215.0, WHITE_TRIM, WHITE_TRIM, SLATE)
-    # Central square attic pedestal rising behind the pediment to support the dome drum!
+    # Central square attic pedestal rising cleanly above the roof ridge to support the dome drum!
     dome_x = wx0 + 360.0
     z_attic = z_eave + 48.0
-    w.box((dome_x, cy, z_attic + 145.0), (760.0, 960.0, 290.0), BRICK)
-    w.box((dome_x, cy, z_attic + 296.0), (795.0, 995.0, 28.0), WHITE_TRIM)
-    # Arched attic windows across the brick drum base
+    w.box((dome_x, cy, z_attic + 205.0), (760.0, 960.0, 410.0), BRICK)
+    w.box((dome_x, cy, z_attic + 416.0), (795.0, 995.0, 28.0), WHITE_TRIM)
+    # Arched attic windows perched cleanly above the main slate roof ridge (zero roof-vs-window intersection!)
     for dy in (-290.0, 0.0, 290.0):
-        civic_window(w, dome_x - 380.0, cy + dy, z_attic + 65.0, 118.0, 165.0, 'front', True, WHITE_TRIM, WHITE_TRIM, WHITE_TRIM, room_cat=INT_CIVIC)
+        civic_window(w, dome_x - 380.0, cy + dy, z_attic + 245.0, 118.0, 145.0, 'front', True, WHITE_TRIM, WHITE_TRIM, WHITE_TRIM, room_cat=INT_CIVIC)
 
     # FAMOUS BULFINCH CIRCULAR COLONNADED DRUM + GLEAMING GILDED DOME + LANTERN + PINECONE!
-    z_drum = z_attic + 310.0
+    z_drum = z_attic + 430.0
     w.spar((dome_x, cy, z_drum), (dome_x, cy, z_drum + 160.0), 355.0, WHITE_TRIM, 350.0, n=16)
     w.spar((dome_x, cy, z_drum + 160.0), (dome_x, cy, z_drum + 190.0), 372.0, WHITE_TRIM, 372.0, n=16)
     # Multi-tier curved golden Bulfinch Dome (1802 copper-sheathed & gilded — iconic Beacon Hill crown!)
@@ -172,8 +172,8 @@ def build_pemberton_pavilion(cx: float, cy: float, gz_front: float, gz_back: flo
     w.box((wcx, cy, z_eave + 14.0), (wx1 - wx0 + 58.0, wy1 - wy0 + 58.0, 34.0), WHITE_TRIM)
     pediment_front(w, wx0, wx1, cy, wy1 - wy0, z_eave + 28.0, 210.0, BRICK, WHITE_TRIM, SLATE)
 
-    # 4-Column White Greek Ionic Entrance Portico
-    for dy in (-195.0, -75.0, 75.0, 195.0):
+    # 4-Column White Greek Ionic Entrance Portico (cleanly framing both the 162 cm front door & flanking windows!)
+    for dy in (-195.0, -112.0, 112.0, 195.0):
         fluted_column(w, x0 + 30.0, cy + dy, z_deck, z_deck + fl_h - 6.0, 22.0, WHITE_TRIM, 'ionic')
     w.box((0.5 * (x0 + 8.0 + wx0), cy, z_deck + fl_h + 12.0), (wx0 - x0 + 12.0, 460.0, 40.0), WHITE_TRIM)
     balustrade_segment(w, x0 + 14.0, cy - 220.0, x0 + 14.0, cy + 220.0, z_deck + fl_h + 32.0, 56.0, WHITE_TRIM)
@@ -183,9 +183,8 @@ def build_pemberton_pavilion(cx: float, cy: float, gz_front: float, gz_back: flo
     for fl in range(4):
         wz = z_deck + fl * fl_h + 56.0
         wh = 162.0 if fl < 3 else 132.0
-        for dy in (-520.0, -260.0, 0.0, 260.0, 520.0):
-            if fl == 0 and abs(dy) < 150.0:
-                continue
+        win_dys = (-530.0, -315.0, 315.0, 530.0) if fl == 0 else (-530.0, -265.0, 0.0, 265.0, 530.0)
+        for dy in win_dys:
             civic_window(w, wx0, cy + dy, wz, 108.0, wh, 'front', False, WHITE_TRIM, GRANITE_LIGHT, WHITE_TRIM, room_cat=INT_CIVIC)
 
     return w, (x0, x1, y0, y1, z0, z_eave + 250.0)

@@ -1586,6 +1586,8 @@ def main():
         gz_front = ground_z(cx - half_x_est, cy)
         gz_back = ground_z(cx + half_x_est, cy)
         hw, (bx0, bx1, by0, by1, zb, zt) = builder_fn(cx, cy, gz_front, gz_back)
+        occ = landmarks.audit_landmark_openings(hw, label)
+        assert not occ, 'Landmark door/window occlusion:\n' + '\n'.join(occ)
         mesh = hw.build(f'SM_B1840_{label}')
         spawn_mesh(label, mesh, hero_door_mat, (0, 0, 0),
                    shadow=True, collide=True, ch0=True, ch1=True, bounds=1.8,

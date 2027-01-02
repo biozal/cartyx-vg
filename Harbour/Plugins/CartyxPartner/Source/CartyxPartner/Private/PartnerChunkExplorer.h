@@ -1890,8 +1890,8 @@ public:
         // their back wall (multi-row Hero Landmarks stay solid via RealBox.Max.X >= Pos.X - 30 until passed!).
         static const double RowEnterC1[6] = { 1790.0, 4970.0, 6920.0, 10650.0, 12500.0, 14320.0 };
         static const double RowCutC1[7]   = { -99999.0, 1840.0, 5020.0, 6970.0, 10710.0, 12570.0, 14380.0 };
-        static const double RowEnterC2[2] = { 3180.0, 6260.0 };
-        static const double RowCutC2[3]   = { -99999.0, 3240.0, 6320.0 };
+        static const double RowEnterC2[2] = { 1865.0, 4915.0 };
+        static const double RowCutC2[3]   = { -99999.0, 1940.0, 4990.0 };
         static const double RowEnterC3[4] = { 1865.0, 4935.0, 8315.0, 11965.0 };
         static const double RowCutC3[5]   = { -99999.0, 1940.0, 5010.0, 8390.0, 12040.0 };
         const double* RowEnterX = (ChunkIdx == 3) ? RowEnterC3 : ((ChunkIdx == 2) ? RowEnterC2 : RowEnterC1);

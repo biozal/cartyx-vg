@@ -538,6 +538,9 @@ def main():
     # =========================================================================
     def place_crafted_hero(bid, label, plaque, street, builder_fn, cx, cy, plaque_dx=-110.0, plaque_dy=560.0):
         hw, (bx0, bx1, by0, by1, zb, zt) = builder_fn(cx, cy, 0.0, 0.0)
+        import boston_1840_landmarks as _lm_audit
+        occ = _lm_audit.audit_landmark_openings(hw, label)
+        assert not occ, 'Landmark door/window occlusion:\n' + '\n'.join(occ)
         mesh = hw.build(f'SM_B1840_C2_{label}')
         spawn_mesh(label, mesh, hero_mat, (0, 0, 0),
                    shadow=True, collide=True, ch0=True, ch1=True, bounds=1.8,

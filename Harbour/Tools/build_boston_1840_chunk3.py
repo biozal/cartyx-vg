@@ -500,6 +500,9 @@ def main():
         gz_f = ground_z(cx - half_x, cy)
         gz_b = ground_z(cx + half_x, cy)
         hw, (bx0, bx1, by0, by1, zb, zt) = builder_fn(cx, cy, gz_f, gz_b)
+        import boston_1840_landmarks as _lm_audit
+        occ = _lm_audit.audit_landmark_openings(hw, label)
+        assert not occ, 'Landmark door/window occlusion:\n' + '\n'.join(occ)
         mesh = hw.build(f'SM_B1840_C3_{label}')
         spawn_mesh(label, mesh, hero_mat, (0, 0, 0),
                    shadow=True, collide=True, ch0=True, ch1=True, bounds=1.8,
@@ -540,18 +543,19 @@ def main():
     for bx, by, byaw in bench_spots:
         lm2.park_bench(city, bx, by, ground_z(bx, by) + 4.0, byaw)
 
-    # Authentic 1840s curb-mounted Beacon Hill gaslamps spaced cleanly every ~26-30 m (NEVER doubled up next to houses!)
+    # Authentic 1840s curb-mounted Beacon Hill gaslamps spaced cleanly every ~20-30 m at street corners & party-wall joints
+    # (NEVER doubled up next to houses, NEVER sitting dead-center in front of any doorway or church stairs!)
     lamp_spots = [
         # Row 1 — Somerset St. & Pemberton Sq. curb edge (X=970)
         ( 970, -3620), ( 970, -1100), ( 970,  1100), ( 970,  3460),
         # Row 2 — Bowdoin St. curb edge (X=4050)
-        (4050, -3720), (4050, -1250), (4050,  1350), (4050,  3550),
+        (4050, -3720), (4050, -1250), (4050,  1150), (4050,  2620),
         # Row 3 — Beacon & Joy St. curb + State House plaza steps (X=7420 / 7180)
-        (7420, -4300), (7420, -2920), (7180,  -220), (7180,  1420), (7420,  3780),
+        (7420, -4920), (7420, -2920), (7180,  -220), (7180,  1420), (7420,  3350),
         # Row 4 — Mt. Vernon St. & Louisburg Sq. curb edge (X=11080)
-        (11080, -3950), (11080, -1080), (11080,  1280), (11080,  3350),
+        (11080, -3950), (11080, -1080), (11080,  1280), (11080,  2500),
         # Row 5 — Charles St. curb edge (X=14580)
-        (14580, -3800), (14580, -1350), (14580,  1550), (14580,  3650),
+        (14580, -3800), (14580, -1350), (14580,  1550), (14580,  3340),
     ]
     # Automated spacing check: guarantee no two Beacon Hill gaslamps are ever cluttered within 12 m of each other!
     for i in range(len(lamp_spots)):
