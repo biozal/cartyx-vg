@@ -70,15 +70,15 @@ nav{width:100%}nav button{flex:1;min-width:0}
 button,select{padding:9px 10px}.mobile{display:block}
 }
 #status{margin:0;min-height:26px}
-@media(max-width:560px){nav{display:grid;grid-template-columns:1fr 1fr 1fr}.controls .filters{display:grid;grid-template-columns:auto 1fr}select{min-width:0}}
+@media(max-width:850px){nav{display:grid;grid-template-columns:1fr 1fr 1fr}.controls .filters{display:grid;grid-template-columns:auto 1fr}select{min-width:0}}
 </style>
 <header><strong>CARTYX</strong><span>Voice auditions &nbsp; / &nbsp; <b>●</b> Offline</span></header>
 <h1>Boston guards</h1>
-<p>Round 2 · M04 and W01 are unchanged. M05 has more room between phrases. Choose New to hear the seven replacements.</p>
+<p>Nine guards are approved. Compare these three voices for the last female guard slot.</p>
 <div class="line"><nav aria-label="Voice filter"></nav><span id="count"></span></div>
 <div class="controls"><div class="filters"><button id="all">▶ Play all</button>
 <select id="order" aria-label="Playback order"><option>Both lines per guard</option><option>Question only</option><option>Order only</option><option>Questions, then orders</option></select></div></div>
-<div id="status" role="status"></div><details id="original"></details><main></main>
+<div id="status" role="status"></div><main></main>
 <p>Star a voice to shortlist it. Choose Starred to play your picks together.</p>
 <script>
 const data=/*CAST*/null;
@@ -86,7 +86,7 @@ const $=s=>document.querySelector(s);
 const audio=new Audio();
 const icon='<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4 2L14 8L4 14Z"/></svg>';
 const pause='<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3 2H7V14H3ZM9 2H13V14H9Z"/></svg>';
-let actor='Boston',sequence=[],timer,active='',clips={},stars={},order=[],filter='All';
+let actor='Boston',sequence=[],timer,active='',clips={},stars={},order=[],filter='New';
 const storageKey='cartyx-guard-stars-v1';
 try{stars=JSON.parse(localStorage.getItem(storageKey)||'{}')}catch{}
 function player(id,clip,title){
@@ -122,16 +122,14 @@ audio.onended=()=>{
 function render(){
  reset();clips={};
  const names=Object.keys(data.voices);
- const filters={All:names,New:names.filter(k=>!['M04','M05','W01'].includes(k)),Men:names.filter(k=>k[0]==='M'),Women:names.filter(k=>k[0]==='W'),Starred:names.filter(k=>stars[k])};
+ const filters={New:names.filter(k=>!data.voices[k].approved),Approved:names.filter(k=>data.voices[k].approved),Women:names.filter(k=>k[0]==='W'),Men:names.filter(k=>k[0]==='M'),Starred:names.filter(k=>stars[k]),All:names};
  order=filters[filter];
- $('#original').hidden=!order.includes('M05');
- $('#original').innerHTML='<summary>Compare M05 with his original pace</summary><div class="grid row"><div class="name">Original</div>'+data.original.map((c,i)=>player('orig'+i,c,'Original M05 · '+['Question','Order'][i])).join('')+'</div><div class="grid row"><div class="name">Slower</div>'+data.voices.M05.clips.map((c,i)=>player('slow'+i,c,'Slower M05 · '+['Question','Order'][i])).join('')+'</div>';
  $('nav').innerHTML=Object.entries(filters).map(([key,v])=>'<button data-filter="'+key+'" aria-pressed="'+(key===filter)+'">'+key+' · '+v.length+'</button>').join('');
  $('#all').disabled=!order.length;
  $('#count').textContent=order.length*2+' recordings';
  const labels=['Question','Order'];
  $('main').innerHTML=order.length?'<div class="grid head"><small>Guard</small>'+labels.map((title,i)=>'<div><span class="tag">'+title+'</span><div class="quote">“'+data.lines[i]+'”</div></div>').join('')+'<div></div></div>'+
- order.map(k=>'<div class="grid row"><div class="name">'+k+'<small>'+data.voices[k].note+'</small></div>'+
+ order.map(k=>'<div class="grid row"><div class="name">'+k+'<small>'+(data.voices[k].approved?'Approved · ':'')+data.voices[k].note+'</small></div>'+
  data.voices[k].clips.map((c,i)=>player(k+i,c,k+' · '+labels[i])).join('')+
  '<button class="star" data-star="'+k+'" aria-label="Star '+k+'" aria-pressed="'+!!stars[k]+'">'+(stars[k]?'★':'☆')+'</button></div>').join(''):'<h2>No starred guards yet</h2>'
 }
