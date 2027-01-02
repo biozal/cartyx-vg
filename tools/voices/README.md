@@ -130,3 +130,35 @@ Open the self-contained listening page with
 `open .audition/siblings/joey-vox/index.html`. It includes the comparison,
 individual takes, and both Long Wharf lines. Run `python3 tools/voices/joey_review.py`
 to rebuild it from existing renders without loading the model.
+
+## Five-model audition
+
+Open `.audition/casting/index.html` directly in a browser. This portable
+page embeds all listening copies and needs no server. Stars belong to the
+current browser and may be cleared when moving the file. They do not change
+the game's voice selections.
+
+To rebuild in a fresh worktree, run the original setup and then the following
+commands from the worktree root. Allow another 29 GB for the three models,
+their tokenizers and the review files. Generation runs offline after setup.
+
+```sh
+sh tools/voices/setup_comparison.sh
+for engine in qwen vox zonos moss chatter; do
+    .audition/venv/bin/python -B tools/voices/compare.py "$engine" || break
+done
+.audition/venv/bin/python -B tools/voices/casting_page.py
+open .audition/casting/index.html
+```
+
+Each engine reads the same two lines per character using the same French
+reference, seed 204 and English output. The Qwen Base comparison uses the
+English language setting and reference transcript. Models receive no acting
+prompts. A shared seed does not make sampling equivalent across engines.
+Each take has a JSON sidecar and original WAV. Existing clips are skipped.
+The separate earlier takes appear when available in this worktree.
+
+The page uses 24 kHz mono copies with active speech RMS matching and a peak
+limit. Actual output can differ from the script. Judge the delivery, voice
+consistency and pronunciation together. Blind listening randomizes the order
+once per activation and keeps it consistent across characters until reveal.
