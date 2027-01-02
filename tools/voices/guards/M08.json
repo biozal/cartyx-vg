@@ -1,0 +1,13 @@
+{
+  "settings": {
+    "text": "Wages or cargo? If you\u2019re collecting wages, come back tomorrow. If it\u2019s cargo, come back with a receipt.",
+    "seed": 7211,
+    "instruct": "Man, 28. Clear youthful high baritone, alert, attentive, explaining something to a stranger with a touch of irritation. Natural New England English, Boston Massachusetts. Measured conversational pace. Clearly separate each thought. Dry studio sound.",
+    "lang_code": "english"
+  },
+  "sample_rate": 24000,
+  "seconds": 6.963333333333333,
+  "render_seconds": 2.0413797500077635,
+  "model": "Qwen3 VoiceDesign",
+  "tempo": 0.86
+}

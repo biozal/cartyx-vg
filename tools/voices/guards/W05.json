@@ -1,0 +1,12 @@
+{
+  "settings": {
+    "text": "Wages or cargo? If you\u2019re collecting wages, come back tomorrow. If it\u2019s cargo, come back with a receipt.",
+    "seed": 7234,
+    "instruct": "Woman, 40. Low warm mezzo, steady and direct. A slight rasp. She expects to be obeyed. Natural New England English, Boston Massachusetts. Measured conversational pace. Clearly separate each thought. Dry studio sound.",
+    "lang_code": "english"
+  },
+  "sample_rate": 24000,
+  "seconds": 7.12,
+  "render_seconds": 2.3645933330990374,
+  "model": "Qwen3 VoiceDesign"
+}

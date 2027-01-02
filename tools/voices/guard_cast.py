@@ -7,10 +7,12 @@ from audition import ROOT
 from casting_page import pack
 
 VOICES = {
-    "M01": "Gravelly bass", "M02": "Clipped tenor", "M03": "Dry rasp",
-    "M04": "Measured baritone", "M05": "Brisk and blunt", "M06": "Low and deliberate",
-    "W01": "Husky and firm", "W02": "Sharp and clear", "W03": "Weathered and direct",
-    "W04": "Cool and composed",
+    "M05": "Slower · Same voice", "M04": "Kept · Measured baritone",
+    "W01": "Kept · Husky and firm",
+    "M07": "Resonant bass", "M08": "Young and attentive",
+    "M09": "Dry and weary", "M10": "Cool baritone",
+    "W05": "Quiet authority", "W06": "Clear and skeptical",
+    "W07": "Seasoned alto",
 }
 base = Path(__file__).with_name("guards")
 out = ROOT / "guards"
@@ -26,13 +28,15 @@ def build():
     for code, note in VOICES.items():
         clips = []
         for suffix, text in [("", question), ("-order", command)]:
-            path = base / f"{code}{suffix}.wav"
+            stem = "M05-slow" if code == "M05" else code
+            path = base / f"{stem}{suffix}.wav"
             settings = json.loads(path.with_suffix(".json").read_text())["settings"]
             if settings["text"] != text or (suffix and settings["ref_audio"] != code+".wav"):
                 raise ValueError(f"Review script or reference for {path}")
             clips.append(pack(path))
         voices[code] = dict(note=note, clips=clips)
-    payload = json.dumps(dict(voices=voices, lines=[question, command]), ensure_ascii=False)
+    original = [pack(base / name) for name in ("M05.wav", "M05-order.wav")]
+    payload = json.dumps(dict(voices=voices, lines=[question, command], original=original), ensure_ascii=False)
     template = base.with_suffix(".html").read_text()
     (out / "index.html").write_text(template.replace("/*CAST*/null", payload))
 

@@ -198,8 +198,11 @@ to build `.audition/pastor/selected/index.html` from the saved takes.
 
 Run `.audition/venv/bin/python -B tools/voices/guard_cast.py` and open
 `.audition/guards/index.html`. The page checks the two existing Wharf watch
-lines against PartnerStreet.cpp and embeds 20 takes. M01–M06 and W01–W04
-are casting IDs only. Each question WAV in `guards/` is the reusable
+lines against PartnerStreet.cpp and embeds ten pairs plus the original M05 comparison.
+Round two keeps M04 and W01, slows both M05 clips without shifting pitch,
+and replaces the remaining candidates with M07–M10 and W05–W07. The earlier
+round's files remain available under their original IDs. The M05-slow files
+are edited copies of M05's original performances. Each question WAV in `guards/` is the reusable
 reference for that voice. Its matching order was rendered with VoxCPM2.
 The JSON files record the generation model and settings. Stars are saved
 in browser storage when available and do not assign voices to gameplay.
