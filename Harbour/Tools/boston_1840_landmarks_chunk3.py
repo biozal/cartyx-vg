@@ -336,7 +336,9 @@ def build_west_church(cx: float, cy: float, gz_front: float, gz_back: float):
     tw_h = 1140.0
     z_tw_top = z_deck + tw_h
     w.box((tcx, cy, z_deck + tw_h * 0.5), (tx1 - tx0, tw_w, tw_h), BRICK)
-    w.box((tcx, cy, z_deck + 32.0), (tx1 - tx0 + 24.0, tw_w + 24.0, 64.0), GRANITE_LIGHT)
+    # Granite watertable flanking the central doorway (100% clear across the door opening!)
+    for sy_wt in (-188.0, 188.0):
+        w.box((tcx, cy + sy_wt, z_deck + 32.0), (tx1 - tx0 + 24.0, 148.0, 64.0), GRANITE_LIGHT)
     w.box((tcx, cy, z_deck + 845.0), (tx1 - tx0 + 34.0, tw_w + 34.0, 24.0), WHITE_TRIM)
     w.box((tcx, cy, z_tw_top + 16.0), (tx1 - tx0 + 54.0, tw_w + 54.0, 34.0), WHITE_TRIM)
     # Crisp white Doric corner pilasters along the brick bell tower
