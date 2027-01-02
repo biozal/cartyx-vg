@@ -1320,12 +1320,7 @@ def main():
         city.fixture(lx, -4470, 0, 50)
         city.fixture(lx, -4930, 0, 50)
 
-    # Wharf entrance nameboards (right at each pier's outer edge — zero obstruction!)
-    mount_street_sign(  -180,   310, 'LONG WHARF')
-    mount_street_sign( -2160,  1560, 'T WHARF')
-    mount_street_sign(  -180,  3840, 'CITY WHARF')
-    mount_street_sign(  -180, -2060, 'CENTRAL WHARF')
-    mount_street_sign(  -180, -4420, 'INDIA WHARF')
+    # Street & wharf names now live cleanly on the Mariner's Compass (zero freestanding street/wharf signpost clutter!)
 
     building_catalog = []
 
@@ -1512,29 +1507,9 @@ def main():
     build_at_z(bg_z, build_bg_fence)
 
     # =========================================================================
-    # 5. DECLUTTERED CORNER STREET SIGNPOSTS (1 COMPACT POST PER MAJOR INTERSECTION, 100% CLEAR OF TREES!)
+    # 5. STREET SIGNPOSTS REMOVED (STREET & WHARF NAMES LIVE ON THE MARINER'S COMPASS!)
     # =========================================================================
-    street_sign_placements = [
-        # Waterfront spine (1 clean post per major junction — >= 600 cm clear of all trees!)
-        (  640,   490, 'STATE ST.'),
-        (  640, -4450, 'INDIA ST.'),
-        (  640,  2080, 'SOUTH MARKET ST.'),
-        (  640,  4320, 'NORTH MARKET ST.'),
-        # Broad St. / Merchants Row
-        ( 3850,   490, 'MERCHANTS ROW'),
-        ( 3850, -3950, 'BROAD ST.'),
-        # Kilby / Exchange St.
-        ( 5700,   490, 'EXCHANGE ST.'),
-        ( 5700, -3600, 'KILBY ST.'),
-        # Washington St., Court Square & School St.
-        ( 9060,  -520, 'WASHINGTON ST.'),
-        (10780, -2420, 'COURT SQUARE'),
-        ( 9060, -4480, 'SCHOOL ST.'),
-        # Wide-open Tremont St.
-        (14920, -4750, 'TREMONT ST.'),
-    ]
-    for sx, sy, slabel in street_sign_placements:
-        mount_street_sign(sx, sy, slabel, yaw_deg=0.0)
+    street_sign_placements = []
 
     # =========================================================================
     # 6. HIGH-DEFINITION 3RD-STORY 3D TREES IN NATURAL CARVED SOIL & GRASS TREE PITS!

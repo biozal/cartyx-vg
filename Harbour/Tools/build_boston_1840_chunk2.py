@@ -596,23 +596,12 @@ def main():
     for lx, ly in lamp_spots:
         city.fixture(lx, ly, 0, 56)
 
-    # Clean, well-spaced street & park signposts (audited >= 600 cm from every tree & clear of NPC walks!)
+    # Street names live cleanly on the Mariner's Compass — keep ONLY iconic park/site plaques (zero street-sign clutter!)
     street_sign_placements = [
-        ( 650,  2780, 'WASHINGTON ST.'),
-        ( 650, -4300, 'BOYLSTON ST.'),
-        (3620,  4450, "TO KING'S CHAPEL & DOCKS"),
-        (3620,  2650, 'BROMFIELD ST.'),
-        (3620,  1400, 'TREMONT ST.'),
-        (3620,  -300, 'WINTER ST.'),
-        (3620, -1400, 'TEMPLE PLACE'),
-        (3620, -3950, 'WEST ST.'),
         (4150,  5150, 'GRANARY BURYING GROUND'),
-        (6520,  2980, 'PARK ST.'),
         (6520,   980, 'BOSTON COMMON'),
         (8820,  1500, 'FROG POND'),
-        (13920,  560, 'CHARLES ST.'),
         (14720,  560, 'PUBLIC GARDEN'),
-        (10480, 5450, 'BEACON ST.'),
     ]
     for sx, sy, slabel in street_sign_placements:
         mount_street_sign(sx, sy, slabel)
