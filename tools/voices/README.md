@@ -188,8 +188,8 @@ pitch-preserving tempo adjustment of 0.87. Use the saved take as it is.
 
 ## Boston church pastor
 
-Run `.audition/venv/bin/python -B tools/voices/pastor_review.py` after setup.
-Open `.audition/pastor/review/index.html` to compare three older male voices.
-The sermon is original audition material. The school register line is the
-Minister's existing dialogue in PartnerStreet.cpp. Each sermon WAV doubles
-as the reference for the corresponding VoxCPM2 conversation sample.
+Voice **02** is selected. Use VoxCPM2 with `pastor/02.wav` for the pastor.
+The sermon is audition material only. The existing Minister dialogue in
+PartnerStreet.cpp is preserved in `pastor/02-register.wav`. Both recordings
+have matching JSON settings. Run `.audition/venv/bin/python -B tools/voices/pastor_review.py`
+to build `.audition/pastor/selected/index.html` from the saved takes.
