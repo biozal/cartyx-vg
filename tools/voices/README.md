@@ -185,3 +185,11 @@ Run `.audition/venv/bin/python -B tools/voices/crew_review.py` and open
 For future lookout lines, match the pacing of the approved 8.6-second
 recording. It already includes three 100 ms pause extensions and a
 pitch-preserving tempo adjustment of 0.87. Use the saved take as it is.
+
+## Boston church pastor
+
+Run `.audition/venv/bin/python -B tools/voices/pastor_review.py` after setup.
+Open `.audition/pastor/review/index.html` to compare three older male voices.
+The sermon is original audition material. The school register line is the
+Minister's existing dialogue in PartnerStreet.cpp. Each sermon WAV doubles
+as the reference for the corresponding VoxCPM2 conversation sample.
