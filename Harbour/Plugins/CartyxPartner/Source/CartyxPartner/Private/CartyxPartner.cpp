@@ -196,7 +196,9 @@ class FCartyxPartner : public IModuleInterface
             if (!PC) return true;
 
             struct FChunkShotSpec { int32 CamIdx; Crew::ESkyPhase Phase; Crew::EWeatherMode Weather; const TCHAR* Suffix; int32 BoardDeckIdx; };
-            const bool IsC2 = W->GetMapName().Contains(TEXT("Chunk2"));
+            const int32 ChunkId = W->GetMapName().Contains(TEXT("Chunk3")) ? 3 : (W->GetMapName().Contains(TEXT("Chunk2")) ? 2 : 1);
+            const bool IsC2 = (ChunkId == 2);
+            const bool IsC3 = (ChunkId == 3);
             static const FChunkShotSpec SpecsC1[] = {
                 // Full Day + Dusk multi-lighting verification across ALL 7 handcrafted Chunk #1 Hero Landmarks!
                 {6, Crew::ESkyPhase::Day,    Crew::EWeatherMode::Dry,  TEXT("10_CustomHouse_Day"),      -1},
@@ -231,10 +233,27 @@ class FCartyxPartner : public IModuleInterface
                 {6, Crew::ESkyPhase::Day,    Crew::EWeatherMode::Dry,  TEXT("07_PublicGarden_Day"),     -1},
                 {6, Crew::ESkyPhase::Golden, Crew::EWeatherMode::Dry,  TEXT("07_PublicGarden_Golden"),  -1},
             };
-            const FChunkShotSpec* SpecsPtr = IsC2 ? SpecsC2 : SpecsC1;
-            const int32 SpecsNum = IsC2 ? UE_ARRAY_COUNT(SpecsC2) : UE_ARRAY_COUNT(SpecsC1);
+            static const FChunkShotSpec SpecsC3[] = {
+                // Full Day + Dusk/Golden multi-lighting verification across ALL Chunk #3 Beacon Hill Landmarks & Squares!
+                {0, Crew::ESkyPhase::Day,    Crew::EWeatherMode::Dry,  TEXT("01_StateHouse_Day"),       -1},
+                {0, Crew::ESkyPhase::Dusk,   Crew::EWeatherMode::Dry,  TEXT("01_StateHouse_Dusk"),      -1},
+                {1, Crew::ESkyPhase::Day,    Crew::EWeatherMode::Dry,  TEXT("02_PembertonSq_Day"),      -1},
+                {1, Crew::ESkyPhase::Golden, Crew::EWeatherMode::Dry,  TEXT("02_PembertonSq_Golden"),   -1},
+                {2, Crew::ESkyPhase::Day,    Crew::EWeatherMode::Dry,  TEXT("03_BowdoinChurch_Day"),    -1},
+                {2, Crew::ESkyPhase::Dusk,   Crew::EWeatherMode::Dry,  TEXT("03_BowdoinChurch_Dusk"),   -1},
+                {3, Crew::ESkyPhase::Day,    Crew::EWeatherMode::Dry,  TEXT("04_HancockHouse_Day"),     -1},
+                {3, Crew::ESkyPhase::Dusk,   Crew::EWeatherMode::Dry,  TEXT("04_HancockHouse_Dusk"),    -1},
+                {4, Crew::ESkyPhase::Day,    Crew::EWeatherMode::Dry,  TEXT("05_LouisburgSq_Day"),      -1},
+                {4, Crew::ESkyPhase::Golden, Crew::EWeatherMode::Dry,  TEXT("05_LouisburgSq_Golden"),   -1},
+                {5, Crew::ESkyPhase::Day,    Crew::EWeatherMode::Dry,  TEXT("06_WestChurch_Day"),       -1},
+                {5, Crew::ESkyPhase::Dusk,   Crew::EWeatherMode::Dry,  TEXT("06_WestChurch_Dusk"),      -1},
+                {6, Crew::ESkyPhase::Day,    Crew::EWeatherMode::Dry,  TEXT("07_CharlesMeeting_Day"),   -1},
+                {6, Crew::ESkyPhase::Dusk,   Crew::EWeatherMode::Dry,  TEXT("07_CharlesMeeting_Dusk"),  -1},
+            };
+            const FChunkShotSpec* SpecsPtr = IsC3 ? SpecsC3 : (IsC2 ? SpecsC2 : SpecsC1);
+            const int32 SpecsNum = IsC3 ? UE_ARRAY_COUNT(SpecsC3) : (IsC2 ? UE_ARRAY_COUNT(SpecsC2) : UE_ARRAY_COUNT(SpecsC1));
 
-            const int32 Warmup = 45;
+            const int32 Warmup = 115;
             const int32 Step = 32;
             if (ChunkShotFrame >= Warmup)
             {
@@ -254,7 +273,7 @@ class FCartyxPartner : public IModuleInterface
                             double AX = 0.0, AY = 0.0, AZ = 0.0;
                             FVector CamLoc = Cam->GetActorLocation();
                             const auto& Decks = Crew::SChunkExplorerOverlay::BoardableDecks();
-                            if (!IsC2 && S.BoardDeckIdx >= 0 && Decks.IsValidIndex(S.BoardDeckIdx))
+                            if (ChunkId == 1 && S.BoardDeckIdx >= 0 && Decks.IsValidIndex(S.BoardDeckIdx))
                             {
                                 const auto& D = Decks[S.BoardDeckIdx];
                                 AX = D.CenterX;
@@ -265,16 +284,16 @@ class FCartyxPartner : public IModuleInterface
                             }
                             else
                             {
-                                AX = CamLoc.X + (!IsC2 ? 2950.0 : 2850.0);
+                                AX = CamLoc.X + (ChunkId == 1 ? 2950.0 : (IsC3 ? 3150.0 : 2850.0));
                                 AY = CamLoc.Y;
                                 AZ = Crew::SChunkExplorerOverlay::AnalyticalGroundZ(AX, AY, IsC2);
-                                if (IsC2)
+                                if (IsC2 || IsC3)
                                 {
                                     FHitResult Hit;
                                     FCollisionQueryParams QP(SCENE_QUERY_STAT(ShotGround), true);
                                     if (ShotAdam.IsValid()) QP.AddIgnoredActor(ShotAdam.Get());
                                     if (ShotShadow.IsValid()) QP.AddIgnoredActor(ShotShadow.Get());
-                                    if (W->LineTraceSingleByChannel(Hit, FVector(AX, AY, 600.0), FVector(AX, AY, -60.0), ECC_WorldStatic, QP)
+                                    if (W->LineTraceSingleByChannel(Hit, FVector(AX, AY, AZ + 500.0), FVector(AX, AY, AZ - 160.0), ECC_WorldStatic, QP)
                                         && Hit.ImpactNormal.Z > 0.45f)
                                     {
                                         AZ = Hit.ImpactPoint.Z;
@@ -287,7 +306,24 @@ class FCartyxPartner : public IModuleInterface
                             {
                                 UKismetMaterialLibrary::SetVectorParameterValue(W, CamMPC, TEXT("PlayerPos"),
                                     FLinearColor(float(AX), float(AY), float(AZ), 0.0f));
-                                if (IsC2 && S.CamIdx <= 2)
+                                if (IsC3)
+                                {
+                                    // Cut away foreground rows strictly South of the target landmark/square on Beacon Hill!
+                                    double CutX = -99999.0;
+                                    if (S.CamIdx == 0 || S.CamIdx == 3) CutX = 6350.0;      // State House & Hancock House (Row 3)
+                                    else if (S.CamIdx == 2) CutX = 3250.0;                  // Bowdoin Church (Row 2)
+                                    else if (S.CamIdx == 4 || S.CamIdx == 5) CutX = 9990.0; // Louisburg Sq. & West Church (Row 4)
+                                    else if (S.CamIdx == 6) CutX = 13690.0;                 // Charles St. Meeting House (Row 5)
+                                    UKismetMaterialLibrary::SetVectorParameterValue(W, CamMPC, TEXT("StreetCut"),
+                                        FLinearColor(float(CutX), float(CutX), CutX > -9000.0 ? 1.0f : 0.0f, CutX > -9000.0 ? 1.0f : 0.0f));
+                                    for (TActorIterator<AStaticMeshActor> ItH(W); ItH; ++ItH)
+                                    {
+                                        if (!ItH->ActorHasTag(FName(TEXT("Boston1840Hero"))) && !ItH->ActorHasTag(FName(TEXT("Boston1840Tree")))) continue;
+                                        const FBox B = ItH->GetComponentsBoundingBox(true);
+                                        ItH->SetActorHiddenInGame(CutX > -9000.0 && B.GetCenter().X < CutX - 40.0);
+                                    }
+                                }
+                                else if (IsC2 && S.CamIdx <= 2)
                                 {
                                     // Cut away Row 1 Washington St. cleanly when showcasing Row 2 Tremont St. churches & Masonic Temple!
                                     UKismetMaterialLibrary::SetVectorParameterValue(W, CamMPC, TEXT("StreetCut"),
@@ -318,7 +354,7 @@ class FCartyxPartner : public IModuleInterface
                                     UKismetMaterialLibrary::SetVectorParameterValue(W, CamMPC, TEXT("StreetCut"),
                                         FLinearColor(-99999.f, -99999.f, 0.f, 0.f));
                                 }
-                                if (!IsC2 && S.BoardDeckIdx >= 0 && Decks.IsValidIndex(S.BoardDeckIdx))
+                                if (ChunkId == 1 && S.BoardDeckIdx >= 0 && Decks.IsValidIndex(S.BoardDeckIdx))
                                 {
                                     const auto& D = Decks[S.BoardDeckIdx];
                                     UKismetMaterialLibrary::SetVectorParameterValue(W, CamMPC, TEXT("ShipCut"),
@@ -342,9 +378,10 @@ class FCartyxPartner : public IModuleInterface
                         }
                         if (Sub == 26)
                         {
-                            const FString Name = FString::Printf(TEXT("%s_%s"), IsC2 ? TEXT("Chunk2") : TEXT("Chunk1"), S.Suffix);
+                            const TCHAR* Prefix = IsC3 ? TEXT("Chunk3") : (IsC2 ? TEXT("Chunk2") : TEXT("Chunk1"));
+                            const FString Name = FString::Printf(TEXT("%s_%s"), Prefix, S.Suffix);
                             const FString File = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Agent") / Name + TEXT(".png"));
-                            UE_LOG(LogTemp, Display, TEXT("%s SHOT %s"), IsC2 ? TEXT("CHUNK2") : TEXT("CHUNK1"), *Name);
+                            UE_LOG(LogTemp, Display, TEXT("%s SHOT %s"), Prefix, *Name);
                             FScreenshotRequest::RequestScreenshot(File, true, false);
                         }
                     }
@@ -385,7 +422,7 @@ class FCartyxPartner : public IModuleInterface
             MountedWorld=World;
             if (MapName.Contains(TEXT("Boston1840")))
             {
-                if (FParse::Param(FCommandLine::Get(),TEXT("Chunk1Shot")) || FParse::Param(FCommandLine::Get(),TEXT("Chunk2Shot")))
+                if (FParse::Param(FCommandLine::Get(),TEXT("Chunk1Shot")) || FParse::Param(FCommandLine::Get(),TEXT("Chunk2Shot")) || FParse::Param(FCommandLine::Get(),TEXT("Chunk3Shot")))
                 {
                     StartChunkShowcase(World);
                 }
