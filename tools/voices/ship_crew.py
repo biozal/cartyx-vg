@@ -10,7 +10,7 @@ out = ROOT / "crew" / "review"
 out.mkdir(parents=True, exist_ok=True)
 cast = {
     "Lookout": "Clear, bright calls over the wind",
-    "Boatswain": "A rough bass giving orders",
+    "Boatswain": "A rough bass giving orders · revised “water”",
     "Deckhand": "A young voice teasing a passenger",
 }
 page = """<!doctype html><html lang="en"><meta charset="utf-8">
@@ -47,14 +47,16 @@ for number, (role, note) in enumerate(cast.items(), 1):
     for index, settings in enumerate(profile["takes"], 1):
         title = f"{role} {index}"
         path = out / f"{role}-{index}.wav"
-        if settings == profile["reference"]:
+        if "fixed_take" in settings:
+            path = source / settings["fixed_take"]
+        elif settings == profile["reference"]:
             path = source / f"{role}.wav"
         else:
             settings["ref_audio"] = str(source / settings["ref_audio"])
             record(model, path, **settings)
         # Keep pronunciation cues out of the displayed script.
         text = settings["text"].replace("Hahbah", "Harbor").replace("hahbah", "harbor")
-        text = text.replace("stahboard", "starboard").replace("watah", "water")
+        text = text.replace("stahboard", "starboard")
         rows += f'<label>“{escape(text)}”{player(path, title)}</label>'
         audio, rate = sf.read(path)
         assert rate == 48000

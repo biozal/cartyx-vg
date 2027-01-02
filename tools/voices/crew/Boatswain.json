@@ -14,7 +14,8 @@
       "lang_code": "english"
     },
     {
-      "text": "Stand clear of that rope! I don't want anybody in the watah!",
+      "text": "Stand clear of that rope! I don't want anybody in the water!",
+      "fixed_take": "Boatswain-2.wav",
       "seed": 442,
       "ref_audio": "Boatswain.wav",
       "instruct": "Thick working-class Boston Massachusetts accent, non-rhotic American English, gruff and commanding"
