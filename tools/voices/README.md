@@ -199,6 +199,6 @@ to build `.audition/pastor/selected/index.html` from the saved takes.
 Run `.audition/venv/bin/python -B tools/voices/guard_cast.py` and open
 `.audition/guards/index.html`. The page checks the two existing Wharf watch
 lines against PartnerStreet.cpp. The approved guards are M04, M05 (slower
-take), M07, M08, M09, M10, W01, W05 and W06. W07 was declined.
-W08, W09 and W10 are alternatives for one remaining female guard.
-The New filter opens by default. Stars are local listening preferences.
+take), M07, M08, M09, M10, W01, W05, W06, W08, W09 and W10.
+W07 was declined. All twelve voices are available for casting.
+Stars are local listening preferences and do not assign roles in gameplay.

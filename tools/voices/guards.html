@@ -74,7 +74,7 @@ button,select{padding:9px 10px}.mobile{display:block}
 </style>
 <header><strong>CARTYX</strong><span>Voice auditions &nbsp; / &nbsp; <b>●</b> Offline</span></header>
 <h1>Boston guards</h1>
-<p>Nine guards are approved. Compare these three voices for the last female guard slot.</p>
+<p>Twelve approved voices · Six men and six women · Two readings per guard</p>
 <div class="line"><nav aria-label="Voice filter"></nav><span id="count"></span></div>
 <div class="controls"><div class="filters"><button id="all">▶ Play all</button>
 <select id="order" aria-label="Playback order"><option>Both lines per guard</option><option>Question only</option><option>Order only</option><option>Questions, then orders</option></select></div></div>
@@ -86,7 +86,7 @@ const $=s=>document.querySelector(s);
 const audio=new Audio();
 const icon='<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4 2L14 8L4 14Z"/></svg>';
 const pause='<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3 2H7V14H3ZM9 2H13V14H9Z"/></svg>';
-let actor='Boston',sequence=[],timer,active='',clips={},stars={},order=[],filter='New';
+let actor='Boston',sequence=[],timer,active='',clips={},stars={},order=[],filter='Approved';
 const storageKey='cartyx-guard-stars-v1';
 try{stars=JSON.parse(localStorage.getItem(storageKey)||'{}')}catch{}
 function player(id,clip,title){
@@ -122,14 +122,14 @@ audio.onended=()=>{
 function render(){
  reset();clips={};
  const names=Object.keys(data.voices);
- const filters={New:names.filter(k=>!data.voices[k].approved),Approved:names.filter(k=>data.voices[k].approved),Women:names.filter(k=>k[0]==='W'),Men:names.filter(k=>k[0]==='M'),Starred:names.filter(k=>stars[k]),All:names};
+ const filters={Approved:names,Women:names.filter(k=>k[0]==='W'),Men:names.filter(k=>k[0]==='M'),Starred:names.filter(k=>stars[k])};
  order=filters[filter];
  $('nav').innerHTML=Object.entries(filters).map(([key,v])=>'<button data-filter="'+key+'" aria-pressed="'+(key===filter)+'">'+key+' · '+v.length+'</button>').join('');
  $('#all').disabled=!order.length;
  $('#count').textContent=order.length*2+' recordings';
  const labels=['Question','Order'];
  $('main').innerHTML=order.length?'<div class="grid head"><small>Guard</small>'+labels.map((title,i)=>'<div><span class="tag">'+title+'</span><div class="quote">“'+data.lines[i]+'”</div></div>').join('')+'<div></div></div>'+
- order.map(k=>'<div class="grid row"><div class="name">'+k+'<small>'+(data.voices[k].approved?'Approved · ':'')+data.voices[k].note+'</small></div>'+
+ order.map(k=>'<div class="grid row"><div class="name">'+k+'<small>'+data.voices[k].note+'</small></div>'+
  data.voices[k].clips.map((c,i)=>player(k+i,c,k+' · '+labels[i])).join('')+
  '<button class="star" data-star="'+k+'" aria-label="Star '+k+'" aria-pressed="'+!!stars[k]+'">'+(stars[k]?'★':'☆')+'</button></div>').join(''):'<h2>No starred guards yet</h2>'
 }
