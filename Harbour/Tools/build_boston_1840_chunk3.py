@@ -169,7 +169,10 @@ def main():
             for si in range(max(1, c.get_num_materials())):
                 c.set_material(si, mat)
         c.set_cast_shadow(shadow)
+        c.set_collision_profile_name('BlockAll' if collide else 'NoCollision')
         c.set_collision_enabled(u.CollisionEnabled.QUERY_AND_PHYSICS if collide else u.CollisionEnabled.NO_COLLISION)
+        if not collide:
+            a.set_actor_enable_collision(False)
         props(c, lighting_channels=u.LightingChannels(ch0, ch1, False), bounds_scale=bounds)
         if tags:
             a.tags = [u.Name(t) for t in tags]
@@ -373,14 +376,14 @@ def main():
         x0, x1 = x_front - depth, x_front + 18.0
         add_sloped_rect(x0, x1, y0, y1, dz=4.5, finish=BRICK_WALK, strips=1)
         gz = ground_z(x0 - 8.0)
-        ground_w.box((x0 - 8.0, 0.5 * (y0 + y1), gz + 7.0), (18.0, y1 - y0, 14.0), STONE)
+        ground_w.box((x0 - 8.0, 0.5 * (y0 + y1), gz + 4.0), (18.0, y1 - y0, 8.0), STONE)
 
     for x_f, y0, y1 in [
         (1250, -4250, -1800), (1250, 3500, 4400),
         (4320, -3900,  2300),
-        (7700,  2700,  4800),
-        (11350, -4500, -1350),
-        (14850, -3100, -1000), (14850, 1700, 3900),
+        (7700, -4820, -2740), (7700,  2700,  4800),
+        (11350, -4500, -1350), (11350, 1400, 2360),
+        (14850, -4320, -1000), (14850, 1700, 3900),
     ]:
         add_sidewalk_strip(x_f, y0, y1)
 
@@ -456,21 +459,25 @@ def main():
         (1250,  3950, 820, 3, BRICK, RED,   False, (D_GLAZED_W,   C_OXBLOOD), 'C3-R1-3', 'BEACON HILL GALLERY',      'Pemberton Sq.'),
         # Row 2 — Bowdoin St. & Beacon Hill East Slope Federal Row
         (4320,  1850, 800, 3, BRICK, GREEN, False, (D_GLAZED_W,   C_GREEN),   'C3-R2-1', 'BOWDOIN PROVISIONER',      'Bowdoin St.'),
-        (4320,   550, 820, 4, BRICK, BLUE,  True,  (D_GEORGIAN_W, C_NAVY),    'C3-R2-2', 'MT. VERNON ROW',           'Mt. Vernon St.'),
-        (4320,  -550, 820, 4, BRICK, RED,   False, (D_GEORGIAN_W, C_OXBLOOD), 'C3-R2-3', 'BEACON ST. ROW',           'Beacon St.'),
+        (4320,   550, 820, 4, BRICK, BLUE,  True,  (D_GEORGIAN_W, C_NAVY),    'C3-R2-2', 'MT. VERNON MANOR',         'Mt. Vernon St.'),
+        (4320,  -550, 820, 4, BRICK, RED,   False, (D_GEORGIAN_W, C_OXBLOOD), 'C3-R2-3', 'BEACON ST. MANSION',       'Beacon St.'),
         (4320, -2150, 780, 3, BRICK, SAGE,  True,  (D_GLAZED_W,   C_WALNUT),  'C3-R2-4', 'JOY STREET BAKERY',        'Joy St.'),
-        (4320, -3450, 820, 4, BRICK, BLUE,  False, (D_GEORGIAN_W, C_BLACK),   'C3-R2-5', 'CHESTNUT ST. ROW',         'Chestnut St.'),
-        # Row 3 — Beacon Hill Summit North of State House
+        (4320, -3450, 820, 4, BRICK, BLUE,  False, (D_GEORGIAN_W, C_BLACK),   'C3-R2-5', 'CHESTNUT ST. PARLOR',      'Chestnut St.'),
+        # Row 3 — Beacon Hill Summit flanking Hancock House & State House (ZERO empty space left of Hancock House!)
+        (7700, -4320, 820, 4, BRICK, RED,   True,  (D_GEORGIAN_W, C_OXBLOOD), 'C3-R3-4', 'SPRUCE ST. CABINETMAKER',  'Beacon & Spruce St.'),
+        (7700, -3250, 840, 4, BRICK, BLUE,  False, (D_GEORGIAN_W, C_BLACK),   'C3-R3-3', 'SEARS MANSION',            'Beacon St.'),
         (7700,  3150, 820, 3, BRICK, BLUE,  False, (D_GLAZED_W,   C_NAVY),    'C3-R3-1', 'MT. VERNON BOOKSELLER',    'Mt. Vernon St.'),
-        (7700,  4350, 820, 4, BRICK, SAGE,  True,  (D_GEORGIAN_W, C_GREEN),   'C3-R3-2', 'PINCKNEY ST. ROW',         'Pinckney St.'),
-        # Row 4 — Acorn Street & West Cedar St. South Slope
-        (11350, -4050, 820, 3, BRICK, RED,  True,  (D_GEORGIAN_W, C_OXBLOOD), 'C3-R4-1', 'WEST CEDAR ST. ROW',       'West Cedar & Acorn'),
-        (11350, -1800, 820, 4, BRICK, BLUE, False, (D_GEORGIAN_W, C_BLACK),   'C3-R4-2', 'CHESTNUT ST. ROW',         'Acorn & Chestnut'),
+        (7700,  4350, 820, 4, BRICK, SAGE,  True,  (D_GEORGIAN_W, C_GREEN),   'C3-R3-2', 'PINCKNEY BOOKBINDER',      'Pinckney St.'),
+        # Row 4 — Acorn Street, West Cedar St. & Louisburg Square Row
+        (11350, -4050, 820, 3, BRICK, RED,  True,  (D_GEORGIAN_W, C_OXBLOOD), 'C3-R4-1', 'WEST CEDAR DRAPER',        'West Cedar & Acorn'),
+        (11350, -1800, 820, 4, BRICK, BLUE, False, (D_GEORGIAN_W, C_BLACK),   'C3-R4-2', 'CHESTNUT ST. PARLOR',      'Acorn & Chestnut'),
+        (11350,  1880, 820, 4, BRICK, RED,  False, (D_GEORGIAN_W, C_OXBLOOD), 'C3-R4-3', 'OTIS TOWNHOUSE',           'Mt. Vernon & Louisburg'),
         # Row 5 — Charles Street Commercial & Tavern Row
         (14850,  2150, 820, 3, BRICK, GREEN, False, (D_GLAZED_W,  C_GREEN),   'C3-R5-1', 'BEACON HILL APOTHECARY',   'Charles St.'),
         (14850,  3450, 820, 3, BRICK, RED,   True,  (D_TAVERN_W,  C_NATIVE),  'C3-R5-2', 'CAMBRIDGE ST. TAVERN',     'Charles & Cambridge'),
         (14850, -1450, 800, 3, BRICK, BLUE,  False, (D_GLAZED_W,  C_NAVY),    'C3-R5-3', 'CHARLES ST. ANTIQUARY',    'Charles St.'),
         (14850, -2650, 800, 3, WOOD,  SAGE,  True,  (D_GEORGIAN_W, C_WALNUT), 'C3-R5-4', 'CHARLES ST. MILLINER',     'Charles St.'),
+        (14850, -3850, 800, 3, BRICK, GREEN, False, (D_GLAZED_W,  C_GREEN),   'C3-R5-5', 'CHARLES ST. BOOKSHOP',     'Charles St.'),
     ]
     for t_spec in townhouses:
         build_townhouse(*t_spec)
@@ -497,18 +504,14 @@ def main():
         building_catalog.append((bid, plaque, street, bx0, bx1, by0, by1, zb, zt))
 
     place_crafted_hero('C3-B01', 'Hero_StateHouse',      'MASSACHUSETTS STATE HOUSE', 'Beacon & Joy St.',    lm3.build_massachusetts_state_house, 8750.0,   600.0, 1080.0, plaque_dx=-190.0, plaque_dy=-880.0)
-    place_crafted_hero('C3-B02', 'Hero_PembertonPavilion','PEMBERTON SQUARE',         'Pemberton Sq.',       lm3.build_pemberton_pavilion,        1880.0,  2350.0,  580.0, plaque_dx=-110.0, plaque_dy= 580.0)
+    place_crafted_hero('C3-B02', 'Hero_PembertonPavilion','PEMBERTON PAVILION',        'Pemberton Sq.',       lm3.build_pemberton_pavilion,        1880.0,  2350.0,  580.0, plaque_dx=-110.0, plaque_dy= 580.0)
     place_crafted_hero('C3-B03', 'Hero_BowdoinChurch',   'BOWDOIN STREET CHURCH',     'Bowdoin St.',         lm3.build_bowdoin_st_church,         5230.0,  3550.0,  860.0, plaque_dx=-125.0, plaque_dy=-560.0)
     place_crafted_hero('C3-B04', 'Hero_HancockHouse',    'HANCOCK HOUSE',             'Beacon St.',          lm3.build_hancock_house,             8250.0, -1950.0,  560.0, plaque_dx=-120.0, plaque_dy=-560.0)
     place_crafted_hero('C3-B05', 'Hero_WestChurch',      'WEST CHURCH',               'Cambridge & Lynde',   lm3.build_west_church,              12350.0,  3350.0,  880.0, plaque_dx=-125.0, plaque_dy=-580.0)
     place_crafted_hero('C3-B06', 'Hero_CharlesMeeting',  'CHARLES ST. MEETING HOUSE', 'Charles & Mt. Vernon',lm3.build_charles_st_meeting_house, 15750.0,   400.0,  880.0, plaque_dx=-125.0, plaque_dy=-560.0)
 
-    # Only 2 historic square plaques (zero street-sign clutter — Mariner's Compass shows all street names!)
-    park_plaques = [
-        ( 1040.0,  -480.0, 'PEMBERTON SQUARE'),
-        (11260.0,  -460.0, 'LOUISBURG SQUARE'),
-        (11180.0, -2850.0, 'ACORN STREET'),
-    ]
+    # ZERO freestanding street or square signposts in the streets (all street & square names live cleanly on the Mariner's Compass!)
+    park_plaques = []
     for sx, sy, slabel in park_plaques:
         mount_park_plaque(sx, sy, slabel)
 
@@ -530,7 +533,7 @@ def main():
         # Beacon Hill gaslamps (classic cast-iron Beacon Hill street lamps!)
         ( 760, -3400), ( 760, -1200), ( 760,  1200), ( 760,  3400),
         (3760, -3200), (3760, -1100), (3760,  1100), (3760,  3000),
-        (6920, -2500), (6920,  -350), (6920,  1550), (6920,  3400),
+        (6920, -3700), (6920, -2500), (6920,  -350), (6920,  1550), (6920,  3400),
         (10620, -3200), (10620, -850), (10620, 1250), (10620, 3250),
         (14180, -2400), (14180, -300), (14180, 1550), (14180, 3300),
     ]

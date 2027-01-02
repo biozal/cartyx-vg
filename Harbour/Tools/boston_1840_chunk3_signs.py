@@ -12,19 +12,19 @@ ROWS = 8
 CELL_W = ATLAS_W // COLS
 CELL_H = ATLAS_H // ROWS
 
-# Only crisp building, landmark, square, and shop nameplates (street names live cleanly on the Mariner's Compass!)
+# Only crisp building & hero landmark nameplates (ZERO street signs — all street names live on the Mariner's Compass!)
 SIGNS = [
-    # Row 0: Hero Landmarks & Historic Squares (gold-trimmed deep navy/espresso enamel)
+    # Row 0-1: Hero Landmarks (mahogany & brass)
     ('MASSACHUSETTS STATE HOUSE', 'EST. 1798 · BEACON HILL',    True),
-    ('PEMBERTON SQUARE',          'BEACON HILL COURTYARD',      True),
+    ('PEMBERTON PAVILION',        'EST. 1835 · GREEK REVIVAL',  True),
     ('BOWDOIN STREET CHURCH',     'EST. 1831 · GOTHIC GRANITE', True),
-    ('HANCOCK HOUSE',             'EST. 1737 · BEACON ST.',     True),
-    ('WEST CHURCH',               'EST. 1806 · CAMBRIDGE ST.',  True),
-    ('CHARLES ST. MEETING HOUSE', 'EST. 1807 · CHARLES ST.',    True),
-    ('LOUISBURG SQUARE',          'EST. 1834 · PRIVATE PARK',   True),
-    ('ACORN STREET',              'HISTORIC BEACON HILL LANE',  True),
-    # Row 1: Beacon Hill Shops, Townhouses & Trades
-    ('BEACON HILL APOTHECARY',    'CHARLES ST.',                True),
+    ('HANCOCK HOUSE',             'EST. 1737 · BEACON HILL',    True),
+    ('WEST CHURCH',               'EST. 1806 · ASHER BENJAMIN', True),
+    ('CHARLES ST. MEETING HOUSE', 'EST. 1807 · ASHER BENJAMIN', True),
+    ('SEARS MANSION',             'FEDERAL TOWNHOUSE',          True),
+    ('OTIS TOWNHOUSE',            'FEDERAL TOWNHOUSE',          True),
+    # Row 2-3: Beacon Hill Shops & Trades (deep hunter green & brass)
+    ('BEACON HILL APOTHECARY',    'DRUGS & REMEDIES',           True),
     ('MT. VERNON BOOKSELLER',     'BOOKS & PRINTS',             True),
     ('PEMBERTON LAW CHAMBERS',    'ATTORNEYS AT LAW',           True),
     ('SOMERSET TAILOR & DRAPER',  'FINE WOOLENS',               True),
@@ -32,15 +32,16 @@ SIGNS = [
     ('JOY STREET BAKERY',         'FRESH BREAD DAILY',          True),
     ('CHARLES ST. ANTIQUARY',     'SILVER & CLOCKS',            True),
     ('CAMBRIDGE ST. TAVERN',      'ALES & ROASTS',              True),
-    # Row 2: Distinguished Beacon Hill Federal Residences & Galleries
-    ('BEACON ST. ROW',            'FEDERAL TOWNHOUSES',         True),
-    ('MT. VERNON ROW',            'BEACON HILL CREST',          True),
-    ('WEST CEDAR ST. ROW',        'SOUTH SLOPE',                True),
-    ('PINCKNEY ST. ROW',          'NORTH SLOPE',                True),
-    ('CHESTNUT ST. ROW',          'FEDERAL BRICK',              True),
+    # Row 4-5: Distinguished Beacon Hill Federal Residences, Craftsmen & Galleries (Federal navy & brass)
+    ('BEACON ST. MANSION',        'FEDERAL RESIDENCE',          True),
+    ('MT. VERNON MANOR',          'FEDERAL RESIDENCE',          True),
+    ('WEST CEDAR DRAPER',         'LINENS & CLOTHS',            True),
+    ('PINCKNEY BOOKBINDER',       'LEATHER & FOLIOS',           True),
+    ('CHESTNUT ST. PARLOR',       'FEDERAL RESIDENCE',          True),
     ('BEACON HILL GALLERY',       'PORTRAITS & MAPS',           True),
     ('CHARLES ST. MILLINER',      'BONNETS & SILKS',            True),
-    ('STATE HOUSE TERRACE',       'COMMONWEALTH OF MASS.',      True),
+    ('SPRUCE ST. CABINETMAKER',   'FINE MAHOGANY',              True),
+    ('CHARLES ST. BOOKSHOP',      'MAPS & ALMANACS',            True),
 ]
 
 CELLS = {}

@@ -1330,6 +1330,29 @@ public:
         if (ChunkIdx == 2) Pos = FVector(3620.0, 3550.0, 4.0);
         else if (ChunkIdx == 3) Pos = FVector(6620.0, 600.0, AnalyticalGroundZ(6620.0, 600.0, false));
 
+        // Force non-colliding sky, weather curtains, footprint pads, plaques & grass ISM actors to NoCollision at runtime
+        // so invisible vertical weather planes or hidden hero pads can NEVER block street walking in any district!
+        for (TActorIterator<AStaticMeshActor> ItNC(InWorld); ItNC; ++ItNC)
+        {
+            const bool ShouldDisable = ItNC->ActorHasTag(FName(TEXT("BostonWeather")))
+                || ItNC->ActorHasTag(FName(TEXT("BostonSkyDome")))
+                || ItNC->ActorHasTag(FName(TEXT("BostonSun3D")))
+                || ItNC->ActorHasTag(FName(TEXT("BostonMoon3D")))
+                || ItNC->ActorHasTag(FName(TEXT("Boston1840HeroPad")))
+                || ItNC->GetActorLabel().Contains(TEXT("Plaques"))
+                || ItNC->GetActorLabel().Contains(TEXT("Signs"))
+                || ItNC->GetActorLabel().Contains(TEXT("3D_Grass"));
+            if (ShouldDisable)
+            {
+                ItNC->SetActorEnableCollision(false);
+                if (auto* SMC = ItNC->GetStaticMeshComponent())
+                {
+                    SMC->SetCollisionProfileName(FName(TEXT("NoCollision")));
+                    SMC->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+                }
+            }
+        }
+
         Sky.Init(InWorld);
         Sky.SetPreset(ESkyPhase::Golden, ECloudMode::Partly, EWeatherMode::Dry, true);
         CamMPC = LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/Study/MPC_Boston1840Cam.MPC_Boston1840Cam"));
@@ -1464,8 +1487,8 @@ public:
         if (IsChunk2) return 4.0;
         if (X <= 5600.0) return 4.0;
         if (X <= 15200.0) return 420.0 * ((X - 5600.0) / (15200.0 - 5600.0)) + 4.0;
-        const double T = FMath::Min(1.0, (X - 15200.0) / 5600.0);
-        return 420.0 + 560.0 * (T * T) + 4.0;
+        const double T = FMath::Min(1.0, (X - 15200.0) / 4500.0);
+        return 420.0 + 55.0 * (1.0 - (1.0 - T) * (1.0 - T)) + 4.0;
     }
 
     static bool OnWharfFootprint(double X, double Y)
@@ -1618,7 +1641,7 @@ public:
         }
         else if (ChunkIdx == 3)
         {
-            if (TryPos.X < -250.0 || TryPos.X > 17200.0 || TryPos.Y < -4800.0 || TryPos.Y > 5200.0) return false;
+            if (TryPos.X < -600.0 || TryPos.X > 17200.0 || TryPos.Y < -5100.0 || TryPos.Y > 5100.0) return false;
         }
         else
         {
@@ -1869,8 +1892,8 @@ public:
         static const double RowCutC1[7]   = { -99999.0, 1840.0, 5020.0, 6970.0, 10710.0, 12570.0, 14380.0 };
         static const double RowEnterC2[2] = { 3180.0, 6260.0 };
         static const double RowCutC2[3]   = { -99999.0, 3240.0, 6320.0 };
-        static const double RowEnterC3[4] = { 3190.0, 6290.0, 9930.0, 13630.0 };
-        static const double RowCutC3[5]   = { -99999.0, 3250.0, 6350.0, 9990.0, 13690.0 };
+        static const double RowEnterC3[4] = { 1865.0, 4935.0, 8315.0, 11965.0 };
+        static const double RowCutC3[5]   = { -99999.0, 1940.0, 5010.0, 8390.0, 12040.0 };
         const double* RowEnterX = (ChunkIdx == 3) ? RowEnterC3 : ((ChunkIdx == 2) ? RowEnterC2 : RowEnterC1);
         const double* RowCutX   = (ChunkIdx == 3) ? RowCutC3   : ((ChunkIdx == 2) ? RowCutC2   : RowCutC1);
         const int32 NumRows     = (ChunkIdx == 3) ? 4 : ((ChunkIdx == 2) ? 2 : 6);
@@ -1958,22 +1981,31 @@ public:
                 // Multi-row safety: NEVER hide a hero landmark while its northern wall is still beside/ahead of Adam!
                 if (IsHero && RealBox.Max.X >= Pos.X - 30.0) continue;
 
-                if (EffectiveCutX > -9000.0 && RealBox.Max.X < EffectiveCutX + (IsHero ? 80.0 : 0.0))
+                // Once the party has cleared the Hero's ENTIRE back wall (RealBox.Max.X < Pos.X - 30) AND its street
+                // front lies South of EffectiveCutX (RealBox.Min.X < EffectiveCutX), keep it cleanly hidden as part of
+                // that passed street row — ZERO popping in/out while walking left/right behind deeper landmarks!
+                if (EffectiveCutX > -9000.0 && (RealBox.Max.X < EffectiveCutX + 80.0 || (IsHero && RealBox.Min.X < EffectiveCutX)))
                 {
                     BlockingMeshy.Add(*It);
                 }
                 else if (IsHero && RealBox.Max.X < Pos.X - 30.0)
                 {
-                    // Also hide a multi-row landmark the moment the party walks directly behind its back wall!
+                    // Fallback sightline check against BOTH EyeCam and live trailing CamCurrentPos
                     const FBox PadBox = RealBox.ExpandBy(FVector(60.0, 120.0, 120.0));
+                    bool HitHero = false;
                     for (const auto& Member : Party)
                     {
                         const FVector MPt(Member.Pos.X, Member.Pos.Y, Member.Pos.Z + 115.0);
-                        if (FMath::LineBoxIntersection(PadBox, EyeCam, MPt, MPt - EyeCam))
+                        for (const FVector& CP : CamPts)
                         {
-                            BlockingMeshy.Add(*It);
-                            break;
+                            if (FMath::LineBoxIntersection(PadBox, CP, MPt, MPt - CP))
+                            {
+                                BlockingMeshy.Add(*It);
+                                HitHero = true;
+                                break;
+                            }
                         }
+                        if (HitHero) break;
                     }
                 }
             }
@@ -2339,8 +2371,8 @@ public:
                 }
                 else if (ChunkIdx == 3)
                 {
-                    P.X = FMath::Clamp(P.X, -250.0, 17200.0);
-                    P.Y = FMath::Clamp(P.Y, -4800.0, 5200.0);
+                    P.X = FMath::Clamp(P.X, -600.0, 17200.0);
+                    P.Y = FMath::Clamp(P.Y, -5100.0, 5100.0);
                 }
                 else
                 {
