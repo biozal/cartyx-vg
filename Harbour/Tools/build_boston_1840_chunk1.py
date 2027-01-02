@@ -39,6 +39,7 @@ import water
 import timber_mesh
 import boston_1840_layout as layout
 import boston_1840_street_signs as st_signs
+import boston_1840_landmarks as landmarks
 
 SOIL = 25       # Street1840.hlsl dark damp tree-pit soil & mulch
 GRASS = 26      # Street1840.hlsl New England grass & moss turf
@@ -1593,119 +1594,35 @@ def main():
             place_meshy(f'Burying_Stones_{gidx:02d}', prop_cat['Burying_Gravestones']['mesh'], (gx, gy), gyaw, 220.0, tag=None, collide=False)
 
     # =========================================================================
-    # 7. TRUE 1840s HERO LANDMARKS — 4K RETINA LANDMARK SHADER + CRISP 3D CIVIC DOORS + BRASS PLAQUES!
+    # 7. HANDCRAFTED 100% WATERTIGHT 3D 1840s HERO LANDMARKS (ZERO MESHY BLOBS, ZERO LIGHT BLEED!)
     # =========================================================================
-    hero_door_counter = [0]
+    def place_crafted_hero(bid, label, plaque, street, builder_fn, cx, cy, half_x_est):
+        gz_front = ground_z(cx - half_x_est, cy)
+        gz_back = ground_z(cx + half_x_est, cy)
+        hw, (bx0, bx1, by0, by1, zb, zt) = builder_fn(cx, cy, gz_front, gz_back)
+        mesh = hw.build(f'SM_B1840_{label}')
+        spawn_mesh(label, mesh, hero_door_mat, (0, 0, 0),
+                   shadow=True, collide=True, ch0=True, ch1=True, bounds=1.8,
+                   tags=['Boston1840Hero', f'HeroKey:{label}'])
+        spawn_hero_footprint_pad(label, bx0, bx1, by0, by1)
+        # Mount crisp brass/enamel historical landmark plaque cleanly clear of front granite stairs!
+        px = bx0 - 38.0
+        py = min(by1 - 80.0, cy + max(510.0, (by1 - by0) * 0.36))
+        pz = ground_z(px, py) + 230.0
+        city.box((px, py, ground_z(px, py) + 14), (24, 24, 28), IRON)
+        city.spar((px, py, ground_z(px, py) + 24), (px, py, pz - 44), 6.0, IRON, n=8)
+        city.box((px, py, pz + 48), (14, 14, 12), GOLD)
+        mount_wall_plaque(px, py, pz, plaque, w=230.0, h=86.0)
+        building_catalog.append((bid, plaque, street, bx0, bx1, by0, by1, zb, zt))
 
-    def spawn_hero_civic_door(hero_label, door_x, door_y, door_z_bot, door_w, door_h, door_slot, door_col, frame_finish=STONE):
-        """Mount a crisp 2048x2048 T_BostonDoors double civic door & molded stone/ivory surround cleanly inside a
-        Hero Landmark's portico doorway, synced 1:1 with the landmark's visibility (Boston1840HeroAddon)!"""
-        idx = hero_door_counter[0]
-        hero_door_counter[0] += 1
-        dw = Ward(1880 + idx)
-        half_w = door_w * 0.5
-        seed_val = float(door_slot + door_col * 16)
-        # Molded surrounding jambs, lintel & threshold sill framing the recessed doorway
-        fw = 16.0
-        fd = 24.0
-        dw.box((door_x + fd * 0.35, door_y - half_w - fw * 0.5, door_z_bot + door_h * 0.5), (fd, fw, door_h + fw), frame_finish)
-        dw.box((door_x + fd * 0.35, door_y + half_w + fw * 0.5, door_z_bot + door_h * 0.5), (fd, fw, door_h + fw), frame_finish)
-        dw.box((door_x + fd * 0.35, door_y, door_z_bot + door_h + fw * 0.65), (fd + 6.0, door_w + fw * 2.4, fw * 1.3), frame_finish)
-        dw.box((door_x + fd * 0.25, door_y, door_z_bot + 4.0), (fd + 10.0, door_w + fw * 2.0, 10.0), STONE)
-        # Crisp high-res illustrated double civic door face facing East (-X) toward the camera!
-        z0, z1 = door_z_bot + 8.0, door_z_bot + door_h
-        y0, y1 = door_y - half_w, door_y + half_w
-        dw.face(
-            [(door_x, y1, z0), (door_x, y0, z0), (door_x, y0, z1), (door_x, y1, z1)],
-            [(0.0, 0.0), (door_w, 0.0), (door_w, z1 - z0), (0.0, z1 - z0)],
-            (door_w, z1 - z0), 24, seed_val, (-1.0, 0.0, 0.0),
-        )
-        dmesh = dw.build(f'SM_B1840_HeroDoor_{idx}')
-        spawn_mesh(f'HeroDoor_{hero_label}', dmesh, hero_door_mat, (0, 0, 0),
-                   shadow=False, collide=False, ch0=True, ch1=True, bounds=1.6,
-                   tags=['Boston1840HeroAddon', f'HeroKey:{hero_label}'])
-
-    # Per-landmark 4K Retina architectural profiles:
-    # (brick_mode, kc_mode, win_thresh, copper_dome, brick_seed, pane_scale, muntin_col, granite_tint)
-    landmark_profiles = {
-        'Hero_CustomHouse1840': (0.0, 0.0, 0.245, 0.0, 0.11, (32.0, 42.0), (0.64, 0.62, 0.58), (1.00, 0.99, 0.96)),
-        'Hero_QuincyMarket':    (0.0, 0.0, 0.235, 1.0, 0.23, (28.0, 36.0), (0.76, 0.74, 0.70), (1.01, 0.99, 0.95)),
-        'Hero_FaneuilHall':     (1.0, 0.0, 0.255, 0.0, 0.37, (24.0, 30.0), (0.80, 0.78, 0.74), (1.00, 0.98, 0.95)),
-        'Hero_CourtHouse1836':  (0.0, 0.0, 0.235, 0.0, 0.49, (32.0, 42.0), (0.66, 0.64, 0.60), (1.00, 0.99, 0.96)),
-        'Hero_KingsChapel':     (0.0, 1.0, 0.046, 0.0, 0.61, (24.0, 32.0), (0.82, 0.80, 0.75), (1.04, 1.01, 0.96)),
-        'Hero_TremontTheatre':  (1.0, 0.0, 0.215, 0.0, 0.73, (28.0, 38.0), (0.74, 0.72, 0.67), (1.00, 0.98, 0.94)),
-        'Hero_TremontHouse':    (0.0, 0.0, 0.245, 0.0, 0.85, (28.0, 38.0), (0.76, 0.74, 0.70), (1.02, 1.00, 0.96)),
-    }
-
-    ed_world = u.get_editor_subsystem(u.UnrealEditorSubsystem).get_editor_world()
-
-    def place_hero_with_plaque(bid, label, plaque, street, mesh_path, center_xy, yaw_deg, door_spec=None, **kwargs):
-        mesh = E.load_asset(mesh_path)
-        lm_mi = None
-        if mesh and label in landmark_profiles:
-            lm_mi = build_landmark_mi(landmark_mat, f'MI_B1840_{label}', mesh, *landmark_profiles[label])
-        a = place_meshy(label, mesh_path, center_xy, yaw_deg, mat_override=lm_mi, **kwargs)
-        if a and mesh:
-            b = mesh.get_bounding_box()
-            sc = a.get_actor_scale3d()
-            rad = math.radians(yaw_deg)
-            c, s_r = abs(math.cos(rad)), abs(math.sin(rad))
-            wx = 0.5 * ((b.max.x - b.min.x) * sc.x * c + (b.max.y - b.min.y) * sc.y * s_r)
-            wy = 0.5 * ((b.max.x - b.min.x) * sc.x * s_r + (b.max.y - b.min.y) * sc.y * c)
-            h_tot = (b.max.z - b.min.z) * sc.z
-            cx, cy = center_xy
-            base_z = ground_z(cx + wx, cy) + kwargs.get('z_off', 0.0)
-            # Auto-raycast exact portico doorway wall plane so crisp 3D T_BostonDoors sits flush in front of the
-            # Meshy doorway recess (ZERO buried doors, ZERO floating frames, ZERO glass-pane doorways)!
-            if door_spec is not None:
-                depth_frac, z_off_d, dw_cm, dh_cm, d_slot, d_col, f_fin = door_spec
-                door_x = (cx - wx) + (2.0 * wx) * depth_frac
-                probe_z = base_z + z_off_d + dh_cm * 0.5
-                if ed_world:
-                    hit = u.SystemLibrary.line_trace_single(
-                        ed_world,
-                        u.Vector(cx - wx - 60.0, cy, probe_z),
-                        u.Vector(cx + wx * 0.45, cy, probe_z),
-                        u.TraceTypeQuery.TRACE_TYPE_QUERY1, True, [], u.DrawDebugTrace.NONE, True,
-                    )
-                    if hit:
-                        hit_loc = hit.to_tuple()[4]
-                        if (cx - wx) <= hit_loc.x <= (cx + wx * 0.40):
-                            door_x = hit_loc.x - 5.5
-                            u.log(f'HERO_DOOR {label}: traced wall X={hit_loc.x:.1f} -> door_x={door_x:.1f} (frac={(hit_loc.x-(cx-wx))/(2*wx):.3f})')
-                spawn_hero_civic_door(label, door_x, cy, base_z + z_off_d, dw_cm, dh_cm, d_slot, d_col, f_fin)
-            # Mount crisp brass/enamel historical landmark plaque cleanly at the front-right edge of its entrance!
-            px = cx - wx - 28.0
-            py = cy + min(wy * 0.42, 460.0)
-            pz = ground_z(px, py) + 230.0
-            city.box((px, py, ground_z(px, py) + 14), (24, 24, 28), IRON)
-            city.spar((px, py, ground_z(px, py) + 24), (px, py, pz - 44), 6.0, IRON, n=8)
-            city.box((px, py, pz + 48), (14, 14, 12), GOLD)
-            mount_wall_plaque(px, py, pz, plaque, w=230.0, h=86.0)
-            building_catalog.append((bid, plaque, street, cx - wx, cx + wx, cy - wy, cy + wy, base_z, base_z + h_tot))
-        return a
-
-    # Waterfront flatland landmarks (Z = 0 level; 4K Retina materials + crisp 3D civic double doors!):
-    place_hero_with_plaque('B01', 'Hero_CustomHouse1840', 'CUSTOM HOUSE',    'India St.',         layout.HERO_LANDMARKS_CHUNK_1['CustomHouse1840']['asset'],( 2265, -2050),  90.0,
-                           target_height_cm=1600.0, z_off=-16.0, plinth_target=city,
-                           door_spec=(0.24, 152.0, 152.0, 290.0, D_CIVIC_W, C_WALNUT, STONE))
-    place_hero_with_plaque('B02', 'Hero_QuincyMarket',    'QUINCY MARKET',   'Market Plaza',      layout.HERO_LANDMARKS_CHUNK_1['QuincyMarket']['asset'],   ( 3295,  3046),   0.0,
-                           scale_xyz=(21.5, 29.0, 32.5), z_off=-26.0, plinth_target=city)
-    # Hillside landmarks (leveled at gz_back with solid Quincy granite retaining plinths + walkable front steps!):
-    place_hero_with_plaque('B03', 'Hero_FaneuilHall',     'FANEUIL HALL',    'Dock Square',       layout.HERO_LANDMARKS_CHUNK_1['FaneuilHall']['asset'],    ( 7360,  3046), 180.0,
-                           target_height_cm=2480.0, z_off=-20.0, add_steps=True, plinth_target=city)
-    place_hero_with_plaque('B05', 'Hero_CourtHouse1836',  'COURT HOUSE',     'Court Square',      layout.HERO_LANDMARKS_CHUNK_1['CourtHouse1836']['asset'], (12350, -1480), 180.0,
-                           scale_xyz=(13.6, 17.2, 21.6), z_off=-22.0, add_steps=True, plinth_target=city,
-                           door_spec=(0.19, 136.0, 166.0, 360.0, D_CIVIC_W, C_BLACK, STONE))
-    place_hero_with_plaque('B06', 'Hero_KingsChapel',     "KING'S CHAPEL",   'School & Tremont',  layout.HERO_LANDMARKS_CHUNK_1['KingsChapel']['asset'],    (12800, -3520),  90.0,
-                           target_height_cm=1760.0, z_off=-18.0, add_steps=True, plinth_target=city,
-                           door_spec=(0.20, 72.0, 182.0, 295.0, D_GEORGIAN_W, C_GREEN, IVORY))
-    place_hero_with_plaque('B07', 'Hero_TremontTheatre',  'TREMONT THEATRE', 'School & Tremont',  layout.HERO_LANDMARKS_CHUNK_1['TremontTheatre']['asset'], (12850, -6480),  90.0,
-                           target_height_cm=1650.0, z_off=-18.0, add_steps=True, plinth_target=city,
-                           door_spec=(0.10, 66.0, 178.0, 275.0, D_ARCHED_W, C_WALNUT, STONE))
-    place_hero_with_plaque('B08', 'Hero_TremontHouse',    'TREMONT HOUSE',   'Tremont St.',       layout.HERO_LANDMARKS_CHUNK_1['TremontHouse']['asset'],   (16250, -4750),  90.0,
-                           target_height_cm=1080.0, z_off=-16.0, add_steps=True, plinth_target=city,
-                           door_spec=(0.22, 48.0, 168.0, 282.0, D_CIVIC_W, C_WALNUT, STONE))
+    # All 7 Chunk #1 Civic Landmarks built from true watertight 3D Ward architecture + T_BostonDoors!
+    place_crafted_hero('B01', 'Hero_CustomHouse1840', 'CUSTOM HOUSE',    'India St.',        landmarks.build_custom_house,    2265.0, -2050.0, 1120.0)
+    place_crafted_hero('B02', 'Hero_QuincyMarket',    'QUINCY MARKET',   'Market Plaza',     landmarks.build_quincy_market,   3295.0,  3046.0, 2020.0)
+    place_crafted_hero('B03', 'Hero_FaneuilHall',     'FANEUIL HALL',    'Dock Square',      landmarks.build_faneuil_hall,    7360.0,  3046.0, 1090.0)
+    place_crafted_hero('B05', 'Hero_CourtHouse1836',  'COURT HOUSE',     'Court Square',     landmarks.build_court_house,    12350.0, -1480.0, 1280.0)
+    place_crafted_hero('B06', 'Hero_KingsChapel',     "KING'S CHAPEL",   'School & Tremont', landmarks.build_kings_chapel,   12800.0, -3520.0, 1340.0)
+    place_crafted_hero('B07', 'Hero_TremontTheatre',  'TREMONT THEATRE', 'School & Tremont', landmarks.build_tremont_theatre,12850.0, -6480.0, 1380.0)
+    place_crafted_hero('B08', 'Hero_TremontHouse',    'TREMONT HOUSE',   'Tremont St.',      landmarks.build_tremont_house,  16250.0, -4750.0,  550.0)
     # Beacon Hill Skyline Backdrop (exact 1840 map quadrants, ZERO overlap, granite terraces!):
     place_meshy('Skyline_StateHouse',   layout.HERO_LANDMARKS_CITYWIDE['StateHouse1840'],         (19800, -2450), 180.0, target_height_cm=2650.0, tag=None, collide=False, stamp_footprint=False, plinth_target=city)
     place_meshy('Skyline_ParkStChurch', layout.HERO_LANDMARKS_CITYWIDE['ParkStreetChurch1840'],   (19400, -6650), 180.0, target_height_cm=3400.0, tag=None, collide=False, stamp_footprint=False, plinth_target=city)

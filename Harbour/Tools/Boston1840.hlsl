@@ -308,6 +308,47 @@ if(id==0. || id==1. || id==2.) {
         col*=doorAO;
         FinishRoughness=(slot>=6. && slot<=11.) ? .66 : .48;
     }
+} else if(id==29.) {
+    // Sunlit bright pale silver-buff Quincy / Braintree civic granite ashlar (Custom House, Quincy Market,
+    // Court House, King's Chapel, Tremont Theatre, Tremont House — ZERO dark gloomy charcoal, ZERO light bleed!).
+    float2 gScale=float2(64.,30.);
+    float2 gCell=p/gScale;
+    gCell.x+=.5*fmod(floor(gCell.y),2.);
+    float2 gf=frac(gCell), gBlock=floor(gCell);
+    float2 gd=min(gf,1.-gf)*gScale;
+    float gJoint=min(gd.x,gd.y);
+    float gn=frac(52.982*frac(dot(gBlock,float2(.06711,.005837))+seed));
+    float gn2=frac(gn*13.71+.27);
+    float flatWall=smoothstep(.68,.92,max(abs(SurfNorm.x),abs(SurfNorm.y)))*(1.-smoothstep(.45,.72,abs(SurfNorm.z)));
+    float gFace=smoothstep(.35,2.0,gJoint+(stone-.32)*1.2);
+    float2 gBevel=(2.*step(.5,gf)-1.)*(1.-smoothstep(.25,2.8,gd))*flatWall;
+    float3 coolBlock=float3(.38,.39,.385);
+    float3 warmBlock=float3(.48,.45,.395);
+    float3 baseG=lerp(coolBlock,warmBlock,gn*.72+gn2*.28)*(.78+.56*stone+.30*grain);
+    float3 mortarG=lerp(float3(.52,.50,.46),float3(.30,.29,.27),seed*.45)*(.88+.24*stone);
+    col=lerp(mortarG,baseG,lerp(1.,gFace,flatWall*.86))*trim;
+    float gStreak=1.-smoothstep(.14,.38,runoff+grain*.42);
+    col*=max(.72,1.-.16*gStreak);
+    Relief=normalize(float3(gBevel*.60+relief*1.25,1.));
+    FinishRoughness=lerp(.84,.68,gFace);
+} else if(id==30.) {
+    // Historic weathered Boston verdigris patinated copper (Quincy Market dome & Faneuil Hall cupola!).
+    float2 cCell=p/float2(42.,34.);
+    float2 cf=frac(cCell), cBlock=floor(cCell);
+    float cn=frac(52.982*frac(dot(cBlock,float2(.06711,.005837))+seed));
+    float2 cd=min(cf,1.-cf)*float2(42.,34.);
+    float cSeam=smoothstep(.3,1.8,min(cd.x,cd.y));
+    float pat=saturate(runoff*.72+stain*.52+cn*.32);
+    col=lerp(float3(.088,.215,.178),float3(.215,.385,.320),pat)*(.78+.42*stone)*lerp(.65,1.,cSeam);
+    Relief=normalize(float3(relief*.75,1.));
+    FinishRoughness=lerp(.58,.38,pat);
+} else if(id==31.) {
+    // Crisp sunlit painted New England ivory-white architectural trim (King's Chapel Ionic columns & balustrade,
+    // Faneuil Hall Bulfinch pilasters & cupola — crisp matte painted timber/limestone, ZERO light bleed!).
+    col=float3(.76,.73,.67)*(.88+.26*stone+.14*grain)*trim;
+    col*=max(.76,1.-.14*(1.-smoothstep(.16,.40,runoff)));
+    Relief=normalize(float3(relief*.55,1.));
+    FinishRoughness=.58;
 }
 // The sky has a dedicated unlit material and does not enter the shadow passes.
 float outdoorMask=1.0;

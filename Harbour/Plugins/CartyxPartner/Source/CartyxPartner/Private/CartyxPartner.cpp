@@ -197,24 +197,21 @@ class FCartyxPartner : public IModuleInterface
 
             struct FChunkShotSpec { int32 CamIdx; Crew::ESkyPhase Phase; Crew::EWeatherMode Weather; const TCHAR* Suffix; int32 BoardDeckIdx; };
             static const FChunkShotSpec Specs[] = {
-                {0, Crew::ESkyPhase::Day,    Crew::EWeatherMode::Dry,  TEXT("01_LongWharf_Day"),       -1},
-                {1, Crew::ESkyPhase::Golden, Crew::EWeatherMode::Dry,  TEXT("02_IndiaWharf_Golden"),   -1},
-                {2, Crew::ESkyPhase::Day,    Crew::EWeatherMode::Dry,  TEXT("03_StateStreet_Day"),     -1},
-                {3, Crew::ESkyPhase::Day,    Crew::EWeatherMode::Dry,  TEXT("04_MarketPlaza_Day"),     -1},
-                {4, Crew::ESkyPhase::Day,    Crew::EWeatherMode::Dry,  TEXT("05_SchoolStreet_Day"),    -1},
-                {5, Crew::ESkyPhase::Day,    Crew::EWeatherMode::Dry,  TEXT("06_KingsChapel_Day"),     -1},
-                {0, Crew::ESkyPhase::Golden, Crew::EWeatherMode::Dry,  TEXT("07_LongWharf_Golden"),    -1},
-                {2, Crew::ESkyPhase::Dusk,   Crew::EWeatherMode::Rain, TEXT("08_StateStreet_RainDusk"),-1},
-                {5, Crew::ESkyPhase::Dusk,   Crew::EWeatherMode::Dry,  TEXT("09_KingsChapel_Dusk"),    -1},
-                {6, Crew::ESkyPhase::Day,    Crew::EWeatherMode::Dry,  TEXT("10_CustomHouse_Day"),     -1},
-                {1, Crew::ESkyPhase::Golden, Crew::EWeatherMode::Dry,  TEXT("11_IndiaShip_Boarded"),    4},
-                {0, Crew::ESkyPhase::Golden, Crew::EWeatherMode::Dry,  TEXT("12_LongWharfShip_Boarded"),0},
-                {7, Crew::ESkyPhase::Golden, Crew::EWeatherMode::Dry,      TEXT("13_CentralWharf_Golden"),  -1},
-                {2, Crew::ESkyPhase::Day,    Crew::EWeatherMode::Snow,     TEXT("14_StateStreet_SnowDay"),  -1},
-                {0, Crew::ESkyPhase::Dusk,   Crew::EWeatherMode::Downpour, TEXT("15_LongWharf_Downpour"),   -1},
-                {2, Crew::ESkyPhase::Day,    Crew::EWeatherMode::Dry,      TEXT("16_StreetCutaway_Pads"),   -1},
-                {8, Crew::ESkyPhase::Day,    Crew::EWeatherMode::Dry,      TEXT("17_TremontRow_Day"),       -1},
-                {9, Crew::ESkyPhase::Day,    Crew::EWeatherMode::Dry,      TEXT("18_TremontTheatre_Day"),   -1},
+                // Full Day + Dusk multi-lighting verification across ALL 7 handcrafted Hero Landmarks!
+                {6, Crew::ESkyPhase::Day,    Crew::EWeatherMode::Dry,  TEXT("10_CustomHouse_Day"),      -1},
+                {6, Crew::ESkyPhase::Dusk,   Crew::EWeatherMode::Dry,  TEXT("10_CustomHouse_Dusk"),     -1},
+                {3, Crew::ESkyPhase::Day,    Crew::EWeatherMode::Dry,  TEXT("04_MarketPlaza_Day"),      -1},
+                {3, Crew::ESkyPhase::Dusk,   Crew::EWeatherMode::Dry,  TEXT("04_MarketPlaza_Dusk"),     -1},
+                {9, Crew::ESkyPhase::Day,    Crew::EWeatherMode::Dry,  TEXT("18_CourtHouse_Day"),       -1},
+                {9, Crew::ESkyPhase::Dusk,   Crew::EWeatherMode::Dry,  TEXT("18_CourtHouse_Dusk"),      -1},
+                {5, Crew::ESkyPhase::Day,    Crew::EWeatherMode::Dry,  TEXT("06_KingsChapel_Day"),      -1},
+                {5, Crew::ESkyPhase::Dusk,   Crew::EWeatherMode::Dry,  TEXT("06_KingsChapel_Dusk"),     -1},
+                {4, Crew::ESkyPhase::Day,    Crew::EWeatherMode::Dry,  TEXT("05_TremontTheatre_Day"),   -1},
+                {4, Crew::ESkyPhase::Dusk,   Crew::EWeatherMode::Dry,  TEXT("05_TremontTheatre_Dusk"),  -1},
+                {8, Crew::ESkyPhase::Day,    Crew::EWeatherMode::Dry,  TEXT("17_TremontHouse_Day"),     -1},
+                {8, Crew::ESkyPhase::Dusk,   Crew::EWeatherMode::Dry,  TEXT("17_TremontHouse_Dusk"),    -1},
+                {2, Crew::ESkyPhase::Day,    Crew::EWeatherMode::Dry,  TEXT("03_StateStreet_Day"),      -1},
+                {0, Crew::ESkyPhase::Golden, Crew::EWeatherMode::Dry,  TEXT("07_LongWharf_Golden"),     -1},
             };
 
             const int32 Warmup = 45;
