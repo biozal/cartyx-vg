@@ -1848,21 +1848,37 @@ public:
                         }
                     }
                 }
-                else if (IsTree && !bIsChunk2)
+                else if (IsTree)
                 {
-                    // Chunk #1 3D tree fallback sightline cutaway (Chunk #2 trees use smooth Bayer canopy dissolve in M_B1840_TreeCut!)
+                    // Bulletproof walking + sprinting sightline cutaway for ALL 3D park & street trees (Chunk #1 & Chunk #2!):
+                    // Checks BOTH target EyeCam and live trailing CamCurrentPos (critical while running!) against ALL 3 party
+                    // members (Adam, Sandra & Joey) at chest & head height, hiding any South/beside tree whose leaves block view,
+                    // while M_B1840_TreeCut smoothly Bayer-dissolves overhanging branches of trees still ahead of Adam!
                     const FVector TC = RealBox.GetCenter();
-                    if (TC.X < Pos.X + 40.0)
+                    if (TC.X < Pos.X + 25.0)
                     {
-                        const FBox CanopyBox = RealBox.ExpandBy(FVector(90.0, 150.0, 100.0));
+                        const FBox CanopyBox = RealBox.ExpandBy(FVector(220.0, 280.0, 200.0));
+                        bool BlocksTree = false;
                         for (const auto& Member : Party)
                         {
-                            const FVector MPt(Member.Pos.X, Member.Pos.Y, Member.Pos.Z + 115.0);
-                            if (FMath::LineBoxIntersection(CanopyBox, EyeCam, MPt, MPt - EyeCam))
+                            for (const double HZ : { 95.0, 185.0 })
                             {
-                                BlockingMeshy.Add(*It);
-                                break;
+                                const FVector MPt(Member.Pos.X, Member.Pos.Y, Member.Pos.Z + HZ);
+                                for (const FVector& CP : CamPts)
+                                {
+                                    if (CanopyBox.IsInsideOrOn(CP) || FMath::LineBoxIntersection(CanopyBox, CP, MPt, MPt - CP))
+                                    {
+                                        BlocksTree = true;
+                                        break;
+                                    }
+                                }
+                                if (BlocksTree) break;
                             }
+                            if (BlocksTree) break;
+                        }
+                        if (BlocksTree)
+                        {
+                            BlockingMeshy.Add(*It);
                         }
                     }
                 }

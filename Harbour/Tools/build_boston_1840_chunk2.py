@@ -655,14 +655,14 @@ def main():
             float3 rayDir = ray / rayLen;
             float3 rel = Pos.xyz - camEye;
             float t = dot(rel, rayDir) / rayLen;
-            if (t > 0.04 && t < 1.12 && Pos.z > PlayerPos.z + 45.0) {
+            if (t > 0.02 && t < 1.16 && Pos.z > PlayerPos.z + 45.0) {
                 float3 closest = camEye + rayDir * (t * rayLen);
                 float3 d = Pos.xyz - closest;
-                // Wide elliptical sightline tunnel covering Adam, Sandra & Joey (and overhanging branches!)
-                float dNorm = length(float3(d.x / 380.0, d.y / 520.0, d.z / 380.0));
+                // Wide elliptical sightline tunnel covering Adam, Sandra & Joey even while sprinting under overhanging boughs!
+                float dNorm = length(float3(d.x / 620.0, d.y / 820.0, d.z / 580.0));
                 float hMask = smoothstep(PlayerPos.z + 45.0, PlayerPos.z + 105.0, Pos.z);
-                float tMask = smoothstep(0.04, 0.14, t) * (1.0 - smoothstep(1.00, 1.12, t));
-                float fade = (1.0 - smoothstep(0.68, 1.24, dNorm)) * hMask * tMask * PlayerPos.w;
+                float tMask = smoothstep(0.02, 0.12, t) * (1.0 - smoothstep(1.04, 1.16, t));
+                float fade = (1.0 - smoothstep(0.65, 1.25, dNorm)) * hMask * tMask * PlayerPos.w;
                 if (fade > 0.01) {
                     float keep = 1.0 - fade * 0.98;
                     int2 pix = int2(floor(Parameters.SvPosition.xy)) & 3;
@@ -765,9 +765,12 @@ def main():
         b = mesh.get_bounding_box()
         sc = height_cm / max(1.0, b.max.z - b.min.z)
         lz = -b.min.z * sc - 22.0
-        spawn_mesh(f'Tree_C2_{idx:02d}_{k}', mesh, tree_cut_mis.get(k), (tx, ty, lz), rot=(0, 0, rng.uniform(0, 360)),
-                   scale=(sc, sc, sc), shadow=True, collide=True, ch0=True, ch1=True, bounds=1.8,
-                   tags=['Boston1840Tree'])
+        a, c = spawn_mesh(f'Tree_C2_{idx:02d}_{k}', mesh, tree_cut_mis.get(k), (tx, ty, lz), rot=(0, 0, rng.uniform(0, 360)),
+                          scale=(sc, sc, sc), shadow=True, collide=True, ch0=True, ch1=True, bounds=1.8,
+                          tags=['Boston1840Tree'])
+        if tree_cut_mis.get(k):
+            for slot_i in range(max(1, c.get_num_materials())):
+                c.set_material(slot_i, tree_cut_mis[k])
 
     tree_spots = [
         # Granary Burying Ground mature churchyard trees
