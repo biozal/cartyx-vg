@@ -171,10 +171,11 @@ separate takes. The three synthetic reference WAVs in `crew/` have matching
 settings files. Alternate spellings in model inputs guide pronunciation only.
 These roles and lines are casting proposals for the requested voyage.
 
-### Ship crew, third audition
+### Ship crew, fourth audition
 
-The selected voices are the corrected boatswain 02 and deckhand 03A.
 Run `.audition/venv/bin/python -B tools/voices/crew_review.py` and open
-`.audition/crew/round-three/index.html`. Compare VoxCPM2 lookout takes
-01C through 01E against the same two selected crew recordings.
-01A, 01B and 03B are retired. The new page does not change the game.
+`.audition/crew/round-four/index.html`. Compare each slower lookout read
+with its original, alongside the corrected boatswain 02 and deckhand 03A.
+The default is 01E slow. The edits add 100 ms to three phrase breaks and
+use pitch-preserving FFmpeg atempo (0.87 for 01E and 0.82 for 01C).
+Both versions are saved under `crew/alternates/`.

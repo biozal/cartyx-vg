@@ -6,7 +6,7 @@ from audition import ROOT, np, sf
 from casting_page import pack
 
 crew = Path(__file__).with_name("crew")
-folder = ROOT / "crew" / "round-three"
+folder = ROOT / "crew" / "round-four"
 folder.mkdir(parents=True, exist_ok=True)
 page = """<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -23,12 +23,12 @@ label{display:block;font-size:15px;cursor:pointer}
 input{accent-color:#8cddc6;margin-right:8px}
 audio{width:100%;height:39px;margin-top:12px;display:block}
 .playing{color:#8cddc6}.fixed{grid-column:span 2}
-.options{grid-template-columns:repeat(3,minmax(0,1fr))}
+.options{grid-template-columns:repeat(2,minmax(0,1fr))}.bar{margin-bottom:24px}.options>div:has(:checked){color:#9bdbcd}
 @media(max-width:780px){section,.bar,.options{grid-template-columns:minmax(0,1fr);gap:16px}.fixed{grid-column:auto}h1{font-size:34px}}
 </style>
-<header>Cartyx &nbsp; / &nbsp; Ship crew &nbsp; / &nbsp; Round 3</header>
+<header>Cartyx &nbsp; / &nbsp; Ship crew &nbsp; / &nbsp; Round 4</header>
 <h1>Maine to Boston</h1>
-<p>Choose a lookout, then play the crew together. The boatswain and deckhand stay the same.</p>
+<p>Compare the slower readings with the originals. Select a take to hear it with the boatswain and deckhand.</p>
 <div class="bar"><button id="play">▶ Play crew</button><output aria-live="polite"></output></div>"""
 
 
@@ -36,12 +36,15 @@ def player(code, path):
     return f'<audio id="a{code}" controls aria-label="Voice {code}" src="{pack(path)["src"]}"></audio>'
 
 
-page += '<h2>Lookout</h2><section class="options">'
-for code, note in [("01C", "Dry rasp"), ("01D", "Firm call"), ("01E", "Low growl")]:
-    checked = "checked" if code == "01C" else ""
-    page += f'<div><label><input type="radio" name="v01" value="{code}" {checked}>{code} · {note}</label>'
-    page += player(code, crew / "alternates" / f"{code}.wav") + "</div>"
-page += "</section>"
+for code, note in [("01E", "Low growl"), ("01C", "Dry rasp")]:
+    page += f'<h2>Lookout {code} · {note}</h2><section class="options">'
+    for suffix, label in [("-slow", "Slower"), ("", "Original")]:
+        key = code + suffix
+        path = crew / "alternates" / f"{key}.wav"
+        checked = "checked" if key == "01E-slow" else ""
+        page += f'<div><label><input type="radio" name="v01" value="{key}" {checked}>{label} · {sf.info(path).duration:.1f} s</label>'
+        page += player(key, path) + "</div>"
+    page += "</section>"
 with TemporaryDirectory(dir=folder) as tmp:
     wav = Path(tmp) / "boatswain.wav"
     a, b = [sf.read(crew / f"Boatswain{suffix}.wav") for suffix in ("", "-2")]
