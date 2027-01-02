@@ -417,40 +417,18 @@ def main():
         city.box((fbx, fby + hh, 15.0), (fbw + 24.0, 24.0, 30.0), BRICK)
         add_ground_rect(fbx - hw + 10.0, fbx + hw - 10.0, fby - hh + 10.0, fby + hh - 10.0, 22.0, SOIL)
 
-    # Historic 1840s Wrought-Iron Fence Helper (granite curb + horizontal rails + dense pickets + newel finials!)
-    def build_iron_fence_y(fx, y_start, y_end, gaps):
-        y = float(y_start)
-        step = 185.0
-        idx = 0
-        while y <= float(y_end) + 1.0:
-            if not any(abs(y - gy) < gr for gy, gr in gaps):
-                city.box((fx, y, 22.0), (30.0, step + 2.0, 44.0), STONE)
-                city.box((fx, y, 64.0), (10.0, step + 2.0, 8.0), IRON)
-                city.box((fx, y, 134.0), (10.0, step + 2.0, 8.0), IRON)
-                for p_off in (-62.0, 0.0, 62.0):
-                    city.spar((fx, y + p_off, 44.0), (fx, y + p_off, 148.0), 3.6, IRON, n=6)
-                if idx % 2 == 0:
-                    city.spar((fx, y - step * 0.5, 44.0), (fx, y - step * 0.5, 160.0), 6.2, IRON, n=6)
-                    city.box((fx, y - step * 0.5, 164.0), (12.0, 12.0, 12.0), GOLD)
-            y += step
-            idx += 1
-        for gy, gr in gaps:
-            for sg in (-1.0, 1.0):
-                city.box((fx, gy + sg * (gr + 16.0), 92.0), (54.0, 54.0, 184.0), STONE)
-                city.box((fx, gy + sg * (gr + 16.0), 192.0), (66.0, 66.0, 18.0), STONE)
-                city.box((fx, gy + sg * (gr + 16.0), 208.0), (22.0, 22.0, 16.0), GOLD)
-
+    # Historic 1840s Wrought-Iron Fence Helper (exact interval-clipped spans, ZERO corner/gate overhang!)
     # Granary Burying Ground (NE corner of Tremont St. North of Park Street Church — exact 1840 map!)
     add_ground_rect(4320.0, 5650.0, 4680.0, 5760.0, 3.5, GRASS)
-    build_iron_fence_y(4320.0, 4680, 5760, [])
+    lm2.iron_fence_span_y(city, 4320.0, 4680.0, 5760.0, [], end_piers=True)
 
     # Boston Common Historic Wrought-Iron Perimeter Fence with Wide Open Granite-Pillared Gates!
     common_east_gaps = [(2670.0, 290.0), (700.0, 290.0), (-3600.0, 290.0)]
-    build_iron_fence_y(7000.0, -6080, 5280, common_east_gaps)
+    lm2.iron_fence_span_y(city, 7000.0, -6080.0, 5280.0, common_east_gaps, end_piers=True)
     common_west_gaps = [(0.0, 320.0), (2670.0, 290.0), (-3600.0, 290.0)]
-    build_iron_fence_y(13600.0, -6080, 5280, common_west_gaps)
+    lm2.iron_fence_span_y(city, 13600.0, -6080.0, 5280.0, common_west_gaps, end_piers=True)
     # Public Garden West Boundary Wrought-Iron Fence (framing the botanical garden edge!)
-    build_iron_fence_y(18600.0, -5580, 4780, [(0.0, 320.0)])
+    lm2.iron_fence_span_y(city, 18600.0, -5580.0, 4780.0, [(0.0, 320.0)], end_piers=True)
 
     # Red-brick Boston sidewalks flanking Washington St., Tremont Row & Charles St. shops!
     def add_sidewalk_strip(x_front, y0, y1, depth=215.0):
@@ -774,8 +752,8 @@ def main():
         (12450, -4750, 1320, 'Tree_Pine',    True),
         (11150, -5150, 1060, 'Tree_Verdant', True),
         # Public Garden lush botanical groves framing the Lagoon, Flowerbeds & Footbridge!
-        (15150,  3100, 1260, 'Tree_Verdant', True),
-        (15350,  3950,  940, 'Tree_Elm',     True),
+        (16150,  3100, 1260, 'Tree_Verdant', True),
+        (16350,  3950,  940, 'Tree_Elm',     True),
         (15150, -2650, 1300, 'Tree_Elm',     True),
         (15150, -4200, 1280, 'Tree_Pine',    True),
         (17850,  2850, 1340, 'Tree_Elm',     True),

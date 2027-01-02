@@ -316,60 +316,15 @@ def main():
     lm3.louisburg_statue(city, 12380.0, -520.0, ground_z(12380.0) + 4.0)
     lm3.louisburg_statue(city, 12380.0,  720.0, ground_z(12380.0) + 4.0)
 
-    # Historic 1840s Wrought-Iron Square Perimeter Fence Helper (granite curb + rails + pickets + gilded finials!)
-    def build_iron_fence_y(fx, y_start, y_end, gaps):
-        y = float(y_start)
-        step = 180.0
-        idx = 0
-        gz = ground_z(fx)
-        while y <= float(y_end) + 1.0:
-            if not any(abs(y - gy) < gr for gy, gr in gaps):
-                city.box((fx, y, gz + 20.0), (28.0, step + 2.0, 40.0), STONE)
-                city.box((fx, y, gz + 60.0), (10.0, step + 2.0, 8.0), IRON)
-                city.box((fx, y, gz + 128.0), (10.0, step + 2.0, 8.0), IRON)
-                for p_off in (-60.0, 0.0, 60.0):
-                    city.spar((fx, y + p_off, gz + 40.0), (fx, y + p_off, gz + 142.0), 3.4, IRON, n=6)
-                if idx % 2 == 0:
-                    city.spar((fx, y - step * 0.5, gz + 40.0), (fx, y - step * 0.5, gz + 154.0), 5.8, IRON, n=6)
-                    city.box((fx, y - step * 0.5, gz + 158.0), (11.0, 11.0, 11.0), GOLD)
-            y += step
-            idx += 1
-        for gy, gr in gaps:
-            for sg in (-1.0, 1.0):
-                city.box((fx, gy + sg * (gr + 16.0), gz + 86.0), (50.0, 50.0, 172.0), STONE)
-                city.box((fx, gy + sg * (gr + 16.0), gz + 180.0), (62.0, 62.0, 18.0), STONE)
-                city.box((fx, gy + sg * (gr + 16.0), gz + 196.0), (20.0, 20.0, 16.0), GOLD)
-
-    def build_iron_fence_x(fy, x_start, x_end, gaps):
-        x = float(x_start)
-        step = 180.0
-        idx = 0
-        while x <= float(x_end) + 1.0:
-            if not any(abs(x - gx) < gr for gx, gr in gaps):
-                gz = ground_z(x)
-                city.box((x, fy, gz + 20.0), (step + 2.0, 28.0, 40.0), STONE)
-                city.box((x, fy, gz + 60.0), (step + 2.0, 10.0, 8.0), IRON)
-                city.box((x, fy, gz + 128.0), (step + 2.0, 10.0, 8.0), IRON)
-                for p_off in (-60.0, 0.0, 60.0):
-                    gzp = ground_z(x + p_off)
-                    city.spar((x + p_off, fy, gzp + 40.0), (x + p_off, fy, gzp + 142.0), 3.4, IRON, n=6)
-                if idx % 2 == 0:
-                    gzp = ground_z(x - step * 0.5)
-                    city.spar((x - step * 0.5, fy, gzp + 40.0), (x - step * 0.5, fy, gzp + 154.0), 5.8, IRON, n=6)
-                    city.box((x - step * 0.5, fy, gzp + 158.0), (11.0, 11.0, 11.0), GOLD)
-            x += step
-            idx += 1
-
-    # Enclose Pemberton Square & Louisburg Square with wide open walkable gates!
-    build_iron_fence_y(ps_x0, ps_y0, ps_y1, [(0.0, 230.0)])
-    build_iron_fence_y(ps_x1, ps_y0, ps_y1, [(0.0, 230.0)])
-    build_iron_fence_x(ps_y0, ps_x0, ps_x1, [(2050.0, 230.0)])
-    build_iron_fence_x(ps_y1, ps_x0, ps_x1, [(2050.0, 230.0)])
-
-    build_iron_fence_y(ls_x0, ls_y0, ls_y1, [(100.0, 240.0)])
-    build_iron_fence_y(ls_x1, ls_y0, ls_y1, [(100.0, 240.0)])
-    build_iron_fence_x(ls_y0, ls_x0, ls_x1, [(12380.0, 240.0)])
-    build_iron_fence_x(ls_y1, ls_x0, ls_x1, [(12380.0, 240.0)])
+    # Enclose Pemberton Square & Louisburg Square with exact interval-clipped wrought-iron fences (ZERO corner overhang, pillared gates on all 4 sides!)
+    lm2.iron_fence_rect(city, ps_x0, ps_x1, ps_y0, ps_y1,
+                        gaps_x0=[(0.0, 220.0)], gaps_x1=[(0.0, 220.0)],
+                        gaps_y0=[(2050.0, 220.0)], gaps_y1=[(2050.0, 220.0)],
+                        ground_z_fn=ground_z)
+    lm2.iron_fence_rect(city, ls_x0, ls_x1, ls_y0, ls_y1,
+                        gaps_x0=[(100.0, 230.0)], gaps_x1=[(100.0, 230.0)],
+                        gaps_y0=[(12380.0, 230.0)], gaps_y1=[(12380.0, 230.0)],
+                        ground_z_fn=ground_z)
 
     # Red-brick Beacon Hill sidewalks flanking Federal townhouse & shop rows!
     def add_sidewalk_strip(x_front, y0, y1, depth=215.0):
@@ -424,13 +379,13 @@ def main():
         city.box((x, y, gz + 280.0), (14, 14, 12), GOLD)
         mount_wall_plaque(x, y, gz + 234.0, label, w=210.0, h=78.0)
 
-    def build_townhouse(bx, by, bw, fl, col, trm, rf, dr, bid, plaque_label, street_name):
+    def build_townhouse(bx, by, bw, fl, col, trm, rf, dr, bid, plaque_label, street_name, side_windows=(True, True)):
         depth = min(bw, 630.0)
         gz_front = ground_z(bx, by)
         gz_back = ground_z(bx + depth, by)
         z_base = gz_back if (gz_back - gz_front) > 2.0 else gz_front
         def _one(m):
-            m.home(bx, by, bw, fl, col, '', trm, rf, door=dr)
+            m.home(bx, by, bw, fl, col, '', trm, rf, door=dr, side_windows=side_windows)
             if (gz_back - gz_front) > 2.0:
                 rise = gz_back - gz_front
                 p_h = rise + 38.0
@@ -456,42 +411,52 @@ def main():
     #    - Period commerce is clustered strictly along Charles St. (foot of the hill) & Pemberton Law Chambers.
     # =========================================================================
     townhouses = [
-        # Row 1 — Somerset St. & Pemberton Square (2 private residences + Pemberton Law Chambers + north residence)
-        (1250, -4050, 820, 4, BRICK, BLUE,  False, (D_GEORGIAN_W, C_BLACK),   'C3-R1-1', '',                        'Somerset St.'),
-        (1250, -3190, 820, 4, BRICK, RED,   True,  (D_GEORGIAN_W, C_OXBLOOD), 'C3-R1-2', '',                        'Somerset St.'),
+        # Row 1 — Somerset St. & Pemberton Square (true zero-gap flush Beacon Hill brick terraces!)
+        (1250, -3970, 820, 4, BRICK, BLUE,  False, (D_GEORGIAN_W, C_BLACK),   'C3-R1-1', '',                        'Somerset St.'),
+        (1250, -3150, 820, 4, BRICK, RED,   True,  (D_GEORGIAN_W, C_OXBLOOD), 'C3-R1-2', '',                        'Somerset St.'),
         (1250, -2330, 820, 3, BRICK, GREEN, False, (D_GLAZED_W,   C_GREEN),   'C3-R1-3', 'PEMBERTON LAW CHAMBERS',  'Pemberton Sq.'),
         (1250,  3960, 820, 4, BRICK, BLUE,  False, (D_GEORGIAN_W, C_NAVY),    'C3-R1-4', '',                        'Pemberton Sq.'),
-        # Row 2 — Bowdoin St., Beacon & Mt. Vernon East Slope (2 tight residential Beacon Hill rowhouse terraces!)
-        (4320, -4160, 820, 4, BRICK, BLUE,  False, (D_GEORGIAN_W, C_BLACK),   'C3-R2-1', '',                        'Beacon St.'),
-        (4320, -3300, 820, 4, BRICK, RED,   True,  (D_GEORGIAN_W, C_OXBLOOD), 'C3-R2-2', '',                        'Beacon St.'),
+        # Row 2 — Bowdoin St., Beacon & Mt. Vernon East Slope (zero-gap connected brick rowhouse terraces!)
+        (4320, -4080, 820, 4, BRICK, BLUE,  False, (D_GEORGIAN_W, C_BLACK),   'C3-R2-1', '',                        'Beacon St.'),
+        (4320, -3260, 820, 4, BRICK, RED,   True,  (D_GEORGIAN_W, C_OXBLOOD), 'C3-R2-2', '',                        'Beacon St.'),
         (4320, -2440, 820, 3, BRICK, SAGE,  False, (D_GEORGIAN_W, C_WALNUT),  'C3-R2-3', '',                        'Joy St.'),
-        (4320, -1000, 820, 4, BRICK, BLUE,  False, (D_GEORGIAN_W, C_BLACK),   'C3-R2-4', '',                        'Beacon St.'),
-        (4320,  -140, 820, 4, BRICK, RED,   True,  (D_GEORGIAN_W, C_OXBLOOD), 'C3-R2-5', '',                        'Mt. Vernon St.'),
-        (4320,   720, 820, 4, BRICK, BLUE,  False, (D_GEORGIAN_W, C_NAVY),    'C3-R2-6', '',                        'Mt. Vernon St.'),
-        (4320,  1580, 820, 3, BRICK, GREEN, True,  (D_GEORGIAN_W, C_GREEN),   'C3-R2-7', '',                        'Bowdoin St.'),
-        # Row 3 — Beacon Hill Summit flanking Hancock House & State House (tight residential Beacon & Pinckney rows!)
-        (7700, -4460, 820, 4, BRICK, RED,   True,  (D_GEORGIAN_W, C_OXBLOOD), 'C3-R3-1', '',                        'Beacon St.'),
+        (4320,  -940, 820, 4, BRICK, BLUE,  False, (D_GEORGIAN_W, C_BLACK),   'C3-R2-4', '',                        'Beacon St.'),
+        (4320,  -120, 820, 4, BRICK, RED,   True,  (D_GEORGIAN_W, C_OXBLOOD), 'C3-R2-5', '',                        'Mt. Vernon St.'),
+        (4320,   700, 820, 4, BRICK, BLUE,  False, (D_GEORGIAN_W, C_NAVY),    'C3-R2-6', '',                        'Mt. Vernon St.'),
+        (4320,  1520, 820, 3, BRICK, GREEN, True,  (D_GEORGIAN_W, C_GREEN),   'C3-R2-7', '',                        'Bowdoin St.'),
+        # Row 3 — Beacon Hill Summit flanking Hancock House & State House (zero-gap connected Beacon & Pinckney rows!)
+        (7700, -4420, 820, 4, BRICK, RED,   True,  (D_GEORGIAN_W, C_OXBLOOD), 'C3-R3-1', '',                        'Beacon St.'),
         (7700, -3600, 820, 4, BRICK, BLUE,  False, (D_GEORGIAN_W, C_BLACK),   'C3-R3-2', '',                        'Beacon St.'),
         (7700,  2920, 820, 4, BRICK, BLUE,  False, (D_GEORGIAN_W, C_NAVY),    'C3-R3-3', '',                        'Mt. Vernon St.'),
-        (7700,  3780, 820, 4, BRICK, SAGE,  True,  (D_GEORGIAN_W, C_GREEN),   'C3-R3-4', '',                        'Pinckney St.'),
-        (7700,  4600, 760, 3, BRICK, RED,   False, (D_GEORGIAN_W, C_OXBLOOD), 'C3-R3-5', '',                        'Pinckney St.'),
+        (7700,  3740, 820, 4, BRICK, SAGE,  True,  (D_GEORGIAN_W, C_GREEN),   'C3-R3-4', '',                        'Pinckney St.'),
+        (7700,  4530, 760, 3, BRICK, RED,   False, (D_GEORGIAN_W, C_OXBLOOD), 'C3-R3-5', '',                        'Pinckney St.'),
         # Row 4 — Mt. Vernon St., narrow 5.2 m Acorn St. cobblestone alley & Louisburg Square residences!
-        (11350, -4380, 820, 3, BRICK, RED,  True,  (D_GEORGIAN_W, C_OXBLOOD), 'C3-R4-1', '',                        'West Cedar St.'),
+        (11350, -4340, 820, 3, BRICK, RED,  True,  (D_GEORGIAN_W, C_OXBLOOD), 'C3-R4-1', '',                        'West Cedar St.'),
         (11350, -3520, 820, 3, BRICK, BLUE, False, (D_GEORGIAN_W, C_BLACK),   'C3-R4-2', '',                        'Acorn St.'),
         (11350, -2160, 820, 4, BRICK, RED,  False, (D_GEORGIAN_W, C_OXBLOOD), 'C3-R4-3', '',                        'Acorn St.'),
-        (11350, -1340, 740, 4, BRICK, BLUE, True,  (D_GEORGIAN_W, C_NAVY),    'C3-R4-4', '',                        'Louisburg Sq.'),
+        (11350, -1380, 740, 4, BRICK, BLUE, True,  (D_GEORGIAN_W, C_NAVY),    'C3-R4-4', '',                        'Louisburg Sq.'),
         (11350,  1880, 820, 4, BRICK, RED,  False, (D_GEORGIAN_W, C_OXBLOOD), 'C3-R4-5', '',                        'Mt. Vernon St.'),
-        # Row 5 — Charles Street (authentic mix of neighborhood storefronts + brick residences!)
-        (14850, -4220, 800, 3, BRICK, BLUE,  False, (D_GEORGIAN_W, C_BLACK),  'C3-R5-1', '',                        'Charles St.'),
-        (14850, -3380, 800, 3, BRICK, GREEN, False, (D_GLAZED_W,   C_GREEN),  'C3-R5-2', 'CHARLES ST. BOOKSHOP',    'Charles St.'),
-        (14850, -2540, 800, 3, WOOD,  SAGE,  True,  (D_GEORGIAN_W, C_WALNUT), 'C3-R5-3', '',                        'Charles St.'),
+        # Row 5 — Charles Street (zero-gap connected storefronts & brick residences!)
+        (14850, -4100, 800, 3, BRICK, BLUE,  False, (D_GEORGIAN_W, C_BLACK),  'C3-R5-1', '',                        'Charles St.'),
+        (14850, -3300, 800, 3, BRICK, GREEN, False, (D_GLAZED_W,   C_GREEN),  'C3-R5-2', 'CHARLES ST. BOOKSHOP',    'Charles St.'),
+        (14850, -2500, 800, 3, WOOD,  SAGE,  True,  (D_GEORGIAN_W, C_WALNUT), 'C3-R5-3', '',                        'Charles St.'),
         (14850, -1700, 800, 3, BRICK, BLUE,  False, (D_GLAZED_W,   C_NAVY),   'C3-R5-4', 'BEACON HILL APOTHECARY',  'Charles St.'),
         (14850,  2080, 800, 3, BRICK, BLUE,  False, (D_GEORGIAN_W, C_BLACK),  'C3-R5-5', '',                        'Charles St.'),
-        (14850,  2920, 800, 3, BRICK, GREEN, True,  (D_GLAZED_W,   C_GREEN),  'C3-R5-6', 'CHARLES ST. PROVISIONER', 'Charles St.'),
-        (14850,  3760, 800, 3, BRICK, RED,   False, (D_TAVERN_W,   C_NATIVE), 'C3-R5-7', 'CAMBRIDGE ST. TAVERN',    'Charles & Cambridge'),
+        (14850,  2880, 800, 3, BRICK, GREEN, True,  (D_GLAZED_W,   C_GREEN),  'C3-R5-6', 'CHARLES ST. PROVISIONER', 'Charles St.'),
+        (14850,  3680, 800, 3, BRICK, RED,   False, (D_TAVERN_W,   C_NATIVE), 'C3-R5-7', 'CAMBRIDGE ST. TAVERN',    'Charles & Cambridge'),
     ]
-    for t_spec in townhouses:
-        build_townhouse(*t_spec)
+    for idx_t, t_spec in enumerate(townhouses):
+        bx, by, bw = t_spec[0], t_spec[1], t_spec[2]
+        y0_t, y1_t = by - bw * 0.5, by + bw * 0.5
+        has_left = any(
+            j != idx_t and abs(o[0] - bx) < 120.0 and abs((o[1] + o[2] * 0.5) - y0_t) < 160.0
+            for j, o in enumerate(townhouses)
+        )
+        has_right = any(
+            j != idx_t and abs(o[0] - bx) < 120.0 and abs((o[1] - o[2] * 0.5) - y1_t) < 160.0
+            for j, o in enumerate(townhouses)
+        )
+        build_townhouse(*t_spec, side_windows=(not has_left, not has_right))
 
     # =========================================================================
     # 5. ALL 6 HANDCRAFTED 100% WATERTIGHT 3D BEACON HILL HERO LANDMARKS!

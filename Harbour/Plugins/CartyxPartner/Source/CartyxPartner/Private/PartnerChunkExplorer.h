@@ -141,6 +141,12 @@ public:
             DrawParkRect(1150, 2950, -950, 950, FLinearColor(0.08f, 0.24f, 0.12f, 0.85f));      // Pemberton Square Green
             DrawParkRect(11380, 13380, -950, 1150, FLinearColor(0.08f, 0.24f, 0.12f, 0.85f));   // Louisburg Square Oval Park
         }
+        else if (ChunkIdx == 4)
+        {
+            DrawParkRect(11380, 13680, -4650, -2900, FLinearColor(0.08f, 0.24f, 0.12f, 0.85f)); // Hospital Green
+            DrawParkRect(14850, 18500, -9000, 9000, FLinearColor(0.06f, 0.22f, 0.38f, 0.90f));  // Charles River!
+            DrawParkRect(18500, 24000, -9000, 9000, FLinearColor(0.08f, 0.20f, 0.10f, 0.85f));  // East Cambridge Shore
+        }
 
         // 3. Draw every building & landmark footprint right on the compass map!
         if (Buildings)
@@ -210,8 +216,20 @@ public:
             { 1150,     0, 2950,     0, true},  // Pemberton Sq. walk
             {11380,   100,13380,   100, true},  // Louisburg Sq. walk
         };
-        const FSeg* SegsPtr = (ChunkIdx == 3) ? SegsChunk3 : ((ChunkIdx == 2) ? SegsChunk2 : SegsChunk1);
-        const int32 SegsNum = (ChunkIdx == 3) ? UE_ARRAY_COUNT(SegsChunk3) : ((ChunkIdx == 2) ? UE_ARRAY_COUNT(SegsChunk2) : UE_ARRAY_COUNT(SegsChunk1));
+        static const FSeg SegsChunk4[] = {
+            {  620, -4600,  620,  4600, false}, // Hanover St. & Bowdoin Sq.
+            { 3600, -4600, 3600,  4600, false}, // Merrimac & Portland St.
+            { 6850, -4600, 6850,  4600, false}, // Chambers, Green & Leverett St.
+            {10550, -4600,10550,  4600, false}, // Blossom & Causeway St.
+            {14300, -4600,14300,  4600, false}, // Charles River Embankment
+            {  620, -1850,10550, -1850, false}, // Green / Allen St.
+            {  620,  1400,14300,  1400, false}, // Travers / Friend St.
+            {11380, -3775,13680, -3775, true},  // Hospital Green walk
+            {14800,  -120,18500,  -120, true},  // Canal Bridge (1809)
+            {14800,  3540,18500,  3540, true},  // Lowell R.R. & Warren Bridge (1828)
+        };
+        const FSeg* SegsPtr = (ChunkIdx == 4) ? SegsChunk4 : ((ChunkIdx == 3) ? SegsChunk3 : ((ChunkIdx == 2) ? SegsChunk2 : SegsChunk1));
+        const int32 SegsNum = (ChunkIdx == 4) ? UE_ARRAY_COUNT(SegsChunk4) : ((ChunkIdx == 3) ? UE_ARRAY_COUNT(SegsChunk3) : ((ChunkIdx == 2) ? UE_ARRAY_COUNT(SegsChunk2) : UE_ARRAY_COUNT(SegsChunk1)));
         for (int32 si = 0; si < SegsNum; ++si)
         {
             const auto& S = SegsPtr[si];
@@ -308,8 +326,24 @@ public:
             {12350,  3350, TEXT("West Church"),  true},
             {15750,   400, TEXT("Charles Mtg"),  true},
         };
-        const FMapLabel* LblPtr = (ChunkIdx == 3) ? LabelsC3 : ((ChunkIdx == 2) ? LabelsC2 : LabelsC1);
-        const int32 LblNum = (ChunkIdx == 3) ? UE_ARRAY_COUNT(LabelsC3) : ((ChunkIdx == 2) ? UE_ARRAY_COUNT(LabelsC2) : UE_ARRAY_COUNT(LabelsC1));
+        static const FMapLabel LabelsC4[] = {
+            {  620, -2800, TEXT("Hanover St"),   false},
+            { 3600, -2200, TEXT("Merrimac St"),  false},
+            { 3600,   600, TEXT("Portland St"),  false},
+            { 6850,   200, TEXT("Leverett St"),  false},
+            { 6850, -3400, TEXT("Chambers St"),  false},
+            {10550,   800, TEXT("Causeway St"),  false},
+            {16600,  -120, TEXT("Canal Bridge"), false},
+            {16600,  3540, TEXT("Warren Br."),   false},
+            { 1920,  -350, TEXT("American Ho."), true},
+            { 5240,  2380, TEXT("Nat'l Theatre"),true},
+            { 8600, -1820, TEXT("Green St Ch."), true},
+            { 8580,  2640, TEXT("Leverett Jail"),true},
+            {12360, -1480, TEXT("M.G.H."),       true},
+            {12420,  3540, TEXT("Lowell Depot"), true},
+        };
+        const FMapLabel* LblPtr = (ChunkIdx == 4) ? LabelsC4 : ((ChunkIdx == 3) ? LabelsC3 : ((ChunkIdx == 2) ? LabelsC2 : LabelsC1));
+        const int32 LblNum = (ChunkIdx == 4) ? UE_ARRAY_COUNT(LabelsC4) : ((ChunkIdx == 3) ? UE_ARRAY_COUNT(LabelsC3) : ((ChunkIdx == 2) ? UE_ARRAY_COUNT(LabelsC2) : UE_ARRAY_COUNT(LabelsC1)));
         for (int32 li = 0; li < LblNum; ++li)
         {
             const auto& L = LblPtr[li];
@@ -328,9 +362,9 @@ public:
                 L.IsLandmark ? FLinearColor(0.98f, 0.86f, 0.52f, 1.f) : FLinearColor(0.88f, 0.93f, 0.98f, 0.96f));
         }
 
-        // 6. Objective beacon clamped to bezel (C1: King's Chapel; C2: Frog Pond; C3: Massachusetts State House!)
+        // 6. Objective beacon clamped to bezel (C1: King's Chapel; C2: Frog Pond; C3: State House; C4: MGH!)
         const FVector2D BeaconP = ClampDisc(
-            (ChunkIdx == 3) ? ToMap(8750.0, 600.0) : ((ChunkIdx == 2) ? ToMap(10100.0, 700.0) : ToMap(12800.0, -3520.0)), 12.f);
+            (ChunkIdx == 4) ? ToMap(12360.0, -1480.0) : ((ChunkIdx == 3) ? ToMap(8750.0, 600.0) : ((ChunkIdx == 2) ? ToMap(10100.0, 700.0) : ToMap(12800.0, -3520.0))), 12.f);
         FSlateDrawElement::MakeBox(Out, Layer + 5,
             G.ToPaintGeometry(FVector2D(8.f, 8.f), FSlateLayoutTransform(BeaconP - FVector2D(4.f, 4.f))),
             White, ESlateDrawEffect::None, FLinearColor(0.24f, 0.96f, 0.78f, 1.f));
@@ -644,7 +678,16 @@ public:
             { TEXT("6. Acorn Street & West Church"),                     FVector(10620.0, -2850.0, 224.0) },
             { TEXT("7. Charles Street & Meeting House"),                 FVector(13920.0,   400.0, 368.0) },
         };
-        return (ChunkIdx == 3) ? PtsC3 : ((ChunkIdx == 2) ? PtsC2 : PtsC1);
+        static const TArray<FWarpPoint> PtsC4 = {
+            { TEXT("1. Massachusetts General Hospital & Ether Dome"),    FVector(10300.0, -1480.0, 4.0) },
+            { TEXT("2. American House (#9) & Hanover Street"),           FVector(  620.0,  -350.0, 4.0) },
+            { TEXT("3. National Theatre (#16) & Bulfinch Triangle"),     FVector( 3500.0,  2380.0, 4.0) },
+            { TEXT("4. Leverett Street Jail & Stone Gatehouse"),         FVector( 6620.0,  2640.0, 4.0) },
+            { TEXT("5. Green Street Church & West End"),                 FVector( 6620.0, -1820.0, 4.0) },
+            { TEXT("6. Boston & Lowell R.R. Depot & Warren Bridge"),     FVector(10300.0,  3540.0, 4.0) },
+            { TEXT("7. Hospital Green & Canal Bridge (Charles River)"),  FVector(14300.0,  -120.0, 4.0) },
+        };
+        return (ChunkIdx == 4) ? PtsC4 : ((ChunkIdx == 3) ? PtsC3 : ((ChunkIdx == 2) ? PtsC2 : PtsC1));
     }
 
     ~SChunkExplorerOverlay() override { UnregisterInput(); }
@@ -710,9 +753,10 @@ public:
                         .Text_Lambda([this]()
                         {
                             return FText::FromString(
-                                (ChunkIdx == 3) ? TEXT("CARTYX  |  1840s Boston — Chunk #3 (Beacon Hill & State House)") :
+                                (ChunkIdx == 4) ? TEXT("CARTYX  |  1840s Boston — Chunk #4 (West End, Bulfinch Triangle & Depots)") :
+                                ((ChunkIdx == 3) ? TEXT("CARTYX  |  1840s Boston — Chunk #3 (Beacon Hill & State House)") :
                                 ((ChunkIdx == 2) ? TEXT("CARTYX  |  1840s Boston — Chunk #2 (Common & Tremont Row)") :
-                                                   TEXT("CARTYX  |  1840s Boston — Chunk #1 (Harbor & King's Chapel)")));
+                                                   TEXT("CARTYX  |  1840s Boston — Chunk #1 (Harbor & King's Chapel)"))));
                         })
                     ]
                     + SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 4.f, 0.f, 0.f))
@@ -1023,19 +1067,40 @@ public:
             { 25, 0.99f, 11250,   100, 13500,   100, 120.0, ENPCActivity::Patrol,   2, 0 }, // Louisburg Sq. walk
             { 28, 0.96f, 11100, -2850, 13600, -2850, 116.0, ENPCActivity::Patrol,   2, 0 }, // Acorn St. cobblestone lane
         };
-        if (ChunkIdx == 2 || ChunkIdx == 3)
+        static const FNPCSpec SpecsC4[] = {
+            // Conversing West End townsfolk outside MGH, American House, National Theatre & Lowell Depot!
+            { 21, 0.97f, 10620, -1720, 10620, -1720,   0.0, ENPCActivity::Converse, 2, 0 },
+            { 27, 0.99f, 10620, -1595, 10620, -1595,   0.0, ENPCActivity::Converse, 6, 1 },
+            { 10, 0.98f,   820,  -620,   820,  -620,   0.0, ENPCActivity::Converse, 2, 0 },
+            { 12, 1.00f,   820,  -495,   820,  -495,   0.0, ENPCActivity::Converse, 6, 1 },
+            {  5, 0.98f,  3820,  2250,  3820,  2250,   0.0, ENPCActivity::Converse, 2, 0 },
+            { 11, 0.96f,  3820,  2375,  3820,  2375,   0.0, ENPCActivity::Converse, 6, 1 },
+            { 18, 1.00f, 10620,  3250, 10620,  3250,   0.0, ENPCActivity::Converse, 2, 0 },
+            { 19, 0.97f, 10620,  3375, 10620,  3375,   0.0, ENPCActivity::Converse, 6, 1 },
+            // Strolling West End & Bulfinch Triangle residents on audited open streets, Hospital Green & river bridges!
+            {  7, 0.98f,   520, -3800,   520,  3800, 134.0, ENPCActivity::Patrol,   2, 0 }, // Hanover St.
+            {  9, 0.99f,  3500, -3800,  3500,  3800, 138.0, ENPCActivity::Patrol,   2, 0 }, // Merrimac & Portland St.
+            { 13, 0.98f,  6620, -3800,  6620,  3800, 128.0, ENPCActivity::Patrol,   2, 0 }, // Chambers, Green & Leverett St.
+            { 17, 1.00f, 10300, -3800, 10300,  3800, 126.0, ENPCActivity::Patrol,   2, 0 }, // Blossom & Causeway St.
+            { 20, 1.00f, 14180, -3800, 14180,  3200, 130.0, ENPCActivity::Patrol,   2, 0 }, // Causeway Waterfront Promenade
+            { 22, 0.97f, 11300, -3775, 13750, -3775, 116.0, ENPCActivity::Patrol,   2, 0 }, // Hospital Green walk
+            { 25, 0.99f, 14600,  -120, 18100,  -120, 120.0, ENPCActivity::Patrol,   2, 0 }, // Canal Bridge promenade
+            { 28, 0.96f, 14600,  3540, 18100,  3540, 118.0, ENPCActivity::Patrol,   2, 0 }, // Lowell R.R. / Warren Bridge
+        };
+        if (ChunkIdx >= 2)
         {
             BuildTailoredNPCPool();
-            const FNPCSpec* Arr = (ChunkIdx == 3) ? SpecsC3 : SpecsC2;
-            const int32 ArrNum  = (ChunkIdx == 3) ? UE_ARRAY_COUNT(SpecsC3) : UE_ARRAY_COUNT(SpecsC2);
+            const FNPCSpec* Arr = (ChunkIdx == 4) ? SpecsC4 : ((ChunkIdx == 3) ? SpecsC3 : SpecsC2);
+            const int32 ArrNum  = (ChunkIdx == 4) ? UE_ARRAY_COUNT(SpecsC4) : ((ChunkIdx == 3) ? UE_ARRAY_COUNT(SpecsC3) : UE_ARRAY_COUNT(SpecsC2));
             Townsfolk.Reserve(ArrNum);
             int32 TailorIdx = 0;
             for (int32 i = 0; i < ArrNum; ++i)
             {
                 const auto& Sp = Arr[i];
                 FSpriteActor NPC;
-                const FVector A(Sp.AX, Sp.AY, AnalyticalGroundZ(Sp.AX, Sp.AY, ChunkIdx == 2));
-                const FVector B(Sp.BX, Sp.BY, AnalyticalGroundZ(Sp.BX, Sp.BY, ChunkIdx == 2));
+                const bool FlatChunk = (ChunkIdx == 2 || ChunkIdx == 4);
+                const FVector A(Sp.AX, Sp.AY, AnalyticalGroundZ(Sp.AX, Sp.AY, FlatChunk));
+                const FVector B(Sp.BX, Sp.BY, AnalyticalGroundZ(Sp.BX, Sp.BY, FlatChunk));
                 const bool WalksNS = (Sp.Act == ENPCActivity::Patrol) && (Sp.Speed > 1.0)
                     && (FMath::Abs(Sp.BX - Sp.AX) > FMath::Abs(Sp.BY - Sp.AY));
                 bool Ready = false;
@@ -1326,9 +1391,12 @@ public:
     {
         World = InWorld;
         if (!InWorld) return;
-        ChunkIdx = InWorld->GetMapName().Contains(TEXT("Chunk3")) ? 3 : (InWorld->GetMapName().Contains(TEXT("Chunk2")) ? 2 : 1);
+        ChunkIdx = InWorld->GetMapName().Contains(TEXT("Chunk4")) ? 4
+            : (InWorld->GetMapName().Contains(TEXT("Chunk3")) ? 3
+            : (InWorld->GetMapName().Contains(TEXT("Chunk2")) ? 2 : 1));
         if (ChunkIdx == 2) Pos = FVector(3620.0, 3550.0, 4.0);
         else if (ChunkIdx == 3) Pos = FVector(6620.0, 600.0, AnalyticalGroundZ(6620.0, 600.0, false));
+        else if (ChunkIdx == 4) Pos = FVector(10300.0, -1480.0, 4.0);
 
         // Force non-colliding sky, weather curtains, footprint pads, plaques & grass ISM actors to NoCollision at runtime
         // so invisible vertical weather planes or hidden hero pads can NEVER block street walking in any district!
@@ -1456,11 +1524,12 @@ public:
         }
         if (Party.Num() >= 3)
         {
+            const bool FlatChunk = (ChunkIdx == 2 || ChunkIdx == 4);
             Party[0].Pos = Pos;
             Party[1].Pos = Pos + FVector(-110.0, -28.0, 0.0);
-            Party[1].Pos.Z = AnalyticalGroundZ(Party[1].Pos.X, Party[1].Pos.Y);
+            Party[1].Pos.Z = AnalyticalGroundZ(Party[1].Pos.X, Party[1].Pos.Y, FlatChunk);
             Party[2].Pos = Pos + FVector(-215.0,  26.0, 0.0);
-            Party[2].Pos.Z = AnalyticalGroundZ(Party[2].Pos.X, Party[2].Pos.Y);
+            Party[2].Pos.Z = AnalyticalGroundZ(Party[2].Pos.X, Party[2].Pos.Y, FlatChunk);
         }
     }
 
@@ -1579,7 +1648,7 @@ public:
     // Uses a 5-point foot footprint & 0.42f slope threshold so sculpted 3D staircases NEVER drop or snag the player!
     double SampleWalkableGroundZ(double X, double Y, double RefZ) const
     {
-        const double BaseZ = AnalyticalGroundZ(X, Y, ChunkIdx == 2);
+        const double BaseZ = AnalyticalGroundZ(X, Y, ChunkIdx == 2 || ChunkIdx == 4);
         UWorld* W = World.Get();
         if (!W || (ChunkIdx == 1 && X < -80.0)) return BaseZ;
         FCollisionQueryParams Params(SCENE_QUERY_STAT(ChunkStairs), true);
@@ -1642,6 +1711,17 @@ public:
         else if (ChunkIdx == 3)
         {
             if (TryPos.X < -600.0 || TryPos.X > 17200.0 || TryPos.Y < -5100.0 || TryPos.Y > 5100.0) return false;
+        }
+        else if (ChunkIdx == 4)
+        {
+            if (TryPos.X < -600.0 || TryPos.X > 18450.0 || TryPos.Y < -5100.0 || TryPos.Y > 5100.0) return false;
+            // Charles River shoreline at X = 14790: allow walking smoothly across Canal Bridge (Y=-120) & Warren/Lowell Bridge (Y=+3540)!
+            if (TryPos.X > 14790.0)
+            {
+                const bool OnCanalBridge  = FMath::Abs(TryPos.Y - (-120.0)) <= 235.0;
+                const bool OnWarrenBridge = FMath::Abs(TryPos.Y - 3540.0) <= 235.0;
+                if (!OnCanalBridge && !OnWarrenBridge) return false;
+            }
         }
         else
         {
@@ -1719,8 +1799,9 @@ public:
     void LoadBuildingCatalog()
     {
         Buildings.Reset();
-        const TCHAR* TsvRel = (ChunkIdx == 3) ? TEXT("Study/Boston1840/chunk3_buildings.tsv")
-            : ((ChunkIdx == 2) ? TEXT("Study/Boston1840/chunk2_buildings.tsv") : TEXT("Study/Boston1840/chunk1_buildings.tsv"));
+        const TCHAR* TsvRel = (ChunkIdx == 4) ? TEXT("Study/Boston1840/chunk4_buildings.tsv")
+            : ((ChunkIdx == 3) ? TEXT("Study/Boston1840/chunk3_buildings.tsv")
+            : ((ChunkIdx == 2) ? TEXT("Study/Boston1840/chunk2_buildings.tsv") : TEXT("Study/Boston1840/chunk1_buildings.tsv")));
         const FString TsvPath = FPaths::Combine(FPaths::ProjectContentDir(), TsvRel);
         FString Raw;
         if (!FFileHelper::LoadFileToString(Raw, *TsvPath)) return;
@@ -1763,6 +1844,16 @@ public:
             }
         }
 
+        if (ChunkIdx == 4)
+        {
+            if (Pos.X < 1150.0) LocationLabel = TEXT("Hanover Street & Bowdoin Square");
+            else if (Pos.X < 4250.0) LocationLabel = (Pos.Y > 400.0) ? TEXT("Portland Street · Bulfinch Triangle") : TEXT("Merrimac Street · Bulfinch Triangle");
+            else if (Pos.X < 7600.0) LocationLabel = (Pos.Y > 400.0) ? TEXT("Leverett Street") : TEXT("Green & Chambers Street");
+            else if (Pos.X < 11250.0) LocationLabel = (Pos.Y > 800.0) ? TEXT("Causeway Street · Depot Plaza") : TEXT("Blossom & Allen Street · M.G.H.");
+            else if (Pos.X < 14790.0) LocationLabel = (Pos.Y < -2650.0) ? TEXT("Hospital Green · West End") : TEXT("Causeway Waterfront · Charles River");
+            else LocationLabel = (Pos.Y > 1500.0) ? TEXT("Lowell R.R. & Warren Bridge") : TEXT("Canal Bridge · Charles River");
+            return;
+        }
         if (ChunkIdx == 3)
         {
             if (Pos.X < 1150.0) LocationLabel = TEXT("Somerset & Tremont Street");
@@ -1894,9 +1985,11 @@ public:
         static const double RowCutC2[3]   = { -99999.0, 1940.0, 4990.0 };
         static const double RowEnterC3[4] = { 1865.0, 4935.0, 8315.0, 11965.0 };
         static const double RowCutC3[5]   = { -99999.0, 1940.0, 5010.0, 8390.0, 12040.0 };
-        const double* RowEnterX = (ChunkIdx == 3) ? RowEnterC3 : ((ChunkIdx == 2) ? RowEnterC2 : RowEnterC1);
-        const double* RowCutX   = (ChunkIdx == 3) ? RowCutC3   : ((ChunkIdx == 2) ? RowCutC2   : RowCutC1);
-        const int32 NumRows     = (ChunkIdx == 3) ? 4 : ((ChunkIdx == 2) ? 2 : 6);
+        static const double RowEnterC4[4] = { 1865.0, 4935.0, 8315.0, 11965.0 };
+        static const double RowCutC4[5]   = { -99999.0, 1940.0, 5010.0, 8390.0, 12040.0 };
+        const double* RowEnterX = (ChunkIdx == 4) ? RowEnterC4 : ((ChunkIdx == 3) ? RowEnterC3 : ((ChunkIdx == 2) ? RowEnterC2 : RowEnterC1));
+        const double* RowCutX   = (ChunkIdx == 4) ? RowCutC4   : ((ChunkIdx == 3) ? RowCutC3   : ((ChunkIdx == 2) ? RowCutC2   : RowCutC1));
+        const int32 NumRows     = (ChunkIdx == 4 || ChunkIdx == 3) ? 4 : ((ChunkIdx == 2) ? 2 : 6);
         int32 TargetRow = 0;
         for (int32 r = 0; r < NumRows; ++r)
         {
@@ -2198,7 +2291,8 @@ public:
             {
                 UKismetMaterialLibrary::SetVectorParameterValue(W, CamMPC.Get(), TEXT("PlayerPos"),
                     FLinearColor(float(Pos.X), float(Pos.Y), float(Pos.Z), CutawayAlpha));
-                const float StreetCutOn = (ActiveStreetCutX > -9000.0 && (StreetCutFade > 0.005f || PrevStreetCutX > -9000.0)) ? 1.0f : 0.0f;
+                const float CutMode = (ChunkIdx == 2 || ChunkIdx == 4) ? 2.0f : 1.0f;
+                const float StreetCutOn = (ActiveStreetCutX > -9000.0 && (StreetCutFade > 0.005f || PrevStreetCutX > -9000.0)) ? CutMode : 0.0f;
                 UKismetMaterialLibrary::SetVectorParameterValue(W, CamMPC.Get(), TEXT("StreetCut"),
                     FLinearColor(float(ActiveStreetCutX), float(PrevStreetCutX), StreetCutFade, StreetCutOn));
 
@@ -2275,7 +2369,8 @@ public:
                 {
                     const FName NextMap = (ChunkIdx == 1) ? FName(TEXT("/Game/Study/Boston1840_Chunk2"))
                         : ((ChunkIdx == 2) ? FName(TEXT("/Game/Study/Boston1840_Chunk3"))
-                                           : FName(TEXT("/Game/Study/Boston1840_Chunk1")));
+                        : ((ChunkIdx == 3) ? FName(TEXT("/Game/Study/Boston1840_Chunk4"))
+                                           : FName(TEXT("/Game/Study/Boston1840_Chunk1"))));
                     UGameplayStatics::OpenLevel(W, NextMap);
                 }
                 return true;
@@ -2372,6 +2467,11 @@ public:
                 else if (ChunkIdx == 3)
                 {
                     P.X = FMath::Clamp(P.X, -600.0, 17200.0);
+                    P.Y = FMath::Clamp(P.Y, -5100.0, 5100.0);
+                }
+                else if (ChunkIdx == 4)
+                {
+                    P.X = FMath::Clamp(P.X, -600.0, 18450.0);
                     P.Y = FMath::Clamp(P.Y, -5100.0, 5100.0);
                 }
                 else

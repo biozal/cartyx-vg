@@ -1,0 +1,28 @@
+#ID	Name	Street	x0	x1	y0	y1	z_base	z_top
+C4-R1-1	Hanover St. Residence	Hanover St.	1250.0	1880.0	-4680.0	-3860.0	0.0	1212.0
+C4-R1-2	Hanover St. Residence	Hanover St.	1250.0	1880.0	-3860.0	-3040.0	0.0	909.0
+C4-R1-3	HANOVER ST. APOTHECARY	Hanover St.	1250.0	1880.0	-3040.0	-2220.0	0.0	909.0
+C4-R1-4	HANOVER ST. DRY GOODS	Hanover St.	1250.0	1880.0	1470.0	2290.0	0.0	909.0
+C4-R1-5	Bowdoin Sq. Residence	Bowdoin Sq.	1250.0	1880.0	2290.0	3110.0	0.0	1212.0
+C4-R1-6	BOWDOIN SQ. TAVERN	Bowdoin Sq.	1250.0	1880.0	3110.0	3930.0	0.0	909.0
+C4-R1-7	Bowdoin Sq. Residence	Bowdoin Sq.	1250.0	1880.0	3930.0	4730.0	0.0	1212.0
+C4-R2-1	Merrimac St. Residence	Merrimac St.	4320.0	4950.0	-4690.0	-3870.0	0.0	1212.0
+C4-R2-2	Merrimac St. Residence	Merrimac St.	4320.0	4950.0	-3870.0	-3050.0	0.0	909.0
+C4-R2-3	Merrimac St. Residence	Merrimac St.	4320.0	4950.0	-3050.0	-2230.0	0.0	1212.0
+C4-R2-4	MERRIMAC HARNESS SHOP	Merrimac & Friend	4320.0	4950.0	-1530.0	-710.0	0.0	909.0
+C4-R2-5	Portland St. Residence	Portland St.	4320.0	4950.0	-710.0	110.0	0.0	1212.0
+C4-R2-6	Portland St. Residence	Portland St.	4320.0	4950.0	110.0	930.0	0.0	1212.0
+C4-R2-7	Travers St. Residence	Travers St.	4320.0	4950.0	3650.0	4470.0	0.0	1212.0
+C4-R3-1	Chambers St. Residence	Chambers St.	7700.0	8330.0	-4790.0	-3970.0	0.0	909.0
+C4-R3-2	Chambers St. Residence	Chambers St.	7700.0	8330.0	-3970.0	-3150.0	0.0	1212.0
+C4-R3-3	Green St. Residence	Green St.	7700.0	8330.0	-430.0	390.0	0.0	1212.0
+C4-R3-4	Leverett St. Residence	Leverett St.	7700.0	8330.0	390.0	1210.0	0.0	909.0
+C4-R3-5	Leverett St. Residence	Leverett St.	7700.0	8330.0	3870.0	4690.0	0.0	1212.0
+C4-R4-1	Causeway St. Residence	Causeway St.	11350.0	11980.0	370.0	1190.0	0.0	909.0
+C4-R4-2	CAUSEWAY DEPOT INN	Causeway St.	11350.0	11980.0	1190.0	2010.0	0.0	909.0
+C4-B01	AMERICAN HOUSE	Hanover St.	1260.0	2580.0	-1430.0	730.0	0.0	1919.0
+C4-B02	NATIONAL THEATRE	Portland & Travers St.	4220.0	6020.0	1640.0	3120.0	0.0	1354.0
+C4-B03	LEVERETT STREET JAIL	Leverett St.	7720.0	9440.0	1880.0	3400.0	0.0	1164.0
+C4-B04	GREEN STREET CHURCH	Green & Chambers St.	7720.0	9480.0	-2480.0	-1160.0	0.0	2542.0
+C4-B05	MASS. GENERAL HOSPITAL	Allen & Blossom St.	11380.0	13340.0	-2540.0	-420.0	0.0	1814.0
+C4-B06	BOSTON & LOWELL DEPOT	Causeway & Lowell St.	11400.0	13440.0	2620.0	4460.0	0.0	1536.0

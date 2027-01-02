@@ -510,3 +510,101 @@ def garden_footbridge(w: Ward, x0: float, x1: float, cy: float, width: float, z_
     # Stone bridge abutments at both banks
     for bx in (x0 - 28.0, x1 + 28.0):
         w.box((bx, cy, z_bank - 45.0), (76.0, width + 44.0, 110.0), STONE)
+
+
+def _fence_intervals(start: float, end: float, gaps):
+    """Split [start, end] cleanly around (center, half_width) gate openings with ZERO overhang!"""
+    segs = [(float(start), float(end))]
+    for gc, gr in gaps:
+        g0, g1 = float(gc) - float(gr), float(gc) + float(gr)
+        nxt = []
+        for a, b in segs:
+            if g1 <= a or g0 >= b:
+                nxt.append((a, b))
+            else:
+                if a < g0:
+                    nxt.append((a, g0))
+                if b > g1:
+                    nxt.append((g1, b))
+        segs = nxt
+    return [(a, b) for a, b in segs if (b - a) >= 30.0]
+
+
+def _granite_fence_pier(w: Ward, px: float, py: float, gz: float):
+    """Classic 1840s Boston granite corner / gate pier crowned with a gilded finial."""
+    w.box((px, py, gz + 86.0), (50.0, 50.0, 172.0), STONE)
+    w.box((px, py, gz + 180.0), (62.0, 62.0, 18.0), STONE)
+    w.box((px, py, gz + 196.0), (20.0, 20.0, 16.0), GOLD)
+
+
+def iron_fence_span_y(w: Ward, fx: float, y_start: float, y_end: float, gaps=(), ground_z_fn=None, end_piers: bool = True):
+    """Exact interval-clipped Y-axis wrought-iron park fence (ZERO corner overhang, ZERO gate encroachment!)."""
+    gz = float(ground_z_fn(fx)) if ground_z_fn else 0.0
+    for s0, s1 in _fence_intervals(y_start, y_end, gaps):
+        length = s1 - s0
+        ym = 0.5 * (s0 + s1)
+        w.box((fx, ym, gz + 20.0), (28.0, length, 40.0), STONE)
+        w.box((fx, ym, gz + 60.0), (10.0, length, 8.0), IRON)
+        w.box((fx, ym, gz + 128.0), (10.0, length, 8.0), IRON)
+        n_pickets = max(1, int(round((length - 36.0) / 56.0)))
+        if n_pickets >= 1 and length > 40.0:
+            for k in range(n_pickets + 1):
+                py = s0 + 20.0 + (length - 40.0) * (k / float(max(1, n_pickets)))
+                if k % 6 == 0 and 0 < k < n_pickets:
+                    w.spar((fx, py, gz + 40.0), (fx, py, gz + 154.0), 5.6, IRON, n=6)
+                    w.box((fx, py, gz + 158.0), (11.0, 11.0, 11.0), GOLD)
+                else:
+                    w.spar((fx, py, gz + 40.0), (fx, py, gz + 142.0), 3.4, IRON, n=6)
+    # Granite gate piers flanking EVERY open gate strictly outside the clear opening!
+    for gy, gr in gaps:
+        for sg in (-1.0, 1.0):
+            gp = float(gy) + sg * (float(gr) + 25.0)
+            if y_start - 1.0 <= gp <= y_end + 1.0:
+                _granite_fence_pier(w, fx, gp, gz)
+    if end_piers:
+        _granite_fence_pier(w, fx, float(y_start), gz)
+        _granite_fence_pier(w, fx, float(y_end), gz)
+
+
+def iron_fence_span_x(w: Ward, fy: float, x_start: float, x_end: float, gaps=(), ground_z_fn=None, end_piers: bool = False):
+    """Exact interval-clipped X-axis wrought-iron park fence supporting flat & sloped terrain (ZERO overhang!)."""
+    for s0, s1 in _fence_intervals(x_start, x_end, gaps):
+        span = s1 - s0
+        n_bays = max(1, int(math.ceil(span / 200.0))) if ground_z_fn else 1
+        for bi in range(n_bays):
+            a = s0 + span * (bi / float(n_bays))
+            b = s0 + span * ((bi + 1) / float(n_bays))
+            blen = b - a
+            xm = 0.5 * (a + b)
+            gz = float(ground_z_fn(xm)) if ground_z_fn else 0.0
+            w.box((xm, fy, gz + 20.0), (blen + 1.0, 28.0, 40.0), STONE)
+            w.box((xm, fy, gz + 60.0), (blen + 1.0, 10.0, 8.0), IRON)
+            w.box((xm, fy, gz + 128.0), (blen + 1.0, 10.0, 8.0), IRON)
+        n_pickets = max(1, int(round((span - 36.0) / 56.0)))
+        if n_pickets >= 1 and span > 40.0:
+            for k in range(n_pickets + 1):
+                px = s0 + 20.0 + (span - 40.0) * (k / float(max(1, n_pickets)))
+                gzp = float(ground_z_fn(px)) if ground_z_fn else 0.0
+                if k % 6 == 0 and 0 < k < n_pickets:
+                    w.spar((px, fy, gzp + 40.0), (px, fy, gzp + 154.0), 5.6, IRON, n=6)
+                    w.box((px, fy, gzp + 158.0), (11.0, 11.0, 11.0), GOLD)
+                else:
+                    w.spar((px, fy, gzp + 40.0), (px, fy, gzp + 142.0), 3.4, IRON, n=6)
+    for gx, gr in gaps:
+        for sg in (-1.0, 1.0):
+            gp = float(gx) + sg * (float(gr) + 25.0)
+            if x_start - 1.0 <= gp <= x_end + 1.0:
+                gzp = float(ground_z_fn(gp)) if ground_z_fn else 0.0
+                _granite_fence_pier(w, gp, fy, gzp)
+    if end_piers:
+        _granite_fence_pier(w, float(x_start), fy, float(ground_z_fn(x_start)) if ground_z_fn else 0.0)
+        _granite_fence_pier(w, float(x_end), fy, float(ground_z_fn(x_end)) if ground_z_fn else 0.0)
+
+
+def iron_fence_rect(w: Ward, x0: float, x1: float, y0: float, y1: float,
+                    gaps_x0=(), gaps_x1=(), gaps_y0=(), gaps_y1=(), ground_z_fn=None):
+    """Exact rectangular mini-park wrought-iron fence: 4 granite corner piers, 0 cm corner overhang, pillared gates on all 4 sides!"""
+    iron_fence_span_y(w, x0, y0, y1, gaps_x0, ground_z_fn=ground_z_fn, end_piers=True)
+    iron_fence_span_y(w, x1, y0, y1, gaps_x1, ground_z_fn=ground_z_fn, end_piers=True)
+    iron_fence_span_x(w, y0, x0, x1, gaps_y0, ground_z_fn=ground_z_fn, end_piers=False)
+    iron_fence_span_x(w, y1, x0, x1, gaps_y1, ground_z_fn=ground_z_fn, end_piers=False)
