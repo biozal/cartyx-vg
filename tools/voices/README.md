@@ -162,3 +162,11 @@ The page uses 24 kHz mono copies with active speech RMS matching and a peak
 limit. Actual output can differ from the script. Judge the delivery, voice
 consistency and pronunciation together. Blind listening randomizes the order
 once per activation and keeps it consistent across characters until reveal.
+
+## Maine to Boston crew audition
+
+Run `.audition/venv/bin/python -B tools/voices/ship_crew.py` after setup and
+open `.audition/crew/review/index.html`. The page embeds a sequence and six
+separate takes. The three synthetic reference WAVs in `crew/` have matching
+settings files. Alternate spellings in model inputs guide pronunciation only.
+These roles and lines are casting proposals for the requested voyage.

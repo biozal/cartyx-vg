@@ -1,0 +1,23 @@
+{
+  "model": "VoxCPM2",
+  "reference": {
+    "text": "First time in Boston? Here, take my arm. That first step's a long one.",
+    "seed": 1232,
+    "instruct": "Thick working-class Boston Massachusetts accent, native non-rhotic Boston English. Young male Boston dockworker in his early twenties, light nasal tenor, friendly and mischievous, talking to a passenger with a smile.",
+    "lang_code": "english"
+  },
+  "takes": [
+    {
+      "text": "All the way from Maine, and now you wake up? You picked a good time!",
+      "seed": 700,
+      "ref_audio": "Deckhand.wav",
+      "instruct": "Strong Boston Massachusetts American accent, gently teasing, warm and amused"
+    },
+    {
+      "text": "First time in Boston? Watch your step. That hahbah's colder than it looks.",
+      "seed": 442,
+      "ref_audio": "Deckhand.wav",
+      "instruct": "Thick working-class Boston Massachusetts accent, non-rhotic American English, lighthearted and friendly, chuckling"
+    }
+  ]
+}

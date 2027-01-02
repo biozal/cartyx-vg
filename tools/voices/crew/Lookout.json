@@ -1,0 +1,23 @@
+{
+  "model": "Qwen3 VoiceDesign",
+  "reference": {
+    "text": "Boston Harbor! Long Wharf, just off the starboard bow!",
+    "seed": 1230,
+    "instruct": "Thick working-class Boston Massachusetts accent, native non-rhotic Boston English. Female Boston dockworker, early thirties. Bright, clear alto with a bit of rasp, projecting her voice across the deck. Excited and brisk.",
+    "lang_code": "english"
+  },
+  "takes": [
+    {
+      "text": "See that gap in the fog? There's Boston, right there.",
+      "seed": 512,
+      "ref_audio": "Lookout.wav",
+      "instruct": "Strong working class Boston Massachusetts American accent. Calling out confidently over the wind."
+    },
+    {
+      "text": "Boston Hahbah! Long Wharf, just off the stahboard bow!",
+      "seed": 511,
+      "ref_audio": "Lookout.wav",
+      "instruct": "Strong working class Boston Massachusetts American accent. Calling out confidently over the wind."
+    }
+  ]
+}
