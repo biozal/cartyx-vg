@@ -62,7 +62,8 @@ struct FWalker
     TArray<FVector2D> SeatPath;
     float Height=272,DepthOffset=0,StrideScale=1;
     int Facing=0, LastFrame=-1, Breath=0;
-    void Update(FVector2D Where,int Direction,bool Moving,bool Running,double Time,int CastShift=0);
+    float LastCamYaw=-999.f;
+    void Update(FVector2D Where,int Direction,bool Moving,bool Running,double Time,int CastShift=0,float CamYawDeg=0.f);
     int SitBaseFrame() const;
 };
 struct FLine
@@ -102,6 +103,15 @@ struct FStreet
     int DialogueTile(int Actor) const;
     FSkyState Sky;
     FVector2D Player,Focus;
+    // 360-degree orbit + pitch + zoom + smart auto-follow camera for turning Boston streets
+    float CamYaw=0.f,TargetCamYaw=0.f;
+    float CamPitchOffset=0.f,TargetCamPitchOffset=0.f;
+    float CamZoom=1.f,TargetCamZoom=1.f;
+    double ManualCamUntil=-100.;
+    bool AutoCamera=false;
+    void OrbitCamera(float DeltaYawDeg,float DeltaPitchDeg);
+    void ZoomCamera(float DeltaZoom);
+    void ResetCamera();
     FSheet* Sheet=nullptr;
     bool Start(UWorld* World,FSheet& Source);
     void Stop(UWorld* World);

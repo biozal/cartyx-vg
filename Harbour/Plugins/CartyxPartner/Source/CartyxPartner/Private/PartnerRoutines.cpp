@@ -185,7 +185,7 @@ void FStreet::MoveResidents(double Dt)
             ++W.Visits;
         }
         const bool Running=Cue.Act==EAct::Run&&Next!=W.Pos;
-        W.Update(Next,Facing,Next!=W.Pos,Running,Clock+W.Delay,CastShift);
+        W.Update(Next,Facing,Next!=W.Pos,Running,Clock+W.Delay,CastShift,(DockPreview||Room())?0.f:CamYaw);
     }
 }
 

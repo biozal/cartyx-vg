@@ -81,10 +81,12 @@ def traveler(deck=False):
              SpanZ=node('ScalarParameter',-1220,425,parameter_name='Height',default_value=272.),
              Columns=node('ScalarParameter',-1220,716,parameter_name='Columns',default_value=8.),
              Rows=node('ScalarParameter',-1220,860,parameter_name='Rows',default_value=3.),
-             Phase=node('ScalarParameter',-1220,580,parameter_name='Frame',default_value=0.))
+             Phase=node('ScalarParameter',-1220,580,parameter_name='Frame',default_value=0.),
+             CamYaw=node('CollectionParameter',-1220,995,collection=sky_mpc,parameter_name='CameraYaw'))
     uv=node('Custom',-850,0,output_type=u.CustomMaterialOutputType.CMOT_FLOAT2,
         inputs=[props(u.CustomInput(),input_name=k) for k in inp],code='''
-        float2 uv=clamp(float2(.5,.5)+(W.yz-Centre.yz)/float2(SpanY,-SpanZ),.002,.998);
+        float horiz=dot(W.xy-Centre.xy,float2(-sin(CamYaw),cos(CamYaw)));
+        float2 uv=clamp(float2(.5,.5)+float2(horiz,W.z-Centre.z)/float2(SpanY,-SpanZ),.002,.998);
         return (float2(fmod(Phase,Columns),floor(Phase/Columns))+uv)/float2(Columns,Rows);
         ''')
     for k,v in inp.items(): assert M.connect_material_expressions(v,'',uv,k)
@@ -114,8 +116,9 @@ town_mat=boston.material('M_ChapterTown','Boston',lit=True,street=False,sky_mpc=
 panes_mat=boston.material('M_ChapterPanes','Window',glass=True,sky_mpc=sky_mpc)
 deck_mat=sky.chapter_deck_material(sky_mpc)
 water_mat=sky.chapter_water_material(sky_mpc, near_x=PIER_NEAR_X)
-sky_mesh=sky.sky_mesh()
-sky_mat=sky.sky_material(sky_mpc)
+sky_dome_mat=sky.sky_dome_material(sky_mpc)
+sun_mat=sky.sun_material(sky_mpc)
+moon_mat=sky.moon_material(sky_mpc)
 weather_mesh=sky.weather_mesh()
 weather_mat=sky.weather_material(sky_mpc)
 
@@ -220,15 +223,74 @@ for side in (-1,1):
 for label,a in scene.items():
     if label.startswith('Chapter_Channel'):
         a.static_mesh_component.set_material(0,water_mat)
-sky_comp=scene['Boston_Evening'].static_mesh_component
-sky_comp.set_static_mesh(sky_mesh)
-sky_comp.set_material(0,sky_mat)
-for j in (-1,1): place('Evening'+str(j),sky_mesh,sky_mat,(berth.CHANNEL,j*18495,0),lit=False)
+# Replace the legacy flat sky panels & dark distance wall with the Title Screen's real 3D sky rig:
+# SkyAtmosphere + VolumetricCloud + real-time SkyLight + 360-degree 3D Star/Sky Dome + real 3D Sun & 3D Moon spheres!
+if 'Boston_Evening' in scene:
+    be=scene['Boston_Evening']
+    be.static_mesh_component.set_material(0,sky_dome_mat)
+    be.set_actor_hidden_in_game(True)
+    be.static_mesh_component.set_visibility(False)
 for label,a in scene.items():
     if label.startswith('Dock_Distance_'):
-        a.set_actor_location(u.Vector(12500+berth.CHANNEL,0,1800),False,True)
+        a.set_actor_hidden_in_game(True)
+        a.static_mesh_component.set_visibility(False)
     if label.startswith('Dock_SeaMist_'):
         a.get_component_by_class(u.ExponentialHeightFogComponent).set_fog_cutoff_distance(13400.)
+    if label.startswith('Dock_Moon'):
+        props(a.light_component,forward_shading_priority=0)
+
+atmo=actors.spawn_actor_from_class(u.SkyAtmosphere,u.Vector(0,0,0))
+atmo.set_actor_label('Chapter_SkyAtmosphere')
+ac=atmo.get_component_by_class(u.SkyAtmosphereComponent)
+if ac:
+    ac.set_rayleigh_scattering_scale(0.033)
+    ac.set_mie_scattering_scale(0.0018)
+
+vc=actors.spawn_actor_from_class(u.VolumetricCloud,u.Vector(0,0,0))
+vc.set_actor_label('Chapter_VolumetricClouds')
+vcc=vc.get_component_by_class(u.VolumetricCloudComponent)
+if vcc:
+    vcc.set_layer_bottom_altitude(4.5)
+    vcc.set_layer_height(3.2)
+
+sky_light=actors.spawn_actor_from_class(u.SkyLight,u.Vector(0,0,1600))
+sky_light.set_actor_label('Chapter_SkyLight')
+sky_light.tags=[u.Name('BostonSkyLight')]
+slc=sky_light.light_component
+slc.set_mobility(u.ComponentMobility.MOVABLE)
+slc.set_intensity(0.45)
+slc.set_light_color(u.LinearColor(0.48,0.62,0.92,1.0))
+props(slc,real_time_capture=True,source_type=u.SkyLightSourceType.SLS_CAPTURED_SCENE)
+
+sphere=E.load_asset('/Engine/BasicShapes/Sphere')
+assert sphere,'Missing /Engine/BasicShapes/Sphere'
+
+dome_c=place('SkyDome',sphere,sky_dome_mat,(0,0,0),scale=(1400,1400,1400),lit=False)
+dome_c.set_mobility(u.ComponentMobility.MOVABLE)
+props(dome_c,bounds_scale=4.0)
+dome_c.get_owner().tags=[u.Name('BostonSkyDome')]
+
+sun_c=place('Sun3D',sphere,sun_mat,(18760,0,900),scale=(5.6,5.6,5.6),lit=False)
+sun_c.set_mobility(u.ComponentMobility.MOVABLE)
+props(sun_c,bounds_scale=3.0)
+sun_c.get_owner().tags=[u.Name('BostonSun3D')]
+
+moon_c=place('Moon3D',sphere,moon_mat,(18760,-2000,900),scale=(7.2,7.2,7.2),lit=False)
+moon_c.set_mobility(u.ComponentMobility.MOVABLE)
+props(moon_c,bounds_scale=3.0)
+moon_c.get_owner().tags=[u.Name('BostonMoon3D')]
+
+# Real atmospheric celestial rim light aligned colinearly with the active 3D Sun / 3D Moon sphere:
+# drives SkyAtmosphere scattering, VolumetricCloud silver-lining, and specular harbor water reflections!
+rim=actors.spawn_actor_from_class(u.DirectionalLight,u.Vector(0,0,1800),u.Rotator(-14.0,-165.0,0.0))
+rim.set_actor_label('Chapter_CelestialRimLight')
+rim.tags=[u.Name('BostonCelestialRim')]
+rc=rim.light_component
+rc.set_mobility(u.ComponentMobility.MOVABLE)
+rc.set_intensity(0.75)
+rc.set_light_color(u.LinearColor(0.66,0.80,1.0,1.0))
+props(rc,cast_shadows=False,atmosphere_sun_light=True,forward_shading_priority=2,
+      lighting_channels=u.LightingChannels(True,True,False))
 w_comp=place('Weather',weather_mesh,weather_mat,(0,0,0),lit=False)
 w_comp.set_mobility(u.ComponentMobility.MOVABLE)
 props(w_comp,bounds_scale=1.6)

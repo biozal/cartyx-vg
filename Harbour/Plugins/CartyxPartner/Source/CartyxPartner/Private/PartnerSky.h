@@ -5,6 +5,7 @@ class UWorld;
 class ADirectionalLight;
 class AExponentialHeightFog;
 class APointLight;
+class ASkyLight;
 class AStaticMeshActor;
 class UMaterialParameterCollection;
 
@@ -28,6 +29,7 @@ struct FSkyState
     float CurRain = 0.0f;
     float CurRainSpeed = 0.72f;
     float CurSnow = 0.0f;
+    float CameraYawRad = 0.0f;
     double ChangedAt = -100.0;
 
     void Init(UWorld* World);
@@ -47,6 +49,7 @@ struct FSkyState
     FString CloudName() const;
     FString WeatherName() const;
     FString Summary() const;
+    void SetWeatherOrigin(const FVector& Loc);
 
     static float PhaseToHour(ESkyPhase P);
     static float CloudModeToCover(ECloudMode C);
@@ -62,7 +65,12 @@ private:
     TWeakObjectPtr<UMaterialParameterCollection> TideMPC;
     TWeakObjectPtr<ADirectionalLight> BuildingLight;
     TWeakObjectPtr<ADirectionalLight> PierLight;
+    TWeakObjectPtr<ADirectionalLight> CelestialRimLight;
+    TWeakObjectPtr<ASkyLight> SkyLightActor;
     TWeakObjectPtr<AExponentialHeightFog> FogActor;
+    TWeakObjectPtr<AStaticMeshActor> SkyDomeActor;
+    TWeakObjectPtr<AStaticMeshActor> SunActor;
+    TWeakObjectPtr<AStaticMeshActor> MoonActor;
     TWeakObjectPtr<AStaticMeshActor> WeatherActor;
     TArray<FLampEntry> OutdoorLamps;
     float BaseFogStart = 6140.0f;

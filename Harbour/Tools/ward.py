@@ -121,7 +121,28 @@ class Ward(Wharf):
                         px,py=x-85+k*24,cy+j*12-22
                         self.spar((px,py,96),(px,py,111),8,[RED,BRASS,SAGE][i],5,5)
 
-    def home(self,x,y,w,floors,color,name='',trim=GREEN,roof=True,door=None):
+    def side_window(self,x,y,z,w,h,side,detail=False,lit=None):
+        """Authentic 1840s sash window on a Left (side=-1) or Right (side=+1) building side wall."""
+        seed=self.rand.random() if lit is None else lit
+        ny=float(side)
+        def spanel(dy,pw,ph,k,s=None):
+            py=y+ny*dy
+            pts=[(x+i*pw*.5,py,z+ph*j) for i,j in [(-1,0),(1,0),(1,1),(-1,1)]]
+            if side<0: pts=[pts[1],pts[0],pts[3],pts[2]]
+            self.sheet(pts,(0.0,ny,0.0),k,s)
+        spanel(1.0,w+8,h+7,IRON)
+        spanel(2.0,w+4,h+3,IVORY)
+        spanel(3.0,w,h,GLASS,seed)
+        self.box((x,y+ny*6.0,z+h*.5),(w+4,8,5),IVORY)
+        self.box((x,y+ny*7.0,z-3.0),(w+14,18,7),STONE)
+        if detail:
+            self.box((x,y+ny*8.0,z+h+5.0),(w+16,20,10),STONE)
+            for s in (-1,1):
+                self.box((x+s*(w*.5+2),y+ny*4.0,z+h*.5),(4,5,h+4),IVORY)
+                sx=x+s*(w*.73+6)
+                self.box((sx,y+ny*6.0,z+h*.5),(w*.44,10,h+2),GREEN)
+
+    def home(self,x,y,w,floors,color,name='',trim=GREEN,roof=True,door=None,side_windows=(True,True)):
         h=303
         top=h*floors
         depth=min(w,630)
@@ -157,6 +178,18 @@ class Ward(Wharf):
                 self.window(x-2,cy,h*i+67,win,148,i<=1,lit=self.rand.uniform(.10,.91))
                 self.box((x-12,cy,h*i+141),(10,win+4,5),IVORY)
                 self.box((x-18,cy,h*i+60),(24,win+14,7),STONE)
+        # Exposed Left (-Y) & Right (+Y) street/alley-facing side walls get real sash windows (zero blank brick gables!)
+        for side_i, side_dir in ((0, -1), (1, 1)):
+            if not side_windows[side_i]:
+                continue
+            sy = y + side_dir * (w * 0.5)
+            for i in range(floors):
+                for frac in (0.28, 0.72):
+                    self.side_window(x + depth * frac, sy, h * i + 67, 86, 148, side_dir, i <= 1,
+                                     lit=self.rand.uniform(.10, .91))
+            if not roof:
+                self.side_window(x + depth * 0.5, sy, top + 52, 66, 86, side_dir, False,
+                                 lit=self.rand.uniform(.10, .91))
         if name:
             self.shop_sign(x,y,w,name)
             self.fixture(x-50,y-128,173,17)

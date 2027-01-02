@@ -34,6 +34,15 @@ function run(args) {
   const width = $.CGDisplayModeGetPixelWidth(mode)
   let height = $.CGDisplayModeGetPixelHeight(mode)
   const screen = $.NSScreen.screens.objectAtIndex(0)
+  if (args[0] === "half") {
+    const scale = screen.backingScaleFactor
+    const full = screen.frame, visible = screen.visibleFrame
+    // With -enablehighdpi, Unreal macOS -ResX/-ResY expect backing pixels (2x logical points on Retina)!
+    const topInset = Math.round((full.origin.y + full.size.height - visible.origin.y - visible.size.height) * scale)
+    const w = Math.floor((visible.size.width * scale) / 2)
+    const h = Math.floor(visible.size.height * scale) - 56
+    return [w + "x" + h, Math.round(visible.origin.x * scale), Math.max(0, topInset)].join(" ")
+  }
   if (args[0] === "drawable" && screen.safeAreaInsets.top > 0) {
     const full = screen.frame, visible = screen.visibleFrame
     const topInset = full.origin.y + full.size.height - visible.origin.y - visible.size.height
