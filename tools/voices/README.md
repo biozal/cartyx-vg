@@ -171,11 +171,17 @@ separate takes. The three synthetic reference WAVs in `crew/` have matching
 settings files. Alternate spellings in model inputs guide pronunciation only.
 These roles and lines are casting proposals for the requested voyage.
 
-### Ship crew, fourth audition
+### Selected ship crew
 
 Run `.audition/venv/bin/python -B tools/voices/crew_review.py` and open
-`.audition/crew/round-four/index.html`. Compare each slower lookout read
-with its original, alongside the corrected boatswain 02 and deckhand 03A.
-The default is 01E slow. The edits add 100 ms to three phrase breaks and
-use pitch-preserving FFmpeg atempo (0.87 for 01E and 0.82 for 01C).
-Both versions are saved under `crew/alternates/`.
+`.audition/crew/selected/index.html` to hear the selected recordings.
+
+| Role | Selection | Files under `crew/` |
+| --- | --- | --- |
+| Lookout | 01E, slower take | `alternates/01E-slow.wav` |
+| Boatswain | 02, corrected | `Boatswain.wav` and `Boatswain-2.wav` |
+| Deckhand | 03A | `alternates/03A.wav` |
+
+For future lookout lines, match the pacing of the approved 8.6-second
+recording. It already includes three 100 ms pause extensions and a
+pitch-preserving tempo adjustment of 0.87. Use the saved take as it is.
