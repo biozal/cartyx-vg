@@ -379,11 +379,11 @@ def main():
         ground_w.box((x0 - 8.0, 0.5 * (y0 + y1), gz + 4.0), (18.0, y1 - y0, 8.0), STONE)
 
     for x_f, y0, y1 in [
-        (1250, -4250, -1800), (1250, 3500, 4400),
-        (4320, -3900,  2300),
-        (7700, -4820, -2740), (7700,  2700,  4800),
-        (11350, -4500, -1350), (11350, 1400, 2360),
-        (14850, -4320, -1000), (14850, 1700, 3900),
+        (1250, -4540, -1880), (1250, 3500, 4440),
+        (4320, -4640, -1980), (4320, -1460, 2060),
+        (7700, -4920, -3140), (7700,  2460, 4950),
+        (11350, -4840, -3110), (11350, -2590, -960), (11350, 1420, 2340),
+        (14850, -4680, -1250), (14850, 1620, 4220),
     ]:
         add_sidewalk_strip(x_f, y0, y1)
 
@@ -442,42 +442,55 @@ def main():
                     st_x = (bx - 14.0) - (si + 0.5) * 30.0
                     m.box((st_x, by, 0.5 * (st_top + st_bot)), (32.0, 210.0, max(8.0, st_top - st_bot)), STONE)
         build_at_z(z_base, _one)
-        mount_wall_plaque(bx - 18.0, by, z_base + 305.0, plaque_label, w=228.0, h=86.0)
+        if plaque_label:
+            mount_wall_plaque(bx - 18.0, by, z_base + 305.0, plaque_label, w=228.0, h=86.0)
         lx_f, ly_f = bx - 165.0, by - bw * 0.35
         build_at_z(ground_z(lx_f, ly_f), lambda m, lx_=lx_f, ly_=ly_f: m.fixture(lx_, ly_, 0, 56))
         add_footprint_pad(bx - 10.0, bx + depth + 10.0, by - bw * 0.5 - 2.0, by + bw * 0.5 + 2.0)
-        building_catalog.append((bid, plaque_label, street_name,
+        catalog_name = plaque_label if plaque_label else f'{street_name} Residence'
+        building_catalog.append((bid, catalog_name, street_name,
                                  bx, bx + depth, by - bw * 0.5, by + bw * 0.5, z_base, z_base + fl * 303.0))
 
     # =========================================================================
-    # 4. BEACON HILL FEDERAL BRICK TOWNHOUSES, SHOPS & ACORN STREET ROW!
+    # 4. AUTHENTIC 1840s BEACON HILL RESIDENTIAL FEDERAL ROWHOUSES & CHARLES ST. SHOPS!
+    #    - Beacon, Mt. Vernon, Bowdoin, Joy, Chestnut, Pinckney, West Cedar & Acorn Sts. are true
+    #      residential Federal brick rowhouse blocks (NO commercial signs on private homes!)
+    #    - Period commerce is clustered strictly along Charles St. (foot of the hill) & Pemberton Law Chambers.
     # =========================================================================
     townhouses = [
-        # Row 1 — Pemberton Square & Somerset St.
-        (1250, -3700, 820, 4, BRICK, BLUE,  False, (D_GEORGIAN_W, C_BLACK),   'C3-R1-1', 'PEMBERTON LAW CHAMBERS',   'Pemberton Sq.'),
-        (1250, -2450, 820, 3, BRICK, GREEN, True,  (D_GLAZED_W,   C_GREEN),   'C3-R1-2', 'SOMERSET TAILOR & DRAPER', 'Somerset St.'),
-        (1250,  3950, 820, 3, BRICK, RED,   False, (D_GLAZED_W,   C_OXBLOOD), 'C3-R1-3', 'BEACON HILL GALLERY',      'Pemberton Sq.'),
-        # Row 2 — Bowdoin St. & Beacon Hill East Slope Federal Row
-        (4320,  1850, 800, 3, BRICK, GREEN, False, (D_GLAZED_W,   C_GREEN),   'C3-R2-1', 'BOWDOIN PROVISIONER',      'Bowdoin St.'),
-        (4320,   550, 820, 4, BRICK, BLUE,  True,  (D_GEORGIAN_W, C_NAVY),    'C3-R2-2', 'MT. VERNON MANOR',         'Mt. Vernon St.'),
-        (4320,  -550, 820, 4, BRICK, RED,   False, (D_GEORGIAN_W, C_OXBLOOD), 'C3-R2-3', 'BEACON ST. MANSION',       'Beacon St.'),
-        (4320, -2150, 780, 3, BRICK, SAGE,  True,  (D_GLAZED_W,   C_WALNUT),  'C3-R2-4', 'JOY STREET BAKERY',        'Joy St.'),
-        (4320, -3450, 820, 4, BRICK, BLUE,  False, (D_GEORGIAN_W, C_BLACK),   'C3-R2-5', 'CHESTNUT ST. PARLOR',      'Chestnut St.'),
-        # Row 3 — Beacon Hill Summit flanking Hancock House & State House (ZERO empty space left of Hancock House!)
-        (7700, -4320, 820, 4, BRICK, RED,   True,  (D_GEORGIAN_W, C_OXBLOOD), 'C3-R3-4', 'SPRUCE ST. CABINETMAKER',  'Beacon & Spruce St.'),
-        (7700, -3250, 840, 4, BRICK, BLUE,  False, (D_GEORGIAN_W, C_BLACK),   'C3-R3-3', 'SEARS MANSION',            'Beacon St.'),
-        (7700,  3150, 820, 3, BRICK, BLUE,  False, (D_GLAZED_W,   C_NAVY),    'C3-R3-1', 'MT. VERNON BOOKSELLER',    'Mt. Vernon St.'),
-        (7700,  4350, 820, 4, BRICK, SAGE,  True,  (D_GEORGIAN_W, C_GREEN),   'C3-R3-2', 'PINCKNEY BOOKBINDER',      'Pinckney St.'),
-        # Row 4 — Acorn Street, West Cedar St. & Louisburg Square Row
-        (11350, -4050, 820, 3, BRICK, RED,  True,  (D_GEORGIAN_W, C_OXBLOOD), 'C3-R4-1', 'WEST CEDAR DRAPER',        'West Cedar & Acorn'),
-        (11350, -1800, 820, 4, BRICK, BLUE, False, (D_GEORGIAN_W, C_BLACK),   'C3-R4-2', 'CHESTNUT ST. PARLOR',      'Acorn & Chestnut'),
-        (11350,  1880, 820, 4, BRICK, RED,  False, (D_GEORGIAN_W, C_OXBLOOD), 'C3-R4-3', 'OTIS TOWNHOUSE',           'Mt. Vernon & Louisburg'),
-        # Row 5 — Charles Street Commercial & Tavern Row
-        (14850,  2150, 820, 3, BRICK, GREEN, False, (D_GLAZED_W,  C_GREEN),   'C3-R5-1', 'BEACON HILL APOTHECARY',   'Charles St.'),
-        (14850,  3450, 820, 3, BRICK, RED,   True,  (D_TAVERN_W,  C_NATIVE),  'C3-R5-2', 'CAMBRIDGE ST. TAVERN',     'Charles & Cambridge'),
-        (14850, -1450, 800, 3, BRICK, BLUE,  False, (D_GLAZED_W,  C_NAVY),    'C3-R5-3', 'CHARLES ST. ANTIQUARY',    'Charles St.'),
-        (14850, -2650, 800, 3, WOOD,  SAGE,  True,  (D_GEORGIAN_W, C_WALNUT), 'C3-R5-4', 'CHARLES ST. MILLINER',     'Charles St.'),
-        (14850, -3850, 800, 3, BRICK, GREEN, False, (D_GLAZED_W,  C_GREEN),   'C3-R5-5', 'CHARLES ST. BOOKSHOP',     'Charles St.'),
+        # Row 1 — Somerset St. & Pemberton Square (2 private residences + Pemberton Law Chambers + north residence)
+        (1250, -4050, 820, 4, BRICK, BLUE,  False, (D_GEORGIAN_W, C_BLACK),   'C3-R1-1', '',                        'Somerset St.'),
+        (1250, -3190, 820, 4, BRICK, RED,   True,  (D_GEORGIAN_W, C_OXBLOOD), 'C3-R1-2', '',                        'Somerset St.'),
+        (1250, -2330, 820, 3, BRICK, GREEN, False, (D_GLAZED_W,   C_GREEN),   'C3-R1-3', 'PEMBERTON LAW CHAMBERS',  'Pemberton Sq.'),
+        (1250,  3960, 820, 4, BRICK, BLUE,  False, (D_GEORGIAN_W, C_NAVY),    'C3-R1-4', '',                        'Pemberton Sq.'),
+        # Row 2 — Bowdoin St., Beacon & Mt. Vernon East Slope (2 tight residential Beacon Hill rowhouse terraces!)
+        (4320, -4160, 820, 4, BRICK, BLUE,  False, (D_GEORGIAN_W, C_BLACK),   'C3-R2-1', '',                        'Beacon St.'),
+        (4320, -3300, 820, 4, BRICK, RED,   True,  (D_GEORGIAN_W, C_OXBLOOD), 'C3-R2-2', '',                        'Beacon St.'),
+        (4320, -2440, 820, 3, BRICK, SAGE,  False, (D_GEORGIAN_W, C_WALNUT),  'C3-R2-3', '',                        'Joy St.'),
+        (4320, -1000, 820, 4, BRICK, BLUE,  False, (D_GEORGIAN_W, C_BLACK),   'C3-R2-4', '',                        'Beacon St.'),
+        (4320,  -140, 820, 4, BRICK, RED,   True,  (D_GEORGIAN_W, C_OXBLOOD), 'C3-R2-5', '',                        'Mt. Vernon St.'),
+        (4320,   720, 820, 4, BRICK, BLUE,  False, (D_GEORGIAN_W, C_NAVY),    'C3-R2-6', '',                        'Mt. Vernon St.'),
+        (4320,  1580, 820, 3, BRICK, GREEN, True,  (D_GEORGIAN_W, C_GREEN),   'C3-R2-7', '',                        'Bowdoin St.'),
+        # Row 3 — Beacon Hill Summit flanking Hancock House & State House (tight residential Beacon & Pinckney rows!)
+        (7700, -4460, 820, 4, BRICK, RED,   True,  (D_GEORGIAN_W, C_OXBLOOD), 'C3-R3-1', '',                        'Beacon St.'),
+        (7700, -3600, 820, 4, BRICK, BLUE,  False, (D_GEORGIAN_W, C_BLACK),   'C3-R3-2', '',                        'Beacon St.'),
+        (7700,  2920, 820, 4, BRICK, BLUE,  False, (D_GEORGIAN_W, C_NAVY),    'C3-R3-3', '',                        'Mt. Vernon St.'),
+        (7700,  3780, 820, 4, BRICK, SAGE,  True,  (D_GEORGIAN_W, C_GREEN),   'C3-R3-4', '',                        'Pinckney St.'),
+        (7700,  4600, 760, 3, BRICK, RED,   False, (D_GEORGIAN_W, C_OXBLOOD), 'C3-R3-5', '',                        'Pinckney St.'),
+        # Row 4 — Mt. Vernon St., narrow 5.2 m Acorn St. cobblestone alley & Louisburg Square residences!
+        (11350, -4380, 820, 3, BRICK, RED,  True,  (D_GEORGIAN_W, C_OXBLOOD), 'C3-R4-1', '',                        'West Cedar St.'),
+        (11350, -3520, 820, 3, BRICK, BLUE, False, (D_GEORGIAN_W, C_BLACK),   'C3-R4-2', '',                        'Acorn St.'),
+        (11350, -2160, 820, 4, BRICK, RED,  False, (D_GEORGIAN_W, C_OXBLOOD), 'C3-R4-3', '',                        'Acorn St.'),
+        (11350, -1340, 740, 4, BRICK, BLUE, True,  (D_GEORGIAN_W, C_NAVY),    'C3-R4-4', '',                        'Louisburg Sq.'),
+        (11350,  1880, 820, 4, BRICK, RED,  False, (D_GEORGIAN_W, C_OXBLOOD), 'C3-R4-5', '',                        'Mt. Vernon St.'),
+        # Row 5 — Charles Street (authentic mix of neighborhood storefronts + brick residences!)
+        (14850, -4220, 800, 3, BRICK, BLUE,  False, (D_GEORGIAN_W, C_BLACK),  'C3-R5-1', '',                        'Charles St.'),
+        (14850, -3380, 800, 3, BRICK, GREEN, False, (D_GLAZED_W,   C_GREEN),  'C3-R5-2', 'CHARLES ST. BOOKSHOP',    'Charles St.'),
+        (14850, -2540, 800, 3, WOOD,  SAGE,  True,  (D_GEORGIAN_W, C_WALNUT), 'C3-R5-3', '',                        'Charles St.'),
+        (14850, -1700, 800, 3, BRICK, BLUE,  False, (D_GLAZED_W,   C_NAVY),   'C3-R5-4', 'BEACON HILL APOTHECARY',  'Charles St.'),
+        (14850,  2080, 800, 3, BRICK, BLUE,  False, (D_GEORGIAN_W, C_BLACK),  'C3-R5-5', '',                        'Charles St.'),
+        (14850,  2920, 800, 3, BRICK, GREEN, True,  (D_GLAZED_W,   C_GREEN),  'C3-R5-6', 'CHARLES ST. PROVISIONER', 'Charles St.'),
+        (14850,  3760, 800, 3, BRICK, RED,   False, (D_TAVERN_W,   C_NATIVE), 'C3-R5-7', 'CAMBRIDGE ST. TAVERN',    'Charles & Cambridge'),
     ]
     for t_spec in townhouses:
         build_townhouse(*t_spec)
@@ -568,7 +581,7 @@ def main():
         (2580,   640, 1280, 'Tree_Verdant'),
         (2580,  -640, 1220, 'Tree_Elm'),
         # State House ceremonial hillside framing elms (flanking the golden dome!)
-        (7380,  2280, 1320, 'Tree_Elm'),
+        (7360,  2140, 1320, 'Tree_Elm'),
         (7380, -1080, 1260, 'Tree_Verdant'),
         (9650,  2380, 1360, 'Tree_Pine'),
         (9650, -1250, 1280, 'Tree_Elm'),

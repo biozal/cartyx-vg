@@ -12,36 +12,22 @@ ROWS = 8
 CELL_W = ATLAS_W // COLS
 CELL_H = ATLAS_H // ROWS
 
-# Only crisp building & hero landmark nameplates (ZERO street signs — all street names live on the Mariner's Compass!)
+# Only real 1840s Beacon Hill landmarks + Charles St. & Pemberton Sq. commercial fronts
+# (Private Beacon Hill Federal residences have NO commercial signs, and street names live on the Mariner's Compass!)
 SIGNS = [
-    # Row 0-1: Hero Landmarks (mahogany & brass)
+    # Row 0-1: Real 1840s Beacon Hill Landmarks (mahogany & brass)
     ('MASSACHUSETTS STATE HOUSE', 'EST. 1798 · BEACON HILL',    True),
     ('PEMBERTON PAVILION',        'EST. 1835 · GREEK REVIVAL',  True),
     ('BOWDOIN STREET CHURCH',     'EST. 1831 · GOTHIC GRANITE', True),
     ('HANCOCK HOUSE',             'EST. 1737 · BEACON HILL',    True),
     ('WEST CHURCH',               'EST. 1806 · ASHER BENJAMIN', True),
     ('CHARLES ST. MEETING HOUSE', 'EST. 1807 · ASHER BENJAMIN', True),
-    ('SEARS MANSION',             'FEDERAL TOWNHOUSE',          True),
-    ('OTIS TOWNHOUSE',            'FEDERAL TOWNHOUSE',          True),
-    # Row 2-3: Beacon Hill Shops & Trades (deep hunter green & brass)
-    ('BEACON HILL APOTHECARY',    'DRUGS & REMEDIES',           True),
-    ('MT. VERNON BOOKSELLER',     'BOOKS & PRINTS',             True),
     ('PEMBERTON LAW CHAMBERS',    'ATTORNEYS AT LAW',           True),
-    ('SOMERSET TAILOR & DRAPER',  'FINE WOOLENS',               True),
-    ('BOWDOIN PROVISIONER',       'TEA · FLOUR · SPICE',        True),
-    ('JOY STREET BAKERY',         'FRESH BREAD DAILY',          True),
-    ('CHARLES ST. ANTIQUARY',     'SILVER & CLOCKS',            True),
+    ('BEACON HILL APOTHECARY',    'CHARLES ST.',                True),
+    # Row 2: Authentic Charles Street Foot-of-the-Hill Shops & Tavern (deep hunter green & brass)
+    ('CHARLES ST. BOOKSHOP',      'BOOKS & ALMANACS',           True),
+    ('CHARLES ST. PROVISIONER',   'TEA · FLOUR · SPICE',        True),
     ('CAMBRIDGE ST. TAVERN',      'ALES & ROASTS',              True),
-    # Row 4-5: Distinguished Beacon Hill Federal Residences, Craftsmen & Galleries (Federal navy & brass)
-    ('BEACON ST. MANSION',        'FEDERAL RESIDENCE',          True),
-    ('MT. VERNON MANOR',          'FEDERAL RESIDENCE',          True),
-    ('WEST CEDAR DRAPER',         'LINENS & CLOTHS',            True),
-    ('PINCKNEY BOOKBINDER',       'LEATHER & FOLIOS',           True),
-    ('CHESTNUT ST. PARLOR',       'FEDERAL RESIDENCE',          True),
-    ('BEACON HILL GALLERY',       'PORTRAITS & MAPS',           True),
-    ('CHARLES ST. MILLINER',      'BONNETS & SILKS',            True),
-    ('SPRUCE ST. CABINETMAKER',   'FINE MAHOGANY',              True),
-    ('CHARLES ST. BOOKSHOP',      'MAPS & ALMANACS',            True),
 ]
 
 CELLS = {}
