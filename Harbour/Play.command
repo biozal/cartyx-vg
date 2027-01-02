@@ -23,6 +23,7 @@ while [[ $# -gt 0 ]]; do
     --title) map=/Game/Study/TitleScreen ;;
     --boston) map=/Game/Study/BostonWharf ;;
     --boston1840) map=/Game/Study/Boston1840_Chunk1 ;;
+    --boston1840-chunk2) map=/Game/Study/Boston1840_Chunk2 ;;
     --chapter) map=/Game/Study/BostonChapter ;;
     --plugin) map=/Game/Study/HarbourPlugin ;;
     --editor) edit=true ;;
@@ -47,6 +48,9 @@ if [[ "$map" == /Game/Study/BostonChapter && ! -f Content/Study/BostonChapter.um
 fi
 if [[ "$map" == /Game/Study/Boston1840_Chunk1 && ! -f Content/Study/Boston1840_Chunk1.umap ]]; then
   Tools/generate.sh build_boston_1840_chunk1
+fi
+if [[ "$map" == /Game/Study/Boston1840_Chunk2 && ! -f Content/Study/Boston1840_Chunk2.umap ]]; then
+  Tools/generate.sh build_boston_1840_chunk2
 fi
 if [[ ( "$map" == /Game/Study/Boston* || "$map" == /Game/Study/TitleScreen ) && "$original" == false ]]; then
   echo "Using Boston Performance lighting"

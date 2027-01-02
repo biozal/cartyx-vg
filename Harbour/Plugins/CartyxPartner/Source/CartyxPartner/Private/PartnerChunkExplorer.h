@@ -17,6 +17,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Input/Events.h"
 #include "Input/Reply.h"
+#include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetMaterialLibrary.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialParameterCollection.h"
@@ -53,6 +54,7 @@ public:
 
     FVector PlayerPos = FVector::ZeroVector;
     const TArray<FChunkBuildingInfo>* Buildings = nullptr;
+    bool bIsChunk2 = false;
 
     void Construct(const FArguments&) { SetVisibility(EVisibility::HitTestInvisible); }
     FVector2D ComputeDesiredSize(float) const override { return FVector2D(296.f, 296.f); }
@@ -86,30 +88,54 @@ public:
             return Center + V;
         };
 
-        // 1. Crisp circular compass card background (stacked horizontal scan-chords so it is a TRUE smooth circle,
-        //    with Harbor water vs Boston land split cleanly along the X=0 shoreline!)
+        // 1. Crisp circular compass card background (Chunk #1: Harbor/Land split; Chunk #2: Boston Common & Public Garden!)
         const float ShoreY = ToMap(0.0, PlayerPos.Y).Y;
         constexpr float StepY = 2.0f;
         for (float dy = -Radius + 1.f; dy <= Radius - 1.f; dy += StepY)
         {
             const float HalfW = FMath::Sqrt(FMath::Max(0.f, Radius * Radius - dy * dy));
             const float Py = Center.Y + dy;
-            const bool IsHarbor = (Py > ShoreY);
+            const bool IsHarbor = (!bIsChunk2 && Py > ShoreY);
             const FLinearColor RowCol = IsHarbor
-                ? FLinearColor(0.032f, 0.068f, 0.125f, 0.90f)   // Deep Boston Harbor slate-navy
-                : FLinearColor(0.075f, 0.082f, 0.095f, 0.90f);  // Aged historic Boston city slate
+                ? FLinearColor(0.032f, 0.068f, 0.125f, 0.90f)
+                : FLinearColor(0.075f, 0.082f, 0.095f, 0.90f);
             FSlateDrawElement::MakeBox(Out, Layer,
                 G.ToPaintGeometry(FVector2D(HalfW * 2.f, StepY + 0.5f), FSlateLayoutTransform(FVector2D(Center.X - HalfW, Py - StepY * 0.5f))),
                 White, ESlateDrawEffect::None, RowCol);
         }
 
-        // 2. Smooth granite shoreline line at X = 0
-        if (FMath::Abs(ShoreY - Center.Y) < Radius - 4.f)
+        // 2. Chunk #1 shoreline OR Chunk #2 Boston Common / Public Garden green lawns & ponds!
+        if (!bIsChunk2)
         {
-            const float HalfW = FMath::Sqrt(FMath::Max(0.f, (Radius - 2.f) * (Radius - 2.f) - (ShoreY - Center.Y) * (ShoreY - Center.Y)));
-            TArray<FVector2D> ShorePts = { FVector2D(Center.X - HalfW, ShoreY), FVector2D(Center.X + HalfW, ShoreY) };
-            FSlateDrawElement::MakeLines(Out, Layer + 1, G.ToPaintGeometry(), ShorePts, ESlateDrawEffect::None,
-                FLinearColor(0.55f, 0.62f, 0.72f, 0.85f), true, 2.0f);
+            if (FMath::Abs(ShoreY - Center.Y) < Radius - 4.f)
+            {
+                const float HalfW = FMath::Sqrt(FMath::Max(0.f, (Radius - 2.f) * (Radius - 2.f) - (ShoreY - Center.Y) * (ShoreY - Center.Y)));
+                TArray<FVector2D> ShorePts = { FVector2D(Center.X - HalfW, ShoreY), FVector2D(Center.X + HalfW, ShoreY) };
+                FSlateDrawElement::MakeLines(Out, Layer + 1, G.ToPaintGeometry(), ShorePts, ESlateDrawEffect::None,
+                    FLinearColor(0.55f, 0.62f, 0.72f, 0.85f), true, 2.0f);
+            }
+        }
+        else
+        {
+            auto DrawParkRect = [&](double X0, double X1, double Y0, double Y1, const FLinearColor& Col)
+            {
+                const FVector2D P0 = ToMap(X1, Y0);
+                const FVector2D P1 = ToMap(X0, Y1);
+                // Clip box gently inside compass circle bounds
+                const FVector2D CMin = Center - FVector2D(Radius - 6.f, Radius - 6.f);
+                const FVector2D CMax = Center + FVector2D(Radius - 6.f, Radius - 6.f);
+                const FVector2D A(FMath::Clamp(P0.X, CMin.X, CMax.X), FMath::Clamp(P0.Y, CMin.Y, CMax.Y));
+                const FVector2D B(FMath::Clamp(P1.X, CMin.X, CMax.X), FMath::Clamp(P1.Y, CMin.Y, CMax.Y));
+                if (B.X > A.X + 1.f && B.Y > A.Y + 1.f)
+                {
+                    FSlateDrawElement::MakeBox(Out, Layer + 1, G.ToPaintGeometry(B - A, FSlateLayoutTransform(A)),
+                        White, ESlateDrawEffect::None, Col);
+                }
+            };
+            DrawParkRect(7000, 13600, -6100, 5300, FLinearColor(0.08f, 0.22f, 0.11f, 0.82f));   // Boston Common
+            DrawParkRect(14600, 18600, -5600, 4800, FLinearColor(0.09f, 0.26f, 0.13f, 0.82f));  // Public Garden
+            DrawParkRect(9100, 11100, -200, 1600, FLinearColor(0.08f, 0.26f, 0.44f, 0.92f));    // Frog Pond
+            DrawParkRect(15800, 17200, -2400, 2400, FLinearColor(0.08f, 0.26f, 0.44f, 0.92f));  // Public Garden Lagoon
         }
 
         // 3. Draw every building & landmark footprint right on the compass map!
@@ -131,9 +157,9 @@ public:
             }
         }
 
-        // 4. Crisp 1840s Boston Wharves & Streets (high-res segmented lines clipped cleanly to the compass disc)
+        // 4. Crisp 1840s Boston Wharves, Streets & Park Paths (clipped cleanly to the compass disc)
         struct FSeg { double X0, Y0, X1, Y1; bool Wharf; };
-        static const FSeg SegsList[] = {
+        static const FSeg SegsChunk1[] = {
             {-3800,     0,    0,     0, true},  // Long Wharf
             {-1950,     0,-1950,  1850, true},  // T Wharf Neck
             {-3100,  1850,-1400,  1850, true},  // T Wharf
@@ -153,8 +179,26 @@ public:
             { 9100,  1150,15000,  1150, false}, // Court St.
             { 9100, -5100,15000, -5100, false}, // School St.
         };
-        for (const auto& S : SegsList)
+        static const FSeg SegsChunk2[] = {
+            {  650, -6600,  650,  5600, false}, // Washington St.
+            { 3620, -6600, 3620,  5800, false}, // Tremont St.
+            { 6700, -6100, 6700,  5300, true},  // Tremont St. Mall
+            {14100, -6600,14100,  5600, false}, // Charles St.
+            {  650,  2650,14100,  2650, false}, // Bromfield / Park St. Mall
+            {  650,  -300, 3620,  -300, false}, // Winter St.
+            {  650, -1400, 3620, -1400, false}, // Temple Place
+            {  650, -3600,13600, -3600, false}, // West St. & South Common walk
+            {  650, -6400,14100, -6400, false}, // Boylston St.
+            { 7000,  5600,14100,  5600, false}, // Beacon St.
+            { 6700,   700, 9100,   700, true},  // Common path -> Frog Pond
+            {11100,     0,18200,     0, true},  // Frog Pond -> Charles St. -> Public Garden Footbridge!
+            {10220, -6100,10220,  5300, true},  // North-South Common walk
+        };
+        const FSeg* SegsPtr = bIsChunk2 ? SegsChunk2 : SegsChunk1;
+        const int32 SegsNum = bIsChunk2 ? UE_ARRAY_COUNT(SegsChunk2) : UE_ARRAY_COUNT(SegsChunk1);
+        for (int32 si = 0; si < SegsNum; ++si)
         {
+            const auto& S = SegsPtr[si];
             const FVector2D A = ToMap(S.X0, S.Y0);
             const FVector2D B = ToMap(S.X1, S.Y1);
             TArray<FVector2D> Pts;
@@ -166,7 +210,7 @@ public:
                 {
                     FSlateDrawElement::MakeLines(Out, Layer + 2, G.ToPaintGeometry(), Pts, ESlateDrawEffect::None,
                         S.Wharf ? FLinearColor(0.74f, 0.58f, 0.36f, 0.95f) : FLinearColor(0.84f, 0.86f, 0.92f, 0.92f),
-                        true, S.Wharf ? 6.0f : 4.2f);
+                        true, S.Wharf ? 5.0f : 4.2f);
                     Pts.Reset();
                 }
                 else Pts.Reset();
@@ -175,20 +219,18 @@ public:
             {
                 FSlateDrawElement::MakeLines(Out, Layer + 2, G.ToPaintGeometry(), Pts, ESlateDrawEffect::None,
                     S.Wharf ? FLinearColor(0.74f, 0.58f, 0.36f, 0.95f) : FLinearColor(0.84f, 0.86f, 0.92f, 0.92f),
-                    true, S.Wharf ? 6.0f : 4.2f);
+                    true, S.Wharf ? 5.0f : 4.2f);
             }
         }
 
-        // 5. Crisp Street, Wharf & Major Landmark Labels right on the compass card!
+        // 5. Crisp Street, Wharf, Park & Major Landmark Labels right on the compass card!
         struct FMapLabel { double X, Y; const TCHAR* Text; bool IsLandmark; };
-        static const FMapLabel Labels[] = {
-            // Wharves
+        static const FMapLabel LabelsC1[] = {
             {-2250,     0, TEXT("Long Whf"),     false},
             {-2300,  1850, TEXT("T Whf"),        false},
             {-1250,  3550, TEXT("City Whf"),     false},
             {-2050, -2350, TEXT("Central Whf"),  false},
             {-1750, -4700, TEXT("India Whf"),    false},
-            // Streets
             {  520, -4150, TEXT("India St"),     false},
             {  520,  1200, TEXT("Commercial"),   false},
             { 2800,     0, TEXT("State St"),     false},
@@ -204,7 +246,6 @@ public:
             {10850, -1480, TEXT("Court Sq"),     false},
             {11200, -5100, TEXT("School St"),    false},
             {15000, -3200, TEXT("Tremont St"),   false},
-            // Hero Landmarks
             { 2265, -2050, TEXT("Custom Ho."),   true},
             { 3295,  3046, TEXT("Quincy Mkt"),   true},
             { 7360,  3046, TEXT("Faneuil Hall"), true},
@@ -214,8 +255,32 @@ public:
             {12850, -6480, TEXT("Tremont Thtr"), true},
             {16250, -4750, TEXT("Tremont Ho."),  true},
         };
-        for (const auto& L : Labels)
+        static const FMapLabel LabelsC2[] = {
+            {  650,  1800, TEXT("Washington"),   false},
+            {  650, -3200, TEXT("Washington"),   false},
+            { 3620,  2200, TEXT("Tremont St"),   false},
+            { 3620, -2800, TEXT("Tremont St"),   false},
+            { 6700,  -800, TEXT("Tremont Mall"), false},
+            {14100,   600, TEXT("Charles St"),   false},
+            {10200, -6300, TEXT("Boylston St"),  false},
+            {10200,  5550, TEXT("Beacon St"),    false},
+            { 2180,  3750, TEXT("Old South"),    true},
+            { 1750,  1050, TEXT("Bromfield Ho"), true},
+            { 1750, -1550, TEXT("Marlboro'"),    true},
+            { 1870, -3250, TEXT("Lion Thtr"),    true},
+            { 2150, -5250, TEXT("Boylston Mkt"), true},
+            { 5230,  3550, TEXT("Park St Ch."),  true},
+            { 5230,   550, TEXT("St. Paul's"),   true},
+            { 5130, -2150, TEXT("Masonic Tmpl"), true},
+            {10100,   700, TEXT("Frog Pond"),    true},
+            {10850, -2150, TEXT("Great Elm"),    true},
+            {16500,     0, TEXT("Public Gdn"),   true},
+        };
+        const FMapLabel* LblPtr = bIsChunk2 ? LabelsC2 : LabelsC1;
+        const int32 LblNum = bIsChunk2 ? UE_ARRAY_COUNT(LabelsC2) : UE_ARRAY_COUNT(LabelsC1);
+        for (int32 li = 0; li < LblNum; ++li)
         {
+            const auto& L = LblPtr[li];
             const FVector2D P = ToMap(L.X, L.Y);
             if (!InDisc(P, 26.f)) continue;
             const FString Str(L.Text);
@@ -231,10 +296,10 @@ public:
                 L.IsLandmark ? FLinearColor(0.98f, 0.86f, 0.52f, 1.f) : FLinearColor(0.88f, 0.93f, 0.98f, 0.96f));
         }
 
-        // 6. King's Chapel teal objective beacon clamped to bezel when off-compass + player chevron at center
-        const FVector2D ChapelP = ClampDisc(ToMap(12800.0, -3520.0), 12.f);
+        // 6. Objective beacon clamped to bezel (Chunk #1: King's Chapel; Chunk #2: Boston Common Frog Pond!)
+        const FVector2D BeaconP = ClampDisc(bIsChunk2 ? ToMap(10100.0, 700.0) : ToMap(12800.0, -3520.0), 12.f);
         FSlateDrawElement::MakeBox(Out, Layer + 5,
-            G.ToPaintGeometry(FVector2D(8.f, 8.f), FSlateLayoutTransform(ChapelP - FVector2D(4.f, 4.f))),
+            G.ToPaintGeometry(FVector2D(8.f, 8.f), FSlateLayoutTransform(BeaconP - FVector2D(4.f, 4.f))),
             White, ESlateDrawEffect::None, FLinearColor(0.24f, 0.96f, 0.78f, 1.f));
 
         // Player directional gold marker at center
@@ -503,13 +568,14 @@ public:
     int32 WarpIndex = 0;
     TSet<FKey> HeldKeys;
     double Clock = 0.0;
+    bool bIsChunk2 = false;
     bool bShowBuildingLabels = false;
     FString LocationLabel = TEXT("Long Wharf — Arrival Berth");
     FString NearestBuildingLabel = TEXT("Harbor Waterfront");
 
-    static const TArray<FWarpPoint>& WarpPoints()
+    const TArray<FWarpPoint>& WarpPoints() const
     {
-        static const TArray<FWarpPoint> Pts = {
+        static const TArray<FWarpPoint> PtsC1 = {
             { TEXT("1. Long Wharf & Arrival Packet Ship"),   FVector(-2550.0,     0.0,   8.0) },
             { TEXT("2. T Wharf & Harbor Slips"),             FVector(-2100.0,  1850.0,   8.0) },
             { TEXT("3. Custom House & India St."),           FVector(  620.0, -2050.0,   4.0) },
@@ -518,7 +584,16 @@ public:
             { TEXT("6. School St., Court Sq. & King's Chapel"),FVector(10800.0, -5100.0, 232.0) },
             { TEXT("7. Tremont St., Chapel & Tremont House"), FVector(15000.0, -4750.0, 415.0) },
         };
-        return Pts;
+        static const TArray<FWarpPoint> PtsC2 = {
+            { TEXT("1. Park St. Church & Granary (Chunk #1 Border)"), FVector( 3620.0,  3550.0, 4.0) },
+            { TEXT("2. St. Paul's Church & Tremont Shop Row"),        FVector( 3620.0,   550.0, 4.0) },
+            { TEXT("3. Masonic Temple & Temple Place"),               FVector( 3620.0, -2150.0, 4.0) },
+            { TEXT("4. Old South Meeting House & Washington St."),    FVector(  650.0,  3750.0, 4.0) },
+            { TEXT("5. Boylston Market & Lion Theatre"),              FVector(  650.0, -5250.0, 4.0) },
+            { TEXT("6. Boston Common & Frog Pond"),                   FVector( 8650.0,   700.0, 4.0) },
+            { TEXT("7. Charles St., Public Garden & Footbridge"),     FVector(15250.0,     0.0, 4.0) },
+        };
+        return bIsChunk2 ? PtsC2 : PtsC1;
     }
 
     ~SChunkExplorerOverlay() override { UnregisterInput(); }
@@ -581,7 +656,12 @@ public:
                         SNew(STextBlock)
                         .Font(TitleFont)
                         .ColorAndOpacity(FLinearColor(0.96f, 0.90f, 0.72f, 1.f))
-                        .Text(FText::FromString(TEXT("CARTYX  |  1840s Boston — Chunk #1")))
+                        .Text_Lambda([this]()
+                        {
+                            return FText::FromString(bIsChunk2
+                                ? TEXT("CARTYX  |  1840s Boston — Chunk #2 (Common & Tremont Row)")
+                                : TEXT("CARTYX  |  1840s Boston — Chunk #1 (Harbor & King's Chapel)"));
+                        })
                     ]
                     + SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 4.f, 0.f, 0.f))
                     [
@@ -603,7 +683,7 @@ public:
                         .Text_Lambda([this]()
                         {
                             return FText::FromString(FString::Printf(
-                                TEXT("WASD/Stick: Walk  ·  Shift/R2: Run  ·  1-7/B: Landmarks  ·  L: Building Labels [%s]  ·  T/V/C: Sky/Weather  ·  Esc: Quit"),
+                                TEXT("WASD/Stick: Walk  ·  Shift/R2: Run  ·  1-7/B: Landmarks  ·  Tab: Switch District  ·  L: Labels [%s]  ·  T/V/C: Sky/Weather  ·  Esc: Quit"),
                                 bShowBuildingLabels ? TEXT("ON") : TEXT("OFF")));
                         })
                     ]
@@ -850,10 +930,67 @@ public:
         InitSpriteActor(InWorld, Party[1], 3, 0.79f, true, Pos + FVector(-115.0, -30.0, 0.0));
         InitSpriteActor(InWorld, Party[2], 2, 0.68f, true, Pos + FVector(-225.0,  28.0, 0.0));
 
-        // Verified 100% open-street routes (ZERO overlap with Custom House, Quincy Market, Faneuil Hall,
-        // Court House, Old State House, stalls, or carts!) + authentic Wharf-Demo living-world activities:
-        // crate-carrying dock porters, rope-hauling sailors, ledger clerks, and conversing pairs!
         struct FNPCSpec { int32 CastIdx; float Scale; double AX, AY, BX, BY, Speed; ENPCActivity Act; int32 FixFace; int32 TalkSlot; };
+        static const FNPCSpec SpecsC2[] = {
+            // Conversing Bostonians outside Park Street Church, St. Paul's, Frog Pond & Public Garden!
+            { 21, 0.97f,  3720,  3100,  3720,  3100,   0.0, ENPCActivity::Converse, 2, 0 },
+            { 27, 0.99f,  3720,  3225,  3720,  3225,   0.0, ENPCActivity::Converse, 6, 1 },
+            { 10, 0.98f,  8820,   420,  8820,   420,   0.0, ENPCActivity::Converse, 2, 0 },
+            { 12, 1.00f,  8820,   545,  8820,   545,   0.0, ENPCActivity::Converse, 6, 1 },
+            {  5, 0.98f,  6680,  -450,  6680,  -450,   0.0, ENPCActivity::Converse, 2, 0 },
+            { 11, 0.96f,  6680,  -325,  6680,  -325,   0.0, ENPCActivity::Converse, 6, 1 },
+            { 18, 1.00f,   740,  3300,   740,  3300,   0.0, ENPCActivity::Converse, 2, 0 },
+            { 19, 0.97f,   740,  3425,   740,  3425,   0.0, ENPCActivity::Converse, 6, 1 },
+            // Strolling Bostonians along Washington St., Tremont St., Tremont Mall, Common paths & Public Garden Footbridge!
+            {  7, 0.98f,   650, -5400,   650,  3200, 136.0, ENPCActivity::Patrol,   2, 0 }, // Washington St.
+            {  9, 0.99f,  3620, -5200,  3620,  4200, 140.0, ENPCActivity::Patrol,   2, 0 }, // Tremont St.
+            { 13, 0.98f,  6680, -4800,  6680,  3800, 126.0, ENPCActivity::Patrol,   2, 0 }, // Tremont St. Mall
+            { 17, 1.00f,  7200,  2670, 13300,  2670, 122.0, ENPCActivity::Patrol,   2, 0 }, // Park St. Mall across Common
+            { 20, 1.00f,  7200, -3600, 13300, -3600, 124.0, ENPCActivity::Patrol,   2, 0 }, // South Common walk
+            { 22, 0.97f, 10220, -5400, 10220,  -550, 120.0, ENPCActivity::Patrol,   2, 0 }, // Great Elm walk
+            { 25, 0.99f, 14100, -4200, 14100,  3200, 132.0, ENPCActivity::Patrol,   2, 0 }, // Charles St.
+            { 28, 0.96f, 14800,     0, 18000,     0, 118.0, ENPCActivity::Patrol,   2, 0 }, // Public Garden Footbridge!
+        };
+        if (bIsChunk2)
+        {
+            BuildTailoredNPCPool();
+            Townsfolk.Reserve(UE_ARRAY_COUNT(SpecsC2));
+            int32 TailorIdx = 0;
+            for (int32 i = 0; i < UE_ARRAY_COUNT(SpecsC2); ++i)
+            {
+                const auto& Sp = SpecsC2[i];
+                FSpriteActor NPC;
+                const FVector A(Sp.AX, Sp.AY, 4.0);
+                const FVector B(Sp.BX, Sp.BY, 4.0);
+                const bool WalksNS = (Sp.Act == ENPCActivity::Patrol) && (Sp.Speed > 1.0)
+                    && (FMath::Abs(Sp.BX - Sp.AX) > FMath::Abs(Sp.BY - Sp.AY));
+                bool Ready = false;
+                if (WalksNS && TailoredNPCs.Num() > 0)
+                {
+                    const int32 PoolPick = (6 + (TailorIdx++ % FMath::Max(1, TailoredNPCs.Num() - 6))) % TailoredNPCs.Num();
+                    Ready = BindSpriteTexture(InWorld, NPC, TailoredNPCs[PoolPick].Texture.Get(), Sp.Scale, true,
+                        FArt::PlayerWalkOdd, FArt::PlayerRunOdd, A);
+                }
+                else
+                {
+                    Ready = InitSpriteActor(InWorld, NPC, Sp.CastIdx, Sp.Scale, false, A);
+                }
+                if (Ready)
+                {
+                    NPC.Activity = Sp.Act;
+                    NPC.FixedFacing = Sp.FixFace;
+                    NPC.TalkSlot = Sp.TalkSlot;
+                    NPC.PatrolA = A;
+                    NPC.PatrolB = B;
+                    NPC.PatrolSpeed = Sp.Speed;
+                    NPC.ToB = (i % 2 == 0);
+                    NPC.Pos = (Sp.Speed > 1.0) ? FMath::Lerp(A, B, float((i * 41) % 100) / 100.f) : A;
+                    SnapToGround(NPC.Pos);
+                    Townsfolk.Add(MoveTemp(NPC));
+                }
+            }
+            return;
+        }
         static const FNPCSpec Specs[] = {
             // --- A) CRATE-CARRYING DOCK PORTERS (CastIndex 15 carrying wooden cargo crates along the piers!) ---
             { 15, 1.00f, -3250,   145, -1200,   145, 112.0, ENPCActivity::Carry,    2, 0 }, // Long Wharf crate porter
@@ -1115,6 +1252,8 @@ public:
     {
         World = InWorld;
         if (!InWorld) return;
+        bIsChunk2 = InWorld->GetMapName().Contains(TEXT("Chunk2"));
+        if (bIsChunk2) Pos = FVector(3620.0, 3550.0, 4.0);
 
         Sky.Init(InWorld);
         Sky.SetPreset(ESkyPhase::Golden, ECloudMode::Partly, EWeatherMode::Dry, true);
@@ -1156,7 +1295,11 @@ public:
 
         CollectBobbingShips(InWorld);
         LoadBuildingCatalog();
-        if (MiniMap.IsValid()) MiniMap->Buildings = &Buildings;
+        if (MiniMap.IsValid())
+        {
+            MiniMap->Buildings = &Buildings;
+            MiniMap->bIsChunk2 = bIsChunk2;
+        }
         if (LabelsLayer.IsValid())
         {
             LabelsLayer->World = InWorld;
@@ -1209,8 +1352,9 @@ public:
         }
     }
 
-    static double AnalyticalGroundZ(double X, double)
+    static double AnalyticalGroundZ(double X, double Y, bool IsChunk2 = false)
     {
+        if (IsChunk2) return 4.0;
         if (X <= 5600.0) return 4.0;
         if (X <= 15200.0) return 420.0 * ((X - 5600.0) / (15200.0 - 5600.0)) + 4.0;
         const double T = FMath::Min(1.0, (X - 15200.0) / 5600.0);
@@ -1305,9 +1449,9 @@ public:
     // Uses a 5-point foot footprint & 0.42f slope threshold so sculpted 3D staircases NEVER drop or snag the player!
     double SampleWalkableGroundZ(double X, double Y, double RefZ) const
     {
-        const double BaseZ = AnalyticalGroundZ(X, Y);
+        const double BaseZ = AnalyticalGroundZ(X, Y, bIsChunk2);
         UWorld* W = World.Get();
-        if (!W || X < -80.0) return BaseZ;
+        if (!W || (!bIsChunk2 && X < -80.0)) return BaseZ;
         FCollisionQueryParams Params(SCENE_QUERY_STAT(ChunkStairs), true);
         AddIgnoredSprites(Params);
         static const FVector2D Offs[5] = { {0, 0}, {12, 0}, {-12, 0}, {0, 12}, {0, -12} };
@@ -1351,19 +1495,27 @@ public:
             }
         }
 
-        // Harbor zone (X < -80): use clean analytical wharves + wide gangplanks + spacious open ship decks!
-        // Never snag on Meshy gunwale railings, rope coils, or crates when boarding/unboarding or walking aboard ships!
-        if (TryPos.X < -80.0)
+        // Harbor zone (Chunk #1 only, X < -80): use clean analytical wharves + wide gangplanks + spacious open ship decks!
+        if (!bIsChunk2 && TryPos.X < -80.0)
         {
             double ShipZ = 0.0;
             if (SampleBoardableShipZ(TryPos.X, TryPos.Y, ShipZ)) return true;
             return OnWharfFootprint(TryPos.X, TryPos.Y);
         }
+        // Chunk #2 Frog Pond & Public Garden Lagoon water boundaries (allow walking cleanly across the arched Lagoon Footbridge!)
+        if (bIsChunk2)
+        {
+            if (TryPos.X > 9075.0 && TryPos.X < 11125.0 && TryPos.Y > -225.0 && TryPos.Y < 1625.0) return false;
+            if (TryPos.X > 15775.0 && TryPos.X < 17225.0 && TryPos.Y > -2425.0 && TryPos.Y < 2425.0 && FMath::Abs(TryPos.Y) > 135.0) return false;
+            if (TryPos.X < -250.0 || TryPos.X > 18600.0 || TryPos.Y < -6600.0 || TryPos.Y > 6000.0) return false;
+        }
+        else
+        {
+            if (TryPos.Y < -7800.0 || TryPos.Y > 6200.0 || TryPos.X > 17400.0) return false;
+        }
 
         const double TryGround = SampleWalkableGroundZ(TryPos.X, TryPos.Y, FromPos.Z);
         if (TryGround - FromPos.Z > 48.0) return false; // Too tall to step up (wall / counter)
-        // Stay cleanly inside the curbed waterfront & full Chunk #1 bounds (through Tremont St., Tremont Theatre & Tremont House!)
-        if (TryPos.Y < -7800.0 || TryPos.Y > 6200.0 || TryPos.X > 17400.0) return false;
 
         FCollisionQueryParams Params(SCENE_QUERY_STAT(ChunkWalk), true);
         AddIgnoredSprites(Params);
@@ -1422,7 +1574,7 @@ public:
     void SnapToGround(FVector& P) const
     {
         double ShipZ = 0.0;
-        if (P.X < -80.0 && SampleBoardableShipZ(P.X, P.Y, ShipZ))
+        if (!bIsChunk2 && P.X < -80.0 && SampleBoardableShipZ(P.X, P.Y, ShipZ))
         {
             P.Z = ShipZ;
             return;
@@ -1433,7 +1585,8 @@ public:
     void LoadBuildingCatalog()
     {
         Buildings.Reset();
-        const FString TsvPath = FPaths::Combine(FPaths::ProjectContentDir(), TEXT("Study/Boston1840/chunk1_buildings.tsv"));
+        const FString TsvPath = FPaths::Combine(FPaths::ProjectContentDir(),
+            bIsChunk2 ? TEXT("Study/Boston1840/chunk2_buildings.tsv") : TEXT("Study/Boston1840/chunk1_buildings.tsv"));
         FString Raw;
         if (!FFileHelper::LoadFileToString(Raw, *TsvPath)) return;
         TArray<FString> Lines;
@@ -1475,6 +1628,22 @@ public:
             }
         }
 
+        if (bIsChunk2)
+        {
+            if (Pos.X < 1300.0) LocationLabel = TEXT("Washington Street");
+            else if (Pos.X < 4300.0) LocationLabel = TEXT("Tremont Street");
+            else if (Pos.X < 6400.0) LocationLabel = (Pos.Y > 4500.0) ? TEXT("Granary Burying Ground") : TEXT("Tremont Shop Row");
+            else if (Pos.X < 7050.0) LocationLabel = TEXT("Tremont Street Mall");
+            else if (Pos.X < 13650.0)
+            {
+                if (Pos.X > 8750.0 && Pos.X < 11450.0 && Pos.Y > -550.0 && Pos.Y < 1950.0) LocationLabel = TEXT("Boston Common · Frog Pond");
+                else LocationLabel = TEXT("Boston Common");
+            }
+            else if (Pos.X < 14600.0) LocationLabel = TEXT("Charles Street");
+            else if (Pos.X > 15650.0 && Pos.X < 17350.0 && FMath::Abs(Pos.Y) < 200.0) LocationLabel = TEXT("Public Garden Footbridge");
+            else LocationLabel = TEXT("Public Garden");
+            return;
+        }
         double TmpShipZ = 0.0;
         int32 DeckIdx = -1;
         if (Pos.X < -80.0 && SampleBoardableShipZ(Pos.X, Pos.Y, TmpShipZ, &DeckIdx) && BoardableDecks().IsValidIndex(DeckIdx))
@@ -1569,11 +1738,15 @@ public:
 
         // Full-Street South Cutaway: cleanly hides ENTIRE procedural street rows the INSTANT you step behind
         // their back wall (multi-row Hero Landmarks stay solid via RealBox.Max.X >= Pos.X - 30 until passed!).
-        // Exact back walls: Row 1 (1750), Row 2 (4930), Row 3 (6880), Row 4 + Old State House (10632), Row 5 (12380), Tremont East (14256).
-        static const double RowEnterX[6] = { 1790.0, 4970.0, 6920.0, 10650.0, 12500.0, 14320.0 };
-        static const double RowCutX[7]   = { -99999.0, 1840.0, 5020.0, 6970.0, 10710.0, 12570.0, 14380.0 };
+        static const double RowEnterC1[6] = { 1790.0, 4970.0, 6920.0, 10650.0, 12500.0, 14320.0 };
+        static const double RowCutC1[7]   = { -99999.0, 1840.0, 5020.0, 6970.0, 10710.0, 12570.0, 14380.0 };
+        static const double RowEnterC2[2] = { 3180.0, 6260.0 };
+        static const double RowCutC2[3]   = { -99999.0, 3240.0, 6320.0 };
+        const double* RowEnterX = bIsChunk2 ? RowEnterC2 : RowEnterC1;
+        const double* RowCutX   = bIsChunk2 ? RowCutC2   : RowCutC1;
+        const int32 NumRows     = bIsChunk2 ? 2 : 6;
         int32 TargetRow = 0;
-        for (int32 r = 0; r < 6; ++r)
+        for (int32 r = 0; r < NumRows; ++r)
         {
             const double Thresh = RowEnterX[r] + ((CurrentStreetRow > r) ? -65.0 : 25.0);
             if (Pos.X >= Thresh) TargetRow = r + 1;
@@ -1821,25 +1994,33 @@ public:
                     FLinearColor(float(ActiveStreetCutX), float(PrevStreetCutX), StreetCutFade, StreetCutOn));
 
                 // Smoothly dissolve sails, masts & overhead rigging on any ship as soon as Adam boards its gangplank or deck!
-                double TmpShipZ = 0.0;
-                int32 BoardedIdx = -1;
-                const bool OnShip = (Pos.X < -80.0) && SampleBoardableShipZ(Pos.X, Pos.Y, TmpShipZ, &BoardedIdx);
-                if (OnShip && BoardedIdx >= 0) LastBoardedDeck = BoardedIdx;
-                ShipSailCutAlpha = Snap
-                    ? (OnShip ? 1.0f : 0.0f)
-                    : FMath::FInterpTo(ShipSailCutAlpha, OnShip ? 1.0f : 0.0f, Dt, 7.5f);
-                const auto& Decks = BoardableDecks();
-                if (ShipSailCutAlpha > 0.005f && Decks.IsValidIndex(LastBoardedDeck))
-                {
-                    const auto& D = Decks[LastBoardedDeck];
-                    const double LiveCutZ = D.DeckZ + D.SailCutOffset + ShipHeaveForDeck(LastBoardedDeck);
-                    UKismetMaterialLibrary::SetVectorParameterValue(W, CamMPC.Get(), TEXT("ShipCut"),
-                        FLinearColor(float(D.CenterX), float(D.CenterY), float(LiveCutZ), ShipSailCutAlpha));
-                }
-                else
+                if (bIsChunk2)
                 {
                     UKismetMaterialLibrary::SetVectorParameterValue(W, CamMPC.Get(), TEXT("ShipCut"),
                         FLinearColor(0.f, 0.f, 99999.f, 0.f));
+                }
+                else
+                {
+                    double TmpShipZ = 0.0;
+                    int32 BoardedIdx = -1;
+                    const bool OnShip = (Pos.X < -80.0) && SampleBoardableShipZ(Pos.X, Pos.Y, TmpShipZ, &BoardedIdx);
+                    if (OnShip && BoardedIdx >= 0) LastBoardedDeck = BoardedIdx;
+                    ShipSailCutAlpha = Snap
+                        ? (OnShip ? 1.0f : 0.0f)
+                        : FMath::FInterpTo(ShipSailCutAlpha, OnShip ? 1.0f : 0.0f, Dt, 7.5f);
+                    const auto& Decks = BoardableDecks();
+                    if (ShipSailCutAlpha > 0.005f && Decks.IsValidIndex(LastBoardedDeck))
+                    {
+                        const auto& D = Decks[LastBoardedDeck];
+                        const double LiveCutZ = D.DeckZ + D.SailCutOffset + ShipHeaveForDeck(LastBoardedDeck);
+                        UKismetMaterialLibrary::SetVectorParameterValue(W, CamMPC.Get(), TEXT("ShipCut"),
+                            FLinearColor(float(D.CenterX), float(D.CenterY), float(LiveCutZ), ShipSailCutAlpha));
+                    }
+                    else
+                    {
+                        UKismetMaterialLibrary::SetVectorParameterValue(W, CamMPC.Get(), TEXT("ShipCut"),
+                            FLinearColor(0.f, 0.f, 99999.f, 0.f));
+                    }
                 }
             }
             if (APlayerController* PC = W->GetFirstPlayerController())
@@ -1879,6 +2060,17 @@ public:
             if (K == EKeys::C) { Sky.CycleClouds(Clock); return true; }
             if (K == EKeys::V || K == EKeys::Gamepad_FaceButton_Left) { Sky.CycleWeather(Clock); return true; }
             if (K == EKeys::Y) { Sky.ToggleCycle(Clock); return true; }
+            if (K == EKeys::Tab || K == EKeys::Gamepad_LeftThumbstick)
+            {
+                if (UWorld* W = World.Get())
+                {
+                    const FName NextMap = bIsChunk2
+                        ? FName(TEXT("/Game/Study/Boston1840_Chunk1"))
+                        : FName(TEXT("/Game/Study/Boston1840_Chunk2"));
+                    UGameplayStatics::OpenLevel(W, NextMap);
+                }
+                return true;
+            }
             if (K == EKeys::Gamepad_FaceButton_Right) { WarpTo((WarpIndex + 1) % WarpPoints().Num()); return true; }
         }
         return true;
@@ -1961,10 +2153,18 @@ public:
             Moving = true;
             const FVector PrevPos = Pos;
             const FVector StepVec = MoveDir * Speed * Dt;
-            auto ClampBounds = [](FVector P)
+            auto ClampBounds = [this](FVector P)
             {
-                P.X = FMath::Clamp(P.X, -3850.0, 17400.0);
-                P.Y = FMath::Clamp(P.Y, -7800.0, 6200.0);
+                if (bIsChunk2)
+                {
+                    P.X = FMath::Clamp(P.X, -250.0, 18600.0);
+                    P.Y = FMath::Clamp(P.Y, -6600.0, 6000.0);
+                }
+                else
+                {
+                    P.X = FMath::Clamp(P.X, -3850.0, 17400.0);
+                    P.Y = FMath::Clamp(P.Y, -7800.0, 6200.0);
+                }
                 return P;
             };
             const FVector TryFull = ClampBounds(Pos + StepVec);
@@ -2049,7 +2249,7 @@ public:
                 const double Step = FMath::Min(Rem, N.PatrolSpeed * Dt);
                 N.Pos.X += Dir.X * Step;
                 N.Pos.Y += Dir.Y * Step;
-                if (N.ShipDeckIdx >= 0) SnapToGround(N.Pos);
+                if (N.ShipDeckIdx >= 0 || bIsChunk2) SnapToGround(N.Pos);
                 else N.Pos.Z = AnalyticalGroundZ(N.Pos.X, N.Pos.Y);
                 UpdateSpriteActor(N, true, false, Dir, Step, i * 0.73);
             }
