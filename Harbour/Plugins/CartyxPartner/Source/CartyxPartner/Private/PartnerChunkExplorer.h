@@ -1848,6 +1848,24 @@ public:
                         }
                     }
                 }
+                else if (IsTree && !bIsChunk2)
+                {
+                    // Chunk #1 3D tree fallback sightline cutaway (Chunk #2 trees use smooth Bayer canopy dissolve in M_B1840_TreeCut!)
+                    const FVector TC = RealBox.GetCenter();
+                    if (TC.X < Pos.X + 40.0)
+                    {
+                        const FBox CanopyBox = RealBox.ExpandBy(FVector(90.0, 150.0, 100.0));
+                        for (const auto& Member : Party)
+                        {
+                            const FVector MPt(Member.Pos.X, Member.Pos.Y, Member.Pos.Z + 115.0);
+                            if (FMath::LineBoxIntersection(CanopyBox, EyeCam, MPt, MPt - EyeCam))
+                            {
+                                BlockingMeshy.Add(*It);
+                                break;
+                            }
+                        }
+                    }
+                }
             }
 
             // Bulletproof bounding-box corridor check for moored ships whenever Adam is on the waterfront brick road
@@ -1964,7 +1982,8 @@ public:
                 }
             }
         }
-        CutawayAlpha = 0.0f;
+        // Drive smooth Bayer sightline tree-canopy dissolve (M_B1840_TreeCut) continuously during live gameplay!
+        CutawayAlpha = 1.0f;
 
         const FVector TargetCamLoc(Pos.X - Dist + CamLookLead.X, Pos.Y + CamLookLead.Y, Pos.Z + TargetHeight);
         if (Snap)

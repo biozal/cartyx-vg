@@ -166,24 +166,53 @@ if (id==12.) {
     Relief=normalize(float3(relief*1.55+float2(gBlade-.5,gFine-.5)*.45,1.));
     FinishRoughness=lerp(.90,.48,RainAmt);
 } else if (id==32.) {
-    // Authentic 1840s Boston Common & Public Garden rolled crushed-granite gravel footpath!
-    // Multi-tone New England stone grit, warm buff-grey rolled aggregate, subtle worn center track & pebble relief!
-    float pMacro=Texture2DSample(Stone,StoneSampler,Pos.xy/620.+float2(.27,.41)).r;
-    float pMed=Texture2DSample(Stone,StoneSampler,Pos.xy/125.+float2(.63,.19)).r;
-    float pGrit=Texture2DSample(Stone,StoneSampler,Pos.xy/22.+float2(.11,.83)).r;
-    float2 gCell=floor(Pos.xy/3.2);
-    float gRnd=frac(sin(dot(gCell,float2(127.1,311.7)))*43758.5453);
-    float gSpark=smoothstep(.74,1.0,gRnd);
-    float3 warmBuff=float3(.265,.236,.188);
-    float3 coolGranite=float3(.192,.186,.174);
-    float3 dampEdge=float3(.125,.104,.078);
-    float3 gravel=lerp(coolGranite,warmBuff,saturate(pMacro*.65+pMed*.45));
-    gravel=lerp(gravel,float3(.345,.320,.275),gSpark*.42); // tiny quartz/granite flecks
-    gravel=lerp(gravel,dampEdge,smoothstep(.52,.86,1.-pGrit)*.38);
-    col=gravel*(.76+.42*pGrit+.22*pMed);
-    col*=lerp(1.,.58,RainAmt*.75);
-    Relief=normalize(float3(relief*1.45+float2(gRnd-.5,pGrit-.5)*.55,1.));
-    FinishRoughness=lerp(.88,.34,RainAmt);
+    // Authentic 1840s Boston Common & Public Garden rustic hard-packed earth, ochre sand & crushed river-gravel path!
+    // Organic compacted New England loam/dirt with multi-scale embedded Voronoi pebbles, worn foot tracks & damp soil!
+    float pMacro=Texture2DSample(Stone,StoneSampler,Pos.xy/680.+float2(.27,.41)).r;
+    float pMed=Texture2DSample(Stone,StoneSampler,Pos.xy/145.+float2(.63,.19)).r;
+    float pFine=Texture2DSample(Stone,StoneSampler,Pos.xy/26.+float2(.11,.83)).r;
+    // Two organic Voronoi stone/pebble layers (coarse river gravel ~12 cm + fine crushed stone grit ~4.5 cm)
+    float2 v1p=Pos.xy/12.5, v1i=floor(v1p), v1f=frac(v1p);
+    float d1=9., id1=0.;
+    for(int oy=-1;oy<=1;oy++) for(int ox=-1;ox<=1;ox++) {
+        float2 cid=v1i+float2(ox,oy);
+        float2 r2=frac(sin(float2(dot(cid,float2(127.1,311.7)),dot(cid,float2(269.5,183.3))))*43758.5453);
+        float dd=length(float2(ox,oy)+(.18+.64*r2)-v1f);
+        if(dd<d1) { d1=dd; id1=r2.x; }
+    }
+    float2 v2p=Pos.xy/4.6, v2i=floor(v2p), v2f=frac(v2p);
+    float d2=9., id2=0.;
+    for(int oy2=-1;oy2<=1;oy2++) for(int ox2=-1;ox2<=1;ox2++) {
+        float2 cid2=v2i+float2(ox2,oy2);
+        float2 r2b=frac(sin(float2(dot(cid2,float2(113.5,271.9)),dot(cid2,float2(246.1,157.3))))*43758.5453);
+        float dd2=length(float2(ox2,oy2)+(.20+.60*r2b)-v2f);
+        if(dd2<d2) { d2=dd2; id2=r2b.x; }
+    }
+    // Warm compacted 1840s ochre-brown New England dirt & sandy loam base (NEVER smooth modern concrete!)
+    float3 darkLoam=float3(.088,.064,.042);
+    float3 packedDirt=float3(.168,.128,.082);
+    float3 sandyTrack=float3(.238,.192,.132);
+    float trackPatch=saturate(pMacro*.58+pMed*.52);
+    float3 baseDirt=lerp(darkLoam,packedDirt,smoothstep(.18,.72,trackPatch));
+    baseDirt=lerp(baseDirt,sandyTrack,smoothstep(.48,.92,pMacro*.55+pFine*.55)*.62);
+    // Scattered embedded natural river pebbles & crushed granite stones (~35% coverage, varied hues!)
+    float bigPebble=smoothstep(.44,.26,d1)*step(.54,id1);
+    float gritPebble=smoothstep(.46,.24,d2)*step(.38,id2);
+    float3 pebbleCol=lerp(float3(.145,.132,.118),float3(.285,.252,.202),frac(id1*7.31));
+    pebbleCol=lerp(pebbleCol,float3(.195,.142,.098),step(.72,frac(id1*3.7))); // rusty New England ironstone pebbles
+    float3 gritCol=lerp(float3(.115,.096,.076),float3(.265,.238,.192),id2);
+    col=lerp(baseDirt,gritCol,gritPebble*.58);
+    col=lerp(col,pebbleCol,bigPebble*.78);
+    // Subtle damp earth mottling & mossy edge flecks near grass margins
+    float edgeDist=min(min(p.x,size.x-p.x),min(p.y,size.y-p.y));
+    float mossEdge=(1.-smoothstep(6.,42.,edgeDist))*smoothstep(.35,.78,pMed+pFine*.35);
+    col=lerp(col,float3(.065,.092,.038),mossEdge*.52);
+    float dampP=saturate(smoothstep(.64,.86,1.-pMacro)*.42+RainAmt*.85);
+    col*=lerp(1.,.54,dampP)*(.78+.38*pFine);
+    // Crisp tactile dirt & pebble bump relief!
+    float bump=(bigPebble*.55+gritPebble*.30+(pFine-.5)*.45);
+    Relief=normalize(float3(relief*1.55+float2(id2-.5,bump-.3)*.68,1.));
+    FinishRoughness=lerp(.92,.28,dampP);
 }
 
 if (id==23.) {

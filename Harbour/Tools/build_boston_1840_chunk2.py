@@ -374,15 +374,15 @@ def main():
     # Walkable arched 1840s timber footbridge spanning the Public Garden Lagoon at Y = 0!
     lm2.garden_footbridge(city, lg_x0 - 45.0, lg_x1 + 45.0, 0.0, 290.0, 6.0, arch_rise=118.0)
 
-    # Authentic 1840s crushed-granite Boston Common & Public Garden footpaths framed with chiseled granite curbs!
+    # Authentic 1840s packed earth & crushed-gravel Boston Common footpaths with low rustic weathered stone edging!
     def add_gravel_walk(x0, x1, y0, y1, curb_x=False, curb_y=False):
         add_ground_rect(x0, x1, y0, y1, 4.2, PARK_GRAVEL)
         if curb_y:
-            ground_w.box((0.5 * (x0 + x1), y0 - 9.0, 5.5), (x1 - x0, 18.0, 11.0), STONE)
-            ground_w.box((0.5 * (x0 + x1), y1 + 9.0, 5.5), (x1 - x0, 18.0, 11.0), STONE)
+            ground_w.box((0.5 * (x0 + x1), y0 - 8.0, 3.8), (x1 - x0, 16.0, 7.5), SLATE)
+            ground_w.box((0.5 * (x0 + x1), y1 + 8.0, 3.8), (x1 - x0, 16.0, 7.5), SLATE)
         if curb_x:
-            ground_w.box((x0 - 9.0, 0.5 * (y0 + y1), 5.5), (18.0, y1 - y0, 11.0), STONE)
-            ground_w.box((x1 + 9.0, 0.5 * (y0 + y1), 5.5), (18.0, y1 - y0, 11.0), STONE)
+            ground_w.box((x0 - 8.0, 0.5 * (y0 + y1), 3.8), (16.0, y1 - y0, 7.5), SLATE)
+            ground_w.box((x1 + 8.0, 0.5 * (y0 + y1), 3.8), (16.0, y1 - y0, 7.5), SLATE)
 
     # Tremont Street Mall shaded elm promenade along East edge of Boston Common
     add_ground_rect(6420.0, 7000.0, -6100.0, 5300.0, 4.2, BRICK_WALK)
@@ -618,9 +618,132 @@ def main():
         mount_street_sign(sx, sy, slabel)
 
     # =========================================================================
-    # 7. MATURE 3RD-STORY TREES + ORGANIC GROVES + 3,500+ NANITE 3D MESHY GRASS & DAISIES!
+    # 7. MATURE 3RD-STORY TREES (WITH SMOOTH BAYER SIGHTLINE CANOPY CUTAWAY!) + 3D GRASS!
     # =========================================================================
+    def build_tree_cut_master_mat(sky_mpc_in, cam_mpc_in):
+        """Smooth Bayer-dither sightline cutaway material for 3D park trees:
+        Whenever a tree's leafy canopy or upper trunk crosses between the camera and the party,
+        it smoothly dissolves with crisp 4x4 Bayer dithering while keeping the ground root base solid!"""
+        mpath = root + '/M_B1840_TreeCut'
+        if E.does_asset_exist(mpath):
+            mat = E.load_asset(mpath)
+            M.delete_all_material_expressions(mat)
+        else:
+            mat = u.AssetToolsHelpers.get_asset_tools().create_asset('M_B1840_TreeCut', root, u.Material, u.MaterialFactoryNew())
+        props(mat, blend_mode=u.BlendMode.BLEND_MASKED, opacity_mask_clip_value=0.5, two_sided=True)
+        def n(kind, x, y, **kw):
+            return props(M.create_material_expression(mat, getattr(u, 'MaterialExpression' + kind), x, y), **kw)
+        def_base = E.load_asset('/Game/Study/Boston1840/Props/Tree_Elm/Meshy_AI_Ancient_Guardian_20260812_texture/Textures/base_color')
+        def_norm = E.load_asset('/Game/Study/Boston1840/Props/Tree_Verdant/Meshy_AI_Verdant_Solitude_20261102_texture/Textures/Meshy_AI_Verdant_Solitude_20261102_texture_texture_2')
+        tex_base = n('TextureSampleParameter2D', -960, -140, parameter_name='BaseColorTex',
+                     **({'texture': def_base} if def_base else {}))
+        tex_norm = n('TextureSampleParameter2D', -960,  180, parameter_name='NormalTex',
+                     sampler_type=u.MaterialSamplerType.SAMPLERTYPE_NORMAL,
+                     **({'texture': def_norm} if def_norm else {}))
+        has_norm = n('ScalarParameter', -960, 420, parameter_name='HasNormal', default_value=1.0)
+        wpos = n('WorldPosition', -960, -360)
+        cpos = n('CameraPositionWS', -960, -700)
+        ppos = n('CollectionParameter', -960, -540, collection=cam_mpc_in, parameter_name='PlayerPos')
+        amb = n('CollectionParameter', -960, 560, collection=sky_mpc_in, parameter_name='AmbientTint')
+        hlsl = """
+        float cutMask = 1.0;
+        if (PlayerPos.w > 0.01) {
+            float3 camEye = CamPos;
+            float3 target = PlayerPos.xyz + float3(0.0, 0.0, 115.0);
+            float3 ray = target - camEye;
+            float rayLen = max(length(ray), 1.0);
+            float3 rayDir = ray / rayLen;
+            float3 rel = Pos.xyz - camEye;
+            float t = dot(rel, rayDir) / rayLen;
+            if (t > 0.04 && t < 1.12 && Pos.z > PlayerPos.z + 45.0) {
+                float3 closest = camEye + rayDir * (t * rayLen);
+                float3 d = Pos.xyz - closest;
+                // Wide elliptical sightline tunnel covering Adam, Sandra & Joey (and overhanging branches!)
+                float dNorm = length(float3(d.x / 380.0, d.y / 520.0, d.z / 380.0));
+                float hMask = smoothstep(PlayerPos.z + 45.0, PlayerPos.z + 105.0, Pos.z);
+                float tMask = smoothstep(0.04, 0.14, t) * (1.0 - smoothstep(1.00, 1.12, t));
+                float fade = (1.0 - smoothstep(0.68, 1.24, dNorm)) * hMask * tMask * PlayerPos.w;
+                if (fade > 0.01) {
+                    float keep = 1.0 - fade * 0.98;
+                    int2 pix = int2(floor(Parameters.SvPosition.xy)) & 3;
+                    float bayer = (float(((pix.x ^ pix.y) & 1) * 8 + (pix.y & 1) * 4 + (((pix.x ^ pix.y) >> 1) & 1) * 2 + ((pix.y >> 1) & 1)) + 0.5) / 16.0;
+                    cutMask = (keep > bayer) ? 1.0 : 0.0;
+                }
+            }
+        }
+        CutMask = cutMask;
+        GlowOut = BaseCol * Amb.rgb * 0.55;
+        NormOut = lerp(float3(0.0, 0.0, 1.0), NormIn, saturate(HasNorm));
+        return BaseCol;
+        """
+        vec = u.CustomMaterialOutputType.CMOT_FLOAT3
+        one = u.CustomMaterialOutputType.CMOT_FLOAT1
+        cust = n('Custom', -420, -100, code=hlsl, description='TreeSightlineCut', output_type=vec,
+                 inputs=[props(u.CustomInput(), input_name=k) for k in ('BaseCol', 'NormIn', 'HasNorm', 'Pos', 'CamPos', 'PlayerPos', 'Amb')],
+                 additional_outputs=[
+                     props(u.CustomOutput(), output_name='GlowOut', output_type=vec),
+                     props(u.CustomOutput(), output_name='NormOut', output_type=vec),
+                     props(u.CustomOutput(), output_name='CutMask', output_type=one),
+                 ])
+        assert M.connect_material_expressions(tex_base, 'RGB', cust, 'BaseCol')
+        assert M.connect_material_expressions(tex_norm, '', cust, 'NormIn')
+        assert M.connect_material_expressions(has_norm, '', cust, 'HasNorm')
+        assert M.connect_material_expressions(wpos, '', cust, 'Pos')
+        assert M.connect_material_expressions(cpos, '', cust, 'CamPos')
+        assert M.connect_material_expressions(ppos, '', cust, 'PlayerPos')
+        assert M.connect_material_expressions(amb, '', cust, 'Amb')
+        assert M.connect_material_property(cust, '', u.MaterialProperty.MP_BASE_COLOR)
+        assert M.connect_material_property(cust, 'GlowOut', u.MaterialProperty.MP_EMISSIVE_COLOR)
+        assert M.connect_material_property(cust, 'NormOut', u.MaterialProperty.MP_NORMAL)
+        assert M.connect_material_property(cust, 'CutMask', u.MaterialProperty.MP_OPACITY_MASK)
+        rough = n('Constant', -320, 280, r=0.82)
+        spec = n('Constant', -320, 360, r=0.12)
+        assert M.connect_material_property(rough, '', u.MaterialProperty.MP_ROUGHNESS)
+        assert M.connect_material_property(spec, '', u.MaterialProperty.MP_SPECULAR)
+        M.layout_material_expressions(mat)
+        E.save_loaded_asset(mat, False)
+        return mat
+
+    def make_tree_cut_mi(tkey, mesh, master_mat):
+        base_tex, norm_tex = None, None
+        folder = f'/Game/Study/Boston1840/Props/{tkey}'
+        for ap in (E.list_assets(folder, recursive=True) or []):
+            if '/Textures/' not in ap:
+                continue
+            t = E.load_asset(ap.split('.')[0])
+            if not t:
+                continue
+            nm = ap.lower()
+            if (not base_tex) and ('base_color' in nm or 'texture_0' in nm):
+                base_tex = t
+            if (not norm_tex) and ('normal' in nm or 'texture_2' in nm):
+                norm_tex = t
+        mi_name = f'MI_B1840_{tkey}_Cut'
+        mi_path = root + '/' + mi_name
+        if E.does_asset_exist(mi_path):
+            mi = E.load_asset(mi_path)
+        else:
+            mi = u.AssetToolsHelpers.get_asset_tools().create_asset(
+                mi_name, root, u.MaterialInstanceConstant, u.MaterialInstanceConstantFactoryNew())
+        M.set_material_instance_parent(mi, master_mat)
+        if base_tex:
+            M.set_material_instance_texture_parameter_value(mi, 'BaseColorTex', base_tex)
+        if norm_tex:
+            M.set_material_instance_texture_parameter_value(mi, 'NormalTex', norm_tex)
+            M.set_material_instance_scalar_parameter_value(mi, 'HasNormal', 1.0)
+        else:
+            M.set_material_instance_scalar_parameter_value(mi, 'HasNormal', 0.0)
+        E.save_loaded_asset(mi, False)
+        u.log(f'Tree Cut MI {mi_name}: base={base_tex.get_name() if base_tex else None} norm={norm_tex.get_name() if norm_tex else None}')
+        return mi
+
+    tree_cut_master = build_tree_cut_master_mat(sky_mpc, cam_mpc)
     tree_keys = [k for k in ('Tree_Verdant', 'Tree_Elm', 'Tree_Pine') if k in prop_cat and E.does_asset_exist(prop_cat[k]['mesh'])]
+    tree_cut_mis = {}
+    for tk in tree_keys:
+        tm = E.load_asset(prop_cat[tk]['mesh'])
+        if tm:
+            tree_cut_mis[tk] = make_tree_cut_mi(tk, tm, tree_cut_master)
 
     def place_tree(idx, tx, ty, height_cm, kind_key=None, in_lawn=True):
         if not tree_keys:
@@ -642,7 +765,7 @@ def main():
         b = mesh.get_bounding_box()
         sc = height_cm / max(1.0, b.max.z - b.min.z)
         lz = -b.min.z * sc - 22.0
-        spawn_mesh(f'Tree_C2_{idx:02d}_{k}', mesh, None, (tx, ty, lz), rot=(0, 0, rng.uniform(0, 360)),
+        spawn_mesh(f'Tree_C2_{idx:02d}_{k}', mesh, tree_cut_mis.get(k), (tx, ty, lz), rot=(0, 0, rng.uniform(0, 360)),
                    scale=(sc, sc, sc), shadow=True, collide=True, ch0=True, ch1=True, bounds=1.8,
                    tags=['Boston1840Tree'])
 
