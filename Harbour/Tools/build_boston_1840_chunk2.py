@@ -510,7 +510,6 @@ def main():
         depth = min(bw, 630.0)
         city.home(bx, by, bw, fl, col, '', trm, rf, door=dr)
         mount_wall_plaque(bx - 18.0, by, 305.0, plaque_label, w=228.0, h=86.0)
-        city.fixture(bx - 165.0, by - bw * 0.35, 0, 56)
         add_footprint_pad(bx - 10.0, bx + depth + 10.0, by - bw * 0.5 - 2.0, by + bw * 0.5 + 2.0)
         building_catalog.append((bid, plaque_label, street_name,
                                  bx, bx + depth, by - bw * 0.5, by + bw * 0.5, 0.0, fl * 303.0))
@@ -584,15 +583,20 @@ def main():
     for bx, by, byaw in bench_spots:
         lm2.park_bench(city, bx, by, 4.0, byaw)
 
-    # Warm amber 1840s gaslamps along Washington St., Tremont St., Common Mall (X=6510 curb!), Frog Pond & Charles St.!
+    # Authentic 1840s curb-mounted gaslamps along Washington St., Tremont St., Common Mall, Frog Pond & Charles St.
+    # Spaced cleanly every ~22-28 m (ZERO per-shop duplicate lamps cluttering the sidewalks!)
     lamp_spots = [
-        (780,  3200), (780,  1500), (780, -600), (780, -2500), (780, -4600),
-        (3720, 4400), (3720, 2600), (3720, 1200), (3720, -100), (3720, -1500), (3720, -3100), (3720, -4900),
-        (6510, 2200), (6510,  100), (6510, -2100), (6510, -4100),
-        (8900,  440), (11300,  960), (9920, -1900), (9920, 2400),
+        ( 980,  3100), ( 980,   450), ( 980, -2250), ( 980, -4750),
+        (4020,  4200), (4020,  1550), (4020, -1100), (4020, -3700), (4020, -5650),
+        (6510,  2200), (6510,   100), (6510, -2100), (6510, -4100),
+        (8900,   440), (11300,  960), (9920, -2100), (9920,  2500),
         (13850, 2200), (13850,  400), (13850, -1800), (13850, -3800),
         (15600,  320), (17400,  320),
     ]
+    for i in range(len(lamp_spots)):
+        for j in range(i + 1, len(lamp_spots)):
+            d_ll = math.hypot(lamp_spots[i][0] - lamp_spots[j][0], lamp_spots[i][1] - lamp_spots[j][1])
+            assert d_ll >= 1200.0, f'Chunk2 lamps {lamp_spots[i]} and {lamp_spots[j]} too close ({d_ll:.0f}cm)!'
     for lx, ly in lamp_spots:
         city.fixture(lx, ly, 0, 56)
 

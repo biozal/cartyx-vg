@@ -1300,25 +1300,18 @@ def main():
                      (u1 * 256.0, v0 * 256.0), (u0 * 256.0, v0 * 256.0)]
             street_sign_mesh.face(pts_f, uvs_f, (w, h), 0, 0.5, (ox_n * sign_side, oy_n * sign_side, 0.0))
 
-    # --- A) CLEAR WALKABLE WHARF EDGE LANTERNS & WHARF ENTRANCE SIGNS (ZERO CLUTTER ON DOCKS!) ---
-    for lx in (-3550, -2750, -1950, -1150, -350):
-        city.fixture(lx, -272, 0, 56)
-        city.fixture(lx,  272, 0, 56)
-    for ly in (680, 1280):
-        city.fixture(-2150, ly, 0, 50)
-        city.fixture(-1750, ly, 0, 50)
-    for lx in (-2900, -2100, -1520):
-        city.fixture(lx, 1630, 0, 50)
-        city.fixture(lx, 2070, 0, 50)
-    for lx in (-1950, -1050, -300):
-        city.fixture(lx, 3330, 0, 50)
-        city.fixture(lx, 3770, 0, 50)
-    for lx in (-3200, -2200, -1200, -300):
-        city.fixture(lx, -2110, 0, 52)
-        city.fixture(lx, -2590, 0, 52)
-    for lx in (-2650, -1550, -350):
-        city.fixture(lx, -4470, 0, 50)
-        city.fixture(lx, -4930, 0, 50)
+    # --- A) CLEAR WALKABLE WHARF EDGE LANTERNS (AUTHENTIC STAGGERED ~18-22 m PIER SPACING, ZERO CLUTTER!) ---
+    for lx, sy in [(-3500, -272), (-2300, 272), (-1100, -272), (-320, 272)]:
+        city.fixture(lx, sy, 0, 56)                               # Long Wharf
+    city.fixture(-1950, 980, 0, 50)                               # T Wharf Neck
+    for lx, sy in [(-2850, 1630), (-1650, 2070)]:
+        city.fixture(lx, sy, 0, 50)                               # T Wharf
+    for lx, sy in [(-1850, 3330), (-450, 3770)]:
+        city.fixture(lx, sy, 0, 50)                               # City Wharf
+    for lx, sy in [(-3150, -2110), (-1750, -2590), (-400, -2110)]:
+        city.fixture(lx, sy, 0, 52)                               # Central Wharf
+    for lx, sy in [(-2550, -4470), (-850, -4930)]:
+        city.fixture(lx, sy, 0, 50)                               # India Wharf
 
     # Street & wharf names now live cleanly on the Mariner's Compass (zero freestanding street/wharf signpost clutter!)
 
@@ -1377,9 +1370,6 @@ def main():
         if bid:
             building_catalog.append((bid, plaque_label or sname, street_name,
                                      bx, bx + depth, by - bw * 0.5, by + bw * 0.5, z_base, z_base + fl * 303.0))
-        # Always pass z=0 to fixture() at the lamp's own ground_z so it draws a full freestanding lamppost!
-        lx_f, ly_f = bx - 165, by - bw * 0.35
-        build_at_z(ground_z(lx_f, ly_f), lambda m, lx_=lx_f, ly_=ly_f: m.fixture(lx_, ly_, 0, 56))
         add_footprint_pad(bx - 10.0, bx + depth + 10.0, by - bw * 0.5 - 2.0, by + bw * 0.5 + 2.0)
 
     # --- B) BLOCK ROW 1: COMMERCIAL ST. / INDIA ST. FRONTAGE (X = 1120, FLAT WATERFRONT Z = 0) ---
@@ -1409,9 +1399,9 @@ def main():
         build_home_grounded(*bspec)
     for sx, hue in [(2950, RED), (3800, BLUE)]:
         city.stall(sx, 1920, hue, True)
-    for ax in (2050, 3150):
-        city.fixture(ax, -460, 0, 54)
-        city.fixture(ax,  460, 0, 54)
+    # Clean curb-mounted streetlamps along Commercial St., Broad St. & State St. (well spaced every ~22-26 m!)
+    for lx, ly in [(860, -5650), (860, -3200), (860, 1450), (860, 4650), (2600, -460), (2600, 460), (4020, -5150), (4020, -2500), (4020, 4700)]:
+        city.fixture(lx, ly, 0, 54)
 
     # --- D) BLOCK ROW 3: KILBY ST. / EXCHANGE ST. / FANEUIL HALL (X = 6250) ---
     r3_buildings = [
@@ -1426,9 +1416,8 @@ def main():
         build_home_grounded(*bspec)
     # Clean Exchange St. without stray stall blocking Exchange Tavern!
     build_at_z(ground_z(5550, 0), lambda m: m.cart(5550, -3450, True))
-    for ax in (4950, 5800):
-        az = ground_z(ax, 0)
-        build_at_z(az, lambda m, ax_=ax: (m.fixture(ax_, -460, 0, 54), m.fixture(ax_, 460, 0, 54)))
+    for lx, ly in [(5400, -460), (5400, 460), (5980, -4850), (5980, -2200), (5980, 4700)]:
+        build_at_z(ground_z(lx, ly), lambda m, lx_=lx, ly_=ly: m.fixture(lx_, ly_, 0, 54))
 
     # --- E) BLOCK ROW 4: WASHINGTON STREET, OLD STATE HOUSE, OLD CORNER BOOKSTORE & SPACIOUS DOCK SQUARE (X = 9750) ---
     r4_buildings = [
@@ -1477,11 +1466,8 @@ def main():
     build_at_z(osh_back_z, build_osh)
     mount_wall_plaque(9545.0, 0.0, osh_back_z + 300.0, 'OLD STATE HOUSE', w=240.0, h=86.0)
     building_catalog.append(('B04', 'OLD STATE HOUSE', 'State & Washington St.', 9600.0, 10632.0, -405.0, 405.0, osh_back_z, osh_back_z + 1350.0))
-    for side in (-1, 1):
-        build_at_z(ground_z(9270, side * 210), lambda m, s_=side: m.fixture(9270, s_ * 210, 0, 52))
-    for ax in (7450, 8450):
-        az = ground_z(ax, 0)
-        build_at_z(az, lambda m, ax_=ax: (m.fixture(ax_, -460, 0, 54), m.fixture(ax_, 460, 0, 54)))
+    for lx, ly in [(7950, -460), (7950, 460), (9420, -5400), (9420, -3300), (9270, -210), (9270, 210), (9420, 2650), (9420, 4550)]:
+        build_at_z(ground_z(lx, ly), lambda m, lx_=lx, ly_=ly: m.fixture(lx_, ly_, 0, 54))
 
     # --- F) COURT ST. NORTH & TREMONT ST. NORTH (EXACT 1840 MAP: KING'S CHAPEL & THEATRE OWN SCHOOL/TREMONT!) ---
     r5_buildings = [
@@ -1491,11 +1477,13 @@ def main():
     ]
     for bspec in r5_buildings:
         build_home_grounded(*bspec)
-    # School St., King's Chapel & Tremont House warm amber approach lamps (each grounded at its own exact ground_z!)
+    # School St., Court St., King's Chapel & Tremont St. curb lamps (well spaced, zero clutter!)
     for lx, ly, lp in [
+        (11480,  2100, 54),
         (11120, -3520 - 340, 62), (11120, -3520 + 340, 62),
         (10480, -5100 - 440, 56), (10480, -5100 + 440, 56),
         (15250, -4750 - 540, 62), (15250, -4750 + 540, 62),
+        (15480,  1900, 54),
     ]:
         build_at_z(ground_z(lx, ly), lambda m, lx_=lx, ly_=ly, lp_=lp: m.fixture(lx_, ly_, 0, lp_))
     # Wrought-iron Burying Ground fence fronting Tremont St. (West edge along X = 14480, Y = -2430..-930)

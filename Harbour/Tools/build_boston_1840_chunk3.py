@@ -444,8 +444,6 @@ def main():
         build_at_z(z_base, _one)
         if plaque_label:
             mount_wall_plaque(bx - 18.0, by, z_base + 305.0, plaque_label, w=228.0, h=86.0)
-        lx_f, ly_f = bx - 165.0, by - bw * 0.35
-        build_at_z(ground_z(lx_f, ly_f), lambda m, lx_=lx_f, ly_=ly_f: m.fixture(lx_, ly_, 0, 56))
         add_footprint_pad(bx - 10.0, bx + depth + 10.0, by - bw * 0.5 - 2.0, by + bw * 0.5 + 2.0)
         catalog_name = plaque_label if plaque_label else f'{street_name} Residence'
         building_catalog.append((bid, catalog_name, street_name,
@@ -542,14 +540,24 @@ def main():
     for bx, by, byaw in bench_spots:
         lm2.park_bench(city, bx, by, ground_z(bx, by) + 4.0, byaw)
 
+    # Authentic 1840s curb-mounted Beacon Hill gaslamps spaced cleanly every ~26-30 m (NEVER doubled up next to houses!)
     lamp_spots = [
-        # Beacon Hill gaslamps (classic cast-iron Beacon Hill street lamps!)
-        ( 760, -3400), ( 760, -1200), ( 760,  1200), ( 760,  3400),
-        (3760, -3200), (3760, -1100), (3760,  1100), (3760,  3000),
-        (6920, -3700), (6920, -2500), (6920,  -350), (6920,  1550), (6920,  3400),
-        (10620, -3200), (10620, -850), (10620, 1250), (10620, 3250),
-        (14180, -2400), (14180, -300), (14180, 1550), (14180, 3300),
+        # Row 1 — Somerset St. & Pemberton Sq. curb edge (X=970)
+        ( 970, -3620), ( 970, -1100), ( 970,  1100), ( 970,  3460),
+        # Row 2 — Bowdoin St. curb edge (X=4050)
+        (4050, -3720), (4050, -1250), (4050,  1350), (4050,  3550),
+        # Row 3 — Beacon & Joy St. curb + State House plaza steps (X=7420 / 7180)
+        (7420, -4300), (7420, -2920), (7180,  -220), (7180,  1420), (7420,  3780),
+        # Row 4 — Mt. Vernon St. & Louisburg Sq. curb edge (X=11080)
+        (11080, -3950), (11080, -1080), (11080,  1280), (11080,  3350),
+        # Row 5 — Charles St. curb edge (X=14580)
+        (14580, -3800), (14580, -1350), (14580,  1550), (14580,  3650),
     ]
+    # Automated spacing check: guarantee no two Beacon Hill gaslamps are ever cluttered within 12 m of each other!
+    for i in range(len(lamp_spots)):
+        for j in range(i + 1, len(lamp_spots)):
+            d_ll = math.hypot(lamp_spots[i][0] - lamp_spots[j][0], lamp_spots[i][1] - lamp_spots[j][1])
+            assert d_ll >= 1200.0, f'Chunk3 lamps {lamp_spots[i]} and {lamp_spots[j]} too close ({d_ll:.0f}cm)!'
     for lx, ly in lamp_spots:
         build_at_z(ground_z(lx, ly), lambda m, lx_=lx, ly_=ly: m.fixture(lx_, ly_, 0, 56))
 
@@ -790,7 +798,7 @@ def main():
         ('Cam_C3_03_BowdoinChurch',  ( 1050,  3550, ground_z(1550) + 1320), (0.0,  -6.5, 0.0)),
         ('Cam_C3_04_HancockHouse',   ( 4750, -1950, ground_z(4750) + 1140), (0.0, -14.0, 0.0)),
         ('Cam_C3_05_LouisburgSq',    ( 8550,   100, ground_z(8550) + 1160), (0.0, -14.5, 0.0)),
-        ('Cam_C3_06_WestChurch',     ( 8050,  3350, ground_z(8650) + 1340), (0.0,  -6.5, 0.0)),
+        ('Cam_C3_06_WestChurch',     ( 7350,  3350, ground_z(8650) + 1480), (0.0,  -1.5, 0.0)),
         ('Cam_C3_07_CharlesMeeting', (11450,   400, ground_z(12050)+ 1360), (0.0,  -5.5, 0.0)),
     ]
     for idx, (cname, cloc, crot) in enumerate(preview_cams):
