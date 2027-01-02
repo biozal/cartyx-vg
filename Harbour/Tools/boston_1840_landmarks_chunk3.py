@@ -293,105 +293,124 @@ def build_hancock_house(cx: float, cy: float, gz_front: float, gz_back: float):
 
 
 # =============================================================================
-# 5. WEST CHURCH (C3-B05 — 1806 Asher Benjamin Red-Brick Federal Church!)
+# 5. WEST CHURCH (C3-B05 — 1806 Asher Benjamin New England Sanctuary & Steeple!)
 # =============================================================================
 def build_west_church(cx: float, cy: float, gz_front: float, gz_back: float):
-    """Authentic 1806 Asher Benjamin Old West Church (131 Cambridge St., Boston):
-    Prominent projecting central red-brick bell tower rising proudly above a gabled
-    red-brick sanctuary nave, triple arched Federal portals, paired white Doric tower
-    pilasters, clock stage with gilded hands & white balustrade, open 8-column white
-    belfry cupola with visible cast-bronze bell, copper dome, white spire & gilded cross!"""
+    """Unmistakable 1806 New England Federal Brick Sanctuary & White Steeple:
+    - Eye-level white-columned gable church portico crowned by a gleaming GILDED CROSS right over the sanctuary doors
+    - Circular leaded ROSE WINDOW with radial white mullions & glowing gold/amber stained-glass medallion dead-center on the tower
+    - Full-height soaring tall arched cathedral sanctuary windows (NOT stacked townhouse windows!)
+    - Steep pitched slate church roof, projecting central red-brick bell tower, white louvered belfry,
+      open 8-column white bell cupola with hanging bronze bell, tall tapered white spire & gilded summit cross!"""
     w = Ward(18435)
     x0, x1 = cx - 880.0, cx + 880.0
-    y0, y1 = cy - 680.0, cy + 680.0
+    y0, y1 = cy - 660.0, cy + 660.0
     z0 = gz_back
     add_retaining_plinth(w, x0, x1, y0, y1, gz_front, z0, STONE)
 
-    pod_h = 46.0
+    pod_h = 54.0
     z_deck = z0 + pod_h
-    w.box((cx, cy, z0 + pod_h * 0.5), (1760.0, 1360.0, pod_h), GRANITE_LIGHT)
-    granite_steps(w, x0 - 4.0, cy, 860.0, gz_front, z_deck, tread=34.0, cheek_walls=False, finish=STONE)
+    w.box((cx, cy, z0 + pod_h * 0.5), (1760.0, 1320.0, pod_h), GRANITE_LIGHT)
+    granite_steps(w, x0 - 4.0, cy, 620.0, gz_front, z_deck, tread=34.0, cheek_walls=True, finish=GRANITE_LIGHT)
 
-    # 1) Main Red-Brick Sanctuary Nave (recessed slightly behind the projecting bell tower!)
-    nx0, nx1 = x0 + 230.0, x1 - 45.0
+    # 1) Main Red-Brick Sanctuary Nave with steep-pitched church gable roof!
+    nx0, nx1 = x0 + 260.0, x1 - 45.0
     ny0, ny1 = y0 + 55.0, y1 - 55.0
     ncx = 0.5 * (nx0 + nx1)
-    nave_h = 840.0
+    nave_h = 790.0
     z_eave = z_deck + nave_h
     w.box((ncx, cy, z_deck + nave_h * 0.5), (nx1 - nx0, ny1 - ny0, nave_h), BRICK)
-    w.box((ncx, cy, z_deck + 325.0), (nx1 - nx0 + 30.0, ny1 - ny0 + 30.0, 22.0), WHITE_TRIM)
-    w.box((ncx, cy, z_eave + 14.0), (nx1 - nx0 + 54.0, ny1 - ny0 + 54.0, 32.0), WHITE_TRIM)
-    pediment_front(w, nx0, nx1, cy, ny1 - ny0, z_eave + 28.0, 250.0, BRICK, WHITE_TRIM, SLATE)
+    # Granite watertable + white church cornice + steep dark-slate pitched church roof
+    w.box((ncx, cy, z_deck + 32.0), (nx1 - nx0 + 26.0, ny1 - ny0 + 26.0, 64.0), GRANITE_LIGHT)
+    w.box((ncx, cy, z_eave + 14.0), (nx1 - nx0 + 56.0, ny1 - ny0 + 56.0, 32.0), WHITE_TRIM)
+    pediment_front(w, nx0, nx1, cy, ny1 - ny0, z_eave + 28.0, 340.0, BRICK, WHITE_TRIM, SLATE)
+    # Brick sanctuary corner pilasters / buttresses framing the tall church windows
+    for dy_b in (-585.0, -295.0, 295.0, 585.0):
+        w.box((nx0 - 10.0, cy + dy_b, z_deck + nave_h * 0.5), (34.0, 52.0, nave_h), BRICK)
+        w.box((nx0 - 14.0, cy + dy_b, z_eave - 12.0), (42.0, 64.0, 24.0), WHITE_TRIM)
 
-    # 2) Prominent Projecting Central Red-Brick Bell Tower (trademark 1806 Asher Benjamin elevation!)
-    tx0, tx1 = x0 + 55.0, x0 + 505.0
+    # 2) Prominent Projecting Central Red-Brick Bell Tower (narrower & taller church proportion!)
+    tx0, tx1 = x0 + 115.0, x0 + 535.0
     tcx = 0.5 * (tx0 + tx1)
-    tw_w = 560.0
-    tw_h = 1280.0
+    tw_w = 500.0
+    tw_h = 1140.0
     z_tw_top = z_deck + tw_h
     w.box((tcx, cy, z_deck + tw_h * 0.5), (tx1 - tx0, tw_w, tw_h), BRICK)
-    # Crisp white Federal string courses & tower entablature cornice
-    w.box((tcx, cy, z_deck + 325.0), (tx1 - tx0 + 30.0, tw_w + 30.0, 22.0), WHITE_TRIM)
-    w.box((tcx, cy, z_deck + 855.0), (tx1 - tx0 + 34.0, tw_w + 34.0, 26.0), WHITE_TRIM)
-    w.box((tcx, cy, z_tw_top + 16.0), (tx1 - tx0 + 52.0, tw_w + 52.0, 34.0), WHITE_TRIM)
-    # Paired white Doric pilasters framing the upper clock stage of the brick tower
-    for dy_p in (-242.0, -182.0, 182.0, 242.0):
-        fluted_column(w, tx0 - 8.0, cy + dy_p, z_deck + 868.0, z_tw_top, 15.0, WHITE_TRIM, 'doric')
-    # Decorative white balustrade + 4 corner finials crowning the brick tower!
-    balustrade_segment(w, tx0 + 18.0, cy - 260.0, tx0 + 18.0, cy + 260.0, z_tw_top + 32.0, 62.0, WHITE_TRIM)
-    for dx_u in (-205.0, 205.0):
-        for dy_u in (-255.0, 255.0):
-            w.box((tcx + dx_u, cy + dy_u, z_tw_top + 68.0), (34.0, 34.0, 70.0), WHITE_TRIM)
-            w.spar((tcx + dx_u, cy + dy_u, z_tw_top + 102.0), (tcx + dx_u, cy + dy_u, z_tw_top + 150.0), 14.0, GOLD, 4.0, n=8)
-    # Authentic Federal Clock Face on the projecting tower front (white dial rim, dark clock face, gilded hands!)
-    clk_z = z_deck + 1075.0
-    w.spar((tx0 - 4.0, cy, clk_z), (tx0 - 16.0, cy, clk_z), 96.0, WHITE_TRIM, n=24)
-    w.spar((tx0 - 14.0, cy, clk_z), (tx0 - 20.0, cy, clk_z), 84.0, GOLD, n=24)
-    w.spar((tx0 - 19.0, cy, clk_z), (tx0 - 25.0, cy, clk_z), 74.0, IRON, n=24)
-    w.box((tx0 - 26.0, cy, clk_z + 24.0), (5.0, 8.0, 52.0), GOLD)   # minute hand (12 o'clock)
-    w.box((tx0 - 26.0, cy + 18.0, clk_z), (5.0, 38.0, 8.0), GOLD)   # hour hand (3 o'clock)
+    w.box((tcx, cy, z_deck + 32.0), (tx1 - tx0 + 24.0, tw_w + 24.0, 64.0), GRANITE_LIGHT)
+    w.box((tcx, cy, z_deck + 845.0), (tx1 - tx0 + 34.0, tw_w + 34.0, 24.0), WHITE_TRIM)
+    w.box((tcx, cy, z_tw_top + 16.0), (tx1 - tx0 + 54.0, tw_w + 54.0, 34.0), WHITE_TRIM)
+    # Crisp white Doric corner pilasters along the brick bell tower
+    for dy_p in (-220.0, 220.0):
+        fluted_column(w, tx0 - 8.0, cy + dy_p, z_deck + 360.0, z_tw_top, 18.0, WHITE_TRIM, 'doric')
+    # White rooftop balustrade + 4 golden corner finials atop the brick tower
+    balustrade_segment(w, tx0 + 18.0, cy - 230.0, tx0 + 18.0, cy + 230.0, z_tw_top + 32.0, 58.0, WHITE_TRIM)
+    for dx_u in (-185.0, 185.0):
+        for dy_u in (-225.0, 225.0):
+            w.box((tcx + dx_u, cy + dy_u, z_tw_top + 64.0), (32.0, 32.0, 64.0), WHITE_TRIM)
+            w.spar((tcx + dx_u, cy + dy_u, z_tw_top + 96.0), (tcx + dx_u, cy + dy_u, z_tw_top + 142.0), 12.0, GOLD, 3.0, n=8)
 
-    # 3) Multi-Tiered White Federal Belfry Cupola, Visible Bronze Bell, Copper Dome, Spire & Gilded Cross!
-    z_b0 = z_tw_top + 32.0
-    # Square white wooden pedestal base of cupola
-    w.box((tcx, cy, z_b0 + 85.0), (330.0, 330.0, 170.0), WHITE_TRIM)
-    w.box((tcx, cy, z_b0 + 178.0), (366.0, 366.0, 22.0), WHITE_TRIM)
-    # Open octagonal 8-column white belfry with visible cast-bronze church bell suspended inside!
-    z_bell = z_b0 + 190.0
+    # 3) Eye-Level White-Columned Church Entry Portico + GILDED ENTRY CROSS (unmistakable at gameplay camera height!)
+    px0 = x0 + 14.0
+    p_h = 318.0
+    for dy_c in (-178.0, -98.0, 98.0, 178.0):
+        fluted_column(w, px0 + 22.0, cy + dy_c, z_deck, z_deck + p_h, 17.0, WHITE_TRIM, 'doric')
+    # Portico entablature & triangular white church gable pediment!
+    w.box((0.5 * (px0 + tx0), cy, z_deck + p_h + 18.0), (tx0 - px0 + 24.0, 412.0, 36.0), WHITE_TRIM)
+    pediment_front(w, px0 - 6.0, tx0 + 6.0, cy, 412.0, z_deck + p_h + 36.0, 118.0, WHITE_TRIM, WHITE_TRIM, SLATE)
+    # GLEAMING GILDED CHURCH CROSS crowning the front entry portico pediment (dead-center at eye level!)
+    z_xc = z_deck + p_h + 154.0
+    w.box((px0 + 14.0, cy, z_xc + 48.0), (14.0, 14.0, 108.0), GOLD)   # vertical cross shaft
+    w.box((px0 + 14.0, cy, z_xc + 68.0), (14.0, 74.0, 14.0),  GOLD)   # horizontal cross bar!
+
+    # 4) Circular Leaded ROSE WINDOW centered right above the entry portico (Z = z_deck + 675 cm — eye-catching church motif!)
+    rz = z_deck + 675.0
+    w.spar((tx0 - 2.0,  cy, rz), (tx0 - 16.0, cy, rz), 132.0, WHITE_TRIM, n=24)  # outer carved white stone ring
+    w.spar((tx0 - 12.0, cy, rz), (tx0 - 20.0, cy, rz), 114.0, GLASS,      n=24)  # luminous rose-window glass
+    w.spar((tx0 - 18.0, cy, rz), (tx0 - 24.0, cy, rz),  44.0, GOLD,       n=16)  # warm stained-glass golden medallion
+    w.spar((tx0 - 22.0, cy, rz), (tx0 - 26.0, cy, rz),  26.0, WHITE_TRIM, n=12)  # inner stone rose hub
+    # 8 radial white stone Gothic tracery spokes across the rose window!
+    for k in range(8):
+        ang = k * (math.pi / 4.0)
+        dy_r = 114.0 * math.cos(ang)
+        dz_r = 114.0 * math.sin(ang)
+        w.spar((tx0 - 20.0, cy, rz), (tx0 - 20.0, cy + dy_r, rz + dz_r), 5.5, WHITE_TRIM, 5.5, n=6)
+    # Recessed sanctuary arch window in upper brick tower stage (below the white steeple!)
+    civic_window(w, tx0, cy, z_deck + 895.0, 148.0, 210.0, 'front', True, WHITE_TRIM, WHITE_TRIM, WHITE_TRIM, room_cat=INT_CHURCH)
+
+    # 5) Classic Soaring Multi-Tiered White New England Church Steeple + Hanging Bronze Bell + Gilded Summit Cross!
+    z_s1 = z_tw_top + 32.0
+    # Tier 1: Square white wooden belfry pedestal with arched dark louver panels
+    w.box((tcx, cy, z_s1 + 110.0), (310.0, 310.0, 220.0), WHITE_TRIM)
+    w.box((tcx, cy, z_s1 + 228.0), (348.0, 348.0, 24.0),  WHITE_TRIM)
+    for dy_l in (-52.0, 52.0):
+        w.box((tcx - 157.0, cy + dy_l, z_s1 + 110.0), (8.0, 62.0, 145.0), IRON)
+    # Tier 2: Open octagonal 8-column white belfry cupola with visible hanging cast-bronze church bell!
+    z_s2 = z_s1 + 240.0
     for k in range(8):
         ang = k * (2.0 * math.pi / 8.0)
-        fluted_column(w, tcx + 132.0 * math.cos(ang), cy + 132.0 * math.sin(ang), z_bell, z_bell + 255.0, 14.0, WHITE_TRIM, 'ionic')
-    # Hanging cast-bronze church bell inside the open belfry
-    w.spar((tcx, cy, z_bell + 180.0), (tcx, cy, z_bell + 250.0), 12.0, IRON, 12.0, n=8)
-    w.spar((tcx, cy, z_bell + 78.0),  (tcx, cy, z_bell + 180.0), 54.0, GOLD, 22.0, n=12)
-    # White octagonal cornice + graceful patinated copper Federal cupola dome!
-    w.spar((tcx, cy, z_bell + 255.0), (tcx, cy, z_bell + 286.0), 162.0, WHITE_TRIM, 162.0, n=8)
-    w.spar((tcx, cy, z_bell + 286.0), (tcx, cy, z_bell + 390.0), 140.0, COPPER_DOME, 72.0, n=16)
-    w.spar((tcx, cy, z_bell + 390.0), (tcx, cy, z_bell + 455.0), 72.0,  COPPER_DOME, 22.0, n=16)
-    # Slender Federal spire finial + unmistakable Gilded Church Cross!
-    z_sp = z_bell + 455.0
-    w.spar((tcx, cy, z_sp), (tcx, cy, z_sp + 240.0), 22.0, WHITE_TRIM, 5.0, n=8)
-    w.box((tcx, cy, z_sp + 285.0), (12.0, 12.0, 115.0), GOLD)  # vertical cross staff
-    w.box((tcx, cy, z_sp + 305.0), (12.0, 74.0, 12.0),  GOLD)  # horizontal cross bar!
+        fluted_column(w, tcx + 124.0 * math.cos(ang), cy + 124.0 * math.sin(ang), z_s2, z_s2 + 255.0, 13.0, WHITE_TRIM, 'ionic')
+    w.spar((tcx, cy, z_s2 + 185.0), (tcx, cy, z_s2 + 250.0), 11.0, IRON, 11.0, n=8)
+    w.spar((tcx, cy, z_s2 + 80.0),  (tcx, cy, z_s2 + 185.0), 54.0, GOLD, 22.0, n=12)
+    w.spar((tcx, cy, z_s2 + 255.0), (tcx, cy, z_s2 + 286.0), 152.0, WHITE_TRIM, 152.0, n=8)
+    # Tier 3: Soaring slender white octagonal New England church spire + gleaming Gilded Summit Cross!
+    z_s3 = z_s2 + 286.0
+    w.spar((tcx, cy, z_s3), (tcx, cy, z_s3 + 660.0), 108.0, WHITE_TRIM, 10.0, n=8)
+    w.box((tcx, cy, z_s3 + 710.0), (14.0, 14.0, 135.0), GOLD)   # summit cross staff
+    w.box((tcx, cy, z_s3 + 738.0), (14.0, 88.0, 14.0),  GOLD)   # summit cross bar!
 
-    # 4) Triple Arched Federal Sanctuary Portals & Tall Arched Church Windows!
-    # Central projecting tower grand arched portal + tall choir window above
-    civic_door(w, tx0, cy, z_deck, 168.0, 245.0, D_GEORGIAN_W, C_OXBLOOD, side='front',
+    # 6) Grand Central Arched Sanctuary Portal + Tall Full-Height Cathedral Sanctuary Windows (NOT stacked house windows!)
+    civic_door(w, tx0, cy, z_deck, 178.0, 265.0, D_GEORGIAN_W, C_WALNUT, side='front',
                arched=True, trim_fin=WHITE_TRIM, arch_fin=WHITE_TRIM, room_cat=INT_CHURCH)
-    civic_window(w, tx0, cy, z_deck + 410.0, 148.0, 325.0, 'front', True, WHITE_TRIM, WHITE_TRIM, WHITE_TRIM, room_cat=INT_CHURCH)
-    # Flanking nave wing arched doors + tall arched church windows
-    for dy in (-445.0, 445.0):
-        civic_door(w, nx0, cy + dy, z_deck, 134.0, 228.0, D_GEORGIAN_W, C_OXBLOOD, side='front',
-                   arched=True, trim_fin=WHITE_TRIM, arch_fin=WHITE_TRIM, room_cat=INT_CHURCH)
-        civic_window(w, nx0, cy + dy, z_deck + 410.0, 126.0, 305.0, 'front', True, WHITE_TRIM, WHITE_TRIM, WHITE_TRIM, room_cat=INT_CHURCH)
-    # Side sanctuary windows along north & south brick elevations
+    # Flanking tall soaring arched sanctuary windows spanning nearly the full nave height!
+    for dy in (-440.0, 440.0):
+        civic_window(w, nx0, cy + dy, z_deck + 140.0, 148.0, 520.0, 'front', True, WHITE_TRIM, WHITE_TRIM, WHITE_TRIM, room_cat=INT_CHURCH)
+    # Side sanctuary elevation: 4 soaring full-height arched church nave windows per side!
     for side_n, sy_w in (('south', ny0), ('north', ny1)):
         for i in range(4):
-            bx = nx0 + 185.0 + i * 335.0
-            civic_window(w, bx, sy_w, z_deck + 88.0, 114.0, 205.0, side_n, True, WHITE_TRIM, WHITE_TRIM, WHITE_TRIM, room_cat=INT_CHURCH)
-            civic_window(w, bx, sy_w, z_deck + 410.0, 114.0, 295.0, side_n, True, WHITE_TRIM, WHITE_TRIM, WHITE_TRIM, room_cat=INT_CHURCH)
+            bx = nx0 + 185.0 + i * 330.0
+            civic_window(w, bx, sy_w, z_deck + 140.0, 142.0, 510.0, side_n, True, WHITE_TRIM, WHITE_TRIM, WHITE_TRIM, room_cat=INT_CHURCH)
 
-    return w, (x0, x1, y0, y1, z0, z_sp + 360.0)
+    return w, (x0, x1, y0, y1, z0, z_s3 + 790.0)
 
 
 # =============================================================================
