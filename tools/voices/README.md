@@ -1,8 +1,15 @@
 # Local voice audition
 
-The first session uses original synthetic voices, six studio phrases and two existing Wharf watch lines from PartnerStreet.cpp. The harbor master is a casting brief only. Generated
-WAVs, metadata, models and the Python environment stay under the ignored
-`.audition/` directory in this worktree. Nothing is imported into Unreal.
+Start with the [cast and listening guide](../../docs/local-voices.md) for the
+current selections. The recipes below also cover earlier experiments.
+Git tracks the saved references, selected takes and some comparison recordings
+in this directory. The environment, models, generated pages and working
+renders live in the ignored `.audition/` directory. Nothing is imported into Unreal.
+
+## First comparison
+
+The first session uses original synthetic voices, six studio phrases and two
+existing Wharf watch lines from PartnerStreet.cpp. The harbor master is a casting brief only.
 
 From the worktree root on Apple Silicon with `uv` installed, run the setup
 once with internet access. Allow about 15 GB of space.

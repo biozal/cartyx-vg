@@ -44,6 +44,7 @@ For a height check, choose **Player fit → Full figures** in the cast book. For
 ## Working in this repository
 
 - [Worktree rules](AGENTS.md#required-git-worktrees) cover concurrent changes, builds and review servers. Each agent works in a dedicated linked worktree.
+- [Local voice guide](docs/local-voices.md) lists the selected voices, listening pages and retake workflow.
 - [Character art guide](docs/character-art.md) covers the approved visual style, jaw and collar placement, clothing and motion.
 - [Unreal build and test guide](Harbour/README.md#building-and-testing) covers chapter checks, save tests and screenshots.
 - [Story notes](docs/south-of-the-ohio.md) contain spoilers. Follow the [lore checks](AGENTS.md#story-and-lore) before changing story details.
