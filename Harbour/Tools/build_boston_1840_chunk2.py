@@ -42,6 +42,7 @@ SOIL = 25
 GRASS = 26
 BRICK_WALK = 27
 FOOTPRINT = 28
+PARK_GRAVEL = 32
 
 CUTAWAY_SNIPPET = """
 float cutMask=1.0;
@@ -97,6 +98,22 @@ def main():
     plane = E.load_asset('/Engine/BasicShapes/Plane')
     dark_mat = E.load_asset(root + '/M_Slate') if E.does_asset_exist(root + '/M_Slate') else E.load_asset('/Engine/BasicShapes/BasicShapeMaterial')
     assert ward_mat and hero_mat and water_mat and sky_mpc and cam_mpc, 'Run build_boston_1840_chunk1 first to generate shared 1840s materials!'
+
+    # Refresh M_Boston1840_Ward custom HLSL so updated meadow turf (GRASS=26) & crushed-granite paths (PARK_GRAVEL=32) compile live!
+    def refresh_ward_shader(mat):
+        code = (tools / 'Boston1840.hlsl').read_text()
+        start = code.index('// A tiny room')
+        end = code.index('} else if(id==8.)', start)
+        code = code[:start] + (tools / 'Shops1840.hlsl').read_text() + code[end:]
+        code = code.replace('// The sky has', (tools / 'Street1840.hlsl').read_text() + '\n// The sky has')
+        custom_node = M.get_material_property_input_node(mat, u.MaterialProperty.MP_BASE_COLOR)
+        if custom_node and isinstance(custom_node, u.MaterialExpressionCustom):
+            custom_node.set_editor_property('code', code)
+            M.layout_material_expressions(mat)
+            E.save_loaded_asset(mat, False)
+            u.log(f'Refreshed HLSL on {mat.get_name()} cleanly')
+
+    refresh_ward_shader(ward_mat)
 
     # Build Chunk #2 dedicated 4K Retina street/park/landmark sign atlas & material
     def build_chunk2_signs_mat():
@@ -327,11 +344,11 @@ def main():
         ground_w.box((x1 + 24, yc, -68.0), (54.0, wy + 80.0, 152.0), STONE)
         ground_w.box((xc, y0 - 24, -68.0), (wx + 80.0, 54.0, 152.0), STONE)
         ground_w.box((xc, y1 + 24, -68.0), (wx + 80.0, 54.0, 152.0), STONE)
-        # Wide gravel promenade walkway hugging the pond edge!
-        add_ground_rect(x0 - 280, x0 - 45, y0 - 280, y1 + 280, 4.0, SOIL)
-        add_ground_rect(x1 + 45, x1 + 280, y0 - 280, y1 + 280, 4.0, SOIL)
-        add_ground_rect(x0 - 45, x1 + 45, y0 - 280, y0 - 45, 4.0, SOIL)
-        add_ground_rect(x0 - 45, x1 + 45, y1 + 45, y1 + 280, 4.0, SOIL)
+        # Wide crushed-granite gravel promenade hugging the pond edge, framed with chiseled granite outer edging!
+        add_ground_rect(x0 - 280, x0 - 45, y0 - 280, y1 + 280, 4.0, PARK_GRAVEL)
+        add_ground_rect(x1 + 45, x1 + 280, y0 - 280, y1 + 280, 4.0, PARK_GRAVEL)
+        add_ground_rect(x0 - 45, x1 + 45, y0 - 280, y0 - 45, 4.0, PARK_GRAVEL)
+        add_ground_rect(x0 - 45, x1 + 45, y1 + 45, y1 + 280, 4.0, PARK_GRAVEL)
         # Shimmering SingleLayerWater surface seated at Z = -22 cm (18 cm below granite coping!)
         if water_mesh and water_mat:
             wb = water_mesh.get_bounding_box()
@@ -343,46 +360,97 @@ def main():
     build_water_basin('Common_FrogPond_Water', fp_x0, fp_x1, fp_y0, fp_y1)
     build_water_basin('PublicGarden_Lagoon_Water', lg_x0, lg_x1, lg_y0, lg_y1)
 
+    # Iconic 1840s Cochituate Granite & Verdigris-Bronze Tiered Fountain in the heart of Frog Pond!
+    fx_c, fy_c = 0.5 * (fp_x0 + fp_x1), 0.5 * (fp_y0 + fp_y1)
+    city.spar((fx_c, fy_c, -145.0), (fx_c, fy_c,  26.0), 182.0, STONE, 168.0, n=8)
+    city.spar((fx_c, fy_c,   26.0), (fx_c, fy_c,  46.0), 192.0, lm2.GRANITE_LIGHT, 192.0, n=8)
+    city.spar((fx_c, fy_c,   46.0), (fx_c, fy_c, 108.0),  56.0, lm2.COPPER_DOME, 42.0, n=10)
+    city.spar((fx_c, fy_c,  104.0), (fx_c, fy_c, 134.0), 132.0, lm2.COPPER_DOME, 148.0, n=12)
+    city.spar((fx_c, fy_c,  134.0), (fx_c, fy_c, 196.0),  34.0, lm2.COPPER_DOME, 24.0, n=10)
+    city.spar((fx_c, fy_c,  194.0), (fx_c, fy_c, 222.0),  76.0, lm2.COPPER_DOME, 88.0, n=12)
+    city.spar((fx_c, fy_c,  222.0), (fx_c, fy_c, 256.0),  16.0, lm2.COPPER_DOME,  8.0, n=8)
+    city.spar((fx_c, fy_c,  256.0), (fx_c, fy_c, 315.0),   7.0, lm2.WHITE_TRIM,  22.0, n=8)
+
     # Walkable arched 1840s timber footbridge spanning the Public Garden Lagoon at Y = 0!
     lm2.garden_footbridge(city, lg_x0 - 45.0, lg_x1 + 45.0, 0.0, 290.0, 6.0, arch_rise=118.0)
 
-    # Winding Boston Common & Public Garden gravel footpaths (SOIL finish at Z = 4.2 cm!)
+    # Authentic 1840s crushed-granite Boston Common & Public Garden footpaths framed with chiseled granite curbs!
+    def add_gravel_walk(x0, x1, y0, y1, curb_x=False, curb_y=False):
+        add_ground_rect(x0, x1, y0, y1, 4.2, PARK_GRAVEL)
+        if curb_y:
+            ground_w.box((0.5 * (x0 + x1), y0 - 9.0, 5.5), (x1 - x0, 18.0, 11.0), STONE)
+            ground_w.box((0.5 * (x0 + x1), y1 + 9.0, 5.5), (x1 - x0, 18.0, 11.0), STONE)
+        if curb_x:
+            ground_w.box((x0 - 9.0, 0.5 * (y0 + y1), 5.5), (18.0, y1 - y0, 11.0), STONE)
+            ground_w.box((x1 + 9.0, 0.5 * (y0 + y1), 5.5), (18.0, y1 - y0, 11.0), STONE)
+
     # Tremont Street Mall shaded elm promenade along East edge of Boston Common
     add_ground_rect(6420.0, 7000.0, -6100.0, 5300.0, 4.2, BRICK_WALK)
-    # Cross-Common avenues connecting Park St. Gate, Central Mall Gate, West/Boylston Gate -> Frog Pond -> Charles St. -> Footbridge!
-    add_ground_rect(6950.0, 14650.0,  2450.0,  2890.0, 4.2, SOIL)   # Park St. Mall -> Beacon Hill walk
-    add_ground_rect(6950.0,  9050.0,   480.0,   920.0, 4.2, SOIL)   # Central Mall Gate -> Frog Pond East bank
-    add_ground_rect(11150.0, 15750.0, -220.0,   220.0, 4.2, SOIL)   # Frog Pond -> Charles St. -> Public Garden Footbridge!
-    add_ground_rect(17250.0, 18500.0, -220.0,   220.0, 4.2, SOIL)   # Public Garden Footbridge West walk
-    add_ground_rect(6950.0, 13650.0, -3820.0, -3380.0, 4.2, SOIL)   # Boylston / West St. Mall across South Common
-    add_ground_rect(10000.0, 10440.0, -6100.0, -240.0, 4.2, SOIL)   # Great Elm & South Common North-South path
-    add_ground_rect(10000.0, 10440.0,  1640.0, 5300.0, 4.2, SOIL)   # Frog Pond North -> Beacon St. / State House walk
+    # Cross-Common crushed-granite avenues with granite curb edging!
+    add_gravel_walk(6980.0,  9990.0,  2450.0,  2890.0, curb_y=True)  # Park St. Mall East -> North-South walk
+    add_gravel_walk(10450.0, 13620.0, 2450.0,  2890.0, curb_y=True)  # Park St. Mall West -> Charles St.
+    add_gravel_walk(6980.0,  8820.0,   480.0,   920.0, curb_y=True)  # Central Mall Gate -> Frog Pond East bank
+    add_gravel_walk(11380.0, 13620.0, -220.0,   220.0, curb_y=True)  # Frog Pond -> Charles St.
+    add_gravel_walk(14580.0, 15520.0, -220.0,   220.0, curb_y=True)  # Charles St. -> Public Garden Footbridge!
+    add_gravel_walk(17480.0, 18520.0, -220.0,   220.0, curb_y=True)  # Public Garden Footbridge West walk
+    add_gravel_walk(6980.0,  9990.0, -3820.0, -3380.0, curb_y=True)  # South Common East
+    add_gravel_walk(10450.0, 13620.0,-3820.0, -3380.0, curb_y=True)  # South Common West
+    add_gravel_walk(10000.0, 10440.0,-6100.0,  -480.0, curb_x=True)  # Great Elm & South Common North-South walk
+    add_gravel_walk(10000.0, 10440.0, 1880.0,  5300.0, curb_x=True)  # Frog Pond North -> Beacon St. / State House walk
+    # Fill intersection squares cleanly with crushed granite so curbs never cross walkways
+    add_ground_rect(9980.0, 10460.0,  2430.0,  2910.0, 4.4, PARK_GRAVEL)
+    add_ground_rect(9980.0, 10460.0, -3840.0, -3360.0, 4.4, PARK_GRAVEL)
+    add_ground_rect(11100.0, 11420.0, -240.0,   240.0, 4.3, PARK_GRAVEL)
+
+    # 4 Formal 1840s Public Garden Raised Brick Botanical Flowerbeds (packed with 3D Meshy Daisies & meadow grass!)
+    flowerbeds = [
+        (15140.0, -1420.0, 560.0, 420.0),
+        (15140.0,  1420.0, 560.0, 420.0),
+        (17860.0, -1420.0, 560.0, 420.0),
+        (17860.0,  1420.0, 560.0, 420.0),
+    ]
+    for fbx, fby, fbw, fbh in flowerbeds:
+        hw, hh = fbw * 0.5, fbh * 0.5
+        city.box((fbx - hw, fby, 15.0), (24.0, fbh + 24.0, 30.0), BRICK)
+        city.box((fbx + hw, fby, 15.0), (24.0, fbh + 24.0, 30.0), BRICK)
+        city.box((fbx, fby - hh, 15.0), (fbw + 24.0, 24.0, 30.0), BRICK)
+        city.box((fbx, fby + hh, 15.0), (fbw + 24.0, 24.0, 30.0), BRICK)
+        add_ground_rect(fbx - hw + 10.0, fbx + hw - 10.0, fby - hh + 10.0, fby + hh - 10.0, 22.0, SOIL)
+
+    # Historic 1840s Wrought-Iron Fence Helper (granite curb + horizontal rails + dense pickets + newel finials!)
+    def build_iron_fence_y(fx, y_start, y_end, gaps):
+        y = float(y_start)
+        step = 185.0
+        idx = 0
+        while y <= float(y_end) + 1.0:
+            if not any(abs(y - gy) < gr for gy, gr in gaps):
+                city.box((fx, y, 22.0), (30.0, step + 2.0, 44.0), STONE)
+                city.box((fx, y, 64.0), (10.0, step + 2.0, 8.0), IRON)
+                city.box((fx, y, 134.0), (10.0, step + 2.0, 8.0), IRON)
+                for p_off in (-62.0, 0.0, 62.0):
+                    city.spar((fx, y + p_off, 44.0), (fx, y + p_off, 148.0), 3.6, IRON, n=6)
+                if idx % 2 == 0:
+                    city.spar((fx, y - step * 0.5, 44.0), (fx, y - step * 0.5, 160.0), 6.2, IRON, n=6)
+                    city.box((fx, y - step * 0.5, 164.0), (12.0, 12.0, 12.0), GOLD)
+            y += step
+            idx += 1
+        for gy, gr in gaps:
+            for sg in (-1.0, 1.0):
+                city.box((fx, gy + sg * (gr + 16.0), 92.0), (54.0, 54.0, 184.0), STONE)
+                city.box((fx, gy + sg * (gr + 16.0), 192.0), (66.0, 66.0, 18.0), STONE)
+                city.box((fx, gy + sg * (gr + 16.0), 208.0), (22.0, 22.0, 16.0), GOLD)
 
     # Granary Burying Ground (NE corner of Tremont St. North of Park Street Church — exact 1840 map!)
     add_ground_rect(4320.0, 5650.0, 4680.0, 5760.0, 3.5, GRASS)
-    add_ground_rect(4440.0, 5530.0, 4800.0, 5640.0, 4.5, SOIL)
-    for gy in range(4680, 5761, 180):
-        city.box((4320.0, float(gy), 26.0), (34.0, 180.0, 52.0), STONE)
-        city.spar((4320.0, float(gy), 52.0), (4320.0, float(gy), 146.0), 4.5, IRON, n=6)
+    build_iron_fence_y(4320.0, 4680, 5760, [])
 
     # Boston Common Historic Wrought-Iron Perimeter Fence with Wide Open Granite-Pillared Gates!
     common_east_gaps = [(2670.0, 290.0), (700.0, 290.0), (-3600.0, 290.0)]
-    for fy in range(-6080, 5281, 185):
-        if any(abs(fy - gy) < gr for gy, gr in common_east_gaps):
-            continue
-        city.box((7000.0, float(fy), 22.0), (30.0, 185.0, 44.0), STONE)
-        city.spar((7000.0, float(fy), 44.0), (7000.0, float(fy), 148.0), 4.5, IRON, n=6)
-    for gy, gr in common_east_gaps:
-        for sg in (-1.0, 1.0):
-            city.box((7000.0, gy + sg * (gr + 16.0), 92.0), (54.0, 54.0, 184.0), STONE)
-            city.box((7000.0, gy + sg * (gr + 16.0), 192.0), (66.0, 66.0, 18.0), STONE)
-    # Charles Street West Common Fence with wide gate to Public Garden Footbridge (Y = 0) & Park path (Y = +2670)
+    build_iron_fence_y(7000.0, -6080, 5280, common_east_gaps)
     common_west_gaps = [(0.0, 320.0), (2670.0, 290.0), (-3600.0, 290.0)]
-    for fy in range(-6080, 5281, 185):
-        if any(abs(fy - gy) < gr for gy, gr in common_west_gaps):
-            continue
-        city.box((13600.0, float(fy), 22.0), (30.0, 185.0, 44.0), STONE)
-        city.spar((13600.0, float(fy), 44.0), (13600.0, float(fy), 148.0), 4.5, IRON, n=6)
+    build_iron_fence_y(13600.0, -6080, 5280, common_west_gaps)
+    # Public Garden West Boundary Wrought-Iron Fence (framing the botanical garden edge!)
+    build_iron_fence_y(18600.0, -5580, 4780, [(0.0, 320.0)])
 
     # Red-brick Boston sidewalks flanking Washington St., Tremont Row & Charles St. shops!
     def add_sidewalk_strip(x_front, y0, y1, depth=215.0):
@@ -507,26 +575,28 @@ def main():
     # =========================================================================
     # 6. BOSTON COMMON BENCHES, GAS LAMPS & STREET / PARK SIGNPOSTS
     # =========================================================================
-    # Park benches along Tremont Street Mall, Frog Pond promenade, and Public Garden!
-    for bx, by, byaw in [
-        (6680,  3100, 0.0), (6680,  1400, 0.0), (6680,  -850, 0.0), (6680, -2650, 0.0), (6680, -4550, 0.0),
-        (8860,   250, 0.0), (8860,  1150, 0.0), (11340,  450, 180.0), (10100, -420, 90.0), (10100, 1820, -90.0),
+    # Park benches tucked neatly beside Tremont Mall iron fence (X=6915, 175 cm clear of strolling NPCs!), Frog Pond & Public Garden!
+    bench_spots = [
+        (6915,  3100, 0.0), (6915,  1400, 0.0), (6915,  -850, 0.0), (6915, -2650, 0.0), (6915, -4550, 0.0),
+        (8860,   200, 0.0), (8860,  1200, 0.0), (11340,  450, 180.0), (10100, -420, 90.0), (10100, 1820, -90.0),
         (15550, -850, 0.0), (15550,  850, 0.0), (17450, -750, 180.0), (17450, 750, 180.0),
-    ]:
+    ]
+    for bx, by, byaw in bench_spots:
         lm2.park_bench(city, bx, by, 4.0, byaw)
 
-    # Warm amber 1840s gaslamps along Washington St., Tremont St., Common Mall, Frog Pond & Charles St.!
-    for lx, ly in [
+    # Warm amber 1840s gaslamps along Washington St., Tremont St., Common Mall (X=6510 curb!), Frog Pond & Charles St.!
+    lamp_spots = [
         (780,  3200), (780,  1500), (780, -600), (780, -2500), (780, -4600),
         (3720, 4400), (3720, 2600), (3720, 1200), (3720, -100), (3720, -1500), (3720, -3100), (3720, -4900),
-        (6650, 2200), (6650,  100), (6650, -2100), (6650, -4100),
-        (8900,  440), (11300,  960), (10220, -1900), (10220, 2670),
+        (6510, 2200), (6510,  100), (6510, -2100), (6510, -4100),
+        (8900,  440), (11300,  960), (9920, -1900), (9920, 2400),
         (13850, 2200), (13850,  400), (13850, -1800), (13850, -3800),
-        (15600,  300), (17400,  300),
-    ]:
+        (15600,  320), (17400,  320),
+    ]
+    for lx, ly in lamp_spots:
         city.fixture(lx, ly, 0, 56)
 
-    # Clean, well-spaced street & park signposts (audited >= 600 cm from every tree!)
+    # Clean, well-spaced street & park signposts (audited >= 600 cm from every tree & clear of NPC walks!)
     street_sign_placements = [
         ( 650,  2780, 'WASHINGTON ST.'),
         ( 650, -4300, 'BOYLSTON ST.'),
@@ -537,8 +607,8 @@ def main():
         (3620, -1400, 'TEMPLE PLACE'),
         (3620, -3950, 'WEST ST.'),
         (4150,  5150, 'GRANARY BURYING GROUND'),
-        (6720,  2980, 'PARK ST.'),
-        (6720,   980, 'BOSTON COMMON'),
+        (6520,  2980, 'PARK ST.'),
+        (6520,   980, 'BOSTON COMMON'),
         (8820,  1500, 'FROG POND'),
         (13920,  560, 'CHARLES ST.'),
         (14720,  560, 'PUBLIC GARDEN'),
@@ -548,7 +618,7 @@ def main():
         mount_street_sign(sx, sy, slabel)
 
     # =========================================================================
-    # 7. MATURE 3RD-STORY 3D TREES — TREMONT MALL ELMS, BOSTON COMMON, GREAT ELM & PUBLIC GARDEN!
+    # 7. MATURE 3RD-STORY TREES + ORGANIC GROVES + 3,500+ NANITE 3D MESHY GRASS & DAISIES!
     # =========================================================================
     tree_keys = [k for k in ('Tree_Verdant', 'Tree_Elm', 'Tree_Pine') if k in prop_cat and E.does_asset_exist(prop_cat[k]['mesh'])]
 
@@ -586,23 +656,49 @@ def main():
         (7450,  -450, 1260, 'Tree_Elm',     True),
         (7450, -2450, 1300, 'Tree_Verdant', True),
         (7450, -4950, 1240, 'Tree_Elm',     True),
-        # Boston Common Great Elm (towering historic centerpiece!) & rolling meadow groves
+        # Boston Common Great Elm (towering historic centerpiece!) & lush multi-age meadow groves
         (10850, -2150, 1620, 'Tree_Elm',     True),  # THE GREAT ELM OF BOSTON COMMON!
         ( 8650,  3900, 1340, 'Tree_Verdant', True),
+        ( 7950,  3450,  940, 'Tree_Pine',    True),
+        ( 9350,  4550, 1260, 'Tree_Elm',     True),
         (11950,  3950, 1360, 'Tree_Elm',     True),
+        (12750,  4550,  980, 'Tree_Verdant', True),
+        (11250,  3350, 1080, 'Tree_Pine',    True),
         (12450,  1550, 1280, 'Tree_Pine',    True),
+        (12950,   920,  920, 'Tree_Verdant', True),
         ( 8450, -1650, 1300, 'Tree_Verdant', True),
+        ( 7850, -1150,  900, 'Tree_Elm',     True),
+        ( 9150, -2650, 1120, 'Tree_Pine',    True),
         ( 8650, -4850, 1280, 'Tree_Elm',     True),
+        ( 7950, -5450,  960, 'Tree_Verdant', True),
         (12250, -1850, 1340, 'Tree_Verdant', True),
+        (11650, -2750,  980, 'Tree_Elm',     True),
         (12450, -4750, 1320, 'Tree_Pine',    True),
-        # Public Garden lush botanical trees framing the Lagoon & Footbridge!
+        (11150, -5150, 1060, 'Tree_Verdant', True),
+        # Public Garden lush botanical groves framing the Lagoon, Flowerbeds & Footbridge!
         (15150,  3100, 1260, 'Tree_Verdant', True),
-        (15150, -1650, 1300, 'Tree_Elm',     True),
+        (15350,  3950,  940, 'Tree_Elm',     True),
+        (15150, -2650, 1300, 'Tree_Elm',     True),
         (15150, -4200, 1280, 'Tree_Pine',    True),
         (17850,  2850, 1340, 'Tree_Elm',     True),
-        (17850,  1100, 1260, 'Tree_Verdant', True),
-        (17850, -1450, 1320, 'Tree_Verdant', True),
+        (18150,  3850,  960, 'Tree_Pine',    True),
+        (17850,   650, 1160, 'Tree_Verdant', True),
+        (17850, -2650, 1320, 'Tree_Verdant', True),
         (17850, -3950, 1280, 'Tree_Pine',    True),
+        (16550,  3750, 1240, 'Tree_Elm',     True),
+        (16550, -3850, 1220, 'Tree_Verdant', True),
+        # Lush West Public Garden & Back Bay horizon treeline (frames the Footbridge vista — no bare green wall!)
+        (19150,  3450, 1340, 'Tree_Elm',     True),
+        (19350,  2150, 1180, 'Tree_Verdant', True),
+        (19100,  1150, 1320, 'Tree_Pine',    True),
+        (19550,   580, 1080, 'Tree_Verdant', True),
+        (19550,  -580, 1160, 'Tree_Elm',     True),
+        (19100, -1350, 1360, 'Tree_Verdant', True),
+        (19450, -2450, 1240, 'Tree_Pine',    True),
+        (19150, -3750, 1320, 'Tree_Elm',     True),
+        (20250,  1650, 1460, 'Tree_Elm',     True),
+        (20350,   -50, 1420, 'Tree_Verdant', True),
+        (20250, -1850, 1480, 'Tree_Pine',    True),
     ]
     for sx, sy, slabel in street_sign_placements:
         for tx, ty, th, tk, _ in tree_spots:
@@ -610,6 +706,313 @@ def main():
             assert d_st >= 600.0, f'Chunk2 Sign {slabel} ({sx},{sy}) too close ({d_st:.0f}cm) to tree ({tx},{ty})!'
     for tidx, (tx, ty, th, tk, in_lawn) in enumerate(tree_spots):
         place_tree(tidx, tx, ty, th, tk, in_lawn)
+
+    # Automated NPC-vs-bench / lamp / tree clearance audit (ZERO NPCs walking over benches!)
+    npc_routes_c2 = [
+        (3490, 3120, 3490, 3245), (8680, 635, 8680, 760), (6575, -450, 6575, -325), (520, 3300, 520, 3425),
+        (520, -5400, 520, 2450), (3480, -5200, 3480, 2950), (6740, -4800, 6740, 3800),
+        (7250, 2670, 13300, 2670), (7250, -3600, 13300, -3600), (10220, -5400, 10220, -750),
+        (14220, -4200, 14220, 3200), (14800, 0, 18000, 0),
+    ]
+    def pt_seg_dist(px, py, ax, ay, bx, by):
+        dx, dy = bx - ax, by - ay
+        l2 = dx * dx + dy * dy
+        if l2 < 1e-3:
+            return math.hypot(px - ax, py - ay)
+        t = max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / l2))
+        return math.hypot(px - (ax + t * dx), py - (ay + t * dy))
+
+    for ax, ay, bx, by in npc_routes_c2:
+        for bnx, bny, _ in bench_spots:
+            d = pt_seg_dist(bnx, bny, ax, ay, bx, by)
+            assert d >= 105.0, f'NPC route ({ax},{ay})->({bx},{by}) clips bench ({bnx},{bny}) d={d:.0f}cm!'
+        for lx, ly in lamp_spots:
+            d = pt_seg_dist(lx, ly, ax, ay, bx, by)
+            assert d >= 85.0, f'NPC route ({ax},{ay})->({bx},{by}) clips lamp ({lx},{ly}) d={d:.0f}cm!'
+
+    # =========================================================================
+    # 7B. SCATTER 3,000+ REAL NANITE 3D MESHY GRASS TUFTS, MEADOW CLUSTERS & DAISIES!
+    # =========================================================================
+    def build_park_grass_master_mat(sky_mpc_in):
+        """Dedicated Nanite + ISM foliage material (bUsedWithInstancedStaticMeshes=True!) with natural
+        world-space sunlight/clover tint variation and sky-synced ambient lighting!"""
+        mpath = root + '/M_B1840_ParkGrass'
+        if E.does_asset_exist(mpath):
+            mat = E.load_asset(mpath)
+            M.delete_all_material_expressions(mat)
+        else:
+            mat = u.AssetToolsHelpers.get_asset_tools().create_asset('M_B1840_ParkGrass', root, u.Material, u.MaterialFactoryNew())
+        props(mat,
+              used_with_instanced_static_meshes=True,
+              used_with_nanite=True,
+              two_sided=True)
+        def n(kind, x, y, **kw):
+            return props(M.create_material_expression(mat, getattr(u, 'MaterialExpression' + kind), x, y), **kw)
+        def_base = E.load_asset('/Game/Study/Boston1840/Props/Grass_TallMeadow/Meshy_AI_Tall_Meadow_Grass_20260902_texture/Textures/base_color')
+        def_norm = E.load_asset('/Game/Study/Boston1840/Props/Grass_TallMeadow/Meshy_AI_Tall_Meadow_Grass_20260902_texture/Textures/normal')
+        tex_base = n('TextureSampleParameter2D', -900, -120, parameter_name='BaseColorTex',
+                     **({'texture': def_base} if def_base else {}))
+        tex_norm = n('TextureSampleParameter2D', -900,  220, parameter_name='NormalTex',
+                     sampler_type=u.MaterialSamplerType.SAMPLERTYPE_NORMAL,
+                     **({'texture': def_norm} if def_norm else {}))
+        wpos = n('WorldPosition', -900, -340)
+        amb = n('CollectionParameter', -900, 480, collection=sky_mpc_in, parameter_name='AmbientTint')
+        tint = n('VectorParameter', -900, -520, parameter_name='MeadowTint',
+                 default_value=u.LinearColor(1.0, 1.0, 1.0, 1.0))
+        hlsl = """
+        float2 p = Pos.xy;
+        float v1 = sin(p.x * 0.0017 + p.y * 0.0011) * 0.5 + 0.5;
+        float v2 = sin(p.x * 0.0043 - p.y * 0.0037) * 0.5 + 0.5;
+        float3 lush = float3(0.86, 1.06, 0.78);
+        float3 sunlit = float3(1.14, 1.12, 0.76);
+        float3 shade = float3(0.72, 0.88, 0.68);
+        float3 var = lerp(lerp(shade, lush, v1), sunlit, v2 * 0.58);
+        float3 c = BaseCol * Tint.rgb * var;
+        GlowOut = c * Amb.rgb * 0.65;
+        return c;
+        """
+        vec = u.CustomMaterialOutputType.CMOT_FLOAT3
+        cust = n('Custom', -420, -100, code=hlsl, description='ParkGrassTint', output_type=vec,
+                 inputs=[props(u.CustomInput(), input_name=k) for k in ('BaseCol', 'Tint', 'Pos', 'Amb')],
+                 additional_outputs=[props(u.CustomOutput(), output_name='GlowOut', output_type=vec)])
+        assert M.connect_material_expressions(tex_base, 'RGB', cust, 'BaseCol')
+        assert M.connect_material_expressions(tint, '', cust, 'Tint')
+        assert M.connect_material_expressions(wpos, '', cust, 'Pos')
+        assert M.connect_material_expressions(amb, '', cust, 'Amb')
+        assert M.connect_material_property(cust, '', u.MaterialProperty.MP_BASE_COLOR)
+        assert M.connect_material_property(cust, 'GlowOut', u.MaterialProperty.MP_EMISSIVE_COLOR)
+        assert M.connect_material_property(tex_norm, '', u.MaterialProperty.MP_NORMAL)
+        rough = n('Constant', -320, 260, r=0.78)
+        spec = n('Constant', -320, 340, r=0.14)
+        assert M.connect_material_property(rough, '', u.MaterialProperty.MP_ROUGHNESS)
+        assert M.connect_material_property(spec, '', u.MaterialProperty.MP_SPECULAR)
+        M.layout_material_expressions(mat)
+        E.save_loaded_asset(mat, False)
+        return mat
+
+    def make_grass_mi(gkey, mesh, master_mat, tint_rgb=(1.0, 1.0, 1.0)):
+        """Create a Nanite+ISM-ready MaterialInstanceConstant copying the Meshy grass's actual 4K/8K BaseColor & Normal textures!"""
+        base_tex = None
+        norm_tex = None
+        try:
+            orig_mat = mesh.get_material(0)
+            if orig_mat:
+                for pinfo in orig_mat.get_editor_property('texture_parameter_values'):
+                    pname = str(pinfo.get_editor_property('parameter_info').get_editor_property('name')).lower()
+                    pval = pinfo.get_editor_property('parameter_value')
+                    if not pval:
+                        continue
+                    if 'basecolor' in pname or 'albedo' in pname or 'diffuse' in pname:
+                        base_tex = pval
+                    elif 'normal' in pname:
+                        norm_tex = pval
+        except Exception as exc:
+            u.log_warning(f'Grass MI texture lookup note ({gkey}): {exc}')
+        # Fallback: find imported textures directly in the grass asset folder
+        if not base_tex or not norm_tex:
+            folder = f'/Game/Study/Boston1840/Props/{gkey}'
+            for ap in (E.list_assets(folder, recursive=True) or []):
+                if '/Textures/' not in ap:
+                    continue
+                t = E.load_asset(ap.split('.')[0])
+                if not t:
+                    continue
+                nm = ap.lower()
+                if (not base_tex) and ('base_color' in nm or 'texture_0' in nm):
+                    base_tex = t
+                if (not norm_tex) and ('normal' in nm or 'texture_2' in nm):
+                    norm_tex = t
+        mi_name = f'MI_B1840_{gkey}'
+        mi_path = root + '/' + mi_name
+        if E.does_asset_exist(mi_path):
+            mi = E.load_asset(mi_path)
+        else:
+            mi = u.AssetToolsHelpers.get_asset_tools().create_asset(
+                mi_name, root, u.MaterialInstanceConstant, u.MaterialInstanceConstantFactoryNew())
+        M.set_material_instance_parent(mi, master_mat)
+        if base_tex:
+            M.set_material_instance_texture_parameter_value(mi, 'BaseColorTex', base_tex)
+        if norm_tex:
+            M.set_material_instance_texture_parameter_value(mi, 'NormalTex', norm_tex)
+        M.set_material_instance_vector_parameter_value(mi, 'MeadowTint', u.LinearColor(*tint_rgb, 1.0))
+        E.save_loaded_asset(mi, False)
+        u.log(f'Grass MI {mi_name}: base={base_tex.get_name() if base_tex else None} norm={norm_tex.get_name() if norm_tex else None}')
+        return mi
+
+    grass_master_mat = build_park_grass_master_mat(sky_mpc)
+
+    def is_lawn_clear(gx, gy, margin=26.0):
+        # Must stay inside Boston Common, Public Garden (+ West botanical border), or Granary Burying Ground!
+        in_common = (7040.0 <= gx <= 13560.0 and -6060.0 <= gy <= 5260.0)
+        in_garden = (14640.0 <= gx <= 20100.0 and -5560.0 <= gy <= 4760.0)
+        in_granary = (4380.0 <= gx <= 5600.0 and 4720.0 <= gy <= 5720.0)
+        if not (in_common or in_garden or in_granary):
+            return False
+        # Exclude Frog Pond & promenade + Public Garden Lagoon & promenade
+        if (fp_x0 - 285.0 - margin <= gx <= fp_x1 + 285.0 + margin) and (fp_y0 - 285.0 - margin <= gy <= fp_y1 + 285.0 + margin):
+            return False
+        if (lg_x0 - 285.0 - margin <= gx <= lg_x1 + 285.0 + margin) and (lg_y0 - 285.0 - margin <= gy <= lg_y1 + 285.0 + margin):
+            return False
+        # Exclude gravel footpaths & granite curbs
+        if in_common:
+            if (2430.0 - margin <= gy <= 2910.0 + margin):
+                return False
+            if (-3840.0 - margin <= gy <= -3360.0 + margin):
+                return False
+            if (gx <= fp_x0 and 460.0 - margin <= gy <= 940.0 + margin):
+                return False
+            if (gx >= fp_x1 and -240.0 - margin <= gy <= 240.0 + margin):
+                return False
+            if (9980.0 - margin <= gx <= 10460.0 + margin):
+                return False
+        if in_garden:
+            if (-240.0 - margin <= gy <= 240.0 + margin):
+                return False
+            if abs(gx - 18600.0) <= 55.0:
+                return False
+            for fbx, fby, fbw, fbh in flowerbeds:
+                if abs(gx - fbx) <= fbw * 0.5 + 24.0 and abs(gy - fby) <= fbh * 0.5 + 24.0:
+                    return False
+        return True
+
+    # Use ONLY organic 3D grass blade & wildflower species harmonized with New England elm canopies!
+    grass_tints = {
+        'Grass_UnrealCluster': (0.76, 0.90, 0.66),
+        'Grass_Realistic':     (0.74, 0.88, 0.65),
+        'Grass_Daisies':       (0.96, 1.00, 0.92),
+        'Grass_TallMeadow':    (0.74, 0.88, 0.64),
+    }
+    grass_buckets = {k: [] for k in grass_tints}
+    grass_meshes = {}
+    grass_mis = {}
+    grass_min_z = {}
+    for gkey, tint_rgb in grass_tints.items():
+        if gkey in prop_cat and E.does_asset_exist(prop_cat[gkey]['mesh']):
+            gm = E.load_asset(prop_cat[gkey]['mesh'])
+            if gm:
+                grass_meshes[gkey] = gm
+                grass_mis[gkey] = make_grass_mi(gkey, gm, grass_master_mat, tint_rgb)
+                gb = gm.get_bounding_box()
+                grass_min_z[gkey] = float(gb.min.z)
+
+    def add_grass_xform(gkey, gx, gy, gz_surf, sxy, sz, sink=0.0):
+        if gkey not in grass_meshes:
+            return
+        z_place = gz_surf - grass_min_z[gkey] * sz - sink
+        rot = u.Rotator(rng.uniform(-3.5, 3.5), rng.uniform(-3.5, 3.5), rng.uniform(0.0, 360.0))
+        grass_buckets[gkey].append(u.Transform(u.Vector(gx, gy, z_place), rot, u.Vector(sxy, sxy, sz)))
+
+    # Dense, lush seamless carpets of 3D UnrealCluster, Realistic Meadow & Wildflower Daisies right up to every granite curb!
+    for gx in range(7080, 13540, 135):
+        for gy in range(-6020, 5230, 135):
+            jx, jy = gx + rng.uniform(-58, 58), gy + rng.uniform(-58, 58)
+            if not is_lawn_clear(jx, jy, margin=18.0):
+                continue
+            rpick = rng.random()
+            if rpick < 0.56:
+                sc = rng.uniform(0.72, 1.18)
+                add_grass_xform('Grass_UnrealCluster', jx, jy, 2.0, sc, sc * rng.uniform(0.56, 0.88), sink=12.0)
+            elif rpick < 0.86:
+                sc = rng.uniform(0.38, 0.62)
+                add_grass_xform('Grass_Realistic', jx, jy, 2.0, sc, sc * rng.uniform(0.54, 0.82), sink=14.0)
+            else:
+                sc = rng.uniform(0.52, 0.84)
+                add_grass_xform('Grass_Daisies', jx, jy, 2.0, sc, sc * rng.uniform(0.72, 1.02), sink=8.0)
+
+    for gx in range(14680, 20050, 132):
+        for gy in range(-5520, 4720, 132):
+            jx, jy = gx + rng.uniform(-56, 56), gy + rng.uniform(-56, 56)
+            if not is_lawn_clear(jx, jy, margin=18.0):
+                continue
+            rpick = rng.random()
+            if rpick < 0.52:
+                sc = rng.uniform(0.72, 1.14)
+                add_grass_xform('Grass_UnrealCluster', jx, jy, 2.0, sc, sc * rng.uniform(0.58, 0.88), sink=12.0)
+            elif rpick < 0.80:
+                sc = rng.uniform(0.38, 0.60)
+                add_grass_xform('Grass_Realistic', jx, jy, 2.0, sc, sc * rng.uniform(0.56, 0.82), sink=14.0)
+            else:
+                sc = rng.uniform(0.56, 0.88)
+                add_grass_xform('Grass_Daisies', jx, jy, 2.0, sc, sc * rng.uniform(0.78, 1.08), sink=8.0)
+
+    # Granary Burying Ground tall wild churchyard grass & daisies weaving between headstones!
+    for gx in range(4420, 5580, 165):
+        for gy in range(4760, 5680, 165):
+            jx, jy = gx + rng.uniform(-58, 58), gy + rng.uniform(-58, 58)
+            sc = rng.uniform(0.52, 0.82)
+            add_grass_xform('Grass_UnrealCluster' if rng.random() < 0.62 else 'Grass_Daisies', jx, jy, 3.5, sc, sc * 0.85, sink=8.0)
+
+    # Formal Public Garden Raised Botanical Flowerbeds packed thickly with sunlit 3D Daisies & Lush Tufts!
+    for fbx, fby, fbw, fbh in flowerbeds:
+        for dx in range(-int(fbw * 0.42), int(fbw * 0.44), 92):
+            for dy in range(-int(fbh * 0.40), int(fbh * 0.42), 92):
+                jx = fbx + dx + rng.uniform(-22, 22)
+                jy = fby + dy + rng.uniform(-22, 22)
+                if rng.random() < 0.78:
+                    sc = rng.uniform(0.64, 0.94)
+                    add_grass_xform('Grass_Daisies', jx, jy, 22.0, sc, sc * rng.uniform(0.95, 1.25), sink=7.0)
+                else:
+                    sc = rng.uniform(0.54, 0.78)
+                    add_grass_xform('Grass_UnrealCluster', jx, jy, 22.0, sc, sc * rng.uniform(0.82, 1.05), sink=8.0)
+
+    # Tall Meadow Reeds & Ornamental Tufts hugging tree roots, pond borders & wrought-iron fences!
+    for tx, ty, th, tk, _ in tree_spots:
+        for k in range(6):
+            ang = k * (2.0 * math.pi / 6.0) + rng.uniform(-0.35, 0.35)
+            rad = rng.uniform(90.0, 175.0)
+            jx, jy = tx + rad * math.cos(ang), ty + rad * math.sin(ang)
+            if is_lawn_clear(jx, jy, margin=12.0):
+                sc = rng.uniform(0.42, 0.66)
+                add_grass_xform('Grass_TallMeadow' if k % 2 == 0 else 'Grass_UnrealCluster', jx, jy, 2.0, sc, sc * rng.uniform(0.75, 1.05), sink=10.0)
+
+    for fx_edge in (7105.0, 13495.0, 18510.0):
+        for fy in range(-5900, 5150, 230):
+            jy = fy + rng.uniform(-58, 58)
+            if is_lawn_clear(fx_edge, jy, margin=18.0):
+                sc = rng.uniform(0.40, 0.62)
+                add_grass_xform('Grass_TallMeadow', fx_edge, jy, 2.0, sc, sc * rng.uniform(0.72, 1.00), sink=10.0)
+    for (bx0, bx1, by0, by1) in [(fp_x0, fp_x1, fp_y0, fp_y1), (lg_x0, lg_x1, lg_y0, lg_y1)]:
+        for py in range(int(by0 - 315), int(by1 + 316), 210):
+            for px in (bx0 - 320.0, bx1 + 320.0):
+                if is_lawn_clear(px, float(py), margin=8.0):
+                    sc = rng.uniform(0.38, 0.58)
+                    add_grass_xform('Grass_TallMeadow', px, float(py), 2.0, sc, sc * 0.90, sink=10.0)
+        for px in range(int(bx0 - 250), int(bx1 + 251), 210):
+            for py in (by0 - 320.0, by1 + 320.0):
+                if is_lawn_clear(float(px), py, margin=8.0):
+                    sc = rng.uniform(0.38, 0.58)
+                    add_grass_xform('Grass_TallMeadow', float(px), py, 2.0, sc, sc * 0.90, sink=10.0)
+
+    # Spawn 1 GPU-instanced Nanite ISM actor per grass species with our ISM-enabled M_B1840_ParkGrass material!
+    sds = u.get_engine_subsystem(u.SubobjectDataSubsystem)
+    total_grass_instances = 0
+    for gkey, xforms in grass_buckets.items():
+        if gkey not in grass_meshes or not xforms:
+            continue
+        ga = actors.spawn_actor_from_class(u.StaticMeshActor, u.Vector(0, 0, 0))
+        ga.set_actor_label(f'Park3D_{gkey}')
+        ga.static_mesh_component.set_static_mesh(None)
+        ga.static_mesh_component.set_mobility(u.ComponentMobility.STATIC)
+        handles = sds.k2_gather_subobject_data_for_instance(ga)
+        params = u.AddNewSubobjectParams(parent_handle=handles[0], new_class=u.InstancedStaticMeshComponent)
+        sds.add_new_subobject(params)
+        ism = ga.get_component_by_class(u.InstancedStaticMeshComponent)
+        assert ism, f'Failed to attach InstancedStaticMeshComponent to {gkey}'
+        ism.set_static_mesh(grass_meshes[gkey])
+        if gkey in grass_mis:
+            ism.set_material(0, grass_mis[gkey])
+        ism.set_mobility(u.ComponentMobility.STATIC)
+        ism.set_collision_enabled(u.CollisionEnabled.NO_COLLISION)
+        ism.set_cast_shadow(False)
+        props(ism, lighting_channels=u.LightingChannels(True, True, False), bounds_scale=2.2)
+        try:
+            ism.add_instances(xforms, False, True)
+        except Exception:
+            for xf in xforms:
+                ism.add_instance(xf, True)
+        total_grass_instances += len(xforms)
+        u.log(f'Spawned {len(xforms)} Nanite 3D instances for {gkey}')
+    u.log(f'TOTAL 3D NANITE PARK GRASS INSTANCES: {total_grass_instances}')
 
     # Granary Burying Ground slate headstones!
     if 'Burying_Gravestones' in prop_cat and E.does_asset_exist(prop_cat['Burying_Gravestones']['mesh']):

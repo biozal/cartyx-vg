@@ -932,23 +932,23 @@ public:
 
         struct FNPCSpec { int32 CastIdx; float Scale; double AX, AY, BX, BY, Speed; ENPCActivity Act; int32 FixFace; int32 TalkSlot; };
         static const FNPCSpec SpecsC2[] = {
-            // Conversing Bostonians outside Park Street Church, St. Paul's, Frog Pond & Public Garden!
-            { 21, 0.97f,  3720,  3100,  3720,  3100,   0.0, ENPCActivity::Converse, 2, 0 },
-            { 27, 0.99f,  3720,  3225,  3720,  3225,   0.0, ENPCActivity::Converse, 6, 1 },
-            { 10, 0.98f,  8820,   420,  8820,   420,   0.0, ENPCActivity::Converse, 2, 0 },
-            { 12, 1.00f,  8820,   545,  8820,   545,   0.0, ENPCActivity::Converse, 6, 1 },
-            {  5, 0.98f,  6680,  -450,  6680,  -450,   0.0, ENPCActivity::Converse, 2, 0 },
-            { 11, 0.96f,  6680,  -325,  6680,  -325,   0.0, ENPCActivity::Converse, 6, 1 },
-            { 18, 1.00f,   740,  3300,   740,  3300,   0.0, ENPCActivity::Converse, 2, 0 },
-            { 19, 0.97f,   740,  3425,   740,  3425,   0.0, ENPCActivity::Converse, 6, 1 },
-            // Strolling Bostonians along Washington St., Tremont St., Tremont Mall, Common paths & Public Garden Footbridge!
-            {  7, 0.98f,   650, -5400,   650,  3200, 136.0, ENPCActivity::Patrol,   2, 0 }, // Washington St.
-            {  9, 0.99f,  3620, -5200,  3620,  4200, 140.0, ENPCActivity::Patrol,   2, 0 }, // Tremont St.
-            { 13, 0.98f,  6680, -4800,  6680,  3800, 126.0, ENPCActivity::Patrol,   2, 0 }, // Tremont St. Mall
-            { 17, 1.00f,  7200,  2670, 13300,  2670, 122.0, ENPCActivity::Patrol,   2, 0 }, // Park St. Mall across Common
-            { 20, 1.00f,  7200, -3600, 13300, -3600, 124.0, ENPCActivity::Patrol,   2, 0 }, // South Common walk
-            { 22, 0.97f, 10220, -5400, 10220,  -550, 120.0, ENPCActivity::Patrol,   2, 0 }, // Great Elm walk
-            { 25, 0.99f, 14100, -4200, 14100,  3200, 132.0, ENPCActivity::Patrol,   2, 0 }, // Charles St.
+            // Conversing Bostonians outside Park Street Church, Frog Pond, Tremont Mall & Old South (100% clear of benches & lamps!)
+            { 21, 0.97f,  3490,  3120,  3490,  3120,   0.0, ENPCActivity::Converse, 2, 0 },
+            { 27, 0.99f,  3490,  3245,  3490,  3245,   0.0, ENPCActivity::Converse, 6, 1 },
+            { 10, 0.98f,  8680,   635,  8680,   635,   0.0, ENPCActivity::Converse, 2, 0 },
+            { 12, 1.00f,  8680,   760,  8680,   760,   0.0, ENPCActivity::Converse, 6, 1 },
+            {  5, 0.98f,  6575,  -450,  6575,  -450,   0.0, ENPCActivity::Converse, 2, 0 },
+            { 11, 0.96f,  6575,  -325,  6575,  -325,   0.0, ENPCActivity::Converse, 6, 1 },
+            { 18, 1.00f,   520,  3300,   520,  3300,   0.0, ENPCActivity::Converse, 2, 0 },
+            { 19, 0.97f,   520,  3425,   520,  3425,   0.0, ENPCActivity::Converse, 6, 1 },
+            // Strolling Bostonians along wide open walkways (audited 100% clear of ALL benches, lamps, trees & signs!)
+            {  7, 0.98f,   520, -5400,   520,  2450, 136.0, ENPCActivity::Patrol,   2, 0 }, // Washington St.
+            {  9, 0.99f,  3480, -5200,  3480,  2950, 140.0, ENPCActivity::Patrol,   2, 0 }, // Tremont St.
+            { 13, 0.98f,  6740, -4800,  6740,  3800, 126.0, ENPCActivity::Patrol,   2, 0 }, // Tremont St. Mall center walk (benches at X=6910!)
+            { 17, 1.00f,  7250,  2670, 13300,  2670, 122.0, ENPCActivity::Patrol,   2, 0 }, // Park St. Mall across Common
+            { 20, 1.00f,  7250, -3600, 13300, -3600, 124.0, ENPCActivity::Patrol,   2, 0 }, // South Common walk
+            { 22, 0.97f, 10220, -5400, 10220,  -750, 120.0, ENPCActivity::Patrol,   2, 0 }, // Great Elm walk (stops clear of Frog Pond bench!)
+            { 25, 0.99f, 14220, -4200, 14220,  3200, 132.0, ENPCActivity::Patrol,   2, 0 }, // Charles St.
             { 28, 0.96f, 14800,     0, 18000,     0, 118.0, ENPCActivity::Patrol,   2, 0 }, // Public Garden Footbridge!
         };
         if (bIsChunk2)

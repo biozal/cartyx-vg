@@ -147,15 +147,43 @@ if (id==12.) {
     Relief=normalize(float3(relief*1.45,1.));
     FinishRoughness=lerp(.94,.42,RainAmt);
 } else if (id==26.) {
-    // Natural patchy New England grass & moss turf around tree pits, King's Chapel Burying Ground & Boston Common!
-    float g1=Texture2DSample(Stone,StoneSampler,Pos.xy/165.).r;
-    float g2=Texture2DSample(Stone,StoneSampler,Pos.xy/34.+float2(.51,.23)).r;
-    float3 turf=lerp(float3(.042,.092,.032),float3(.125,.168,.048),saturate(g1*.6+g2*.55));
-    float3 earth=float3(.078,.056,.032);
-    col=lerp(earth,turf,smoothstep(.24,.68,g1+.22*g2));
-    col*=lerp(1.,.68,RainAmt*.6);
-    Relief=normalize(float3(relief*1.2,1.));
-    FinishRoughness=lerp(.88,.48,RainAmt);
+    // Rich multi-scale organic New England meadow turf (underneath 3D Meshy grass tufts, zero flat carpet tiling!):
+    // Blends sunlit olive-emerald fescue, shaded deep clover, mossy earth patches, and subtle blade-tuft micro-relief!
+    float gMacro=Texture2DSample(Stone,StoneSampler,Pos.xy/1180.).r;
+    float gMid=Texture2DSample(Stone,StoneSampler,Pos.xy/310.+float2(.37,.61)).r;
+    float gFine=Texture2DSample(Stone,StoneSampler,Pos.xy/58.+float2(.19,.73)).r;
+    float gBlade=Texture2DSample(Stone,StoneSampler,Pos.xy/14.+float2(.43,.17)).r;
+    float3 deepMoss=float3(.026,.064,.022);
+    float3 meadowGreen=float3(.068,.122,.034);
+    float3 sunFescue=float3(.138,.165,.046);
+    float3 warmSoil=float3(.076,.056,.034);
+    float3 turf=lerp(deepMoss,meadowGreen,smoothstep(.18,.78,gMacro*.62+gMid*.58));
+    turf=lerp(turf,sunFescue,smoothstep(.42,.88,gMid*.55+gFine*.55)*.68);
+    // Subtle dappled earth & worn meadow flecks so 3D grass roots blend seamlessly into the ground!
+    float bareSpot=1.-smoothstep(.16,.44,gMacro*.50+gFine*.65);
+    col=lerp(turf,warmSoil,bareSpot*.42)*(.76+.46*gBlade+.18*gFine);
+    col*=lerp(1.,.64,RainAmt*.65);
+    Relief=normalize(float3(relief*1.55+float2(gBlade-.5,gFine-.5)*.45,1.));
+    FinishRoughness=lerp(.90,.48,RainAmt);
+} else if (id==32.) {
+    // Authentic 1840s Boston Common & Public Garden rolled crushed-granite gravel footpath!
+    // Multi-tone New England stone grit, warm buff-grey rolled aggregate, subtle worn center track & pebble relief!
+    float pMacro=Texture2DSample(Stone,StoneSampler,Pos.xy/620.+float2(.27,.41)).r;
+    float pMed=Texture2DSample(Stone,StoneSampler,Pos.xy/125.+float2(.63,.19)).r;
+    float pGrit=Texture2DSample(Stone,StoneSampler,Pos.xy/22.+float2(.11,.83)).r;
+    float2 gCell=floor(Pos.xy/3.2);
+    float gRnd=frac(sin(dot(gCell,float2(127.1,311.7)))*43758.5453);
+    float gSpark=smoothstep(.74,1.0,gRnd);
+    float3 warmBuff=float3(.265,.236,.188);
+    float3 coolGranite=float3(.192,.186,.174);
+    float3 dampEdge=float3(.125,.104,.078);
+    float3 gravel=lerp(coolGranite,warmBuff,saturate(pMacro*.65+pMed*.45));
+    gravel=lerp(gravel,float3(.345,.320,.275),gSpark*.42); // tiny quartz/granite flecks
+    gravel=lerp(gravel,dampEdge,smoothstep(.52,.86,1.-pGrit)*.38);
+    col=gravel*(.76+.42*pGrit+.22*pMed);
+    col*=lerp(1.,.58,RainAmt*.75);
+    Relief=normalize(float3(relief*1.45+float2(gRnd-.5,pGrit-.5)*.55,1.));
+    FinishRoughness=lerp(.88,.34,RainAmt);
 }
 
 if (id==23.) {

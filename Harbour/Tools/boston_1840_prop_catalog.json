@@ -473,5 +473,100 @@
       66.47,
       121.52
     ]
+  },
+  "Grass_TallMeadow": {
+    "mesh": "/Game/Study/Boston1840/Props/Grass_TallMeadow/Meshy_AI_Tall_Meadow_Grass_20260902_texture/StaticMeshes/Meshy_AI_Tall_Meadow_Grass_20260902_texture",
+    "triangles": 33314,
+    "min": [
+      -48.3,
+      -52.78,
+      -94.19
+    ],
+    "max": [
+      47.86,
+      52.12,
+      94.81
+    ],
+    "size": [
+      96.16,
+      104.9,
+      188.99
+    ]
+  },
+  "Grass_Daisies": {
+    "mesh": "/Game/Study/Boston1840/Props/Grass_Daisies/Meshy_AI_Moonlit_Daisies_in_Grass_20261107_texture/StaticMeshes/Meshy_AI_Moonlit_Daisies_in_Grass_20261107_texture",
+    "triangles": 66138,
+    "min": [
+      -95.1,
+      -72.96,
+      -40.3
+    ],
+    "max": [
+      94.98,
+      73.82,
+      39.93
+    ],
+    "size": [
+      190.08,
+      146.78,
+      80.23
+    ]
+  },
+  "Grass_UnrealCluster": {
+    "mesh": "/Game/Study/Boston1840/Props/Grass_UnrealCluster/Meshy_AI_Unreal_Grass_Cluster_20260927_texture/StaticMeshes/Meshy_AI_Unreal_Grass_Cluster_20260927_texture",
+    "triangles": 103576,
+    "min": [
+      -94.35,
+      -96.03,
+      -54.03
+    ],
+    "max": [
+      94.73,
+      96.76,
+      51.55
+    ],
+    "size": [
+      189.08,
+      192.79,
+      105.58
+    ]
+  },
+  "Grass_Realistic": {
+    "mesh": "/Game/Study/Boston1840/Props/Grass_Realistic/Meshy_AI_realistic_grass_model_20261210_image-to-3d-texture/StaticMeshes/Meshy_AI_realistic_gr_0_image-to-3d-texture",
+    "triangles": 68438,
+    "min": [
+      -91.48,
+      -79.85,
+      -90.36
+    ],
+    "max": [
+      88.17,
+      80.37,
+      92.73
+    ],
+    "size": [
+      179.65,
+      160.22,
+      183.08
+    ]
+  },
+  "Grass_SodBlock": {
+    "mesh": "/Game/Study/Boston1840/Props/Grass_SodBlock/Meshy_AI_Sod_Block_20260510_texture/StaticMeshes/Meshy_AI_Sod_Block_20260510_texture",
+    "triangles": 50286,
+    "min": [
+      -93.85,
+      -93.18,
+      -23.1
+    ],
+    "max": [
+      94.67,
+      92.62,
+      23.16
+    ],
+    "size": [
+      188.52,
+      185.8,
+      46.26
+    ]
   }
 }
