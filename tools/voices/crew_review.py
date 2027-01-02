@@ -1,4 +1,4 @@
-"""Build the ship crew casting page from four new takes and the fixed boatswain."""
+"""Build the ship crew casting page with the selected boatswain and deckhand."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -6,7 +6,7 @@ from audition import ROOT, np, sf
 from casting_page import pack
 
 crew = Path(__file__).with_name("crew")
-folder = ROOT / "crew" / "round-two"
+folder = ROOT / "crew" / "round-three"
 folder.mkdir(parents=True, exist_ok=True)
 page = """<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -22,12 +22,13 @@ button{border:0;border-radius:9px;padding:12px 19px;font:600 16px system-ui;back
 label{display:block;font-size:15px;cursor:pointer}
 input{accent-color:#8cddc6;margin-right:8px}
 audio{width:100%;height:39px;margin-top:12px;display:block}
-.playing{color:#8cddc6}#fixed{grid-column:span 2}
-@media(max-width:780px){section,.bar{grid-template-columns:1fr;gap:16px}#fixed{grid-column:auto}h1{font-size:34px}}
+.playing{color:#8cddc6}.fixed{grid-column:span 2}
+.options{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:780px){section,.bar,.options{grid-template-columns:minmax(0,1fr);gap:16px}.fixed{grid-column:auto}h1{font-size:34px}}
 </style>
-<header>Cartyx &nbsp; / &nbsp; Ship crew &nbsp; / &nbsp; Round 2</header>
+<header>Cartyx &nbsp; / &nbsp; Ship crew &nbsp; / &nbsp; Round 3</header>
 <h1>Maine to Boston</h1>
-<p>Choose a lookout and a deckhand, then hear the crew together. The boatswain keeps his corrected reading.</p>
+<p>Choose a lookout, then play the crew together. The boatswain and deckhand stay the same.</p>
 <div class="bar"><button id="play">▶ Play crew</button><output aria-live="polite"></output></div>"""
 
 
@@ -35,30 +36,26 @@ def player(code, path):
     return f'<audio id="a{code}" controls aria-label="Voice {code}" src="{pack(path)["src"]}"></audio>'
 
 
-def role(number, title, styles):
-    row = f"<section><h2>{title}</h2>"
-    for key, description in zip("AB", styles, strict=True):
-        code = number + key
-        checked = "checked" if key == "A" else ""
-        row += f'<div><label><input type="radio" name="v{number}" value="{code}" {checked}>{code} · {description}</label>'
-        row += player(code, crew / "alternates" / f"{code}.wav") + "</div>"
-    return row + "</section>"
-
-
-page += role("01", "Lookout", ["Steady and direct", "Brisk and projecting"])
+page += '<h2>Lookout</h2><section class="options">'
+for code, note in [("01C", "Dry rasp"), ("01D", "Firm call"), ("01E", "Low growl")]:
+    checked = "checked" if code == "01C" else ""
+    page += f'<div><label><input type="radio" name="v01" value="{code}" {checked}>{code} · {note}</label>'
+    page += player(code, crew / "alternates" / f"{code}.wav") + "</div>"
+page += "</section>"
 with TemporaryDirectory(dir=folder) as tmp:
     wav = Path(tmp) / "boatswain.wav"
     a, b = [sf.read(crew / f"Boatswain{suffix}.wav") for suffix in ("", "-2")]
     assert a[1] == b[1] == 48000
     sf.write(wav, np.concatenate([a[0], np.zeros(14400), b[0]]), 48000)
-    page += '<section><h2>Boatswain</h2><div id="fixed"><small>02 · Unchanged</small>'
+    page += '<section><h2>Boatswain</h2><div class="fixed"><small>02 · Selected</small>'
     page += player("02", wav) + "</div></section>"
-page += role("03", "Deckhand", ["Raspy and teasing", "Light and easygoing"])
+page += '<section><h2>Deckhand</h2><div class="fixed"><small>03A · Selected</small>'
+page += player("03A", crew / "alternates" / "03A.wav") + "</div></section>"
 page += """<script>
 const button=document.querySelector('#play'), statusLine=document.querySelector('output'),
 tracks=[...document.querySelectorAll('audio')];
 let queue=[],running=false;
-const selection=()=>[document.querySelector('[name=v01]:checked').value,'02',document.querySelector('[name=v03]:checked').value];
+const selection=()=>[document.querySelector('[name=v01]:checked').value,'02','03A'];
 function stop(){
  running=false;queue=[];button.textContent='▶ Play crew';
  for(const t of tracks)t.pause();

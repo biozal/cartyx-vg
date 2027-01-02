@@ -171,9 +171,10 @@ separate takes. The three synthetic reference WAVs in `crew/` have matching
 settings files. Alternate spellings in model inputs guide pronunciation only.
 These roles and lines are casting proposals for the requested voyage.
 
-### Ship crew, second audition
+### Ship crew, third audition
 
+The selected voices are the corrected boatswain 02 and deckhand 03A.
 Run `.audition/venv/bin/python -B tools/voices/crew_review.py` and open
-`.audition/crew/round-two/index.html`. The four VoxCPM2 alternates in
-`crew/alternates/` use standard spelling. The two original boatswain WAVs
-remain the source for every combination. The page only previews choices.
+`.audition/crew/round-three/index.html`. Compare VoxCPM2 lookout takes
+01C through 01E against the same two selected crew recordings.
+01A, 01B and 03B are retired. The new page does not change the game.
