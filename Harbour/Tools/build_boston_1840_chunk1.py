@@ -115,8 +115,28 @@ def main():
         assert E.save_loaded_asset(mpc, False)
         return mpc
 
-    def build_ward_mat_1840(sky_mpc_in, cam_mpc_in):
-        """Build M_Boston1840_Ward (gritty 1840s brick, clapboard, mud/puddle cobbles, dirt/grass pits + cutaway)."""
+    def import_window_interiors():
+        """Import 3072x2048 24-room 1840s Boston Window Interiors atlas (T_B1840_WindowInteriors.png)."""
+        png_path = tools.parent / 'SourceArt/Boston1840/T_B1840_WindowInteriors.png'
+        tpath = root + '/Boston1840/Textures/T_B1840_WindowInteriors'
+        task = props(
+            u.AssetImportTask(),
+            filename=str(png_path),
+            destination_path=root + '/Boston1840/Textures',
+            destination_name='T_B1840_WindowInteriors',
+            automated=True, save=True, replace_existing=True,
+            factory=u.TextureFactory(),
+        )
+        u.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])
+        tex = E.load_asset(tpath)
+        assert tex, f'Failed to import {png_path}'
+        props(tex, srgb=True, compression_settings=u.TextureCompressionSettings.TC_DEFAULT,
+              filter=u.TextureFilter.TF_TRILINEAR, never_stream=True)
+        E.save_loaded_asset(tex, False)
+        return tex
+
+    def build_ward_mat_1840(sky_mpc_in, cam_mpc_in, interiors_tex):
+        """Build M_Boston1840_Ward (gritty 1840s brick, clapboard, mud/puddle cobbles, 24-room windows + cutaway)."""
         wname = 'M_Boston1840_Ward'
         wpath = root + '/' + wname
         if E.does_asset_exist(wpath):
@@ -135,6 +155,7 @@ def main():
             Stone=wnode('TextureObject', -1020, -240, texture=E.load_asset(root + '/T_Greystone')),
             Oak=wnode('TextureObject', -1020, -490, texture=E.load_asset(root + '/T_SaltOak')),
             Doors=wnode('TextureObject', -1020, -740, texture=boston.import_doors()),
+            Interiors=wnode('TextureObject', -1020, -990, texture=interiors_tex),
         )
         for i, k in enumerate(['Tile', 'Dimensions', 'Finish']):
             wargs[k] = wnode('TextureCoordinate', -1020, i * 145, coordinate_index=i)
@@ -158,7 +179,7 @@ def main():
         code = (tools / 'Boston1840.hlsl').read_text()
         start = code.index('// A tiny room')
         end = code.index('} else if(id==8.)', start)
-        code = code[:start] + (tools / 'Shops.hlsl').read_text() + code[end:]
+        code = code[:start] + (tools / 'Shops1840.hlsl').read_text() + code[end:]
         code = code.replace('// The sky has', (tools / 'Street1840.hlsl').read_text() + '\n// The sky has')
         n = wnode('Custom', -550, 0, code=code, description='Boston1840Gritty', output_type=vec,
                   inputs=[props(u.CustomInput(), input_name=k) for k in wargs],
@@ -171,9 +192,9 @@ def main():
         assert E.save_loaded_asset(m, False)
         return m
 
-    def build_hero_door_mat(sky_mpc_in):
-        """Build M_Boston1840_HeroDoor: exact 2048x2048 hand-painted T_BostonDoors civic door material
-        WITHOUT StreetCut row dissolution — synced strictly to its owning Hero Landmark's visibility!"""
+    def build_hero_door_mat(sky_mpc_in, interiors_tex):
+        """Build M_Boston1840_HeroDoor: exact 2048x2048 T_BostonDoors + 24-room Window Interiors + watertight masonry
+        WITHOUT StreetCut row dissolution — used for all 7 handcrafted 3D Hero Landmarks!"""
         dname = 'M_Boston1840_HeroDoor'
         dpath = root + '/' + dname
         if E.does_asset_exist(dpath):
@@ -192,6 +213,7 @@ def main():
             Stone=dnode('TextureObject', -1020, -240, texture=E.load_asset(root + '/T_Greystone')),
             Oak=dnode('TextureObject', -1020, -490, texture=E.load_asset(root + '/T_SaltOak')),
             Doors=dnode('TextureObject', -1020, -740, texture=boston.import_doors()),
+            Interiors=dnode('TextureObject', -1020, -990, texture=interiors_tex),
         )
         for i, k in enumerate(['Tile', 'Dimensions', 'Finish']):
             dargs[k] = dnode('TextureCoordinate', -1020, i * 145, coordinate_index=i)
@@ -213,7 +235,7 @@ def main():
         code = (tools / 'Boston1840.hlsl').read_text()
         start = code.index('// A tiny room')
         end = code.index('} else if(id==8.)', start)
-        code = code[:start] + (tools / 'Shops.hlsl').read_text() + code[end:]
+        code = code[:start] + (tools / 'Shops1840.hlsl').read_text() + code[end:]
         cut_i = code.index('// Full-Street South Cutaway:')
         code = code[:cut_i] + 'return col;\n'
         n = dnode('Custom', -550, 0, code=code, description='Boston1840HeroDoor', output_type=vec,
@@ -900,13 +922,14 @@ def main():
     # Load / build materials
     sky_mpc = load_or(root + '/MPC_BostonSky', sky.sky_state)
     cam_mpc = build_cam_mpc()
+    interiors_tex = import_window_interiors()
     ship_cut_mat = build_ship_cut_mat(sky_mpc, cam_mpc)
     landmark_mat = build_landmark_mat(sky_mpc)
-    hero_door_mat = build_hero_door_mat(sky_mpc)
+    hero_door_mat = build_hero_door_mat(sky_mpc, interiors_tex)
     sky_dome_mat = sky.sky_dome_material(sky_mpc)
     sun_mat = sky.sun_material(sky_mpc)
     moon_mat = sky.moon_material(sky_mpc)
-    ward_mat = build_ward_mat_1840(sky_mpc, cam_mpc)
+    ward_mat = build_ward_mat_1840(sky_mpc, cam_mpc, interiors_tex)
     deck_mat = load_or(root + '/M_ChapterDeck', lambda: sky.chapter_deck_material(sky_mpc))
     water_mat = build_harbor_water_1840(sky_mpc)
     water_mesh = load_or(root + '/SM_WaterSurface', water.build_mesh)
@@ -1596,7 +1619,7 @@ def main():
     # =========================================================================
     # 7. HANDCRAFTED 100% WATERTIGHT 3D 1840s HERO LANDMARKS (ZERO MESHY BLOBS, ZERO LIGHT BLEED!)
     # =========================================================================
-    def place_crafted_hero(bid, label, plaque, street, builder_fn, cx, cy, half_x_est):
+    def place_crafted_hero(bid, label, plaque, street, builder_fn, cx, cy, half_x_est, plaque_dx=-90.0, plaque_dy=None):
         gz_front = ground_z(cx - half_x_est, cy)
         gz_back = ground_z(cx + half_x_est, cy)
         hw, (bx0, bx1, by0, by1, zb, zt) = builder_fn(cx, cy, gz_front, gz_back)
@@ -1605,9 +1628,9 @@ def main():
                    shadow=True, collide=True, ch0=True, ch1=True, bounds=1.8,
                    tags=['Boston1840Hero', f'HeroKey:{label}'])
         spawn_hero_footprint_pad(label, bx0, bx1, by0, by1)
-        # Mount crisp brass/enamel historical landmark plaque cleanly clear of front granite stairs!
-        px = bx0 - 38.0
-        py = min(by1 - 80.0, cy + max(510.0, (by1 - by0) * 0.36))
+        # Mount crisp brass/enamel historical landmark plaque well clear of EVERY doorway AND staircase!
+        px = bx0 + plaque_dx
+        py = (cy + plaque_dy) if plaque_dy is not None else min(by1 - 80.0, cy + max(510.0, (by1 - by0) * 0.36))
         pz = ground_z(px, py) + 230.0
         city.box((px, py, ground_z(px, py) + 14), (24, 24, 28), IRON)
         city.spar((px, py, ground_z(px, py) + 24), (px, py, pz - 44), 6.0, IRON, n=8)
@@ -1616,13 +1639,14 @@ def main():
         building_catalog.append((bid, plaque, street, bx0, bx1, by0, by1, zb, zt))
 
     # All 7 Chunk #1 Civic Landmarks built from true watertight 3D Ward architecture + T_BostonDoors!
-    place_crafted_hero('B01', 'Hero_CustomHouse1840', 'CUSTOM HOUSE',    'India St.',        landmarks.build_custom_house,    2265.0, -2050.0, 1120.0)
-    place_crafted_hero('B02', 'Hero_QuincyMarket',    'QUINCY MARKET',   'Market Plaza',     landmarks.build_quincy_market,   3295.0,  3046.0, 2020.0)
-    place_crafted_hero('B03', 'Hero_FaneuilHall',     'FANEUIL HALL',    'Dock Square',      landmarks.build_faneuil_hall,    7360.0,  3046.0, 1090.0)
-    place_crafted_hero('B05', 'Hero_CourtHouse1836',  'COURT HOUSE',     'Court Square',     landmarks.build_court_house,    12350.0, -1480.0, 1280.0)
-    place_crafted_hero('B06', 'Hero_KingsChapel',     "KING'S CHAPEL",   'School & Tremont', landmarks.build_kings_chapel,   12800.0, -3520.0, 1340.0)
-    place_crafted_hero('B07', 'Hero_TremontTheatre',  'TREMONT THEATRE', 'School & Tremont', landmarks.build_tremont_theatre,12850.0, -6480.0, 1380.0)
-    place_crafted_hero('B08', 'Hero_TremontHouse',    'TREMONT HOUSE',   'Tremont St.',      landmarks.build_tremont_house,  16250.0, -4750.0,  550.0)
+    # Every plaque is positioned cleanly off the corner/sidewalk well clear of all front doors & granite stairs!
+    place_crafted_hero('B01', 'Hero_CustomHouse1840', 'CUSTOM HOUSE',    'India St.',        landmarks.build_custom_house,    2265.0, -2050.0, 1120.0, plaque_dx=-65.0,  plaque_dy= 810.0)
+    place_crafted_hero('B02', 'Hero_QuincyMarket',    'QUINCY MARKET',   'Market Plaza',     landmarks.build_quincy_market,   3295.0,  3046.0, 2020.0, plaque_dx=-85.0,  plaque_dy=-560.0)
+    place_crafted_hero('B03', 'Hero_FaneuilHall',     'FANEUIL HALL',    'Dock Square',      landmarks.build_faneuil_hall,    7360.0,  3046.0, 1090.0, plaque_dx=-175.0, plaque_dy=-810.0)
+    place_crafted_hero('B05', 'Hero_CourtHouse1836',  'COURT HOUSE',     'Court Square',     landmarks.build_court_house,    12350.0, -1480.0, 1280.0, plaque_dx=-55.0,  plaque_dy= 520.0)
+    place_crafted_hero('B06', 'Hero_KingsChapel',     "KING'S CHAPEL",   'School & Tremont', landmarks.build_kings_chapel,   12800.0, -3520.0, 1340.0, plaque_dx=-145.0, plaque_dy= 780.0)
+    place_crafted_hero('B07', 'Hero_TremontTheatre',  'TREMONT THEATRE', 'School & Tremont', landmarks.build_tremont_theatre,12850.0, -6480.0, 1380.0, plaque_dx=-145.0, plaque_dy= 780.0)
+    place_crafted_hero('B08', 'Hero_TremontHouse',    'TREMONT HOUSE',   'Tremont St.',      landmarks.build_tremont_house,  16250.0, -4750.0,  550.0, plaque_dx=-110.0, plaque_dy= 560.0)
     # Beacon Hill Skyline Backdrop (exact 1840 map quadrants, ZERO overlap, granite terraces!):
     place_meshy('Skyline_StateHouse',   layout.HERO_LANDMARKS_CITYWIDE['StateHouse1840'],         (19800, -2450), 180.0, target_height_cm=2650.0, tag=None, collide=False, stamp_footprint=False, plinth_target=city)
     place_meshy('Skyline_ParkStChurch', layout.HERO_LANDMARKS_CITYWIDE['ParkStreetChurch1840'],   (19400, -6650), 180.0, target_height_cm=3400.0, tag=None, collide=False, stamp_footprint=False, plinth_target=city)

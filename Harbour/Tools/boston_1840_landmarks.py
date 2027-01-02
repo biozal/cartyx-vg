@@ -156,12 +156,22 @@ def fluted_column(w: Ward, x: float, y: float, z0: float, z1: float, radius: flo
         w.box((x, y, z1 - 9.0), (radius * 2.55, radius * 2.55, 18.0), finish)
 
 
+# Interior room atlas categories encoded into GLASS seed (integer part 1..4 = landmark room set,
+# fractional part 0.14..0.92 = per-window evening lamp intensity; < 1.0 = general 24-room city mix!):
+INT_CIVIC = 1.0   # Tiles 0..5: Court House & Custom House law libraries, desks, judge chambers, charts
+INT_CHURCH = 2.0  # Tiles 6..11: King's Chapel & Faneuil Hall box pews, chandeliers, organ, assembly portraits
+INT_HOTEL = 3.0   # Tiles 12..17: Tremont Theatre velvet boxes & Tremont House suites, ballrooms, hearths
+INT_SHOP = 4.0    # Tiles 18..23: Quincy Market & 1840s apothecary, tavern, dry goods, bookshop, parlor
+
+
 def civic_window(w: Ward, cx: float, cy: float, z0: float, ww: float, wh: float,
                  side: str = 'front', arched: bool = False, trim_fin: int = WHITE_TRIM,
-                 sill_fin: int = GRANITE_LIGHT, lintel_fin: int = GRANITE_LIGHT, lit=None):
+                 sill_fin: int = GRANITE_LIGHT, lintel_fin: int = GRANITE_LIGHT, lit=None,
+                 room_cat: float = 0.0):
     """Crisp, 100% watertight 3D recessed Georgian / Greek Revival window facing any cardinal direction.
-    NEVER bleeds light, NEVER has blurry double-muntins — uses exact Boston1840.hlsl id==7 glass!"""
-    seed = w.rand.uniform(0.14, 0.92) if lit is None else lit
+    NEVER bleeds light, NEVER has blurry double-muntins — uses exact Boston1840.hlsl id==7 glass + 24-room atlas!"""
+    base_lit = w.rand.uniform(0.18, 0.92) if lit is None else lit
+    seed = room_cat + base_lit
     sgn = -1.0 if side in ('front', 'south') else 1.0
     along_y = side in ('front', 'back')
 
@@ -219,7 +229,8 @@ def civic_window(w: Ward, cx: float, cy: float, z0: float, ww: float, wh: float,
 
 def civic_door(w: Ward, cx: float, cy: float, z0: float, dw: float, dh: float,
                slot: int, color: int, side: str = 'front', arched: bool = False,
-               trim_fin: int = WHITE_TRIM, arch_fin: int = WHITE_TRIM, transom: bool = True):
+               trim_fin: int = WHITE_TRIM, arch_fin: int = WHITE_TRIM, transom: bool = True,
+               room_cat: float = 0.0):
     """Exact-fit 3D recessed T_BostonDoors civic entrance with molded jamb pilasters, threshold sill,
     and rectangular or semicircular arched fanlight transom — ZERO gaps, ZERO clipped corners!"""
     sgn = -1.0 if side in ('front', 'south') else 1.0
@@ -254,7 +265,7 @@ def civic_door(w: Ward, cx: float, cy: float, z0: float, dw: float, dh: float,
         # Semicircular glass fanlight + crisp radial muntins + stone/ivory arch ring!
         px2, py2 = off_pt(3.5)
         _semicircle_fan(w, px2, py2, z_sp + 2.0, r + 4.0, trim_fin, side)
-        _semicircle_fan(w, px3, py3, z_sp + 2.0, r, GLASS, side, seed=0.62)
+        _semicircle_fan(w, px3, py3, z_sp + 2.0, r, GLASS, side, seed=room_cat + w.rand.uniform(0.55, 0.88))
         for deg in (30.0, 60.0, 90.0, 120.0, 150.0):
             rad = math.radians(deg)
             u_e, v_e = -r * math.cos(rad), r * math.sin(rad)
@@ -270,7 +281,7 @@ def civic_door(w: Ward, cx: float, cy: float, z0: float, dw: float, dh: float,
         # Classic rectangular fanlight transom window + molded entablature cap
         th = 54.0
         box_oriented(10.0, 0.0, z0 + dh + 4.0, 22.0, dw + 28.0, 9.0, trim_fin)
-        _panel_dir(w, px3, py3, z0 + dh + 8.0, dw, th, GLASS, side, seed=0.68)
+        _panel_dir(w, px3, py3, z0 + dh + 8.0, dw, th, GLASS, side, seed=room_cat + w.rand.uniform(0.58, 0.88))
         for su in (-1.0, 1.0):
             box_oriented(9.0, su * (dw * 0.5 + 9.0), z0 + dh + th * 0.5 + 6.0, 20.0, 18.0, th + 12.0, trim_fin)
         box_oriented(15.0, 0.0, z0 + dh + th + 16.0, 34.0, dw + 54.0, 22.0, trim_fin)
@@ -428,19 +439,19 @@ def build_custom_house(cx: float, cy: float, gz_front: float, gz_back: float):
 
     # Grand Exact-Fit Double Walnut & Brass Civic Doorway (centered cleanly between columns 3 & 4!)
     civic_door(w, wx0, cy, z_deck, 176.0, 295.0, D_CIVIC_W, C_WALNUT, side='front',
-               arched=False, trim_fin=GRANITE_LIGHT, transom=True)
+               arched=False, trim_fin=GRANITE_LIGHT, transom=True, room_cat=INT_CIVIC)
 
-    # Crisp 2-Story Recessed 3D Greek Revival Windows across front (10 bays!) & both sides
+    # Crisp 2-Story Recessed 3D Greek Revival Windows across front (10 bays!) & both sides (Civic Office interiors!)
     for dy in (-1200.0, -895.0, -600.0, -310.0, 310.0, 600.0, 895.0, 1200.0):
-        civic_window(w, wx0, cy + dy, z_deck + 95.0, 118.0, 240.0, 'front', False, WHITE_TRIM, GRANITE_LIGHT, GRANITE_LIGHT)
-        civic_window(w, wx0, cy + dy, z_deck + 485.0, 118.0, 240.0, 'front', False, WHITE_TRIM, GRANITE_LIGHT, GRANITE_LIGHT)
+        civic_window(w, wx0, cy + dy, z_deck + 95.0, 118.0, 240.0, 'front', False, WHITE_TRIM, GRANITE_LIGHT, GRANITE_LIGHT, room_cat=INT_CIVIC)
+        civic_window(w, wx0, cy + dy, z_deck + 485.0, 118.0, 240.0, 'front', False, WHITE_TRIM, GRANITE_LIGHT, GRANITE_LIGHT, room_cat=INT_CIVIC)
     # Center upper window right above portico entrance
-    civic_window(w, wx0, cy, z_deck + 485.0, 128.0, 245.0, 'front', False, WHITE_TRIM, GRANITE_LIGHT, GRANITE_LIGHT)
+    civic_window(w, wx0, cy, z_deck + 485.0, 128.0, 245.0, 'front', False, WHITE_TRIM, GRANITE_LIGHT, GRANITE_LIGHT, room_cat=INT_CIVIC)
     # North & South flank windows
     for side_n, sy_w in (('south', wy0), ('north', wy1)):
         for px in range(int(wx0) + 350, int(wx1) - 180, 340):
-            civic_window(w, float(px), sy_w, z_deck + 95.0, 116.0, 235.0, side_n, False, WHITE_TRIM, GRANITE_LIGHT, GRANITE_LIGHT)
-            civic_window(w, float(px), sy_w, z_deck + 485.0, 116.0, 235.0, side_n, False, WHITE_TRIM, GRANITE_LIGHT, GRANITE_LIGHT)
+            civic_window(w, float(px), sy_w, z_deck + 95.0, 116.0, 235.0, side_n, False, WHITE_TRIM, GRANITE_LIGHT, GRANITE_LIGHT, room_cat=INT_CIVIC)
+            civic_window(w, float(px), sy_w, z_deck + 485.0, 116.0, 235.0, side_n, False, WHITE_TRIM, GRANITE_LIGHT, GRANITE_LIGHT, room_cat=INT_CIVIC)
 
     return w, (x0 - 306.0, x1, y0, y1, z0, z_ent + 860.0)
 
@@ -482,12 +493,12 @@ def build_quincy_market(cx: float, cy: float, gz_front: float, gz_back: float):
         for dy in (-510.0, -185.0, 185.0, 510.0):
             fluted_column(w, end_x, cy + dy, z_deck, z_eave, 46.0, GRANITE_LIGHT, 'doric')
     # Grand East & West market entrance double doors
-    civic_door(w, wx0, cy, z_deck, 210.0, 285.0, D_CIVIC_W, C_GREEN, side='front', arched=False, trim_fin=WHITE_TRIM, transom=True)
-    civic_door(w, wx1, cy, z_deck, 210.0, 285.0, D_CIVIC_W, C_GREEN, side='back', arched=False, trim_fin=WHITE_TRIM, transom=True)
+    civic_door(w, wx0, cy, z_deck, 210.0, 285.0, D_CIVIC_W, C_GREEN, side='front', arched=False, trim_fin=WHITE_TRIM, transom=True, room_cat=INT_SHOP)
+    civic_door(w, wx1, cy, z_deck, 210.0, 285.0, D_CIVIC_W, C_GREEN, side='back', arched=False, trim_fin=WHITE_TRIM, transom=True, room_cat=INT_SHOP)
     for dy in (-350.0, 350.0):
-        civic_window(w, wx0, cy + dy, z_deck + 470.0, 125.0, 235.0, 'front', False, WHITE_TRIM, GRANITE_LIGHT, GRANITE_LIGHT)
-        civic_window(w, wx1, cy + dy, z_deck + 470.0, 125.0, 235.0, 'back', False, WHITE_TRIM, GRANITE_LIGHT, GRANITE_LIGHT)
-    civic_window(w, wx0, cy, z_deck + 470.0, 145.0, 240.0, 'front', True, WHITE_TRIM, GRANITE_LIGHT, GRANITE_LIGHT)
+        civic_window(w, wx0, cy + dy, z_deck + 470.0, 125.0, 235.0, 'front', False, WHITE_TRIM, GRANITE_LIGHT, GRANITE_LIGHT, room_cat=INT_SHOP)
+        civic_window(w, wx1, cy + dy, z_deck + 470.0, 125.0, 235.0, 'back', False, WHITE_TRIM, GRANITE_LIGHT, GRANITE_LIGHT, room_cat=INT_SHOP)
+    civic_window(w, wx0, cy, z_deck + 470.0, 145.0, 240.0, 'front', True, WHITE_TRIM, GRANITE_LIGHT, GRANITE_LIGHT, room_cat=INT_SHOP)
 
     # Rhythmic granite piers & 10 bays of crisp 3D recessed market windows/doors down BOTH South & North Market Streets!
     bay_xs = [wx0 + 210.0 + i * 340.0 for i in range(10)]
@@ -500,12 +511,12 @@ def build_quincy_market(cx: float, cy: float, gz_front: float, gz_back: float):
             if idx in (4, 5):
                 # Central pavilion grand arched entrance
                 civic_door(w, bx, sy_w + (-36.0 if side_n == 'south' else 36.0), z_deck, 148.0, 245.0,
-                           D_CIVIC_W, C_WALNUT, side=side_n, arched=True, trim_fin=WHITE_TRIM, arch_fin=GRANITE_LIGHT)
+                           D_CIVIC_W, C_WALNUT, side=side_n, arched=True, trim_fin=WHITE_TRIM, arch_fin=GRANITE_LIGHT, room_cat=INT_SHOP)
                 civic_window(w, bx, sy_w + (-36.0 if side_n == 'south' else 36.0), z_deck + 465.0, 132.0, 265.0,
-                             side_n, True, WHITE_TRIM, GRANITE_LIGHT, GRANITE_LIGHT)
+                             side_n, True, WHITE_TRIM, GRANITE_LIGHT, GRANITE_LIGHT, room_cat=INT_SHOP)
             else:
-                civic_window(w, bx, sy_w, z_deck + 78.0, 140.0, 255.0, side_n, True, WHITE_TRIM, GRANITE_LIGHT, GRANITE_LIGHT)
-                civic_window(w, bx, sy_w, z_deck + 465.0, 126.0, 235.0, side_n, False, WHITE_TRIM, GRANITE_LIGHT, GRANITE_LIGHT)
+                civic_window(w, bx, sy_w, z_deck + 78.0, 140.0, 255.0, side_n, True, WHITE_TRIM, GRANITE_LIGHT, GRANITE_LIGHT, room_cat=INT_SHOP)
+                civic_window(w, bx, sy_w, z_deck + 465.0, 126.0, 235.0, side_n, False, WHITE_TRIM, GRANITE_LIGHT, GRANITE_LIGHT, room_cat=INT_SHOP)
 
     return w, (x0 - 110.0, x1, y0, y1, z0, z_eave + 830.0)
 
@@ -536,13 +547,13 @@ def build_faneuil_hall(cx: float, cy: float, gz_front: float, gz_back: float):
     for idx, dy in enumerate((-620.0, -310.0, 0.0, 310.0, 620.0)):
         if idx in (0, 2, 4):
             civic_door(w, wx0, cy + dy, z_deck, 148.0, 235.0, D_CIVIC_W, C_WALNUT, side='front',
-                       arched=True, trim_fin=WHITE_TRIM, arch_fin=GRANITE_LIGHT)
+                       arched=True, trim_fin=WHITE_TRIM, arch_fin=GRANITE_LIGHT, room_cat=INT_SHOP)
         else:
-            civic_window(w, wx0, cy + dy, z_deck + 55.0, 134.0, 235.0, 'front', True, WHITE_TRIM, GRANITE_LIGHT, GRANITE_LIGHT)
+            civic_window(w, wx0, cy + dy, z_deck + 55.0, 134.0, 235.0, 'front', True, WHITE_TRIM, GRANITE_LIGHT, GRANITE_LIGHT, room_cat=INT_SHOP)
     # Ground-floor piers & arched bays on South & North sides (6 bays)
     for side_n, sy_w in (('south', wy0), ('north', wy1)):
         for bx in [wx0 + 180.0 + i * 336.0 for i in range(6)]:
-            civic_window(w, bx, sy_w, z_deck + 55.0, 138.0, 235.0, side_n, True, WHITE_TRIM, GRANITE_LIGHT, GRANITE_LIGHT)
+            civic_window(w, bx, sy_w, z_deck + 55.0, 138.0, 235.0, side_n, True, WHITE_TRIM, GRANITE_LIGHT, GRANITE_LIGHT, room_cat=INT_SHOP)
 
     # 2nd & 3rd Stories in 4K Weathered 1840s Boston Flemish-Bond Red Brick (matching townhouses 100%!)
     b_h = 740.0
@@ -557,16 +568,16 @@ def build_faneuil_hall(cx: float, cy: float, gz_front: float, gz_back: float):
     for dy in (-760.0, -465.0, -155.0, 155.0, 465.0, 760.0):
         w.box((wx0 - 12.0, cy + dy, z_f2 + b_h * 0.5), (26.0, 36.0, b_h), WHITE_TRIM)
     for dy in (-612.0, -310.0, 0.0, 310.0, 612.0):
-        civic_window(w, wx0, cy + dy, z_f2 + 65.0, 134.0, 275.0, 'front', True, WHITE_TRIM, WHITE_TRIM, WHITE_TRIM)
-        civic_window(w, wx0, cy + dy, z_f2 + 455.0, 126.0, 215.0, 'front', False, WHITE_TRIM, WHITE_TRIM, WHITE_TRIM)
+        civic_window(w, wx0, cy + dy, z_f2 + 65.0, 134.0, 275.0, 'front', True, WHITE_TRIM, WHITE_TRIM, WHITE_TRIM, room_cat=INT_CHURCH)
+        civic_window(w, wx0, cy + dy, z_f2 + 455.0, 126.0, 215.0, 'front', False, WHITE_TRIM, WHITE_TRIM, WHITE_TRIM, room_cat=INT_CHURCH)
     # Side pilasters & windows (South & North walls)
     for side_n, sy_w in (('south', wy0), ('north', wy1)):
         for i in range(7):
             px = wx0 + 15.0 + i * 336.0
             w.box((px, sy_w, z_f2 + b_h * 0.5), (36.0, 26.0, b_h), WHITE_TRIM)
         for bx in [wx0 + 180.0 + i * 336.0 for i in range(6)]:
-            civic_window(w, bx, sy_w, z_f2 + 65.0, 134.0, 275.0, side_n, True, WHITE_TRIM, WHITE_TRIM, WHITE_TRIM)
-            civic_window(w, bx, sy_w, z_f2 + 455.0, 126.0, 215.0, side_n, False, WHITE_TRIM, WHITE_TRIM, WHITE_TRIM)
+            civic_window(w, bx, sy_w, z_f2 + 65.0, 134.0, 275.0, side_n, True, WHITE_TRIM, WHITE_TRIM, WHITE_TRIM, room_cat=INT_CHURCH)
+            civic_window(w, bx, sy_w, z_f2 + 455.0, 126.0, 215.0, side_n, False, WHITE_TRIM, WHITE_TRIM, WHITE_TRIM, room_cat=INT_CHURCH)
 
     # Pitched Boston Charcoal-Slate Roof + Red-Brick Pediment + White Raking Cornice
     pediment_front(w, wx0, wx1, cy, wy1 - wy0, z_eave + 32.0, 340.0, BRICK, WHITE_TRIM, SLATE)
@@ -627,18 +638,18 @@ def build_court_house(cx: float, cy: float, gz_front: float, gz_back: float):
 
     # Grand Exact-Fit Black & Brass Double Civic Doorway (centered cleanly behind the 4 Doric columns!)
     civic_door(w, wx0, cy, z_deck, 188.0, 325.0, D_CIVIC_W, C_BLACK, side='front',
-               arched=False, trim_fin=GRANITE_LIGHT, transom=True)
-    # Flanking portico windows
+               arched=False, trim_fin=GRANITE_LIGHT, transom=True, room_cat=INT_CIVIC)
+    # Flanking portico windows (Court House law libraries, judge chambers & clerk offices!)
     for dy in (-345.0, 345.0):
-        civic_window(w, wx0, cy + dy, z_deck + 115.0, 102.0, 230.0, 'front', False, WHITE_TRIM, GRANITE_LIGHT, GRANITE_LIGHT)
-        civic_window(w, wx0, cy + dy, z_deck + 485.0, 102.0, 230.0, 'front', False, WHITE_TRIM, GRANITE_LIGHT, GRANITE_LIGHT)
+        civic_window(w, wx0, cy + dy, z_deck + 115.0, 102.0, 230.0, 'front', False, WHITE_TRIM, GRANITE_LIGHT, GRANITE_LIGHT, room_cat=INT_CIVIC)
+        civic_window(w, wx0, cy + dy, z_deck + 485.0, 102.0, 230.0, 'front', False, WHITE_TRIM, GRANITE_LIGHT, GRANITE_LIGHT, room_cat=INT_CIVIC)
 
     # Crisp 2-Story Recessed 3D Windows & Granite Pilasters down BOTH North & South flanks (6 bays each!)
     for side_n, sy_w in (('south', wy0), ('north', wy1)):
         for i in range(6):
             bx = wx0 + 190.0 + i * 340.0
-            civic_window(w, bx, sy_w, z_deck + 105.0, 118.0, 235.0, side_n, False, WHITE_TRIM, GRANITE_LIGHT, GRANITE_LIGHT)
-            civic_window(w, bx, sy_w, z_deck + 475.0, 118.0, 235.0, side_n, False, WHITE_TRIM, GRANITE_LIGHT, GRANITE_LIGHT)
+            civic_window(w, bx, sy_w, z_deck + 105.0, 118.0, 235.0, side_n, False, WHITE_TRIM, GRANITE_LIGHT, GRANITE_LIGHT, room_cat=INT_CIVIC)
+            civic_window(w, bx, sy_w, z_deck + 475.0, 118.0, 235.0, side_n, False, WHITE_TRIM, GRANITE_LIGHT, GRANITE_LIGHT, room_cat=INT_CIVIC)
             if i < 5:
                 w.box((bx + 170.0, sy_w, z_deck + wall_h * 0.5), (40.0, 32.0, wall_h), GRANITE_LIGHT)
 
@@ -689,9 +700,9 @@ def build_kings_chapel(cx: float, cy: float, gz_front: float, gz_back: float):
     balustrade_segment(w, tx0 - 12.0, ty0 - 12.0, tx1 + 12.0, ty0 - 12.0, z_ttop + 28.0, 96.0, WHITE_TRIM)
     balustrade_segment(w, tx0 - 12.0, ty1 + 12.0, tx1 + 12.0, ty1 + 12.0, z_ttop + 28.0, 96.0, WHITE_TRIM)
     # Upper belfry arched louver windows on front, South & North tower faces
-    civic_window(w, tx0, cy, z_deck + 1140.0, 170.0, 320.0, 'front', True, WHITE_TRIM, WHITE_TRIM, WHITE_TRIM, lit=0.22)
-    civic_window(w, 0.5 * (tx0 + tx1), ty0, z_deck + 1140.0, 160.0, 310.0, 'south', True, WHITE_TRIM, WHITE_TRIM, WHITE_TRIM, lit=0.22)
-    civic_window(w, 0.5 * (tx0 + tx1), ty1, z_deck + 1140.0, 160.0, 310.0, 'north', True, WHITE_TRIM, WHITE_TRIM, WHITE_TRIM, lit=0.22)
+    civic_window(w, tx0, cy, z_deck + 1140.0, 170.0, 320.0, 'front', True, WHITE_TRIM, WHITE_TRIM, WHITE_TRIM, lit=0.22, room_cat=INT_CHURCH)
+    civic_window(w, 0.5 * (tx0 + tx1), ty0, z_deck + 1140.0, 160.0, 310.0, 'south', True, WHITE_TRIM, WHITE_TRIM, WHITE_TRIM, lit=0.22, room_cat=INT_CHURCH)
+    civic_window(w, 0.5 * (tx0 + tx1), ty1, z_deck + 1140.0, 160.0, 310.0, 'north', True, WHITE_TRIM, WHITE_TRIM, WHITE_TRIM, lit=0.22, room_cat=INT_CHURCH)
 
     # ICONIC BRIGHT IVORY-WHITE IONIC PORTICO COLONNADE WRAPPING THE FRONT & SIDES OF THE TOWER!
     px_col = x0 + 135.0
@@ -712,21 +723,21 @@ def build_kings_chapel(cx: float, cy: float, gz_front: float, gz_back: float):
 
     # EXACT-FIT HERITAGE-GREEN GEORGIAN ARCHED DOUBLE CHURCH DOOR + CRISP UPPER ARCHED WINDOW!
     civic_door(w, tx0, cy, z_deck, 184.0, 265.0, D_GEORGIAN_W, C_GREEN, side='front',
-               arched=True, trim_fin=WHITE_TRIM, arch_fin=WHITE_TRIM)
+               arched=True, trim_fin=WHITE_TRIM, arch_fin=WHITE_TRIM, room_cat=INT_CHURCH)
     # Crisp upper arched Georgian sanctuary window centered cleanly above the main church door!
-    civic_window(w, tx0, cy, z_deck + 445.0, 152.0, 265.0, 'front', True, WHITE_TRIM, WHITE_TRIM, WHITE_TRIM, lit=0.82)
+    civic_window(w, tx0, cy, z_deck + 445.0, 152.0, 265.0, 'front', True, WHITE_TRIM, WHITE_TRIM, WHITE_TRIM, lit=0.82, room_cat=INT_CHURCH)
     # Flanking recessed wing arched entrances (left & right of the tower)
     for sy_d in (-590.0, 590.0):
         civic_door(w, nx0, cy + sy_d, z_deck, 138.0, 235.0, D_GEORGIAN_W, C_GREEN, side='front',
-                   arched=True, trim_fin=WHITE_TRIM, arch_fin=WHITE_TRIM)
-        civic_window(w, nx0, cy + sy_d, z_deck + 455.0, 126.0, 245.0, 'front', True, WHITE_TRIM, WHITE_TRIM, WHITE_TRIM)
+                   arched=True, trim_fin=WHITE_TRIM, arch_fin=WHITE_TRIM, room_cat=INT_CHURCH)
+        civic_window(w, nx0, cy + sy_d, z_deck + 455.0, 126.0, 245.0, 'front', True, WHITE_TRIM, WHITE_TRIM, WHITE_TRIM, room_cat=INT_CHURCH)
 
     # Two Tiers of 5 Tall Arched Georgian Windows down BOTH School St. (South) & Burying Ground (North) nave walls!
     for side_n, sy_w in (('south', ny0), ('north', ny1)):
         for i in range(5):
             bx = nx0 + 225.0 + i * 355.0
-            civic_window(w, bx, sy_w, z_deck + 115.0, 128.0, 275.0, side_n, True, WHITE_TRIM, GRANITE_LIGHT, WHITE_TRIM)
-            civic_window(w, bx, sy_w, z_deck + 520.0, 128.0, 285.0, side_n, True, WHITE_TRIM, GRANITE_LIGHT, WHITE_TRIM)
+            civic_window(w, bx, sy_w, z_deck + 115.0, 128.0, 275.0, side_n, True, WHITE_TRIM, GRANITE_LIGHT, WHITE_TRIM, room_cat=INT_CHURCH)
+            civic_window(w, bx, sy_w, z_deck + 520.0, 128.0, 285.0, side_n, True, WHITE_TRIM, GRANITE_LIGHT, WHITE_TRIM, room_cat=INT_CHURCH)
 
     return w, (x0, x1, y0, y1, z0, z_ttop + 130.0)
 
@@ -762,26 +773,26 @@ def build_tremont_theatre(cx: float, cy: float, gz_front: float, gz_back: float)
     # 3 GRAND EXACT-FIT ARCHED WALNUT THEATRE ENTRANCE DOORS (centered across the ground floor — ZERO gaps!)
     for dy in (-385.0, 0.0, 385.0):
         civic_door(w, wx0, cy + dy, z_deck, 174.0, 255.0, D_CIVIC_W, C_WALNUT, side='front',
-                   arched=True, trim_fin=GRANITE_LIGHT, arch_fin=GRANITE_LIGHT)
-    # Flanking ground-floor box-office windows
+                   arched=True, trim_fin=GRANITE_LIGHT, arch_fin=GRANITE_LIGHT, room_cat=INT_HOTEL)
+    # Flanking ground-floor box-office windows (Theatre velvet boxes & parlor interiors!)
     for dy in (-675.0, 675.0):
-        civic_window(w, wx0, cy + dy, z_deck + 85.0, 118.0, 225.0, 'front', False, WHITE_TRIM, GRANITE_LIGHT, GRANITE_LIGHT)
+        civic_window(w, wx0, cy + dy, z_deck + 85.0, 118.0, 225.0, 'front', False, WHITE_TRIM, GRANITE_LIGHT, GRANITE_LIGHT, room_cat=INT_HOTEL)
 
     # 4 Engaged Granite Ionic Pilasters & 3 Tall Crisp Piano-Nobile Multi-Pane Windows!
     for dy in (-545.0, -195.0, 195.0, 545.0):
         fluted_column(w, wx0 - 18.0, cy + dy, z_deck + 436.0, z_ent - 14.0, 36.0, GRANITE_LIGHT, 'ionic')
     for dy in (-370.0, 0.0, 370.0):
-        civic_window(w, wx0, cy + dy, z_deck + 505.0, 152.0, 445.0, 'front', False, WHITE_TRIM, GRANITE_LIGHT, GRANITE_LIGHT)
+        civic_window(w, wx0, cy + dy, z_deck + 505.0, 152.0, 445.0, 'front', False, WHITE_TRIM, GRANITE_LIGHT, GRANITE_LIGHT, room_cat=INT_HOTEL)
     # Flanking upper arched windows
     for dy in (-695.0, 695.0):
-        civic_window(w, wx0, cy + dy, z_deck + 520.0, 112.0, 310.0, 'front', True, WHITE_TRIM, GRANITE_LIGHT, GRANITE_LIGHT)
+        civic_window(w, wx0, cy + dy, z_deck + 520.0, 112.0, 310.0, 'front', True, WHITE_TRIM, GRANITE_LIGHT, GRANITE_LIGHT, room_cat=INT_HOTEL)
 
     # Crisp recessed brick-wall windows along School St. (North) & South auditorium flanks
     for side_n, sy_w in (('north', wy1 - 15.0), ('south', wy0 + 15.0)):
         for i in range(5):
             bx = x0 + 820.0 + i * 380.0
-            civic_window(w, bx, sy_w, z_deck + 115.0, 122.0, 245.0, side_n, False, WHITE_TRIM, GRANITE_LIGHT, GRANITE_LIGHT)
-            civic_window(w, bx, sy_w, z_deck + 565.0, 122.0, 310.0, side_n, True, WHITE_TRIM, GRANITE_LIGHT, GRANITE_LIGHT)
+            civic_window(w, bx, sy_w, z_deck + 115.0, 122.0, 245.0, side_n, False, WHITE_TRIM, GRANITE_LIGHT, GRANITE_LIGHT, room_cat=INT_HOTEL)
+            civic_window(w, bx, sy_w, z_deck + 565.0, 122.0, 310.0, side_n, True, WHITE_TRIM, GRANITE_LIGHT, GRANITE_LIGHT, room_cat=INT_HOTEL)
 
     return w, (x0, x1, y0, y1, z0, z_ent + 320.0)
 
@@ -840,6 +851,6 @@ def build_tremont_house(cx: float, cy: float, gz_front: float, gz_back: float):
         for dy in bay_ys:
             if fl == 0 and abs(dy) < 120.0:
                 continue  # Main entrance occupies center ground bay!
-            civic_window(w, wx0, cy + dy, wz, 108.0, wh, 'front', False, WHITE_TRIM, GRANITE_LIGHT, GRANITE_LIGHT)
+            civic_window(w, wx0, cy + dy, wz, 108.0, wh, 'front', False, WHITE_TRIM, GRANITE_LIGHT, GRANITE_LIGHT, room_cat=INT_HOTEL)
 
     return w, (x0, x1, y0, y1, z0, z_eave + 360.0)
